@@ -343,7 +343,7 @@ describe.each([['horizontal', false], ['vertical', true]])('RG — %s rows, the 
     const { checkLayout } = await import('../../utils/layoutCheck')
     const drive = checkLayout(objs(), { gridSize: GS }).errors.filter(e => e.kind === 'aisle-drive')
     expect(drive.length).toBeGreaterThan(0)
-    expect(drive.every(e => /a column leaves/.test(e.text))).toBe(true)
+    expect(drive.map(e => e.text).filter(t => !/ aisle is too narrow at column [A-Z]+\d+: /.test(t))).toEqual([])   // (bom-setups B2 — was "a column leaves")
     expect(RG.geom(pairOf(key(1, 7))).s0 - RG.geom(pairOf(key(1, 8))).s0).toBeCloseTo(RG.geom(filled(vert).find(o => o.genSection === 1 && o.rowIndex === 7 && o.type === 'rack_double_row')).s0 - RG.geom(filled(vert).find(o => o.genSection === 1 && o.rowIndex === 8 && o.type === 'rack_double_row')).s0, 6)
   })
 
@@ -358,7 +358,7 @@ describe.each([['horizontal', false], ['vertical', true]])('RG — %s rows, the 
     const { checkLayout } = await import('../../utils/layoutCheck')
     const drive = checkLayout(objs(), { gridSize: GS }).errors.filter(e => e.kind === 'aisle-drive')
     expect(drive.length).toBeGreaterThan(0)
-    expect(drive.every(e => /a column leaves/.test(e.text))).toBe(true)
+    expect(drive.map(e => e.text).filter(t => !/ aisle is too narrow at column [A-Z]+\d+: /.test(t))).toEqual([])   // (bom-setups B2 — was "a column leaves")
     const g1 = RG.geom(pairOf(key(4, 9)))
     expect(g1.s0 - g0.s0).toBeCloseTo(GS, 6)
     expect(g1.r0).toBeCloseTo(g0.r0, 9)
@@ -984,7 +984,7 @@ describe('RG-label', () => {
     expect(rackName(objects[1], objects.filter(o => BEAM.has(o.type)))).toBe('Row 2, section 1')
     const res = checkLayout(objects, { gridSize: GS })
     const overlap = res.errors.find(e => e.kind === 'overlap')
-    expect(overlap.text).toMatch(/^Row \d, section 1 overlaps row \d, section 1 by /)
+    expect(overlap.text).toMatch(/^R\d+(–R\d+)? overlaps R\d+(–R\d+)? by .+ — Fix: /)   // (bom-setups B2 — was "Row 2, section 1 overlaps row 3, section 1 by …": the plan's own names)
     for (const item of [...res.errors, ...res.warnings]) expect(item.text).not.toMatch(/run \d/)
     // placement: a rack dropped between the two runs is warned of the cross-aisle "between sections 1 and 2"
     expect(generatedCrossAisleGaps(objects, 'fp', false).map(g => g.between)).toEqual([['run 1', 'run 2']])

@@ -60,9 +60,10 @@ const pill = (L) => aisleLabelOps(L, labelScale('medium', GS)).find(o => o.op ==
 const CASES = [
   // ft, the label's level, Check layout's item for the pair, the label's text, its pill stroke
   // (10.49 ft was a Check layout warning, 'aisle-pick'; under the pick width its faces now lose their positions instead)
-  [10.49, 2, 'aisle-pick', `10' 5"`, AISLE_PICK_COLOR],      // listed again as ONE warning (zone-flags), its faces' positions lost
+  // (bom-setups B1) a failing label is a problem marker: "<actual> · needs <required>", red at either grade (was: "10' 5"" amber)
+  [10.49, 2, 'aisle-pick', `10' 5" · needs 10' 6"`, AISLE_DRIVE_COLOR],      // listed again as ONE warning (zone-flags), its faces' positions lost
   [10.5, 3, null, `10' 6"`, '#f0b429'],
-  [7.99, 1, 'aisle-drive', `7' 11"`, AISLE_DRIVE_COLOR],
+  [7.99, 1, 'aisle-drive', `7' 11" · needs 8'`, AISLE_DRIVE_COLOR],
 ]
 
 describe.each([['vertical', true], ['horizontal', false]])('AW — %s', (_, vert) => {
@@ -75,7 +76,7 @@ describe.each([['vertical', true], ['horizontal', false]])('AW — %s', (_, vert
     expect(items.map(e => e.kind)).toEqual(kind ? [kind] : [])
     expect(L.level).toBe(level)
     expect(L.text).toBe(text)
-    if (kind) expect(items[0].text).toContain(`: ${text}, needs `)
+    if (kind) expect(items[0].text).toContain(`: ${text.split(' · ')[0]}, needs `)   // (bom-setups B2) Check says the same width
     // the two faces of the aisle: X marks under the pick width, none at it
     const marked = new Set(narrowAisleBlocks(out, { profile: REACH, gridSize: GS }).map(b => b.rackId))
     expect(ids.every(id => marked.has(id))).toBe(level < 3)
@@ -136,7 +137,7 @@ const crossListed = (objs, id) => checkLayout(objs, { gridSize: GS, profile: REA
 describe.each([['vertical', true], ['horizontal', false]])('AW cross-aisles — %s', (_, vert) => {
   it.each([
     [8.0, 3, null, `8'`, '#f0b429'],
-    [7.99, 1, 'cross-aisle', `7' 11"`, AISLE_DRIVE_COLOR],
+    [7.99, 1, 'cross-aisle', `7' 11" · needs 8'`, AISLE_DRIVE_COLOR],   // (bom-setups B1)
   ])('AW-cross: a row grown into the cross-aisle, its line\'s gap %s ft — the label graded as Check layout lists that cross-aisle (level %s, %s), reads %s, in its colour; colours off: the usual label', async (ft, level, kind, text, stroke) => {
     const { objs, label, plain, mover } = await crossNarrowed(vert, ft)
     expect(label, 'the cross-aisle keeps its label').toBeTruthy()
@@ -145,7 +146,7 @@ describe.each([['vertical', true], ['horizontal', false]])('AW cross-aisles — 
     expect(items.map(e => e.kind)).toEqual(kind ? [kind] : [])
     expect(label.level).toBe(level)
     expect(label.text).toBe(text)
-    if (kind) expect(items[0].text).toContain(`: ${text}, needs 8' to drive`)
+    if (kind) expect(items[0].text).toMatch(/^Cross-aisle (in|between) .+ is too narrow: 7' 11", needs 8' — Fix: widen it by 1"\.$/)   // (bom-setups B2)
     expect(pill(label).stroke).toBe(stroke)
     expect([plain.level, plain.text, pill(plain).stroke]).toEqual([3, `8'`, '#f0b429'])
   })

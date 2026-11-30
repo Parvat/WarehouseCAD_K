@@ -33,6 +33,11 @@
 // Each item: { severity, kind, text, ids (the objects involved), box (world
 // rect to zoom to), highlight (the PROBLEM itself, drawn when the item is
 // clicked: [{ x, y, w, h, color, mode: 'fill' | 'outline', label? }]) }.
+// (bom-setups B2) A rack item says three things, with the actual distances: WHAT is wrong, WHERE (the rack as the plan
+// names it: R3, R3–R4, D1, M1; a column by its bubbles: C4) and the FIX — { what (the sentence, the place in it), where,
+// fix, text: "<what> — Fix: <fix>." }. A fix that is one move carries `fixAction` (utils/checkWords.js: a rack moved by
+// the stated distance, a drive-in's entry flipped) — Check's Fix button does it, one undo. `target`: what a click on the
+// item selects ({ id, part?: { kind: 'gate' | 'stair', i } } — the gate, not its mezzanine; the rack, not its row).
 // Clicking an item selects NOTHING: it zooms to the spot and highlights the
 // problem (canvas2/IssueHighlight.jsx) until the next click on the canvas or
 // the next check; the user then clicks what they want to change. The last
@@ -52,6 +57,7 @@ import { rowAisleGaps } from '../generate/rowAisles'
 import { zoneName } from '../generate/faceAisles'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
 export { rowAisleGaps }
+export { doorClearSide } from './checkWords'   // (bom-setups B2)
 import { oversizedBayIndices } from './capacity'
 import { buildingOutline, boxOnFloor } from './floorGeom'
 import { fmtLen, fmtLenDown, sectionLabel, failingCrossAisles } from './copyChange'
@@ -68,6 +74,10 @@ import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { doorClearRects, DOOR_NAMES } from './doorClear'
 import { DEFAULT_FILL_SETTINGS } from '../generate/fillRacking'
 import { mezzWarnings } from '../racks/mezzCheck'   // (r9-mezzanine)
+import { checkNames, rowIds, moveFits, firstFit, dirWord, upInch, tagOrder, doorClearSide } from './checkWords'   // (bom-setups B2)
+import { planSlideOff } from './slideOffColumn'
+import { innerOutline } from './floorGeom'
+import { setMezzPart } from '../racks/mezzPart'
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const TYPE_NAMES = namesFor('check')   // utils/rackTypes.js (R1)
@@ -142,6 +152,27 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   // (7.99 ft is 7' 11", never 8')
   const short = (px) => fmtLenDown(px, gridSize)
   const travelPx = (profile.travelFt ?? 8) * gridSize, aislePx = profile.aisleFt * gridSize
+  /* (bom-setups B2) the three parts; a move fix and what it does */
+  const N = checkNames(objects, elevations, gridSize)
+  const say = (where, what, fix, more = {}) => ({ where, what, fix: fix || null, text: fix ? `${what} — Fix: ${fix}.` : what, ...more })
+  const ctr = (f) => ({ x: f.x + f.w / 2, y: f.y + f.h / 2 })
+  /** Move rack `id` (its whole row) by `dist` px along unit [ux, uy] (rounded up to the inch): { text, action | null }. */
+  const moveOf = (id, dist, [ux, uy], ignore = []) => {
+    const d = upInch(Math.max(dist, 0), gridSize), ids = rowIds(objects, id, gridSize), dx = ux * d, dy = uy * d
+    const ok = d > 0 && moveFits(objects, ids, dx, dy, gridSize, ignore)
+    return { text: `move ${N.rack(id)} ${len(d)} ${dirWord(dx, dy)}`, action: ok ? { type: 'move', ids, dx, dy } : null, d }
+  }
+  /** Two racks `a` (first) and `b` across an aisle `gap` px wide that needs `need`: `b` moved away from `a` — else `a` from `b`. */
+  const apart = (a, b, gap, need) => {
+    const fa = ctr(foot.get(a.id)), fb = ctr(foot.get(b.id)), alongY = Math.abs(fb.y - fa.y) >= Math.abs(fb.x - fa.x)
+    const u = alongY ? [0, Math.sign(fb.y - fa.y) || 1] : [Math.sign(fb.x - fa.x) || 1, 0]
+    const m1 = moveOf(b.id, need - gap, u)
+    if (m1.action) return { fix: m1.text, action: m1.action }
+    const m2 = moveOf(a.id, need - gap, [-u[0], -u[1]])
+    if (m2.action) return { fix: m2.text, action: m2.action }
+    return { fix: `make ${len(m1.d)} more room between them (neither can move that far)`, action: null }
+  }
+  const aisleName = (a, b, box) => { const c = ctr(box); return `${N.face(a.id, c.x, c.y)}–${N.face(b.id, c.x, c.y)}` }
 
   // ── aisles between neighbouring rows ──
   const pinchedPairs = new Set()
@@ -151,9 +182,10 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     // under the pick width only: its faces' positions come off usable with X marks (narrowAisles.js), not listed here
     if (lvl !== 1) continue
     pinchedPairs.add(g.top.id + '|' + g.bot.id)
+    const where = aisleName(g.top, g.bot, g.box), mv = apart(g.top, g.bot, g.gapLen, travelPx)
     errors.push({ severity: 'error', kind: 'aisle-drive', ids: [g.top.id, g.bot.id], box: g.box,
-      highlight: [shade(g.box, HL.red, `${short(g.gapLen)} · needs ${len(travelPx)}`)],
-      text: `Aisle between ${pairName(g.top, g.bot, racks)}: ${short(g.gapLen)}, needs ${len(travelPx)} to drive` })
+      highlight: [shade(g.box, HL.red, `${short(g.gapLen)} · needs ${len(travelPx)}`)], target: { id: mv.action?.ids?.[0] || g.bot.id }, fixAction: mv.action,
+      ...say(where, `${where} aisle is too narrow to drive: ${short(g.gapLen)}, needs ${len(travelPx)}`, mv.fix) })
   }
 
   // ── cross-aisles between sections, per line, under the travel width (to 0.001 ft) — an ERROR: a truck
@@ -162,9 +194,11 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     for (const g of failingCrossAisles(objects, fp.id, rot, profile, gridSize)) {
       const w = g.hi - g.lo
       const box = rot ? { x: g.cross[0], y: g.lo, w: g.cross[1] - g.cross[0], h: w } : { x: g.lo, y: g.cross[0], w, h: g.cross[1] - g.cross[0] }
+      // the two racks either side of it — a line cut by cross-aisles keeps one name (fixes-x): "in R18–R19" then
+      const na = N.rack(g.a.id), nb = N.rack(g.b.id), where = na === nb ? na : `${na} and ${nb}`
       errors.push({ severity: 'error', kind: 'cross-aisle', ids: [g.a.id, g.b.id], box,
-        highlight: [shade(box, HL.red, `${short(w)} · needs ${len(travelPx)}`)],
-        text: `Cross-aisle between ${pairName(g.a, g.b, racks)}: ${short(w)}, needs ${len(travelPx)} to drive` })
+        highlight: [shade(box, HL.red, `${short(w)} · needs ${len(travelPx)}`)], target: { id: g.a.id },
+        ...say(where, `Cross-aisle ${na === nb ? 'in' : 'between'} ${where} is too narrow: ${short(w)}, needs ${len(travelPx)}`, `widen it by ${len(upInch(travelPx - w, gridSize))}`) })
     }
   }
 
@@ -184,10 +218,12 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       pinchedPairs.add(t.id + '|' + u.id)
       const col = cols[b.columnIndex]
       const band = col ? (b.axis === 'x' ? { x: b.gapStart, y: col.y, w: b.gapEnd - b.gapStart, h: col.h } : { x: col.x, y: b.gapStart, w: col.w, h: b.gapEnd - b.gapStart }) : null
-      errors.push({ severity: 'error', kind: 'aisle-drive', ids: [t.id, u.id],
-        box: col ? union([col, band]) : boxOf(foot.get(t.id)),
-        highlight: band ? [shade(band, HL.red, `${short(b.clearFt * gridSize)} · needs ${len(travelPx)}`)] : [],
-        text: `Aisle between ${pairName(t, u, racks)}: a column leaves ${short(b.clearFt * gridSize)}, needs ${len(travelPx)} to drive` + (anyWall([b.columnIndex]) ? WALL_FIX : '') })
+      const cb = col ? union([col, band]) : boxOf(foot.get(t.id)), where = aisleName(t, u, cb), cn = col ? N.column(col) : 'a column'
+      const clr = b.clearFt * gridSize, d = upInch(travelPx - clr, gridSize)
+      errors.push({ severity: 'error', kind: 'aisle-drive', ids: [t.id, u.id], box: cb,
+        highlight: band ? [shade(band, HL.red, `${short(clr)} · needs ${len(travelPx)}`)] : [], target: { id: u.id },
+        ...say(where, `${where} aisle is too narrow at column ${cn}: ${short(clr)} clear, needs ${len(travelPx)}`,
+          (anyWall([b.columnIndex]) ? 're-run Fill or Generate on this area (a wall column), or ' : '') + `move ${N.rack(u.id)} ${len(d)} away from the column, or move the column`) })
     }
     // columns on upright frames: one item per rack
     const onRack = new Map(), frames = new Map()
@@ -200,10 +236,18 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     for (const [id, set] of onRack) {
       const r = byId.get(id)
       if (!r) continue
-      const n = set.size, boxes = [...set].map(ci => cols[ci]).filter(Boolean)
+      const n = set.size, boxes = [...set].map(ci => cols[ci]).filter(Boolean), tag = N.rack(id)
+      const names = boxes.map(c => N.column(c)), list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0] || 'a column'
+      // the fix: the least slide along its run that clears the columns (Slide off column), or a bay taken out
+      let slide = null
+      try { const p = planSlideOff(objects, id, gridSize, []); if (p.ok) slide = `slide ${tag} ${len(Math.abs(p.dx || p.dy))} ${dirWord(p.dx, p.dy)}` } catch { /* no slide */ }
+      const hitUp = res.uprightHits.find(h => h.rackId === id), nb = Array.isArray(r.beams) ? r.beams.length : 0
+      const bay = n === 1 && hitUp && nb ? Math.max(1, Math.min(nb, hitUp.upright)) : null   // one column: that bay out
+      const fixes = [...(anyWall([...set]) ? ['re-run Fill or Generate on this area (a wall column)'] : []), ...(slide ? [slide] : []), ...(bay ? [`remove bay ${bay}`] : [])]
       errors.push({ severity: 'error', kind: 'upright', ids: [id], box: boxes.length ? union(boxes) : boxOf(foot.get(id)),
-        highlight: [...frames.get(id).values()].map(b => shade(b, HL.orange)),
-        text: `${name(r)}: ${n === 1 ? 'a column stands' : `${n} columns stand`} on ${n === 1 ? 'an upright frame' : 'upright frames'}` + (anyWall([...set]) ? WALL_FIX : '') })
+        highlight: [...frames.get(id).values()].map(b => shade(b, HL.orange)), target: { id },
+        marker: boxes.length ? { kind: 'chip', text: `hits column${n === 1 ? '' : 's'} ${list}`, at: ctr(boxes[0]) } : null,
+        ...say(tag, `${tag} hits column${n === 1 ? '' : 's'} ${list}`, fixes.length ? fixes.join(', or ') : 'move it clear of the column') })
     }
     // pallet positions lost to columns (in the rack and in its pick zones): one item per
     // section (generated) or per building (placed by hand), with every row it touches
@@ -221,10 +265,12 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     }
     for (const g of lostBy.values()) {
       const ids = [...g.ids], rows = ids.length
-      const where = g.section != null ? `Section ${sectionLabel(g.section)}` : rows === 1 ? name(byId.get(ids[0])) : 'Racks placed by hand'
+      const tags = tagOrder(ids.map(id => N.rack(id))), sec = g.section != null ? `Section ${sectionLabel(g.section)}` : null
+      const where = (tags.length > 4 ? `${rows} rows` : tags.join(', ')) + (sec ? ` (${sec})` : '')
       warnings.push({ severity: 'warning', kind: 'columns-lost', ids, box: union(ids.map(id => foot.get(id))), positions: g.n,
-        highlight: g.spots.map(b => xmark(b, HL.red)),
-        text: `${where}: columns block ${g.n} pallet position${g.n === 1 ? '' : 's'}${rows > 1 ? ` on ${rows} rows` : ''}` + (g.wall ? WALL_FIX : '') })
+        highlight: g.spots.map(b => xmark(b, HL.red)), target: { id: ids[0] },
+        ...say(where, `Columns block ${g.n} pallet position${g.n === 1 ? '' : 's'} on ${where}`,
+          (g.wall ? 're-run Fill or Generate on this area (a wall column), or ' : '') + 'slide the rows clear of the columns, or Mark as OK to accept the loss') })
     }
   }
 
@@ -239,11 +285,33 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     // (rack-round3) a shelving unit open on both sides, one short: still picked from the other — a warning
     const oneSide = g.rack.type === 'rack_shelving' && g.nSides === 2 && shortN.get(g.rack.id) === 1
     const need = g.rack.type === 'rack_shelving' ? (walkwayIn / 12) * gridSize : profile.aisleFt * gridSize
-    const what = g.word ? g.word + ' face' : g.rack.type === 'rack_cantilever' ? 'arm side' : 'pick side'
-    const by = { wall: 'the wall', column: 'a column', rack: 'a rack', zone: 'a zone', door: "a door's clear space" }[g.kind] || 'something'
-    const item = { severity: g.level === 1 ? 'error' : 'warning', kind: 'aisle-face', ids: [g.rack.id], box: union([{ x: g.box.x, y: g.box.y, w: Math.max(g.box.w, 1), h: Math.max(g.box.h, 1) }, foot.get(g.rack.id)]),
-      highlight: [outline(foot.get(g.rack.id), HL.red)], text: `${name(g.rack)}: ${what} has ${len(g.width)} in front (${by}) — needs ${len(need)}${asDriveIn ? '; works as drive-in only' : oneSide ? '; picked from the other side only' : ''}` }
-    if (asDriveIn || oneSide) { item.severity = 'warning'; item.highlight = [outline(foot.get(g.rack.id), HL.amber)] }
+    const what = g.word ? g.word : g.rack.type === 'rack_cantilever' ? 'arm side' : 'pick side'
+    const by = { wall: 'a wall', column: 'a column', rack: 'a rack', zone: 'a zone', door: "a door's clear space" }[g.kind] || 'something'
+    // (bom-setups B2) the face's outward way (from the face line to the aisle box in front): the fix moves the rack back
+    const fc = { x: (g.face.x1 + g.face.x2) / 2, y: (g.face.y1 + g.face.y2) / 2 }, bc = ctr(g.box)
+    const out = g.isHoriz ? [0, bc.y >= fc.y ? 1 : -1] : [bc.x >= fc.x ? 1 : -1, 0], back = [-out[0], -out[1]]
+    const tag = N.rack(g.rack.id), side = { '0,-1': 'top', '0,1': 'bottom', '-1,0': 'left', '1,0': 'right' }[out.join(',')]
+    const mv = moveOf(g.rack.id, need - g.width, back)
+    // a move fixes it only when no face of the rack is then short (the other end of a drive-through, a flow rack's LOAD)
+    const clean = (objs) => !laneFaceGaps(objs, { gridSize, profile, walkwayIn }).some(q => q.rack.id === g.rack.id)
+    const moved = (a) => objects.map(o => (a.ids.includes(o.id) ? { ...o, x: o.x + a.dx, y: o.y + a.dy } : o))
+    const moveOk = !!mv.action && clean(moved(mv.action))
+    // a drive-in's or a push-back's one face: flipped round, when its other side has the room
+    const oneFace = g.rack.type === 'rack_drive_in' || g.rack.type === 'rack_pushback'
+    const canFlip = oneFace && clean(objects.map(o => (o.id === g.rack.id ? { ...o, rotation: (((o.rotation || 0) + 180) % 360 + 360) % 360 } : o)))
+    const flipWord = g.rack.type === 'rack_pushback' ? 'flip the LOAD · PICK face' : 'flip the entry'
+    let fix, action = null, head
+    if (shortN.get(g.rack.id) > 1 && g.rack.type !== 'rack_drive_through') fix = `give ${tag} ${len(upInch(need - g.width, gridSize))} more room in front`
+    else if (canFlip && moveOk) fix = `${flipWord}, or ${mv.text}`
+    else if (canFlip) { fix = flipWord; action = { type: 'flip', id: g.rack.id } }
+    else if (moveOk) { fix = mv.text; action = mv.action }
+    else fix = oneFace ? `${flipWord}, or ${mv.text}` : `${mv.text} (it needs the room clear first)`
+    if (asDriveIn) { head = `${tag} works as drive-in only: its ${side} ENTRY has ${short(g.width)} clear`; fix = moveOk ? `${mv.text} to use both ends` : `make ${len(upInch(need - g.width, gridSize))} of room at its ${side} end to use both ends`; action = moveOk ? mv.action : null }
+    else head = `${tag} ${what} faces ${by}: ${short(g.width)} clear, needs ${len(need)}${oneSide ? '; it is picked from the other side only' : ''}`
+    const gap = { x: g.box.x, y: g.box.y, w: Math.max(g.box.w, 1), h: Math.max(g.box.h, 1) }
+    const item = { severity: g.level === 1 ? 'error' : 'warning', kind: 'aisle-face', ids: [g.rack.id], box: union([gap, foot.get(g.rack.id)]),
+      highlight: [shade(gap, HL.red, `${short(g.width)} · needs ${len(need)}`)], target: { id: g.rack.id }, fixAction: action, ...say(tag, head, fix) }
+    if (asDriveIn || oneSide) item.severity = 'warning'
     ;(g.level === 1 && !asDriveIn && !oneSide ? errors : warnings).push(item)
   }
 
@@ -266,14 +334,26 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       // two racks of the same row (a pair and its carried-on single, two pieces of one row) read apart by kind,
       // never "row 12 overlaps row 12"
       const kind = (q) => (q.type === 'rack_double_row' ? 'pair' : q.type === 'rack_row' ? 'single' : (TYPE_NAMES[q.type] || 'rack').toLowerCase())
-      const text = name(r) !== name(o) ? `${name(r)} overlaps ${name(o).charAt(0).toLowerCase() + name(o).slice(1)} by ${len(by)}`
-        : kind(r) === kind(o) ? `${name(r)}: two ${kind(r)}s overlap by ${len(by)}` : `${name(r)}: the ${kind(r)} overlaps the ${kind(o)} by ${len(by)}`
-      errors.push({ severity: 'error', kind: 'overlap', ids: [r.id, oid], box: union([f, g]), highlight: [shade(area, HL.red)], text })
+      // (bom-setups B2) the other moved off it, along the smaller overlap, away from it
+      const fc = ctr(f), gc = ctr(g), byX = area.w <= area.h
+      const mv = moveOf(oid, byX ? area.w : area.h, byX ? [Math.sign(gc.x - fc.x) || 1, 0] : [0, Math.sign(gc.y - fc.y) || 1])
+      const tr = N.rack(r.id), to = N.rack(oid), same = tr === to
+      const head = !same ? `${tr} overlaps ${to} by ${len(by)}` : kind(r) === kind(o) ? `${tr}: two ${kind(r)}s overlap by ${len(by)}` : `${tr}: the ${kind(r)} overlaps the ${kind(o)} by ${len(by)}`
+      const fix = same ? `move one of them ${len(mv.d)} ${mv.text.split(' ').pop()}, or delete one` : mv.action ? mv.text : `${mv.text} (it needs the room clear first)`
+      errors.push({ severity: 'error', kind: 'overlap', ids: [r.id, oid], box: union([f, g]), highlight: [shade(area, HL.red)], target: { id: same ? r.id : oid },
+        fixAction: same ? null : mv.action, marker: { kind: 'chip', text: same ? `overlap ${len(by)}` : `overlaps ${to} by ${len(by)}`, at: ctr(area) }, ...say(tr, head, fix) })
     }
     // a rack inside a zone: nothing may stand in an office, a washroom, a staging area or a custom area
     for (const z of zones) {
       const ov = { x: Math.max(f.x, z.x), y: Math.max(f.y, z.y), w: Math.min(f.x + f.w, z.x + z.width) - Math.max(f.x, z.x), h: Math.min(f.y + f.h, z.y + z.height) - Math.max(f.y, z.y) }
-      if (ov.w > 0.01 && ov.h > 0.01) errors.push({ severity: 'error', kind: 'zone', ids: [r.id, z.id], box: union([f, { x: z.x, y: z.y, w: z.width, h: z.height }]), highlight: [shade(ov, HL.red)], text: `${name(r)}: inside the ${z.label || 'zone'} by ${len(Math.min(ov.w, ov.h))}` })
+      if (ov.w > 0.01 && ov.h > 0.01) {
+        const zc = ctr({ x: z.x, y: z.y, w: z.width, h: z.height }), fc = ctr(f), byX = ov.w <= ov.h, tag = N.rack(r.id), zn = z.label || zoneName(z) || 'zone'
+        const mv = moveOf(r.id, byX ? ov.w : ov.h, byX ? [Math.sign(fc.x - zc.x) || 1, 0] : [0, Math.sign(fc.y - zc.y) || 1], [z.id])
+        const ok = mv.action && moveFits(objects, mv.action.ids, mv.action.dx, mv.action.dy, gridSize)
+        errors.push({ severity: 'error', kind: 'zone', ids: [r.id, z.id], box: union([f, { x: z.x, y: z.y, w: z.width, h: z.height }]), highlight: [shade(ov, HL.red)], target: { id: r.id },
+          fixAction: ok ? mv.action : null, marker: { kind: 'chip', text: `inside the ${zn} by ${len(Math.min(ov.w, ov.h))}`, at: ctr(ov) },
+          ...say(tag, `${tag} is inside the ${zn} by ${len(Math.min(ov.w, ov.h))}`, ok ? mv.text : `${mv.text}, or move the ${zn}`) })
+      }
     }
     /* (fill-doors round) a rack inside a door's clear space (utils/doorClear.js) — Fill keeps them open; a layout made
        before (or a rack moved there) is flagged, its racks kept */
@@ -283,28 +363,40 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       const ov = { x: Math.max(f.x, c.x), y: Math.max(f.y, c.y), w: Math.min(f.x + f.w, c.x + c.w) - Math.max(f.x, c.x), h: Math.min(f.y + f.h, c.y + c.h) - Math.max(f.y, c.y) }
       if (!(ov.w > 0.01 && ov.h > 0.01)) continue
       doorHit.add(c.doorId)
-      const d = byId.get(c.doorId)
-      errors.push({ severity: 'error', kind: 'door', ids: [r.id, c.doorId], box: union([f, c]), highlight: [outline(c, HL.red), shade(ov, HL.red)],
-        text: `${name(r)}: in the ${(DOOR_NAMES[d?.type] || 'door').toLowerCase()}'s clear space by ${len(Math.min(ov.w, ov.h))}` })
+      const d = byId.get(c.doorId), tag = N.rack(r.id), dn = `${(DOOR_NAMES[d?.type] || 'door').toLowerCase()}${N.door(c.doorId) ? ' ' + N.door(c.doorId) : ''}`
+      // (bom-setups B2) the clear space runs from the door into the floor: the side of it the door is on, its depth (the
+      // needed clear), and the clear the rack leaves — the rack moved back by the rest
+      const m = doorClearSide(c, d, f), mv = moveOf(r.id, m.need - m.clear, m.dir, [c.doorId])
+      errors.push({ severity: 'error', kind: 'door', ids: [r.id, c.doorId], box: union([f, c]), highlight: [outline(c, HL.red), shade(ov, HL.red)], target: { id: r.id },
+        fixAction: mv.action, marker: { kind: 'dim', from: m.from, dir: m.dir, clear: m.clear, need: m.need, text: `${short(m.clear)} · needs ${len(m.need)}` },
+        ...say(tag, `${tag} is in the ${dn}'s clear space: ${short(m.clear)} clear, needs ${len(m.need)}`, mv.action ? mv.text : `${mv.text} (it needs the room clear first)`) })
     }
     const fp = r.parentId ? byId.get(r.parentId) : null
-    if (iss.wallOutIn > 0) errors.push({ severity: 'error', kind: 'outside', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], text: `${name(r)}: past the wall by ${len((iss.wallOutIn / 12) * gridSize)}` })
-    else if (hasBuilding && !(fp && FP.has(fp.type))) errors.push({ severity: 'error', kind: 'outside', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], text: `${name(r)}: outside the building` })
+    const tag = N.rack(r.id)
+    if (iss.wallOutIn > 0) {
+      // (bom-setups B2) back inside: the way that puts it on the floor
+      const d = upInch((iss.wallOutIn / 12) * gridSize, gridSize), ids = rowIds(objects, r.id, gridSize)
+      const fit = firstFit(objects, ids, [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ux, uy]) => ({ dx: ux * d, dy: uy * d })), gridSize)
+      errors.push({ severity: 'error', kind: 'outside', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], target: { id: r.id },
+        fixAction: fit ? { type: 'move', ids, ...fit } : null,
+        ...say(tag, `${tag} is past the wall by ${len((iss.wallOutIn / 12) * gridSize)}`, fit ? `move ${tag} ${len(d)} ${dirWord(fit.dx, fit.dy)}` : 'move it back inside the walls') })
+    } else if (hasBuilding && !(fp && FP.has(fp.type))) errors.push({ severity: 'error', kind: 'outside', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], target: { id: r.id }, ...say(tag, `${tag} is outside the building`, 'move it inside a building') })
     if (!rackReachable(r, racks, { gridSize, floors, depthPx: travelPx })) {
-      errors.push({ severity: 'error', kind: 'unreachable', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], text: `${name(r)}: no aisle on any pick side — nobody can reach it` })
+      errors.push({ severity: 'error', kind: 'unreachable', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.red)], target: { id: r.id }, ...say(tag, `${tag} has no aisle on any pick side: nobody can reach it`, 'open an aisle beside it, or move it next to one') })
     }
     if (Array.isArray(r.beams) && (r.type === 'rack_row' || r.type === 'rack_double_row')) {
       const bad = oversizedBayIndices(r.beams, r.palletWIn || 40)
       if (bad.length) warnings.push({ severity: 'warning', kind: 'oversized', ids: [r.id], box: boxOf(f),
-        highlight: bad.map(i => bayRect(r, i, gridSize)).filter(Boolean).map(b => shade(b, HL.amber)),
-        text: `${name(r)}: bay${bad.length > 1 ? 's' : ''} ${bad.map(i => `${i + 1} (${r.beams[i]}")`).join(', ')} too short for a ${r.palletWIn || 40}" pallet — hold${bad.length > 1 ? '' : 's'} nothing` })
+        highlight: bad.map(i => bayRect(r, i, gridSize)).filter(Boolean).map(b => shade(b, HL.amber)), target: { id: r.id },
+        ...say(tag, `${tag} bay${bad.length > 1 ? 's' : ''} ${bad.map(i => `${i + 1} (${r.beams[i]}")`).join(', ')} ${bad.length > 1 ? 'are' : 'is'} too short for a ${r.palletWIn || 40}" pallet: ${bad.length > 1 ? 'they hold' : 'it holds'} nothing`,
+          `widen ${bad.length > 1 ? 'them' : 'it'} to ${r.palletWIn || 40}" or more, or remove ${bad.length > 1 ? 'them' : 'it'}`) })
     }
     // (r2-double-deep) a double-deep rack is picked by a deep-reach truck: any other truck reaches its first pallet only
     if (isDeep(r) && !reachesDeep(profile.key)) {
-      warnings.push({ severity: 'warning', kind: 'deep-reach', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.amber)], text: `${name(r)}: ${deepOf(r)} deep — needs a deep-reach truck (its equipment is ${profile.label || profile.key})` })
+      warnings.push({ severity: 'warning', kind: 'deep-reach', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.amber)], target: { id: r.id }, ...say(tag, `${tag} is ${deepOf(r)} deep: it needs a deep-reach truck (its equipment is ${profile.label || profile.key})`, "set its section's equipment to a deep-reach truck") })
     }
     if (((r.rotation || 0) % 90) !== 0 && cols.length) {
-      warnings.push({ severity: 'warning', kind: 'angled', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.amber)], text: `${name(r)}: angled ${Math.round(r.rotation)}° — its column losses weren't checked` })
+      warnings.push({ severity: 'warning', kind: 'angled', ids: [r.id], box: boxOf(f), highlight: [outline(f, HL.amber)], target: { id: r.id }, ...say(tag, `${tag} is angled ${Math.round(r.rotation)}°: its column losses were not checked`, 'square it to the building, or check the columns by eye') })
     }
   }
   // ── zones and columns past the walls (a building shrunk from its handles leaves them: flagged, never deleted) ──
@@ -386,8 +478,8 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       const words = runs.map(([a, b]) => (a === b ? `R${a}` : `R${a}–R${b}`))
       const span = !nos.length ? null : runs.length === 1 ? (nos.length > 1 ? `R${nos[0]}–R${nos[nos.length - 1]}` : `R${nos[0]}`) : words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1]
       errors.push({ severity: 'error', kind: 'no-way-in', ids: [...g.ids], box: union(g.boxes),
-        highlight: g.boxes.map(b => shade(b, HL.red, 'No way in')),
-        text: span ? `Aisles ${nos.length > 1 ? 'between' : 'beside'} ${span} have no way in. Add a cross aisle.` : 'Aisles here have no way in. Add a cross aisle.' })
+        highlight: g.boxes.map(b => shade(b, HL.red, 'No way in')), target: { id: [...g.ids][0] },
+        ...say(span || 'here', span ? `Aisles ${nos.length > 1 ? 'between' : 'beside'} ${span} have no way in` : 'Aisles here have no way in', 'add a cross aisle with the Cross aisle tool') })
     }
   }
   /* every pick face with less than the pick width of clear floor in front — a zone, the wall or a rack across, 0' and
@@ -412,13 +504,35 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       if (!r) continue
       const c = g.cause, other = c.kind === 'rack' ? byId.get(c.otherId) : null
       const lost = `${g.n} pallet position${g.n === 1 ? '' : 's'} lost`
-      const text = c.kind === 'rack'
-        ? `Aisle between ${other ? pairName(r, other, racks) : name(r)}: ${short(g.width)}, needs ${len(aislePx)} to pick — ${lost}`
-        : `${name(r)}: ${c.kind === 'zone' ? `the ${zoneName(c.zone)}` : 'the wall'} leaves its face ${short(g.width)} of aisle, needs ${len(aislePx)} to pick — ${lost}`
+      const box = union([...g.spots, boxOf(foot.get(r.id)), ...(other ? [boxOf(foot.get(other.id))] : [])])
+      // (bom-setups B2) what, where, the fix — a rack-to-rack aisle: one moved apart; a wall or a zone: the rack moved back
+      let where, head, fix, action = null
+      if (c.kind === 'rack') {
+        where = other ? aisleName(r, other, box) : N.rack(r.id)
+        const mv = other ? apart(r, other, g.width, aislePx) : { fix: null, action: null }
+        head = `${where} aisle is too narrow to pick: ${short(g.width)}, needs ${len(aislePx)} (${lost})`; fix = mv.fix; action = mv.action
+      } else {
+        where = N.rack(r.id)
+        const fr = foot.get(r.id), rot = fr.rotated, dNeed = aislePx - g.width
+        // the way back: away from the zone's middle — from the wall: the way that keeps it on the floor
+        let u
+        if (c.kind === 'zone') { const zc = ctr({ x: c.zone.x, y: c.zone.y, w: c.zone.width, h: c.zone.height }), fc = ctr(fr); u = rot ? [Math.sign(fc.x - zc.x) || 1, 0] : [0, Math.sign(fc.y - zc.y) || 1] }
+        else {
+          const fpo = byId.get(r.parentId); let bb = null
+          try { const P = fpo ? innerOutline(fpo, gridSize) : null; if (P && P.length) { const xs = P.map(p => p.x ?? p[0]), ys = P.map(p => p.y ?? p[1]); bb = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) } } } catch { /* none */ }
+          const lo = bb ? (rot ? fr.x - bb.x0 : fr.y - bb.y0) : Infinity, hi = bb ? (rot ? bb.x1 - (fr.x + fr.w) : bb.y1 - (fr.y + fr.h)) : Infinity
+          const s = Math.abs(lo - g.width) <= Math.abs(hi - g.width) ? 1 : -1   // the wall the face looks at: move the other way
+          u = rot ? [s, 0] : [0, s]
+        }
+        const mv = moveOf(r.id, dNeed, u, c.kind === 'zone' ? [c.zone.id] : [])
+        const by = c.kind === 'zone' ? `the ${zoneName(c.zone)}` : 'the wall'
+        head = `${where} faces ${by}: ${short(g.width)} clear, needs ${len(aislePx)} (${lost})`
+        if (c.kind === 'zone') fix = `${mv.text}, or move ${by}`
+        else { fix = mv.action ? mv.text : `${mv.text} (it needs the room clear first)`; action = mv.action }
+      }
       warnings.push({ severity: 'warning', kind: c.kind === 'zone' ? 'zone-face' : c.kind === 'wall' ? 'wall-face' : 'aisle-pick',
-        ids: [r.id, ...(c.kind === 'zone' ? [c.zone.id] : other ? [other.id] : [])], positions: g.n,
-        box: union([...g.spots, boxOf(foot.get(r.id)), ...(other ? [boxOf(foot.get(other.id))] : [])]),
-        highlight: g.spots.map(b => xmark(b, HL.amber)), text })
+        ids: [r.id, ...(c.kind === 'zone' ? [c.zone.id] : other ? [other.id] : [])], positions: g.n, box,
+        highlight: g.spots.map(b => xmark(b, HL.amber)), target: { id: action?.ids?.[0] || r.id }, fixAction: action, ...say(where, head, fix) })
     }
   }
   /* ── a zone with no way in — no access from any aisle: no clear floor beside it joins the main floor (staging: the
@@ -444,10 +558,10 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     if (secOf.size) for (const g of rowAisleGaps(racks.filter(r => ((r.rotation || 0) % 90) === 0))) {
       const a = secOf.get(g.top.id), b = secOf.get(g.bot.id)
       if (!a || !b || a === b || !(g.gapLen < aislePx - 1e-6)) continue
-      const na = byId.get(a)?.label || 'Section', nb = byId.get(b)?.label || 'Section'
+      const na = byId.get(a)?.label || 'Section', nb = byId.get(b)?.label || 'Section', where = aisleName(g.top, g.bot, g.box), mv = apart(g.top, g.bot, g.gapLen, aislePx)
       warnings.push({ severity: 'warning', kind: 'section-aisle', ids: [g.top.id, g.bot.id], box: g.box,
-        highlight: [shade(g.box, HL.amber, `${short(g.gapLen)} · needs ${len(aislePx)}`)],
-        text: `${na} and ${nb}: racks face each other across the section edge ${short(g.gapLen)} apart, needs ${len(aislePx)} aisle` })
+        highlight: [shade(g.box, HL.amber, `${short(g.gapLen)} · needs ${len(aislePx)}`)], target: { id: mv.action?.ids?.[0] || g.bot.id }, fixAction: mv.action,
+        ...say(where, `${where} aisle across the edge of ${na} and ${nb} is too narrow: ${short(g.gapLen)}, needs ${len(aislePx)}`, mv.fix) })
     } }
 
   /* ── a Fill's row longer than its Max run with no cross-aisle in it — a WARNING (xaisle-tool: a Fill never cuts its rows;
@@ -469,14 +583,27 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       const name = nos.length > 1 ? `R${nos[0]}–R${nos[nos.length - 1]}` : `R${nos[0]}`
       const b = l.vert ? { x: Math.min(...l.ids.map(id => foot.get(id)?.x ?? Infinity)), y: l.r0, w: 0, h: l.r1 - l.r0 } : { x: l.r0, y: Math.min(...l.ids.map(id => foot.get(id)?.y ?? Infinity)), w: l.r1 - l.r0, h: 0 }
       const box = union(l.ids.map(id => foot.get(id)).filter(Boolean).map(boxOf).concat([b]))
-      warnings.push({ severity: 'warning', kind: 'max-run', ids: [...l.ids], box, highlight: [outline(box, HL.amber)],
-        text: `${name} runs ${Math.round(ft)} ft without a cross aisle, max ${+maxRunFt.toFixed(1)} ft` })
+      warnings.push({ severity: 'warning', kind: 'max-run', ids: [...l.ids], box, highlight: [outline(box, HL.amber)], target: { id: l.ids[0] },
+        ...say(name, `${name} runs ${Math.round(ft)} ft without a cross aisle, max ${+maxRunFt.toFixed(1)} ft`, 'cut a cross aisle with the Cross aisle tool') })
     } }
 
   // (r9-mezzanine) a mezzanine's stairs need a 3 ft clear landing at the foot; a pallet gate a face aisle like a rack face
+  // (bom-setups B2) "Pallet gate on M1 is too close to the wall: 7' 10" clear, needs 10' 6" — Fix: drag the gate to another
+  // edge, or move M1 2' 8" away" — two ways: the text only
   for (const m of mezzWarnings(objects, gridSize, profile)) {
     const o = objects.find(q => q.id === m.id), b = m.box || (o ? { x: o.x, y: o.y, w: o.width, h: o.height } : null)
-    warnings.push({ severity: 'warning', kind: m.kind === 'landing' ? 'mezz-landing' : 'mezz-gate', ids: [m.id], box: b, highlight: b ? [outline(b, HL.amber)] : [], text: `Mezzanine — ${m.text}` })
+    const tag = N.rack(m.id), gate = m.kind === 'gate', what = gate ? 'Pallet gate' : 'Stair', nth = m.n > 1 ? ` ${m.i + 1}` : ''
+    const by = m.by === 'wall' ? 'the wall' : m.by === 'column' ? `column ${m.byCol ? N.column(m.byCol) : ''}`.trim() : m.by === 'rack' && m.byId ? N.rack(m.byId)
+      : m.by === 'zone' && m.byId ? `the ${zoneName(byId.get(m.byId)) || 'zone'}` : m.by === 'door' ? "a door's clear space" : m.by === 'stair' ? 'its stair' : `a ${m.by}`
+    const rest = upInch(m.need - m.clear, gridSize), away = dirWord(-m.dir[0], -m.dir[1])
+    const fix = gate ? `drag the gate to another edge, or move ${tag} ${len(rest)} ${away}`
+      : `drag the stair to another edge, or move ${m.by === 'wall' ? tag + ' ' + len(rest) + ' ' + away : by + ' ' + len(rest) + ' away'}`
+    const end = { x: m.from.x + m.dir[0] * m.clear, y: m.from.y + m.dir[1] * m.clear }
+    const gap = { x: Math.min(m.from.x, end.x) - 0.5, y: Math.min(m.from.y, end.y) - 0.5, w: Math.abs(end.x - m.from.x) + 1, h: Math.abs(end.y - m.from.y) + 1 }
+    warnings.push({ severity: 'warning', kind: gate ? 'mezz-gate' : 'mezz-landing', ids: [m.id], box: b ? union([b, gap]) : gap,
+      highlight: [shade(gap, HL.red, `${short(m.clear)} · needs ${len(m.need)}`)], target: { id: m.id, part: { kind: gate ? 'gate' : 'stair', i: m.i } },
+      marker: { kind: 'dim', from: m.from, dir: m.dir, clear: m.clear, need: m.need, text: `${short(m.clear)} · needs ${len(m.need)}` },
+      ...say(`${what}${nth} on ${tag}`, `${what}${nth} on ${tag} is too close to ${by}: ${short(m.clear)} clear, needs ${len(m.need)}`, fix) })
   }
 
   const reminders = projectReminders(elevations)
@@ -581,16 +708,19 @@ export function centreBox(box, size, zoom) {
   return { zoom: z, panX: size.w / 2 - cx * z, panY: size.h / 2 - cy * z }
 }
 
-/** Clicking an item: select NOTHING — centre the spot (keeping the zoom) and highlight the
- *  problem itself (pulsing briefly, then staying until the next click on the
- *  canvas or the next check). The user then clicks what they want to change.
+/** Clicking an item: centre the spot (keeping the zoom) and highlight the problem itself (pulsing, then staying until
+ *  the next click on the canvas or the next check). (bom-setups B2) A rack item selects the object itself — `target`: the
+ *  rack, not its row; a pallet gate or a stair, not the whole mezzanine (the deck selected, that part picked out —
+ *  racks/mezzPart.js) — and its arrow or chip pulses once; an item with no target selects nothing, as before.
  *  Returns the ids involved (for the caller's information only). */
 export function goToIssue(store, item, size) {
   const st = store.getState()
-  if (st.selectedIds.length) st.clearSelection()
+  const t = item.target && st.objects.some(o => o.id === item.target.id) ? item.target : null
+  if (t) { st.selectGroup([t.id]); setMezzPart(t.part ? { id: t.id, ...t.part } : null) }
+  else { setMezzPart(null); if (st.selectedIds.length) st.clearSelection() }
   if (size && item.box) { const v = centreBox(item.box, size, st.zoom); st.setViewport(v.zoom, v.panX, v.panY) }
   // its racks' ids: the highlight moves with them while they are dragged (canvas2/IssueHighlight.jsx)
-  useLayoutCheck.setState({ highlight: { shapes: item.highlight || [], ids: item.ids || [], at: Date.now(), kind: item.kind, key: issueKey(item) } })
+  useLayoutCheck.setState({ highlight: { shapes: item.highlight || [], ids: item.ids || [], at: Date.now(), kind: item.kind, key: issueKey(item), once: !!item.where } })
   return item.ids.filter(id => st.objects.some(o => o.id === id))
 }
 

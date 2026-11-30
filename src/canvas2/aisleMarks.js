@@ -50,7 +50,8 @@ export function clearanceMarks(block, col, zoom = 1, gridSize = 40) {
       shaft: [P(s.from, rMid), P(base, rMid)],
       arrowhead: [P(s.to, rMid), P(base, rMid - h / 2), P(base, rMid + h / 2)],
       // the number only (C18) — under travel it is red, with its line and the pinched shade
-      label: { ...P((s.from + s.to) / 2, rMid), text: ftInDash(s.ft) },
+      // (bom-setups B1) an under-travel side is a problem marker: "<actual> · needs <the travel width>"
+      label: { ...P((s.from + s.to) / 2, rMid), text: s.short && block.travelFt ? `${ftInDash(s.ft)} · needs ${ftInDash(block.travelFt)}` : ftInDash(s.ft) },
     })
   }
   return out

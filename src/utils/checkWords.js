@@ -49,7 +49,7 @@ export function checkNames(objects, T = null, gridSize = 40) {
       const ls = of.get(id) || []
       if (!ls.length) return fallback(id)
       if (ls.length === 1) return name(ls[0].no)
-      const d = (l) => Math.abs((l.vert ? wx : wy) - l.band)
+      const d = (l) => Math.abs((l.vert ? wx : wy) - (l.s0 + l.s1) / 2)   // this side's own band (a pair's two halves)
       return name(ls.slice().sort((a, b) => d(a) - d(b))[0].no)
     },
     column: (c) => {
@@ -68,6 +68,8 @@ export function checkNames(objects, T = null, gridSize = 40) {
   }
 }
 
+/** Rack names in plan order: 'R2–R3, R4–R5, R10' (by their first number). */
+export const tagOrder = (tags) => [...new Set(tags)].sort((a, b) => { const n = (t) => Number((t.match(/d+/) || [0])[0]); return (a.replace(/d.*/, '').localeCompare(b.replace(/d.*/, ''))) || n(a) - n(b) })
 /** Every rack that moves with rack `id`: its whole row (each piece of its rack line — utils/rowGroup.js), else itself. */
 export function rowIds(objects, id, gridSize = 40) {
   try { const rows = rowsOf(objects, gridSize), k = rowOfRack(rows, id); if (k) return rows.get(k).ids.slice() } catch { /* itself */ }
@@ -112,4 +114,18 @@ export function doFix(store, action) {
     return true
   }
   return false
+}
+
+/** (bom-setups B2) A door's clear space `c` and a rack's footprint `f` in it: the side of `c` its door `d` is on — the
+ *  way into the floor `dir` ([ux, uy]), the needed clear `need` (the space's depth that way), the clear the rack leaves
+ *  `clear`, and `from` (the door's edge, at the middle of the rack's span over it) → { dir, need, clear, from }. */
+export function doorClearSide(c, d, f) {
+  const dc = d ? { x: d.x + (d.width || 0) / 2, y: d.y + (d.height || 0) / 2 } : { x: c.x + c.w / 2, y: c.y + c.h / 2 }
+  const sides = [['top', Math.abs(dc.y - c.y)], ['bottom', Math.abs(dc.y - (c.y + c.h))], ['left', Math.abs(dc.x - c.x)], ['right', Math.abs(dc.x - (c.x + c.w))]].sort((p, q) => p[1] - q[1])
+  const at = sides[0][0], inY = at === 'top' || at === 'bottom', into = at === 'top' || at === 'left' ? 1 : -1
+  const need = inY ? c.h : c.w
+  const clear = Math.max(0, at === 'top' ? f.y - c.y : at === 'bottom' ? c.y + c.h - (f.y + f.h) : at === 'left' ? f.x - c.x : c.x + c.w - (f.x + f.w))
+  const s0 = inY ? Math.max(f.x, c.x) : Math.max(f.y, c.y), s1 = inY ? Math.min(f.x + f.w, c.x + c.w) : Math.min(f.y + f.h, c.y + c.h), sm = (s0 + s1) / 2
+  const edge = at === 'top' ? c.y : at === 'bottom' ? c.y + c.h : at === 'left' ? c.x : c.x + c.w
+  return { dir: inY ? [0, into] : [into, 0], need, clear, from: inY ? { x: sm, y: edge } : { x: edge, y: sm } }
 }

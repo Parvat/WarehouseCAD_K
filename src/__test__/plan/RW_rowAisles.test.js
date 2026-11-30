@@ -155,10 +155,12 @@ describe.each([['vertical', true], ['horizontal', false]])('RW — %s', (_, vert
     const b = base.find(o => o.type === 'rack_double_row' && o.genSection === 2 && o.rowIndex === 8)
     expect(rowGaps(square(base)).some(g => pairKey(g.top.id, g.bot.id) === pairKey(a.id, b.id)), 'the old pairing: not seen').toBe(false)
     const at = (ft) => aisleItems(narrowed(base, a.id, b.id, ft), [a.id, b.id])
-    expect(at(7.99).map(i => [i.severity, i.kind, i.text])).toEqual([['error', 'aisle-drive', `Aisle between rows 7 and 8, section 2: 7' 11", needs 8' to drive`]])
+    // (bom-setups B2 — was "Aisle between rows 7 and 8, section 2: 7' 11", needs 8' to drive") the plan's own names
+    expect(at(7.99).map(i => [i.severity, i.kind])).toEqual([['error', 'aisle-drive']])
+    expect(at(7.99)[0].text).toMatch(/^R\d+–R\d+ aisle is too narrow to drive: 7' 11", needs 8' — Fix: /)
     // under the pick width: ONE warning (zone-flags)
     expect(at(10.49).map(i => [i.severity, i.kind])).toEqual([['warning', 'aisle-pick']])
-    expect(at(10.49)[0].text).toMatch(/^Aisle between rows 7 and 8, section 2: 10' 5", needs 10' 6" to pick — \d+ pallet positions lost$/)
+    expect(at(10.49)[0].text).toMatch(/^R\d+–R\d+ aisle is too narrow to pick: 10' 5", needs 10' 6" \(\d+ pallet positions lost\) — Fix: /)   // (bom-setups B2)
     expect(at(10.5)).toEqual([])
   })
 

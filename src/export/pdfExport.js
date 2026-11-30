@@ -62,6 +62,8 @@ import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
 import { overlapMarks, overlapOps } from '../render/overlapOps'   // (rack-fixes 1)
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks } from '../generate/coverLost'   // (rack-round3 4)
+import { problemMarkers, problemMarkOps } from '../render/problemMarks'   // (bom-setups B1)
+import { checkMarks } from '../utils/layoutCheck'
 import { shelvingLabel, shelvingTag } from '../utils/shelving'   // (rack-round3 6)
 import { rackFootprint as shelfFoot } from '../generate/rackFootprint'
 import { walkwayInNow } from '../utils/zoneCheck'
@@ -387,6 +389,8 @@ export function labelsSVG(objects, gridSize, opts) {
   const ops = []
   // the aisle width labels graded as on screen: coloured while the Checks layer and the markings are on
   const warnProfile = opts.showMarks ? (opts.profile || null) : null
+  // (bom-setups B1) Check's items marked as OK: their markers are not printed (as on screen)
+  const marks = checkMarks(opts.elevations)
   // (CLAUDE.md Rule 8 — the CAD text model) nothing is left out: a pill longer than its gap sits past its arrow's end
   const fitted = (lops) => lops
   if (opts.showAisles) {
@@ -396,13 +400,13 @@ export function labelsSVG(objects, gridSize, opts) {
       if (a.type !== 'aisle') continue
       if (!aisleGapShown(a, objects, gridSize, gapR.pair(a.row1Id, a.row2Id))) continue
       const az = textLz('aisle', gridSize, a.labelSizeIn)
-      const L = aisleLabelLayout(a, objects, gridSize, { profile: warnProfile, lz: az })
+      const L = aisleLabelLayout(a, objects, gridSize, { profile: warnProfile, lz: az, marks })
       if (L) ops.push(...fitted(aisleLabelOps(L, az)))
     }
     const aLz = textLz('aisle', gridSize)
-    for (const L of crossAisleLabels(objects, gridSize, { profile: warnProfile, lz: aLz })) ops.push(...fitted(aisleLabelOps(L, aLz)))
+    for (const L of crossAisleLabels(objects, gridSize, { profile: warnProfile, lz: aLz, marks })) ops.push(...fitted(aisleLabelOps(L, aLz)))
     // a face with a zone or a wall in front of it, failing (generate/faceAisles.js): as on screen
-    if (warnProfile) for (const L of faceAisleLabels(objects, gridSize, { profile: warnProfile })) if (gapShown(L, objects, gridSize, gapR.of(L.rackId), false)) ops.push(...fitted(aisleLabelOps(L, aLz)))
+    if (warnProfile) for (const L of faceAisleLabels(objects, gridSize, { profile: warnProfile, marks })) if (gapShown(L, objects, gridSize, gapR.of(L.rackId), false)) ops.push(...fitted(aisleLabelOps(L, aLz)))
   }
   if (opts.showMarks || opts.showAisles) {
     const racks = objects.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_'))
@@ -420,7 +424,7 @@ export function labelsSVG(objects, gridSize, opts) {
          side (withFaceBlocks), whenever the aisle labels or the marks are printed, as on screen; the red
          pinched shade only with the marks */
       // (doors-edit fixes) laid out in one pass, so two columns' numbers never land on each other
-      for (const o of clearanceOpsAll(withFaceBlocks(res.aisleBlocks, columns, objects, { gridSize, profile: opts.profile }), b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids })) ops.push(...o)
+      for (const o of clearanceOpsAll(withFaceBlocks(res.aisleBlocks, columns, objects, { gridSize, profile: opts.profile }).map(b => ({ ...b, travelFt: opts.profile?.travelFt ?? 8 })), b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids })) ops.push(...o)
     }
     if (opts.showMarks) {
       if (res) {
@@ -436,7 +440,10 @@ export function labelsSVG(objects, gridSize, opts) {
       { const faces = laneFaceGaps(objects, { gridSize, profile: opts.profile || undefined, walkwayIn: walkwayInNow() }), solids = chipSolids(objects, gridSize)
         // (rack-round3 4) the lost positions' red X (no line on the face), the chip red
         ops.push(...overlapOps(faceLostMarks(objects, { gridSize, profile: opts.profile || undefined, faces }), opts.px ? 1.5 * opts.px : 1.5 / lz))
-        for (const g of faces) ops.push(...aisleLabelOps({ ...g, level: 1 }, textLz('aisle', gridSize), { solids })) }
+        for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: 1 }, textLz('aisle', gridSize), { solids }))
+        // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
+        // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen
+        for (const m of problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids)) }
     }
   }
   /* (rack-round3 6) each shelving unit's size label — "S1 · 4 units · 48×24 · 5 shelves" — under it, at the row numbers'

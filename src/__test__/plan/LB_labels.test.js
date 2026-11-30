@@ -133,6 +133,8 @@ describe('LB — Column labels (now part of the Checks layer)', () => {
     }
     const ops = readFileSync('src/render/labelOps.js', 'utf8')
     expect(ops).toMatch(/visibleClearanceMarks\(block, col, lz, gridSize, showLabels\)/)
-    expect(ops).toMatch(/if \(warn\) out\.push\(\{ op: 'rect', name: 'aisle-warning'/)             // the shade whatever the switch says
+    // (bom-setups B1, PP: no dashed box or fill on a problem — was: the red shade, whatever the switch says) the red arrows and
+    // "<actual> · needs <required>" say it
+    expect(ops).not.toMatch(/name: 'aisle-warning'/)
   })
 })

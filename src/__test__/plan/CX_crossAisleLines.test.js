@@ -150,7 +150,7 @@ describe.each([['vertical', true], ['horizontal', false]])('CX — %s', (_, vert
   it.each([
     [8.0, 3, `8'`, false],
     [7.9995, 3, `8'`, false],
-    [7.99, 1, `7' 11"`, true],
+    [7.99, 1, `7' 11" · needs 8'`, true],   // (bom-setups B1) the problem chip says what it needs
   ])('CX-one: a row grown into the cross-aisle, its line at %s ft — only the label nearest it reads that line (level %s, %s), red exactly when Check layout lists the cross-aisle; the other five stay 16\' 8"', (ft, level, text, listed) => {
     const { out, mover, wide } = narrowed(ft)
     const ls = sorted(crossAisleLabels(out, GS, { profile: REACH }))
@@ -162,11 +162,13 @@ describe.each([['vertical', true], ['horizontal', false]])('CX — %s', (_, vert
     expect(l.gapHi - l.gapLo).toBeCloseTo(ft * GS, 6)
     // the nearest label: its stretch holds the grown line (at 0 across) — at its centre, 35.393 ft (labels-cad: at the aisle
     // widths' 1 ft 6 in the 7' 11" pill fits its gap along the run — it no longer slides into a row aisle)
-    expect(l.positions[0] / GS).toBeCloseTo(35.393, 2)
+    // (bom-setups B1) the problem chip reads "7' 11" · needs 8'" — longer than its gap along the run, it slides to the nearest
+    // clear spot (was 35.393 ft with the 7' 11" pill alone)
+    expect(l.positions[0] / GS).toBeCloseTo(level === 1 && !vert ? 31.55 : 35.393, 2)
     expect(ls.filter(x => x !== l).every(x => x.level === 3 && x.text === `16' 8"`)).toBe(true)
     const items = checkLayout(out, { gridSize: GS, profile: REACH }).errors.filter(e => e.kind === 'cross-aisle' && e.ids.includes(mover.id))
     expect(items.length > 0).toBe(listed)
-    if (listed) expect(items[0].text).toContain(`: ${text}, needs 8' to drive`)
+    if (listed) expect(items[0].text).toMatch(/^Cross-aisle (in|between) .+ is too narrow: 7' 11", needs 8' — Fix: widen it by 1"\.$/)   // (bom-setups B2)
     void mover
   })
   it('CX-split: a rack standing across between two lines of the cross-aisle — the two sides are separate cross-aisles: one label left of it, six to its right, all reading the gap', () => {
@@ -220,8 +222,8 @@ describe.each([['vertical', true], ['horizontal', false]])('CX — %s', (_, vert
 describe('CX-wire', () => {
   it('CX-wire: the canvas, the clearance labels\' boxes and the PDF pass their Label size, so a label sits on clear floor at the size it is drawn', async () => {
     const { readFileSync } = await import('node:fs')
-    expect(readFileSync('src/canvas2/DimensionLabels.jsx', 'utf8')).toMatch(/crossAisleLabels\(objects, gridSize, \{ profile, lz \}\)/)
+    expect(readFileSync('src/canvas2/DimensionLabels.jsx', 'utf8')).toMatch(/crossAisleLabels\(objects, gridSize, \{ profile, lz, marks \}\)/)   // (bom-setups B1: + Check's marks)
     expect(readFileSync('src/render/labelOps.js', 'utf8')).toMatch(/crossAisleLabels\(objects, gridSize, \{ profile, lz \}\)/)
-    expect(readFileSync('src/export/pdfExport.js', 'utf8')).toMatch(/crossAisleLabels\(objects, gridSize, \{ profile: warnProfile, lz: aLz \}\)/)   // (labels-cad: the aisle widths' text height)
+    expect(readFileSync('src/export/pdfExport.js', 'utf8')).toMatch(/crossAisleLabels\(objects, gridSize, \{ profile: warnProfile, lz: aLz, marks \}\)/)   // (labels-cad: the aisle widths' text height)
   })
 })

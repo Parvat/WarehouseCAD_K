@@ -1,0 +1,107 @@
+// problemMarks.js — (bom-setups B1) the plan's problem markers the aisle labels don't already carry, live while the problem
+// exists, at a real size (CLAUDE.md Rule 8 — the aisle labels' text height):
+//   - a short clearance — a mezzanine's pallet gate (its face aisle), a stair's landing, a rack in a door's clear space: a
+//     red dimension arrow from the gate, the stair's foot or the door to what blocks it, and a red chip on it
+//     "<actual> · needs <required>" (laid out as an aisle chip is: on the arrow when it fits, else just past it, clear of
+//     racks, columns and other chips);
+//   - an overlap, a column on an upright frame, a rack inside a zone: ONE red chip at the spot — "overlaps R4 by 1' 4"",
+//     "hits column C4", "inside the Office by 2'" (the X marks on the lost positions stay as they are).
+// The beam aisles, the faces with a wall or zone in front, the lane racks' faces (ENTRY, LOAD, PICK, the arm side, the
+// pick side), the cross-aisles and the columns in an aisle carry theirs on their own width labels (hitTest.js
+// aisleLabelLayout, faceAisles.js, laneFaces.js, crossAisles.js, aisleMarks.js) — "9' 6" · needs 10' 6"", red.
+// Each marker has the key of its Check layout item (utils/layoutCheck.js issueKey): an item marked as OK hides it. The
+// texts are Check's own (the same names and lengths). Drawn by the canvas (canvas2/Overlays.jsx ProblemMarks) and the
+// PDF (export/pdfExport.js, with the marks). Pure.
+import { mezzWarnings } from '../racks/mezzCheck'
+import { rackFootprint, MHE_PROFILES } from '../generate/columnCheck'
+import { layoutColumns } from '../generate/usableCapacity'
+import { rackIssues } from '../utils/bayBeam'
+import { doorClearRects } from '../utils/doorClear'
+import { checkNames } from '../utils/checkWords'
+import { doorClearSide } from '../utils/checkWords'
+import { fmtLen, fmtLenDown } from '../utils/copyChange'
+import { zoneName } from '../generate/faceAisles'
+import { aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR } from './labelOps'
+import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX } from '../canvas2/hitTest'
+
+const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0
+const isZone = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && o.height > 0
+const MEZZ = 'rack_mezzanine'
+const key = (kind, ids) => kind + ':' + [...ids].sort().join(',')
+const ov = (a, b) => ({ x: Math.max(a.x, b.x), y: Math.max(a.y, b.y), w: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) })
+const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
+
+/** The markers: [{ key, kind: 'dim', from, dir: [ux, uy], clear (px), text } | { key, kind: 'chip', at: { x, y }, text }].
+ *  `uprightHits`: the column check's (a column on an upright frame); `marks`: Check's items marked as OK (their keys). */
+export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.reach, uprightHits = [], marks = null, T = null } = {}) {
+  if (!Array.isArray(objects)) return []
+  const racks = objects.filter(isRack)
+  if (!racks.length) return []
+  const out = [], len = (px) => fmtLen(px, gridSize), short = (px) => fmtLenDown(px, gridSize)
+  let N = null
+  const names = () => (N || (N = checkNames(objects, T, gridSize)))
+  const foot = new Map(racks.map(r => [r.id, rackFootprint(r)]))
+  // a mezzanine's pallet gates and stair landings
+  for (const m of mezzWarnings(objects, gridSize, profile)) {
+    out.push({ key: key(m.kind === 'gate' ? 'mezz-gate' : 'mezz-landing', [m.id]), kind: 'dim', from: m.from, dir: m.dir, clear: m.clear, text: `${short(m.clear)} · needs ${len(m.need)}` })
+  }
+  // overlaps: candidate pairs by a sweep along x, each confirmed by the one rule (utils/bayBeam.js rackIssues)
+  const list = racks.filter(r => r.type !== MEZZ).map(r => ({ r, f: foot.get(r.id) })).sort((a, b) => a.f.x - b.f.x)
+  for (let i = 0; i < list.length; i++) {
+    const a = list[i]
+    for (let j = i + 1; j < list.length && list[j].f.x < a.f.x + a.f.w; j++) {
+      const b = list[j], area = ov(a.f, b.f)
+      if (!(area.w > 0.01 && area.h > 0.01)) continue
+      if (!rackIssues(a.r, [a.r, b.r], gridSize).overlaps.includes(b.r.id)) continue
+      // as Check names it: the first in the layout's order overlaps the other
+      const [p, q] = objects.indexOf(a.r) <= objects.indexOf(b.r) ? [a.r, b.r] : [b.r, a.r]
+      const tp = names().rack(p.id), tq = names().rack(q.id), by = Math.min(area.w, area.h)
+      out.push({ key: key('overlap', [p.id, q.id]), kind: 'chip', at: mid(area), text: tp === tq ? `overlap ${len(by)}` : `overlaps ${tq} by ${len(by)}` })
+    }
+  }
+  // a rack inside a zone; a rack in a door's clear space (the arrow from the door)
+  const zones = objects.filter(isZone), doors = doorClearRects(objects, gridSize), byId = new Map(objects.map(o => [o.id, o]))
+  for (const r of racks) {
+    const f = foot.get(r.id)
+    for (const z of zones) {
+      const a = ov(f, { x: z.x, y: z.y, w: z.width, h: z.height })
+      if (a.w > 0.01 && a.h > 0.01) out.push({ key: key('zone', [r.id, z.id]), kind: 'chip', at: mid(a), text: `inside the ${z.label || zoneName(z) || 'zone'} by ${len(Math.min(a.w, a.h))}` })
+    }
+    const seen = new Set()
+    for (const c of doors) {
+      if (seen.has(c.doorId)) continue
+      const a = ov(f, c)
+      if (!(a.w > 0.01 && a.h > 0.01)) continue
+      seen.add(c.doorId)
+      const s = doorClearSide(c, byId.get(c.doorId), f)
+      out.push({ key: key('door', [r.id, c.doorId]), kind: 'dim', from: s.from, dir: s.dir, clear: s.clear, text: `${short(s.clear)} · needs ${len(s.need)}` })
+    }
+  }
+  // a column on an upright frame: one chip per rack, at its first column
+  if (uprightHits.length) {
+    const cols = layoutColumns(objects, gridSize), by = new Map()
+    for (const h of uprightHits) { if (!by.has(h.rackId)) by.set(h.rackId, new Set()); by.get(h.rackId).add(h.columnIndex) }
+    for (const [id, set] of by) {
+      const cs = [...set].map(i => cols[i]).filter(Boolean)
+      if (!cs.length) continue
+      const nm = cs.map(c => names().column(c)), list2 = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]
+      out.push({ key: key('upright', [id]), kind: 'chip', at: mid(cs[0]), text: `hits column${cs.length === 1 ? '' : 's'} ${list2}` })
+    }
+  }
+  return marks ? out.filter(m => !marks.has(m.key)) : out
+}
+
+/** One marker's label ops at text scale `lz` (the aisle labels'): a dimension arrow and its chip, or a chip. `solids`: what
+ *  a chip keeps off (labelOps chipSolids — it grows as chips are laid). */
+export function problemMarkOps(m, lz, solids = null) {
+  if (m.kind === 'dim') {
+    const [ux, uy] = m.dir, horiz = !!uy, e = { x: m.from.x + ux * m.clear, y: m.from.y + uy * m.clear }
+    const L = horiz
+      ? { isHoriz: true, gapLo: Math.min(m.from.y, e.y), gapHi: Math.max(m.from.y, e.y), positions: [m.from.x], runLo: m.from.x, runLen: 0 }
+      : { isHoriz: false, gapLo: Math.min(m.from.x, e.x), gapHi: Math.max(m.from.x, e.x), positions: [m.from.y], runLo: m.from.y, runLen: 0 }
+    return aisleLabelOps({ ...L, labelMid: (L.gapLo + L.gapHi) / 2, level: 1, text: m.text }, lz, { solids })
+  }
+  const fs = AISLE_LABEL_FONT_PX / lz
+  return pillOps(m.at.x, m.at.y, m.text, fs, lz, { color: '#FFFFFF', bg: AISLE_DRIVE_COLOR, padX: AISLE_LABEL_PADX_PX / lz, heightScale: 1.5, rx: 2 / lz, opacity: 0.95 })
+}
+void LABEL_FONT

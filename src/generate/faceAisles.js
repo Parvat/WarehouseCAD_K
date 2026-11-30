@@ -20,7 +20,7 @@ import { BEAM_TYPES } from '../utils/rackTypes'
 import { rackFootprint, aisleLevel, AISLE_MIN_FT, MHE_PROFILES, underTravel } from './columnCheck'
 import { uprightXs } from '../render/rackOps'
 import { innerOutline, floorSection } from '../utils/floorGeom'
-import { fmtLenDown } from '../utils/copyChange'
+import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { positionFootprintIn, positionsPerBeam } from '../utils/capacity'
 
 const E = 1e-6
@@ -188,13 +188,16 @@ function faceObstacleGaps1(objects, { gridSize = 40, profile = MHE_PROFILES.reac
 
 /** The aisle width labels for those stretches (aisleLabelOps' shape, as crossAisleLabels gives): the width
  *  across the gap, rounded DOWN to the inch, coloured by its grade. */
-export function faceAisleLabels(objects, gridSize = 40, { profile = MHE_PROFILES.reach } = {}) {
+export function faceAisleLabels(objects, gridSize = 40, { profile = MHE_PROFILES.reach, marks = null } = {}) {
   if (!profile) return []
-  return faceObstacleGaps(objects, { gridSize, profile }).map(g => {
+  // (bom-setups B1) "<actual> · needs <required>"; Check's item marked as OK (`marks`): no marker
+  const keyOf = (g) => (g.obstacle?.kind === 'zone' ? 'zone-face:' + [g.rack.id, g.obstacle.zone.id].sort().join(',') : 'wall-face:' + g.rack.id)
+  return faceObstacleGaps(objects, { gridSize, profile }).filter(g => !(marks && marks.has(keyOf(g)))).map(g => {
     const b = g.box, isHoriz = !g.vert                              // horizontal rows: the gap runs across in y
     const gapLo = isHoriz ? b.y : b.x, gapHi = isHoriz ? b.y + b.h : b.x + b.w
     const runLo = isHoriz ? b.x : b.y, runLen = isHoriz ? b.w : b.h
-    return { isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [runLo + runLen / 2], level: g.level, text: fmtLenDown(g.width, gridSize), rackId: g.rack.id, runLo, runLen }
+    const need = (g.level === 1 ? (profile.travelFt ?? 8) : profile.aisleFt) * gridSize
+    return { isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [runLo + runLen / 2], level: g.level, text: `${fmtLenDown(g.width, gridSize)} · needs ${fmtLen(need, gridSize)}`, rackId: g.rack.id, runLo, runLen, key: keyOf(g) }
   })
 }
 

@@ -79,7 +79,7 @@ describe.each(ORIENT)('ZF — %s', (_, vert) => {
       const u = usableCapacity(all, { profile: MHE_PROFILES.reach, gridSize: GS }), u0 = usableCapacity(objs, { profile: MHE_PROFILES.reach, gridSize: GS })
       // (rack-round2 7) what the zone covers (the facing row across the aisle) comes off usable — coverLost; nothing else
       if (lvl === 3) { expect([ft, labels, marks, u.usable + (u.coverLost - u0.coverLost)]).toEqual([ft, [], [], u0.usable]); continue }
-      expect(labels.map(L => [L.level, L.text])).toEqual([[lvl, lvl === 1 ? "7'" : `9' 9"`]])
+      expect(labels.map(L => [L.level, L.text])).toEqual([[lvl, lvl === 1 ? "7' · needs 8'" : `9' 9" · needs 10' 6"`]])   // (bom-setups B1)
       // the bays along the washroom (24'), one face: every position on them, off usable
       const bays = new Set(marks.map(b => b.bayIndex))
       expect(marks.every(b => b.faces.length === 1 && b.faces[0] === marks[0].faces[0])).toBe(true)
@@ -117,7 +117,7 @@ describe.each(ORIENT)('ZF — %s', (_, vert) => {
     expect(res.errors.filter(e => /aisle/.test(e.kind))).toEqual([])
     const marks = narrowAisleBlocks([fp, ...moved], { gridSize: GS })
     expect(new Set(marks.map(b => b.bayIndex)).size).toBe(p.beams.length)                // every bay of that face
-    expect(faceAisleLabels([fp, ...moved], GS).map(L => [L.level, L.text])).toEqual([[1, "5'"]])
+    expect(faceAisleLabels([fp, ...moved], GS).map(L => [L.level, L.text])).toEqual([[1, "5' · needs 8'"]])   // (bom-setups B1)
     expect(usableCapacity([fp, ...moved], { profile: MHE_PROFILES.reach, gridSize: GS }).narrowLost).toBe(marks.reduce((t, b) => t + b.positionsLost, 0))
   })
 
@@ -195,7 +195,7 @@ describe.each(ORIENT)('ZF — %s', (_, vert) => {
     expect(after.filter(o => isRow(o) && o.type === 'rack_row').map(o => o.id)).toEqual(['piece1'])
     const ov = checkLayout(after, { gridSize: GS }).errors.filter(e => e.kind === 'overlap' && e.ids.includes('piece1'))
     expect(ov.length).toBe(1)
-    expect(ov[0].text).toMatch(/^Row 12, section 2: the (pair|single) overlaps the (single|pair) by /)
+    expect(ov[0].text).toMatch(/^R\d+(–R\d+)? overlaps R\d+(–R\d+)? by .+ — Fix: /)   // (bom-setups B2 — was: "Row 12, section 2: the pair overlaps the single by …"; the plan's own names now)
   })
 
   it('ZF-refit-keeps: a single lengthened by hand past its Fill area\'s box keeps those bays when a zone is dropped near the area (the area refits over the same box; before, they were trimmed to the box)', async () => {

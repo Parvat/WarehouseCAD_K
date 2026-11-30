@@ -43,7 +43,7 @@ describe('rack-round3 2 — a drive-through with one short end', () => {
     expect(r.errors.filter(e => e.kind === 'aisle-face')).toEqual([])
     const w = r.warnings.filter(e => e.kind === 'aisle-face')
     expect(w.length).toBe(1)
-    expect(w[0].text).toMatch(/ENTRY face has 0.*works as drive-in only$/)
+    expect(w[0].text).toMatch(/^T\d+ works as drive-in only: its (top|bottom|left|right) ENTRY has 0" clear — Fix: /)   // (bom-setups B2)
   })
   it('both ends short: an error, no "drive-in only", all its positions lost', () => {
     const objs = load('lanes-horizontal')

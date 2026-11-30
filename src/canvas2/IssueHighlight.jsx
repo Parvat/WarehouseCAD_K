@@ -32,8 +32,10 @@ export function IssueHighlight() {
     const t0 = performance.now()
     const step = (t) => {
       const e = t - t0
-      if (e >= PULSE_MS) { g.opacity(1); g.getLayer()?.batchDraw(); return }
-      g.opacity(0.35 + 0.65 * Math.abs(Math.cos((e / PULSE_MS) * Math.PI * 3)))   // three beats
+      // (bom-setups B2) a rack item's arrow or chip pulses once; the rest three beats, as before
+      const beats = hl.once ? 1 : 3, ms = hl.once ? PULSE_MS / 2 : PULSE_MS
+      if (e >= ms) { g.opacity(1); g.getLayer()?.batchDraw(); return }
+      g.opacity(0.35 + 0.65 * Math.abs(Math.cos((e / ms) * Math.PI * beats)))
       g.getLayer()?.batchDraw()
       raf = requestAnimationFrame(step)
     }

@@ -29,6 +29,9 @@ import { useClearanceView } from './clearanceView'
 import { ClearanceNumbers } from './ClearanceNumbers'
 import { useColumnPick } from './columnPick'
 import { useSettledObjects } from './settled'   // (drag-perf-bar)
+import { checkMarks } from '../utils/layoutCheck'   // (bom-setups B1) an item marked as OK: its marker hidden
+import { problemMarkers, problemMarkOps } from '../render/problemMarks'
+import { MezzPartOutline } from './MezzPartOutline'
 
 const FP_TYPES = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const near = (a, b) => Math.abs(a - b) < 1e-6
@@ -79,7 +82,7 @@ const feedsOverlays = (o) => o && ((typeof o.type === 'string' && o.type.startsW
    outlines, dimension labels, smart guides, the marquee) over them. Left out: both. */
 /** (rack-round2 4) The overlap marks: while dragging, a red outline (2 px) on both racks; after the drop, an X (1.5 px)
  *  inside each covered slot. Its own component, so a zoom redraws only it (the widths are screen px). */
-const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gridSize, profile, aisleLz }) {
+const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gridSize, profile, aisleLz, marks: okMarks = null }) {
   const z = useView().zoom || 1
   /* (rack-round2 5) a zone being placed (its ghost follows the mouse): the racks it would cover show red as it moves */
   const placing = usePlacement(st => st.active)
@@ -92,7 +95,8 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
   /* (rack-round3 4) no red line on the face (its bar stays in its family colour): the positions the short face loses get
      the overlap's red X inside each slot, and its chip is red (a face that loses nothing: the chip alone) */
   const faceOps = useMemo(() => (faces.length ? overlapOps(faceLostMarks(src, { gridSize, profile, faces }), 1.5 / z) : []), [faces, src, gridSize, profile, z])
-  const chips = useMemo(() => faces.map(g => ({ ...g, level: 1 })), [faces])
+  // (bom-setups B1) each short face's chip — "9' 9" · needs 10' 6"", on the arrow across its aisle; marked as OK in Check: none
+  const chips = useMemo(() => faces.filter(g => !(okMarks && okMarks.has(g.key))).map(g => ({ ...g, level: 1 })), [faces, okMarks])
   const solids = useMemo(() => (faces.length ? chipSolids(src, gridSize) : null), [faces.length, src, gridSize])   // (rack-round2 8)
   const marks = useMemo(() => (dragging ? null : overlapMarks(src, gridSize)), [src, gridSize, dragging])
   const moving = useDragPreview(st => st.ids)
@@ -105,6 +109,16 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
       {chips.map((g, i) => <AisleLabelView key={g.rackId + ':' + g.side} L={g} name={'lane-face:' + g.rackId + ':' + g.side} lz={aisleLz} solids={solids} />)}
     </>
   )
+})
+
+/** (bom-setups B1) The problem markers the width labels don't carry (render/problemMarks.js): a pallet gate's, a stair's, a
+ *  door's dimension arrow with its chip; one chip on an overlap, a column on an upright frame, a rack in a zone. Live from the
+ *  previewed layout; an item marked as OK in Check: none. Its own component, so only its inputs redraw it. */
+const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprightHits, marks, T, lz }) {
+  const list = useMemo(() => problemMarkers(src, { gridSize, profile: profile || undefined, uprightHits, marks, T }), [src, gridSize, profile, uprightHits, marks, T])
+  const solids = useMemo(() => (list.length ? chipSolids(src, gridSize) : null), [list.length, src, gridSize])
+  const ops = useMemo(() => { const s = solids ? solids.slice() : null; return list.map(m => ({ key: m.key, ops: problemMarkOps(m, lz, s) })) }, [list, lz, solids])
+  return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key} fit={false} />)}</>
 })
 
 function OverlaysView({
@@ -169,6 +183,7 @@ function OverlaysView({
   const pObjects = rigid ? objects : shifted
   const byId = useMemo(() => firstById(pObjects), [pObjects])
   const elevations = useCanvasStore(s => s.elevations)
+  const marks = useMemo(() => checkMarks(elevations), [elevations])   // (bom-setups B1)
   /* The X marks: a column's (in the rack, in a pick zone) and a face with less than the pick width in front of it
      (narrowAisles.js — a rack-to-rack aisle, or a zone / the wall) — the same mark, the same loss off usable. */
   const xMarks = useMemo(() => {
@@ -250,11 +265,11 @@ function OverlaysView({
       <Group x={aisleRigid ? dx : 0} y={aisleRigid ? dy : 0} listening={false}>
       {/* each label graded against its own rows' equipment, resolved on the whole layout (its sections — utils/equipment.js):
           a label is drawn from its two rows alone, which hold no section */}
-      {aisles.map(a => <AisleLabelItem key={'ai:' + a.id} aisle={a} row1={aisleById.get(a.row1Id)} row2={aisleById.get(a.row2Id)} lz={textLz('aisle', gridSize, a.labelSizeIn, sizes)} gridSize={gridSize} profile={warnProfile && equipR.pair(a.row1Id, a.row2Id)} columns={aisleCols} />)}
+      {aisles.map(a => <AisleLabelItem key={'ai:' + a.id} aisle={a} row1={aisleById.get(a.row1Id)} row2={aisleById.get(a.row2Id)} lz={textLz('aisle', gridSize, a.labelSizeIn, sizes)} gridSize={gridSize} profile={warnProfile && equipR.pair(a.row1Id, a.row2Id)} columns={aisleCols} marks={marks} />)}
       </Group>
       {/* one width label per cross-aisle; few, so drawn from the previewed layout every drag frame */}
-      {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} />}
-      {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} />}
+      {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
+      {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {/* the Checks layer: clearance arrows and distances, red "under travel"
           marks and aisle shading, X marks, upright flags, oversized bays */}
       {/* a column in an aisle shows its clear distance on both sides whenever the aisle labels are shown (or
@@ -271,7 +286,10 @@ function OverlaysView({
       {marksOn && <OversizedBayMarks objects={pObjects} gridSize={gridSize} lz={lz} skip={gone} />}
       </Group>
       {/* (rack-fixes 1) drawn from the live preview (never deferred, never in the rigid group: already moved) */}
-      {overlapSrc && <OverlapMarks src={overlapSrc} dragging={dragNowMarks} gridSize={gridSize} profile={mhe} aisleLz={aisleLz} />}
+      {overlapSrc && <OverlapMarks src={overlapSrc} dragging={dragNowMarks} gridSize={gridSize} profile={mhe} aisleLz={aisleLz} marks={marks} />}
+      {overlapSrc && !dragNowMarks && <ProblemMarks src={overlapSrc} gridSize={gridSize} profile={mhe} uprightHits={uprightShown} marks={marks} T={elevations} lz={aisleLz} />}
+      {/* (bom-setups B2) a pallet gate or a stair picked from Check (or pressed on the plan): its own outline */}
+      {chromePart && <MezzPartOutline objects={objects} gridSize={gridSize} selectedIds={selectedObjects.map(o => o.id)} />}
       {/* Smart-guide alignment lines, live during a plain object drag —
           CanvasArea's own colours (wall/column snaps purple, object-to-
           object snaps green) and dash, ported. Stroke width is a plain

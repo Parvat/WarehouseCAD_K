@@ -136,7 +136,7 @@ describe.each(['horizontal', 'vertical'])('AA — %s', (orientation) => {
     expect(err.flatMap(e => e.highlight).some(b => overlap(b, pocket))).toBe(true)
     // (xaisle-tool: the error names the rows either side and says what to do — was "No way in: aisle closed at both ends")
     for (const e of err) {
-      if (e.severity === 'error') { expect(e.text).toMatch(/^Aisles (between R\d+–R\d+|beside R\d+) have no way in\. Add a cross aisle\.$/); expect(e.highlight[0].color).toBe(m.LC.HL.red) }
+      if (e.severity === 'error') { expect(e.text).toMatch(/^Aisles (between R\d+–R\d+|beside R\d+) have no way in — Fix: add a cross aisle with the Cross aisle tool\.$/); expect(e.highlight[0].color).toBe(m.LC.HL.red) }
       else expect([e.text, e.highlight[0].color]).toEqual(['No way in: a zone closes this aisle at both ends', m.LC.HL.amber])
     }
   })

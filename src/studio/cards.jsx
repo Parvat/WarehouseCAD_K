@@ -27,6 +27,7 @@ import { Head, BigFigure, Sec, Grid2, Field, InlineField, TextInput, NumInput, S
 import { isDefaultUnits, fmtLength, unitsNow } from '../utils/units'   // (units) the project's units
 import { isDeep, deepOf, deepGapOf, acrossIn as deepAcrossIn } from '../utils/deep'   // (r2-double-deep)
 import { slideOffColumn } from '../utils/slideOffColumn'   // (fill-columns-e)
+import { doFix } from '../utils/checkWords'   // (bom-setups B2) Check's Fix button
 import { useRowGroup } from '../utils/rowGroupTool'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
@@ -298,6 +299,16 @@ export function CheckCard() {
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag level={level} /><span style={{ fontSize: 13, color: C.strong }}>{t}</span>{marked && <span style={{ fontSize: 11, color: C.muted }}>Marked as OK</span>}</span>
                 {d && <span style={{ fontSize: 12, lineHeight: 1.45, color: C.muted }}>{d}</span>}
               </button>
+              {/* (bom-setups B2) a fix that is one move (a rack moved by the stated distance, a drive-in's entry flipped): Fix does
+                  exactly that — one undo; more than one way: the text alone */}
+              {!reminder && !marked && it.fixAction && (
+                <span style={{ order: 3, flexBasis: '100%', display: 'flex', padding: '0 10px 8px' }}>
+                  <button type="button" className="st-hov" aria-label={`Fix: ${it.fix}`} data-fix={issueKey(it)} title={`${it.fix.charAt(0).toUpperCase() + it.fix.slice(1)} — Ctrl+Z puts it back`}
+                    onClick={() => doFix(useCanvasStore, it.fixAction)}
+                    style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, background: C.accent, color: '#FFFFFF', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    Fix</button>
+                </span>
+              )}
               {/* (fill-columns-e) a column on an upright frame: slide the row (its Row group with it) off the column — one undo */}
               {!reminder && !marked && it.kind === 'upright' && it.ids?.[0] && (
                 <span style={{ order: 3, flexBasis: '100%', display: 'flex', padding: '0 10px 8px' }}>

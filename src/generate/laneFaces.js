@@ -11,7 +11,7 @@
 import { BEAM_TYPES } from '../utils/rackTypes'
 import { rackFootprint, aisleLevel, AISLE_MIN_FT, MHE_PROFILES } from './columnCheck'
 import { innerOutline, floorSection } from '../utils/floorGeom'
-import { fmtLenDown } from '../utils/copyChange'
+import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { doorClearRects } from '../utils/doorClear'
 import { layoutColumns } from './usableCapacity'
 
@@ -107,8 +107,9 @@ export function laneFaceGaps(objects, { gridSize = 40, profile = MHE_PROFILES.re
       const isHoriz = fl.along === 'x', gapLo = fl.dir > 0 ? fl.at : fl.at - m.d, gapHi = fl.dir > 0 ? fl.at + m.d : fl.at
       const face = isHoriz ? { x1: fl.a, y1: fl.at, x2: fl.c, y2: fl.at } : { x1: fl.at, y1: fl.a, x2: fl.at, y2: fl.c }
       const box = isHoriz ? { x: fl.a, y: gapLo, w: fl.c - fl.a, h: m.d } : { x: gapLo, y: fl.a, w: m.d, h: fl.c - fl.a }
-      out.push({ rack: r, rackId: r.id, side, nSides, word: FACE_WORD[r.type]?.[side] || null, width: m.d, level, kind: m.kind, face, box,
-        isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [(fl.a + fl.c) / 2], text: fmtLenDown(m.d, gridSize), runLo: fl.a, runLen: fl.c - fl.a })
+      // (bom-setups B1) its chip: "<actual> · needs <required>" (the problem marker — the arrow across the aisle in front)
+      out.push({ rack: r, rackId: r.id, side, nSides, word: FACE_WORD[r.type]?.[side] || null, width: m.d, need, level, kind: m.kind, face, box,
+        isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [(fl.a + fl.c) / 2], text: `${fmtLenDown(m.d, gridSize)} · needs ${fmtLen(need, gridSize)}`, runLo: fl.a, runLen: fl.c - fl.a, key: 'aisle-face:' + r.id })
     }
   }
   return out

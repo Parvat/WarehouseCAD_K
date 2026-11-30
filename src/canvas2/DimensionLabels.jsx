@@ -334,14 +334,14 @@ function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
 /* An aisle's label depends on the aisle and its two rows only, so it is a
    memoised item fed exactly those: a drag redraws only the labels of aisles
    beside a moved rack, a selection change redraws none. */
-export const AisleLabelItem = memo(function AisleLabelItem({ aisle, row1, row2, lz, gridSize, profile = null, columns = EMPTY }) {
+export const AisleLabelItem = memo(function AisleLabelItem({ aisle, row1, row2, lz, gridSize, profile = null, columns = EMPTY, marks = null }) {
   useUnits()   // (units) redrawn in the new units when the project's change
-  return <AisleLabel aisle={aisle} objects={[row1, row2].filter(Boolean)} lz={lz} gridSize={gridSize} profile={profile} columns={columns} />
+  return <AisleLabel aisle={aisle} objects={[row1, row2].filter(Boolean)} lz={lz} gridSize={gridSize} profile={profile} columns={columns} marks={marks} />
 })
 
 /* Drawing size: `lz` is the Label size scale (render/labelSize.js), never
    the view zoom — a label is a fixed size in feet, like CAD text. */
-export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, columns }) {
+export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, columns, marks = null }) {
   /* Geometry from aisleLabelLayout (hitTest.js) — the same stations the pick
      tests against, so a label is exactly as clickable as it is visible.
      rackFootprint-based (BUG 45) through aisleRect, so a 90°-rotated pair
@@ -349,7 +349,7 @@ export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, colum
   /* `profile`: the forklift to grade the aisle against (the warning colours), null when they are off */
   /* `columns`: the layout's column squares — the label slides along the aisle off any column (hitTest.js
      aisleLabelStation), at the size it is drawn */
-  const L = aisleLabelLayout(aisle, objects, gridSize, { profile, columns, lz })
+  const L = aisleLabelLayout(aisle, objects, gridSize, { profile, columns, lz, marks })
   // (rack-round2 8) the chip keeps off its two rows and the columns (a chip that does not fit its aisle goes past one end)
   const solids = useMemo(() => [...clearanceSolids(objects, gridSize), ...(columns || []).map(c => ({ x: c.x, y: c.y, w: c.w ?? c.width, h: c.h ?? c.height }))], [objects, gridSize, columns])
   if (!L) return null
@@ -370,25 +370,25 @@ export function AisleLabelView({ L, name, lz, solids = null }) {
 /* One width label per cross-aisle (crossAisles.js), in the aisle-label style.
    There are only a few, so they are simply derived from the (previewed)
    objects they are given. */
-export const CrossAisleLabels = memo(function CrossAisleLabels({ objects, lz, gridSize = 40, profile = null }) {
+export const CrossAisleLabels = memo(function CrossAisleLabels({ objects, lz, gridSize = 40, profile = null, marks = null }) {
   // `profile`: grade them as Check layout does (red over a listed cross-aisle), null when the colours are off
   // `lz`: the Label size — a label must sit on clear floor at the size it is drawn
-  const list = useMemo(() => crossAisleLabels(objects, gridSize, { profile, lz }), [objects, gridSize, profile, lz])
+  const list = useMemo(() => crossAisleLabels(objects, gridSize, { profile, lz, marks }), [objects, gridSize, profile, lz, marks])
   return <>{list.map(L => <AisleLabelView key={L.key} L={L} name={'cross-aisle:' + L.key} lz={lz} />)}</>
 })
 
 /* The width label of an aisle in front of a face with a zone or a wall across it (generate/faceAisles.js):
    only the failing ones exist, so they draw only with the warning colours on (`profile`), amber / red as
    Check layout lists them. */
-export const FaceAisleLabels = memo(function FaceAisleLabels({ objects, lz, gridSize = 40, profile = null }) {
+export const FaceAisleLabels = memo(function FaceAisleLabels({ objects, lz, gridSize = 40, profile = null, marks = null }) {
   // each face held to its rack's equipment (utils/equipment.js), as Check layout lists it
   const list = useMemo(() => {
     if (!profile) return []
     const R = equipmentResolver(objects, profile)
-    const all = R.single ? faceAisleLabels(objects, gridSize, { profile }) : R.inUse.flatMap(p => faceAisleLabels(objects, gridSize, { profile: p }).filter(L => R.of(L.rackId).key === p.key))
+    const all = R.single ? faceAisleLabels(objects, gridSize, { profile, marks }) : R.inUse.flatMap(p => faceAisleLabels(objects, gridSize, { profile: p, marks }).filter(L => R.of(L.rackId).key === p.key))
     // a rack and a wall or zone: never across a section edge, never open floor (hitTest.js gapShown)
     return all.filter(L => gapShown(L, objects, gridSize, R.of(L.rackId), false))
-  }, [objects, gridSize, profile])
+  }, [objects, gridSize, profile, marks])
   const solids = useMemo(() => chipSolids(objects, gridSize), [objects, gridSize])   // (rack-round2 8)
   return <>{list.map((L, i) => <AisleLabelView key={L.rackId + ':' + i} L={L} name={'face-aisle:' + L.rackId + ':' + i} lz={lz} solids={solids} />)}</>
 })
@@ -433,7 +433,8 @@ export function ColumnClearanceLabels({ aisleBlocks, columns, objects, lz: lzSiz
   const mine = (a) => { const c = src.cols?.[a.columnIndex]; return !only || (c && Math.abs(c.x + (src.x || 0) - only.x) < 1e-3 && Math.abs(c.y + (src.y || 0) - only.y) < 1e-3) }
   // (doors-edit fixes, Rule 8) every column's numbers laid out in one pass: none lands on another column's
   const all = useMemo(() => {
-    const bs = (src.blocks || []).filter(mine)
+    // (bom-setups B1) an under-travel side reads "<actual> · needs <the travel width>" — the truck's travel width on each block
+    const bs = (src.blocks || []).filter(mine).map(b => ({ ...b, travelFt: profile?.travelFt ?? 8 }))
     return src.cols?.length ? clearanceOpsAll(bs, (a) => src.cols[a.columnIndex], lz, gridSize, showLabels, local, { warnings, solids }) : []
   }, [src, lz, gridSize, showLabels, local, warnings, solids, only])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!src.blocks?.length || !src.cols?.length) return null

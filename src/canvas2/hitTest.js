@@ -19,7 +19,7 @@ import { isDrawn, drawnHit, drawnBox, isFilled } from '../render/drawnShapes'
 import { objectContains, getFpWallSegments, distToSegment, getObjectBounds } from '../utils/canvas'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { rackFootprint, rowAisleLevel, MHE_PROFILES, expandColumnGrid } from '../generate/columnCheck'
-import { fmtLenDown } from '../utils/copyChange'
+import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { getColumnCheckView } from '../generate/columnCheckView'
 import { textLz } from '../utils/textSizes'
 import { isSelectable, layerShown } from '../utils/layers'
@@ -159,7 +159,7 @@ function aisleGeom(aisle, objects) {
  *  long aisles; one is enough to read and a third of the nodes. Shared by the
  *  drawing (DimensionLabels.jsx's AisleLabel) and the pick below, so what you
  *  can click is exactly what you can see. World px. */
-export function aisleLabelLayout(aisle, objects, gridSize = 40, { profile = null, columns, lz } = {}) {
+export function aisleLabelLayout(aisle, objects, gridSize = 40, { profile = null, columns, lz, marks = null } = {}) {
   const g = aisleGeom(aisle, objects)
   if (!g) return null
   const { rect: r, isHoriz } = g
@@ -171,8 +171,14 @@ export function aisleLabelLayout(aisle, objects, gridSize = 40, { profile = null
      DOWN to the inch, as Check layout lists it (10.49 ft is 10' 5", never the 10' 6" it needs). */
   const w = gapHi - gapLo
   // graded against the aisle's own equipment: its two rows' (their sections'), the stricter (utils/equipment.js)
-  const level = profile ? rowAisleLevel(w, equipmentResolver(objects, profile).pair(aisle.row1Id, aisle.row2Id), gridSize) : 3
-  const text = `${userLabel}${level < 3 ? fmtLenDown(w, gridSize) : pxToFtIn(w, gridSize)}`
+  const P = profile ? equipmentResolver(objects, profile).pair(aisle.row1Id, aisle.row2Id) : null
+  let level = P ? rowAisleLevel(w, P, gridSize) : 3
+  /* (bom-setups B1) a failing aisle is a problem marker: its chip reads "<actual> · needs <required>" (the travel width under
+     it, else the aisle) — Check layout's item marked as OK (`marks`: utils/layoutCheck.js checkMarks): the plain label */
+  const pairKey = aisle.row1Id && aisle.row2Id ? [aisle.row1Id, aisle.row2Id].sort().join(',') : null
+  if (level < 3 && marks && pairKey && (marks.has('aisle-drive:' + pairKey) || marks.has('aisle-pick:' + pairKey))) level = 3
+  const need = level === 1 ? (P.travelFt ?? 8) : level === 2 ? P.aisleFt : 0
+  const text = `${userLabel}${level < 3 ? `${fmtLenDown(w, gridSize)} · needs ${fmtLen(need * gridSize, gridSize)}` : pxToFtIn(w, gridSize)}`
   const labelMid = (gapLo + gapHi) / 2
   /* The label sits mid-run unless a column is there: then its pill and arrow slide along the aisle to the
      nearest spot clear of every column (aisleLabelStation). `columns`: the column squares (world px); left

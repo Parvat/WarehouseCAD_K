@@ -75,14 +75,17 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     move(b, -(AISLE - 7 * GS))                                               // 7' from row a
     let r = check()
     expect(kinds(r.errors)).toEqual(['aisle-drive'])
-    expect(r.errors[0].text).toBe("Aisle between double row 1 and double row 2: 7', needs 8' to drive")
+    // (bom-setups B2) what, where (the plan's names: the two lines facing the aisle) and the fix — was: "Aisle between double
+    // row 1 and double row 2: 7', needs 8' to drive"
+    expect(r.errors[0].text).toBe(`R2–R3 aisle is too narrow to drive: 7', needs 8' — Fix: move R3–R4 1' ${rot ? 'right' : 'down'}.`)
+    expect([r.errors[0].where, r.errors[0].fixAction]).toEqual(['R2–R3', { type: 'move', ids: [b.id], dx: rot ? GS : 0, dy: rot ? 0 : GS }])
     expect(r.errors[0].ids.sort()).toEqual([a.id, b.id].sort())
     move(racks()[1], 2 * GS)                                                 // 9'
     r = check()
     expect(r.errors).toEqual([])
     // drivable but not pickable: ONE warning for the aisle (zone-flags), its faces' positions lost
     expect(kinds(r.warnings)).toEqual(['aisle-pick'])
-    expect(r.warnings[0].text).toBe("Aisle between double row 1 and double row 2: 9', needs 10' 6\" to pick — 48 pallet positions lost")
+    expect(r.warnings[0].text).toBe(`R2–R3 aisle is too narrow to pick: 9', needs 10' 6" (48 pallet positions lost) — Fix: move R3–R4 1' 6" ${rot ? 'right' : 'down'}.`)   // (bom-setups B2)
     const u = m.UC.usableCapacity(s().objects, { profile: m.MHE_PROFILES.reach, gridSize: GS })
     expect(u.narrowLost).toBe(2 * 3 * 2 * 4)                                 // both facing faces: 3 bays × 2 positions × 4 levels each
     expect(u.usable).toBe(u.gross - u.narrowLost)
@@ -94,7 +97,8 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     const f5 = m.rackFootprint(r5), f6 = m.rackFootprint(r6)
     const gap = rot ? f6.x - (f5.x + f5.w) : f6.y - (f5.y + f5.h)
     move(r5, gap - 7 * GS)
-    expect(check().errors.map(e => e.text)).toContain(`Aisle between rows ${k} and ${k + 1}, section 1: 7', needs 8' to drive`)
+    // (bom-setups B2 — was: "Aisle between rows k and k + 1, section 1: …") the lines facing the aisle, as the plan numbers them
+    expect(check().errors.filter(e => e.ids.includes(r5.id) && e.ids.includes(r6.id)).map(e => e.text)[0]).toMatch(/^R\d+–R\d+ aisle is too narrow to drive: 7', needs 8' — Fix: move R\d+(–R\d+)? 1' (up|down|left|right)\.$/)
   })
 
   it('LC-overlap: racks overlapping each other — an ERROR naming both, with how far', () => {
@@ -103,7 +107,8 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     move(b, -(AISLE + GS))                                                   // 1' into row a
     const r = check()
     const o = r.errors.find(e => e.kind === 'overlap')
-    expect(o.text).toBe("Double row 1 overlaps double row 2 by 1'")
+    expect(o.text).toBe(`R1–R2 overlaps R3–R4 by 1' — Fix: move R3–R4 1' ${rot ? 'right' : 'down'}.`)   // (bom-setups B2 — was: "Double row 1 overlaps double row 2 by 1'")
+    expect(o.marker).toMatchObject({ kind: 'chip', text: "overlaps R3–R4 by 1'" })
     expect(o.ids.sort()).toEqual([a.id, b.id].sort())
   })
 
@@ -114,10 +119,10 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     const innerEnd = rot ? fp.y + fp.height - wall : fp.x + fp.width - wall, end = rot ? f.y + f.h : f.x + f.w
     move(a, 0, innerEnd - end + (9 / 12) * GS)                               // along, 9" past the inner face
     let r = check()
-    expect(r.errors.find(e => e.kind === 'outside').text).toBe('Double row 1: past the wall by 9"')
+    expect(r.errors.find(e => e.kind === 'outside').text).toBe(`R1–R2 is past the wall by 9" — Fix: move R1–R2 9" ${rot ? 'up' : 'left'}.`)   // (bom-setups B2)
     s().addObject(rack(0, 20000))                                            // no building around it
     r = check()
-    expect(r.errors.map(e => e.text)).toContain('Double row 5: outside the building')
+    expect(r.errors.map(e => e.text)).toContain('R9–R10 is outside the building — Fix: move it inside a building.')
   })
 
   it('LC-upright: a column on an upright frame — an ERROR on that rack', () => {
@@ -127,7 +132,8 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     const alongStart = rot ? f.y : f.x, acrossStart = rot ? f.x : f.y
     columnAt(alongStart + (1.5 / 12) * GS, acrossStart + (21 / 12) * GS)      // on the first frame, in face 0
     const e = check().errors.find(x => x.kind === 'upright')
-    expect(e.text).toBe('Double row 1: a column stands on an upright frame')
+    expect(e.text).toBe(`R1–R2 hits column A1 — Fix: slide R1–R2 8" ${rot ? 'down' : 'right'}, or remove bay 1.`)   // (bom-setups B2 — was: "Double row 1: a column stands on an upright frame")
+    expect(e.marker).toMatchObject({ kind: 'chip', text: 'hits column A1' })
     expect(e.ids).toEqual([a.id])
   })
 
@@ -138,7 +144,7 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     move(c, -2 * AISLE)                                                       // back to back with b
     const r = check()
     expect(r.errors.filter(e => e.kind === 'unreachable').map(e => e.ids[0])).toEqual([b.id])
-    expect(r.errors.find(e => e.kind === 'unreachable').text).toBe('Double row 2: no aisle on any pick side — nobody can reach it')
+    expect(r.errors.find(e => e.kind === 'unreachable').text).toBe('R3–R4 has no aisle on any pick side: nobody can reach it — Fix: open an aisle beside it, or move it next to one.')   // (bom-setups B2)
     void a; void c
   })
 
@@ -149,7 +155,7 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     const alongStart = rot ? f.y : f.x, acrossStart = rot ? f.x : f.y
     columnAt(alongStart + ((3 + 48) / 12) * GS, acrossStart + (21 / 12) * GS)  // mid bay 1, face 0
     const w = check().warnings.find(x => x.kind === 'columns-lost')
-    expect(w.text).toMatch(/^Double row 1: columns block \d+ pallet positions$/)
+    expect(w.text).toMatch(/^Columns block \d+ pallet positions on R1–R2 — Fix: slide the rows clear of the columns, or Mark as OK to accept the loss\.$/)   // (bom-setups B2)
     expect(w.positions).toBeGreaterThan(0)
     expect(check().errors).toEqual([])
   })
@@ -159,7 +165,7 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     const [a] = racks()
     s().commitObjectUpdate(a.id, { beams: [96, 36, 96] })
     const w = check().warnings.find(x => x.kind === 'oversized')
-    expect(w.text).toBe('Double row 1: bay 2 (36") too short for a 40" pallet — holds nothing')
+    expect(w.text).toBe('R1–R2 bay 2 (36") is too short for a 40" pallet: it holds nothing — Fix: widen it to 40" or more, or remove it.')   // (bom-setups B2)
   })
 
   it('LC-angled: an angled rack whose column losses weren\'t checked — a WARNING (only where there are columns)', () => {
@@ -169,18 +175,18 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     expect(check().warnings.filter(x => x.kind === 'angled')).toEqual([])      // no columns: nothing unchecked
     columnAt(5000, 5000)
     const w = check().warnings.find(x => x.kind === 'angled')
-    expect(w.text).toBe(`Double row 4: angled ${rot + 30}° — its column losses weren't checked`)
+    expect(w.text).toBe(`R7–R8 is angled ${rot + 30}°: its column losses were not checked — Fix: square it to the building, or check the columns by eye.`)   // (bom-setups B2)
   })
 
-  it('LC-click: clicking an item selects NOTHING (a selection there is cleared), centres the spot and highlights the problem; the next click on the canvas or the next check clears it, and that click then selects only the row it lands on', () => {
+  it('LC-click: clicking an item selects the object itself — (bom-setups B2; was: NOTHING) the rack its fix moves, alone, not its row — centres the spot and highlights the problem; the next click on the canvas or the next check clears it, and that click then selects only the row it lands on', () => {
     handDrawn()
     const [a, b, c] = racks()
     move(b, -(AISLE - 7 * GS))
     s().selectGroup([c.id])
     const item = check().errors[0]
     const ids = m.LC.goToIssue(m.useCanvasStore, item, { w: 1200, h: 800 })
-    expect(ids.sort()).toEqual([a.id, b.id].sort())                            // involved, not selected
-    expect(s().selectedIds).toEqual([])
+    expect(ids.sort()).toEqual([a.id, b.id].sort())                            // involved
+    expect(s().selectedIds).toEqual([b.id])                                    // (bom-setups B2) its target: the rack its fix moves
     expect(m.LC.useLayoutCheck.getState().highlight).toMatchObject({ kind: 'aisle-drive', shapes: item.highlight })
     // the next click: the highlight goes; the click selects the row it lands on, only that one
     m.LC.clearIssueHighlight(); s().selectObject(a.id, false)
@@ -268,7 +274,7 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     expect(items.length).toBeGreaterThan(1)
     const item = items[1]
     const sec = s().objects.find(o => o.id === item.ids[0]).genSection
-    expect(item.text.startsWith(`Section ${sec}:`)).toBe(true)
+    expect(item.text).toMatch(new RegExp(`^Columns block \\d+ pallet positions on .+ \\(Section ${sec}\\) — Fix: `))   // (bom-setups B2 — was: "Section N: columns block …")
     // the X marks drawn for that section's racks (render/labelOps.js blockedFaceOps): their centres
     const res = m.UC.runColumnCheck(s().objects, { gridSize: GS })
     const inSec = new Set(s().objects.filter(o => o.genSection === sec).map(o => o.id))

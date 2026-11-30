@@ -40,7 +40,7 @@ describe.each([['horizontal rows', false], ['vertical rows', true]])('NA — %s'
       const c = checkLayout(objs, { gridSize: GS, profile: REACH })
       const items = [...c.errors, ...c.warnings].filter(i => /aisle/.test(i.kind))
       expect(items.map(i => [i.severity, i.kind])).toEqual([['warning', 'aisle-pick']])
-      expect(items[0].text).toMatch(/^Aisle between .+: 9', needs 10' 6" to pick — \d+ pallet positions lost$/)
+      expect(items[0].text).toMatch(/^R\d+–R\d+ aisle is too narrow to pick: 9', needs 10' 6" \(\d+ pallet positions lost\) — Fix: move R\d+(–R\d+)? 1' 6" (up|down|left|right)\.$/)   // (bom-setups B2)
       const blocks = narrowAisleBlocks(objs, { profile: REACH, gridSize: GS })
       expect(blocks.map(b => b.rackId + ':' + b.bayIndex).sort()).toEqual(['a:0', 'a:1', 'a:2', 'b:0', 'b:1', 'b:2'])
       // each X sits on the half toward the aisle (between the two racks)
@@ -60,7 +60,7 @@ describe.each([['horizontal rows', false], ['vertical rows', true]])('NA — %s'
     it(`NA-drive${tag}: 7' apart — still the Check layout error "… 7', needs 8' to drive", and the faces X-marked too`, () => {
       const objs = two(7)
       const c = checkLayout(objs, { gridSize: GS, profile: REACH })
-      expect(c.errors.filter(i => i.kind === 'aisle-drive').map(i => i.text)).toEqual([expect.stringMatching(/: 7', needs 8' to drive$/)])
+      expect(c.errors.filter(i => i.kind === 'aisle-drive').map(i => i.text)).toEqual([expect.stringMatching(/ aisle is too narrow to drive: 7', needs 8' — Fix: /)])   // (bom-setups B2)
       expect(narrowAisleBlocks(objs, { profile: REACH, gridSize: GS }).length).toBe(6)
     })
 

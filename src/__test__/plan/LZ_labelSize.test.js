@@ -16,6 +16,12 @@ import { crossAisleLabels } from '../../canvas2/crossAisles'
 import { LABEL_SIZES, labelScale } from '../../render/labelSize'
 import { aisleLabelOps, clearanceOps, blockedFaceOps, uprightOps, oversizedOps } from '../../render/labelOps'
 import { buildLayoutSVG } from '../../export/pdfExport'
+import { problemMarkers } from '../../render/problemMarks'   // (bom-setups B1)
+import { runColumnCheck } from '../../generate/usableCapacity'
+import { problemMarkers } from '../../render/problemMarks'   // (bom-setups B1)
+import { runColumnCheck } from '../../generate/usableCapacity'
+import { problemMarkers } from '../../render/problemMarks'   // (bom-setups B1)
+import { runColumnCheck } from '../../generate/usableCapacity'
 import { useLabelPrefs } from '../../canvas2/labelPrefs'
 import { GS } from './fixtures'
 
@@ -117,7 +123,9 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
     expect(nCross).toBeGreaterThan(0)
     // aisle + cross-aisle labels, every one, at the aisle widths' 1 ft 6 in — whatever the old Label size option says
     const at15 = (svg) => fontSizes(svg).filter(v => Math.abs(inFt(v) - 1.5) < 1e-9).length
-    expect([at15(med), at15(big)]).toEqual([nAisle + nCross, nAisle + nCross])
+    // (bom-setups B1) + the problem markers' chips (a column on an upright frame: "hits column C4"), at the same height
+    const nMarks = problemMarkers(p, { gridSize: GS, profile: MHE_PROFILES.reach, uprightHits: runColumnCheck(p, { gridSize: GS })?.uprightHits || [] }).length
+    expect([at15(med), at15(big)]).toEqual([nAisle + nCross + nMarks, nAisle + nCross + nMarks])
     // switch off: the grey numbers go, the red "under travel" ones and the shades stay
     const off = at({ labelSize: 'medium', showColumnLabels: false })
     const grey = (svg) => (svg.match(/fill="#767C74"[^>]*>\d+′-\d+″</g) || []).length
@@ -127,7 +135,7 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
     const redText = (svg) => (svg.match(/fill="#C0392B"[^>]*>\d+′-\d+″</g) || []).length, redLine = (svg) => (svg.match(/<polyline[^>]*stroke="#C0392B"[^>]*stroke-dasharray/g) || []).length
     expect([redText(off), redLine(off)]).toEqual([redText(med), redLine(med)])
     expect(redLine(off)).toBeGreaterThan(0)
-    expect((off.match(/rgba\(192,57,43,0\.16\)/g) || []).length).toBe((med.match(/rgba\(192,57,43,0\.16\)/g) || []).length)   // the red shades
+    expect((med.match(/rgba\(192,57,43,0\.16\)/g) || []).length).toBe(0)   // (bom-setups B1) no red shade any more (was: the same with the switch off)
     // X marks (red polylines) and upright flags (orange polygons) unchanged by the switch
     const red = (svg) => (svg.match(/<polyline[^>]*stroke="#C0392B"/g) || []).length, orange = (svg) => (svg.match(/stroke="#E67E22"/g) || []).length
     expect(red(off)).toBe(red(med))                                                    // X marks, oversized crosses, under-travel arrows

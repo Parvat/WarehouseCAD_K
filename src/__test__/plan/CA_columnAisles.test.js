@@ -156,7 +156,7 @@ describe('CA-fills', () => {
     expect(redMarks).toEqual([])
     const u = usableCapacity(out, { profile: MHE_PROFILES.reach, gridSize: GS })
     expect([u.usable, u.pickZoneLost]).toEqual([want.usable, want.pickLost])
-    expect(checkLayout(out, { gridSize: GS }).errors.filter(e => /a column leaves/.test(e.text))).toEqual([])
+    expect(checkLayout(out, { gridSize: GS }).errors.filter(e => / aisle is too narrow at column /.test(e.text))).toEqual([])   // (bom-setups B2 — was "a column leaves")
   })
 })
 
@@ -173,8 +173,8 @@ describe.each([['vertical', true], ['horizontal', false]])('CA — %s', (_, vert
     const after = blocksOf(out).aisleBlocks.find(x => x.columnIndex === b.columnIndex && pairKey(...x.betweenRows) === pairKey(...b.betweenRows))
     expect([after.level, after.blocked, after.clearFt]).toEqual([1, true, 7.5])
     expect(blocksOf(out).redMarks.length).toBeGreaterThan(0)
-    const err = checkLayout(out, { gridSize: GS }).errors.find(e => /a column leaves/.test(e.text) && e.ids.includes(wideId))
-    expect(err && err.text).toMatch(/: a column leaves 7' 6", needs 8' to drive$/)
+    const err = checkLayout(out, { gridSize: GS }).errors.find(e => / aisle is too narrow at column /.test(e.text) && e.ids.includes(wideId))
+    expect(err && err.text).toMatch(/ aisle is too narrow at column [A-Z]+\d+: 7' 6" clear, needs 8' — Fix: move R\d+(–R\d+)? 6" away from the column, or move the column\.$/)   // (bom-setups B2)
   })
 
   it('CA-both: "Require pick from both sides" on — the one-side-only columns are flagged (blocked, a red mark each) — and usable does not move (it never read the aisle blocks)', () => {

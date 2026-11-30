@@ -192,7 +192,10 @@ describe.each([['horizontal', false], ['vertical', true]])('AX — %s', (_, vert
     const a = rackOf(out, 2, 7), b = rackOf(out, 3, 7)
     expect(gapOf(out, a.id, b.id)).toBeCloseTo(1, 3)   // the 9' 3" cross-aisle less the bay (2.869 before the run-end snap, 2.952 before the clearance)
     const ws = crossWarnings(out)
-    expect(ws.map(w => [w.severity, w.ids.slice().sort(), w.text])).toEqual([['error', [a.id, b.id].sort(), `Cross-aisle between row 7, section 2 and row 7, section 3: 1', needs 8' to drive`]])
+    // (bom-setups B2 — was "Cross-aisle between row 7, section 2 and row 7, section 3: 1', needs 8' to drive") one line cut by
+    // the cross-aisle keeps one name: "in R…"
+    expect(ws.map(w => [w.severity, w.ids.slice().sort()])).toEqual([['error', [a.id, b.id].sort()]])
+    expect(ws[0].text).toMatch(/^Cross-aisle in R\d+(–R\d+)? is too narrow: 1', needs 8' — Fix: widen it by 7'\.$/)
     expect(ws[0].highlight[0].color).toBe(HL.red)
     expect(checkLayout(out, { gridSize: GS }).errors.filter(e => e.kind === 'no-way-in')).toEqual([])
   })
@@ -273,7 +276,7 @@ describe.each([['horizontal', false], ['vertical', true]])('AX-short — %s', (_
     let base = crossFill(vert), a = rackOf(base, 2, 7), b = rackOf(base, 3, 7)
     const d = (RG.geom(a).r1 + 7.99 * GS) - RG.geom(b).r0
     const cross = crossWarnings(base.map(o => (o.id === b.id ? RG.movedAlong(o, d) : o))).find(w => w.ids.includes(b.id))
-    expect(cross.text).toBe(`Cross-aisle between row 7, section 2 and row 7, section 3: 7' 11", needs 8' to drive`)
+    expect(cross.text).toMatch(/^Cross-aisle in R\d+(–R\d+)? is too narrow: 7' 11", needs 8' — Fix: widen it by 1"\.$/)   // (bom-setups B2)
     expect(cross.highlight[0].label).toBe(`7' 11" · needs 8'`)
     // the aisle between two rows: two plain racks facing each other in the empty building (the fixture's own row
     // aisles are not checked at all today — BUG 74 — so they can't show it)
@@ -285,12 +288,12 @@ describe.each([['horizontal', false], ['vertical', true]])('AX-short — %s', (_
     }
     const drive = across(7.99)
     expect(drive.kind).toBe('aisle-drive')
-    expect(drive.text).toMatch(/^Aisle between .+: 7' 11", needs 8' to drive$/)
+    expect(drive.text).toMatch(/^R\d+–R\d+ aisle is too narrow to drive: 7' 11", needs 8' — Fix: /)   // (bom-setups B2)
     expect(drive.highlight[0].label).toBe(`7' 11" · needs 8'`)
     // under the pick width: ONE warning (zone-flags), its faces' positions lost — the width rounded down
     const pick = across(10.49)
     expect(pick.kind).toBe('aisle-pick')
-    expect(pick.text).toMatch(/^Aisle between .+: 10' 5", needs 10' 6" to pick — \d+ pallet positions lost$/)
+    expect(pick.text).toMatch(/^R\d+–R\d+ aisle is too narrow to pick: 10' 5", needs 10' 6" \(\d+ pallet positions lost\) — Fix: /)   // (bom-setups B2)
     expect(across(10.5)).toBeUndefined()                                            // a passing width: nothing to show
   })
 })
@@ -305,8 +308,8 @@ describe('AX-short format', () => {
     expect(fmtLen(10.5 * GS, GS)).toBe(`10' 6"`)
     // a column leaving a width: the same rounding down, in its text and label
     const src = readFileSync('src/utils/layoutCheck.js', 'utf8')
-    expect(src).toContain('a column leaves ${short(b.clearFt * gridSize)}, needs')
-    expect(src).toContain('`${short(b.clearFt * gridSize)} · needs ${len(travelPx)}`')
+    expect(src).toContain('aisle is too narrow at column ${cn}: ${short(clr)} clear, needs')   // (bom-setups B2)
+    expect(src).toContain('`${short(clr)} · needs ${len(travelPx)}`')   // (bom-setups B2: the same rounding, named clr)
   })
 })
 

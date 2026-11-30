@@ -1,6 +1,6 @@
 import { rackFootprint } from '../generate/columnCheck'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
-import { failingCrossAisles, fmtLenDown, sectionCrossAisles, isRow } from '../utils/copyChange'
+import { failingCrossAisles, fmtLenDown, fmtLen, sectionCrossAisles, isRow } from '../utils/copyChange'
 import { textLz } from '../utils/textSizes'
 import { equipmentResolver } from '../utils/equipment'
 import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX, labelBlockersOf as columnRectsOf, aisleLabelStation, gapShown, gapBase } from './hitTest'   // (d2-labels) columns + drawn objects
@@ -57,7 +57,7 @@ const EPS = 1e-6
 /** A cross-aisle's width label repeats along it about this often (ft). */
 export const LABEL_EVERY_FT = 75
 
-export function crossAisleLabels(objects, gridSize = 40, { profile = null, lz = textLz('aisle', gridSize) } = {}) {
+export function crossAisleLabels(objects, gridSize = 40, { profile = null, lz = textLz('aisle', gridSize), marks = null } = {}) {
   const groups = new Map()
   for (const o of objects) {
     if (!o || typeof o.type !== 'string' || !o.type.startsWith('rack_')) continue
@@ -71,7 +71,7 @@ export function crossAisleLabels(objects, gridSize = 40, { profile = null, lz = 
   }
   const out = []
   for (const [k, g] of groups) {
-    if (g.sectioned) out.push(...lineLabels(k, g, objects, gridSize, profile, lz))
+    if (g.sectioned) out.push(...lineLabels(k, g, objects, gridSize, profile, lz, marks))
     else out.push(...envelopeLabels(k, g, gridSize, columnRectsOf(objects, gridSize), lz))
   }
   /* labels-sections: a cross-aisle is between run ends, never racks facing each other — none across a section edge,
@@ -82,14 +82,15 @@ export function crossAisleLabels(objects, gridSize = 40, { profile = null, lz = 
 
 /** A sectioned building: its cross-aisles from the per-line cross-aisles Check layout measures, a label about
  *  every LABEL_EVERY_FT along each, on clear floor. */
-function lineLabels(k, { parentId, rot, feet }, objects, gridSize, profile, lz) {
+function lineLabels(k, { parentId, rot, feet }, objects, gridSize, profile, lz, marks = null) {
   const run = (f) => (rot ? [f.y, f.y + f.h] : [f.x, f.x + f.w])
   const cross = (f) => (rot ? [f.x, f.x + f.w] : [f.y, f.y + f.h])
   // each cross-aisle held to its two racks' equipment (utils/equipment.js), as Check layout lists it
   const R = profile ? equipmentResolver(objects, profile) : null
   const failing = !profile ? [] : R.single ? failingCrossAisles(objects, parentId, rot, profile, gridSize)
     : R.inUse.flatMap(p => failingCrossAisles(objects, parentId, rot, p, gridSize).filter(f => R.pair(f.a.id, f.b.id).key === p.key))
-  const listed = (q) => failing.some(f => f.a === q.a && f.b === q.b && f.lo === q.lo && f.hi === q.hi)
+  // (bom-setups B1) a listed one marked as OK in Check (`marks`) draws plain
+  const listed = (q) => failing.some(f => f.a === q.a && f.b === q.b && f.lo === q.lo && f.hi === q.hi && !(marks && marks.has('cross-aisle:' + [f.a.id, f.b.id].sort().join(','))))
   // the lines' gaps, taken across in order; each joins the first cross-aisle it overlaps along the run
   // unless a rack stands across the gap between them
   const clusters = []
@@ -118,7 +119,8 @@ function lineLabels(k, { parentId, rot, feet }, objects, gridSize, profile, lz) 
       if (!st.lines.length) return
       const narrow = st.lines.reduce((m, q) => (q.hi - q.lo < m.hi - m.lo ? q : m))
       const w = narrow.hi - narrow.lo, red = st.lines.some(listed), mid = (narrow.lo + narrow.hi) / 2
-      const text = red ? fmtLenDown(w, gridSize) : pxToFtIn(w, gridSize)
+      // (bom-setups B1) a failing one: "<actual> · needs <the travel width>" (its two racks' stricter equipment)
+      const text = red ? `${fmtLenDown(w, gridSize)} · needs ${fmtLen(((R.pair(narrow.a?.id, narrow.b?.id) || profile).travelFt ?? 8) * gridSize, gridSize)}` : pxToFtIn(w, gridSize)
       const pw = text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2, ph = fs * 1.5
       // the label at a position across: its pill (centred on the gap) and its arrow across the gap
       const rects = (p) => (rot

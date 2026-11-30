@@ -267,8 +267,12 @@ describe.each(Object.keys(SHAPE_CUTS).flatMap(shape => CASES.map(c => [`${shape}
     }[shape], KNOWN = new Set(LIST)
     // (exactly these on the horizontal-row fills; none on the others)
     const rowsAcross = turned ? orientation === 'vertical' : orientation === 'horizontal'
-    expect(m.LC.checkLayout(out, { gridSize: GS }).errors.filter(e => e.kind === 'upright').map(e => e.text).sort()).toEqual(rowsAcross && !stored ? [...LIST].sort() : [])
-    expect(m.LC.checkLayout(out, { gridSize: GS }).errors.filter(e => !(e.kind === 'upright' && KNOWN.has(e.text)))).toEqual([])
+    // (bom-setups B2) the items read "R7 hits columns B3 and C3 — Fix: …" now: the same items, counted by how many columns each
+    const ups = m.LC.checkLayout(out, { gridSize: GS }).errors.filter(e => e.kind === 'upright')
+    expect(ups.map(e => (/ hits columns /.test(e.text) ? 2 : 1)).sort()).toEqual(rowsAcross && !stored ? LIST.map(t => (/2 columns/.test(t) ? 2 : 1)).sort() : [])
+    for (const e of ups) expect(e.text).toMatch(/^R\d+(–R\d+)? hits columns? [A-Z]+\d+( and [A-Z]+\d+)? — Fix: .+\.$/)
+    void KNOWN
+    expect(m.LC.checkLayout(out, { gridSize: GS }).errors.filter(e => e.kind !== 'upright')).toEqual([])
     expect(m.AA.cutOffRacks(out, fp, { gridSize: GS, travelFt: 8, aisleFt: 10.5 }).cutOff).toEqual([])
     const before = keys(out)
     for (const cut of [vert ? { w: box.w - 15.3 * GS } : { h: box.h - 15.3 * GS }, vert ? { h: box.h - 20.3 * GS } : { w: box.w - 20.3 * GS }]) {

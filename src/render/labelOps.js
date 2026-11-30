@@ -49,9 +49,11 @@ export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#
  *  in Check layout's red (the "under travel" clearance labels' style). A cross-aisle label is 1 or 3 only
  *  (crossAisleLabels: red over a cross-aisle Check layout lists as an error). */
 export const AISLE_PICK_COLOR = '#B87309', AISLE_DRIVE_COLOR = '#C0392B'
+/* (bom-setups B1, PP: "only problems turn red") a problem chip is red at either grade — its text says what it needs
+   ("9' 6" · needs 10' 6"") — was: under the pick width amber */
 const AISLE_LOOK = {
   3: { clr: '#f0b429', text: '#92400e', bg: 'rgba(255,251,235,0.9)', stroke: '#f0b429', sw: 0.5 },
-  2: { clr: AISLE_PICK_COLOR, text: '#7a4a06', bg: 'rgba(253,230,138,0.95)', stroke: AISLE_PICK_COLOR, sw: 1 },
+  2: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
   1: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
 }
 export function aisleLabelOps(L, lz, { solids = null } = {}) {
@@ -161,7 +163,9 @@ export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, a
   const cfs = 9.5 / lz                                // the number: 9.5 at the label size (C18)
   const out = []
   const warn = warnings ? aisleWarningRect(block, col) : null
-  if (warn) out.push({ op: 'rect', name: 'aisle-warning', x: warn.x, y: warn.y, w: warn.w, h: warn.h, fill: 'rgba(192,57,43,0.16)', stroke: SHORT_COLOR, strokeWidth: 1.5 / lz, dash: [6 / lz, 4 / lz] })
+  // (bom-setups B1, PP: no dashed box or fill on a problem) the red arrows and "<actual> · needs <required>" say it — was: the
+  // aisle stretch shaded red in a dashed box (`aisle-warning`)
+  void warn
   const vertArrow = block.axis === 'y'                // the gap runs along y: the arrow is vertical, a pill steps off it in x
   const marks = visibleClearanceMarks(block, col, lz, gridSize, showLabels).map(m => {
     /* A gap shorter than its own label can't hold it: slide the pill off to

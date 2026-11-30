@@ -83,10 +83,13 @@ describe('(pushback-frames) the size: frames + spacers', () => {
   it('Row spacer length: the depth follows, the anchored corner held; 3 deep has no joint', () => {
     const o = mk(), a = { ...o, ...laneChange(o, { spacerIn: 12 }, GS) }
     expect([a.spacerIn, inch(a.height), a.x, a.y]).toEqual([12, 4 * 52 + 12, o.x, o.y])
-    // (pushback-config) a new rack is max 2 a frame: 3 deep is 2 frames (1 joint), 6 deep 3 frames (2 joints); at max 3, 3 deep has none
-    expect(inch(deepTo(3, a).height)).toBe(3 * 52 + 12)
-    expect(inch(deepTo(6, a).height)).toBe(6 * 52 + 24)
-    expect(inch(deepTo(3, { ...a, ...laneChange(a, { maxPerFrame: 3 }, GS) }).height)).toBe(3 * 52)
+    // (bom-setups A1, PP: a new rack is max 3 a frame — was 2) 3 deep is one frame (no joint), 6 deep 2 frames (1 joint); at
+    // max 2, 3 deep is 2 frames (1 joint), 6 deep 3 (2 joints)
+    expect(inch(deepTo(3, a).height)).toBe(3 * 52)
+    expect(inch(deepTo(6, a).height)).toBe(6 * 52 + 12)
+    const a2 = { ...a, ...laneChange(a, { maxPerFrame: 2 }, GS) }
+    expect(inch(deepTo(3, a2).height)).toBe(3 * 52 + 12)
+    expect(inch(deepTo(6, a2).height)).toBe(6 * 52 + 24)
     expect(laneSpec(a, GS).stationIn).toBe(52)
   })
   it('spacers per joint: the size unchanged; whole numbers, at least 1', () => {
