@@ -36,7 +36,9 @@ Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 9. **Zoom p95 53 ms (CPU slowed 4×):** accepted. Do not cache racks as an image.
 10. **Older customer files:** PP will add some later. Nothing to do now.
 
-**bom-setups (2026-11-30, PP away; branch bom-setups, from two-day-run, not merged):** report docs/reports/bom-setups.md.
+**pb-round (2026-11-30, round 1 — push-back only; branch pb-round from master, not merged):** report docs/reports/pb-round.md. The push-back card in the dealer's order with Setup on screen (Pallet size W × D, new Pallet height); a new push-back setup line counts per pallet position, Lump sum once per setup per layout; a Fix on a short LOAD · PICK face when one move does it; the top-pallet height warning (clear height, sprinkler clearance); the push-back elevation (front and side views — racks/pushbackElevation.js, the card's Elevation panel, its own PDF sheet with Print in PDF); warnings amber again, errors red.
+
+**bom-setups (2026-11-30, PP away; branch bom-setups, from two-day-run; merged to master d9e710b):** report docs/reports/bom-setups.md.
 - **A:** new push-backs Max 3 per frame / Front (3 deep one frame, 5 deep 3 + 2, 6 deep 3 + 3); the mezzanine handrail on the
   edge; a pallet gate needs the full truck aisle, graded exactly as a rack face.
 - **B:** every rack problem on the plan — a red arrow and "<actual> · needs <required>" on aisles, faces, gates, stair
