@@ -10671,6 +10671,44 @@ describe('REG — the hand check by real clicks', () => {
       expect(sheet.svg).toContain(`stroke-width="${0.75 * sheet.px}" stroke-dasharray="${2 * sheet.px} ${3 * sheet.px}" opacity="0.55"`)
     }, T)
 
+    /* ── REG-basics: Check's Fix buttons (bom-setups B2 — CLAUDE.md Rule 9: the pointer, one undo per action, redo) ── */
+    basicsIt('REG-basics-check-fix (click): (bom-setups) Check\'s Fix button — the pointer cursor; a real click does exactly the move its item states (the rack and its row moved by the fix\'s distance), one undo; Ctrl+Z puts it back, Ctrl+Y does it again; the item leaves the list; Tab reaches the button and Enter fixes it too', async () => {
+      await open()
+      // a problem with one fix: the layout's own (crowded-vertical: a narrow aisle), else a rack pushed 1 ft into its neighbour
+      let it0 = await L.S('return [...LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }).errors, ...LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }).warnings].find(i => i.fixAction) || null')
+      if (!it0) {
+        // the first pair of rows, one pushed 1 ft into the one above it, whose fix (moving it back) is clear of everything
+        await L.S('const st = S.getState(), gs = st.gridSize || 40, rs = st.objects.filter(o => o.type === "rack_double_row"); let n = 0; for (const a of rs) for (const b of rs) { if (a === b || Math.abs(a.x - b.x) > 1 || !(b.y > a.y + a.height - 1) || n++ > 40) continue; const y = a.y + a.height - gs, objs = st.objects.map(o => (o.id === b.id ? { ...o, y } : o)); if (LC.checkLayout(objs, { gridSize: gs }).errors.some(i => i.kind === "overlap" && i.fixAction)) { st.commitObjectUpdate(b.id, { y }); return true } } return false')
+        await L.page.waitForTimeout(300)
+        it0 = await L.S('return LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }).errors.find(i => i.fixAction && i.kind === "overlap") || null')
+      }
+      expect(it0, 'a problem with a one-move fix').toBeTruthy()
+      await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
+      const key = it0.kind + ':' + [...it0.ids].sort().join(',')
+      const btn = L.page.locator(`[data-check-item="${key}"] [data-fix]`).first()
+      expect(await btn.evaluate(b => getComputedStyle(b).cursor)).toBe('pointer')
+      const ids = it0.fixAction.ids, pos = async () => L.S('return arg.map(id => { const o = S.getState().objects.find(q => q.id === id); return [o.x, o.y] })', ids)
+      const p0 = await pos(), h = await L.S('return S.getState().historyIndex')
+      await btn.click(); await L.page.waitForTimeout(900)
+      const p1 = await pos()
+      expect(p1.map((p, i) => [Math.round((p[0] - p0[i][0]) * 1000) / 1000, Math.round((p[1] - p0[i][1]) * 1000) / 1000])).toEqual(ids.map(() => [Math.round(it0.fixAction.dx * 1000) / 1000, Math.round(it0.fixAction.dy * 1000) / 1000]))
+      expect((await L.S('return S.getState().historyIndex')) - h).toBe(1)
+      expect(await L.page.locator(`[data-check-item="${key}"]`).count()).toBe(0)
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+      expect(await pos()).toEqual(p0)
+      await L.page.keyboard.press('Control+y'); await L.page.waitForTimeout(400)
+      expect(await pos()).toEqual(p1)
+      await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+      // the keyboard: Tab to it, Enter
+      await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
+      const b2 = L.page.locator(`[data-check-item="${key}"] [data-fix]`).first()
+      await L.page.locator(`[data-check-item="${key}"] button`).first().focus(); await L.page.keyboard.press('Tab')
+      expect(await b2.evaluate(b => b === document.activeElement)).toBe(true)
+      await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(900)
+      expect(await pos()).toEqual(p1)
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+    })
+
     /* ── REG-basics: Tab then drag (rack-fixes 3) ── */
     basicsIt('REG-basics-tab-drag (click): two objects stacked — a forklift on a rack, a rectangle on a forklift, a text on a rectangle: a click takes the top one; Tab takes the one under it; a drag from there moves ONLY that one (the top one stays), one undo puts it back; a click without a drag still takes the top one (Rule 9)', async () => {
       await open()
@@ -11625,20 +11663,28 @@ describe('REG — the hand check by real clicks', () => {
       for (const id of ['lane-1', 'lane-2']) { const o = await lnObj(id); expect(in12(o.height)).toBe(4 * 52) }
     }, 3 * T)
 
-    onceIt('REG-pushback-config (click): (pushback-config) the push-back frame split is a dealer setting — a push-back placed from the library shows Max pallets per frame 2 and Longer frame at Front; 5 deep reads 3 frames (2 + 2 + 1), 5 stations + 2 spacers deep; Max 3 makes it 2 frames (3 + 2), a spacer less deep, one undo; Rear makes it 2 + 3, the size kept, one undo, Ctrl+Z back; Max 6 makes it 1 frame; 9 is refused; a saved push-back shows 3 and Front and is unchanged', async () => {
+    onceIt('REG-pushback-config (click): (pushback-config; bom-setups A1 — PP: a new rack is Max 3, was 2) the push-back frame split is a dealer setting — a push-back placed from the library shows Max pallets per frame 3 and Longer frame at Front; 3 deep reads 1 frame; 5 deep reads 2 frames (3 + 2), 5 stations + 1 spacer deep; 6 deep 3 + 3; Max 2 makes 5 deep 3 frames (2 + 2 + 1), a spacer more, one undo; Max 3 back to 3 + 2; Rear makes it 2 + 3, the size kept, one undo, Ctrl+Z back; Max 6 makes it 1 frame; 9 is refused; a saved push-back shows 3 and Front and is unchanged', async () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1'), in12 = (v) => Math.round((v / 40) * 12 * 100) / 100
       await lnView(p1)
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
-      expect([placed.maxPerFrame, placed.longerAt]).toEqual([2, 'front'])
+      expect([placed.maxPerFrame, placed.longerAt]).toEqual([3, 'front'])
       await lnView(placed); await lnSelect(placed)
       const line = () => lnCard().locator('[data-pushback-frames]').innerText()
       const at = (name) => lnCard().getByRole('group', { name: 'Longer frame at' }).getByRole('button', { name, exact: true })
-      expect(await lnCard().getByRole('spinbutton', { name: 'Max pallets per frame', exact: true }).inputValue()).toBe('2')
+      expect(await lnCard().getByRole('spinbutton', { name: 'Max pallets per frame', exact: true }).inputValue()).toBe('3')
       expect([await at('Front').getAttribute('aria-pressed'), await at('Rear').getAttribute('aria-pressed')]).toEqual(['true', 'false'])
-      // 5 deep at max 2: 3 frames, front first 2 + 2 + 1
+      // (bom-setups A1) a new rack: 3 deep is one frame, 6 deep 3 + 3, 5 deep 3 + 2
+      await lnType('Deep (pallets)', 3)
+      expect([in12((await lnObj(placed.id)).height), await line()]).toEqual([3 * 52, '1 frame, no row spacer'])
+      await lnType('Deep (pallets)', 6)
+      expect([in12((await lnObj(placed.id)).height), await line()]).toEqual([6 * 52 + 6, '2 frames (3 deep + 3 deep) joined by 6 in row spacers'])
       await lnType('Deep (pallets)', 5)
-      expect(in12((await lnObj(placed.id)).height)).toBe(5 * 52 + 12)
+      expect([in12((await lnObj(placed.id)).height), await line()]).toEqual([5 * 52 + 6, '2 frames (3 deep + 2 deep) joined by 6 in row spacers'])
+      // Max 2: 3 frames, front first 2 + 2 + 1 — a joint more, one undo
+      const hm = await lnHist()
+      await lnType('Max pallets per frame', 2)
+      expect([in12((await lnObj(placed.id)).height), (await lnHist()) - hm]).toEqual([5 * 52 + 12, 1])
       expect(await line()).toBe('3 frames (2 deep + 2 deep + 1 deep) joined by 6 in row spacers')
       // Max 3: 2 frames, 3 + 2 — a joint less, one undo
       const h0 = await lnHist()
@@ -11866,6 +11912,95 @@ describe('REG — the hand check by real clicks', () => {
       const placed = await lnPlace('Mezzanine', { x: m.x + m.width + 1400, y: m.y + m.height / 2 })
       expect([placed.type, placed.width, placed.height, await L.S('return S.getState().activeTool')]).toEqual(['rack_mezzanine', 40 * 40, 20 * 40, 'select'])
     }, 3 * T)
+
+    /* ── (bom-setups B) every rack problem on the plan with its fix in Check — docs/reports/bom-setups.md ── */
+    const ckOpen = async () => { await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600) }
+    const ckItem = (re) => lnCard().locator('[data-check-item]').filter({ hasText: re }).first()
+    const ckMarks = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => /^problem-mark:/.test(n.name() || '')).map(g => g.name() + ' | ' + g.find('Text').map(t => t.text()).join(' ')) })
+    const ckChips = (prefix) => L.page.evaluate((p) => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => (n.name() || '').startsWith(p)).flatMap(g => g.find('Text').map(t => t.text())) }, prefix)
+    onceIt('REG-bom-setups-check-fix (click): (bom-setups B) a drive-in left inside a staging zone — on the plan its chip "inside the Staging by 3\' 10"" and its ENTRY chip "0" · needs 10\' 6"" (red, the arrow across its aisle); Check lists "D1 is inside the Staging by 3\' 10" — Fix: move D1 3\' 10" left." with a Fix button, and "D1 ENTRY faces a zone: … — Fix: flip the entry, or move D1 10\' 6" up." with none (two ways); a click on the item selects D1 alone; Fix moves it exactly 3\' 10" left, one undo — the item and its chip go; Ctrl+Z puts it back, Ctrl+Y again; Mark as OK on the ENTRY item hides its chip, Undo mark brings it back', async () => {
+      await lnOpen('zone-lane')
+      const d = await lnObj('di-4')
+      await lnView(d, 0.35)
+      // on the plan: the zone chip, the ENTRY chip with what it needs
+      expect((await ckMarks()).filter(t => /^problem-mark:zone:/.test(t)).map(t => t.split(' | ')[1])).toEqual([`inside the Staging by 3' 10"`])
+      expect(await ckChips('lane-face:')).toEqual([`0" · needs 10' 6"`])
+      await ckOpen()
+      const zi = ckItem(/is inside the Staging/), fi = ckItem(/ENTRY faces a zone/)
+      expect((await zi.innerText()).replace(/\s+/g, ' ')).toMatch(/D1 is inside the Staging by 3' 10" Fix: move D1 3' 10" left\. .*Fix/)
+      expect(await zi.locator('[data-fix]').count()).toBe(1)
+      expect((await fi.innerText()).replace(/\s+/g, ' ')).toMatch(/D1 ENTRY faces a zone: 0" clear, needs 10' 6" Fix: flip the entry, or move D1 10' 6" up\./)
+      expect(await fi.locator('[data-fix]').count()).toBe(0)                                        // two ways: the text only
+      // a click on the item: D1 selected, alone
+      await zi.locator('button').first().click(); await L.page.waitForTimeout(400)
+      expect(await L.S('return S.getState().selectedIds')).toEqual(['di-4'])
+      // Fix: exactly 3' 10" left, one undo; the item and its chip go
+      const h = await lnHist()
+      await zi.locator('[data-fix]').click(); await L.page.waitForTimeout(900)
+      const d2 = await lnObj('di-4')
+      expect([Math.round((d.x - d2.x) / 40 * 12 * 100) / 100, d2.y - d.y, (await lnHist()) - h]).toEqual([46, 0, 1])
+      expect(await lnCard().locator('[data-check-item]').filter({ hasText: /is inside the Staging/ }).count()).toBe(0)
+      expect((await ckMarks()).filter(t => /^problem-mark:zone:/.test(t))).toEqual([])
+      // Ctrl+Z: back; Ctrl+Y: again
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+      expect((await lnObj('di-4')).x).toBe(d.x)
+      expect((await ckMarks()).filter(t => /^problem-mark:zone:/.test(t)).length).toBe(1)
+      await L.page.keyboard.press('Control+y'); await L.page.waitForTimeout(400)
+      expect((await lnObj('di-4')).x).toBe(d2.x)
+      await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+      // Mark as OK on the ENTRY item: its chip goes; Undo mark: back
+      await ckOpen()
+      await ckItem(/ENTRY faces a zone/).getByRole('button', { name: 'Mark as OK' }).click(); await L.page.waitForTimeout(400)
+      expect(await ckChips('lane-face:')).toEqual([])
+      await lnCard().locator('[data-check-marked="true"]').filter({ hasText: /ENTRY faces a zone/ }).getByRole('button', { name: 'Undo mark' }).click(); await L.page.waitForTimeout(400)
+      expect(await ckChips('lane-face:')).toEqual([`0" · needs 10' 6"`])
+    }, 3 * T)
+
+    onceIt('REG-bom-setups-gate (click): (bom-setups A2, A3, B) a mezzanine — its handrail on the edge, its pallet gate a 4 px bar with GATE beside it, STAIR beside its stair, the cross gapped behind its title; the gate facing a column 0" away: on the plan a red arrow and "0" · needs 10\' 6"" (the full truck aisle); the stair\'s landing "6" · needs 3\'"; Check says "Pallet gate on M1 is too close to column …: 0" clear, needs 10\' 6" — Fix: drag the gate to another edge, or move M1 10\' 6" down." (no Fix: two ways); a click on it selects the mezzanine with the GATE picked out (not the whole deck); on the stair\'s item the stair; Mark as OK on the gate hides its marker; the PDF prints the markers with the marks', async () => {
+      await lnOpen('mezzanine')
+      const m = await lnObj('mezz-1')
+      await lnView(m, 0.3)
+      const tags = await L.page.evaluate(() => window.Konva.stages[0].find('.rack-text').map(t => t.text()))
+      expect(['GATE', 'STAIR', 'MEZZANINE'].every(t => tags.includes(t))).toBe(true)
+      const ops = await L.S('return import("/src/render/rackOps.js").then(K => { const o = K.rackDrawOps(S.getState().objects.find(q => q.id === "mezz-1"), { gridSize: 40 }); const by = (n) => o.find(p => p.name === n); return { gate: by("mezz-gates").strokeWidth, rail: by("mezz-rail").segs, cross: by("mezz-cross").segs.length } })')
+      expect([ops.gate, ops.cross]).toEqual([4, 16])                                                  // a 4 px bar; the cross in 4 pieces
+      for (let i = 0; i < ops.rail.length; i += 4) expect([ops.rail[i], ops.rail[i + 2]].every(v => Math.abs(v - m.x) < 1e-6 || Math.abs(v - m.x - m.width) < 1e-6) || [ops.rail[i + 1], ops.rail[i + 3]].every(v => Math.abs(v - m.y) < 1e-6 || Math.abs(v - m.y - m.height) < 1e-6)).toBe(true)
+      expect((await ckMarks()).map(t => t.split(' | ')[1]).sort()).toEqual([`0" · needs 10' 6"`, `6" · needs 3'`])
+      await ckOpen()
+      const gi = ckItem(/Pallet gate on M1/), si = ckItem(/Stair on M1/)
+      expect((await gi.innerText()).replace(/\s+/g, ' ')).toMatch(/Pallet gate on M1 is too close to column [A-Z]+\d+: 0" clear, needs 10' 6" Fix: drag the gate to another edge, or move M1 10' 6" down\./)
+      expect(await gi.locator('[data-fix]').count()).toBe(0)
+      await gi.locator('button').first().click(); await L.page.waitForTimeout(400)
+      expect(await L.S('return S.getState().selectedIds')).toEqual(['mezz-1'])
+      expect(await L.page.evaluate(() => window.Konva.stages[0].find(n => (n.name() || '') === 'mezz-part:gate:0').length)).toBe(1)
+      await si.locator('button').first().click(); await L.page.waitForTimeout(400)
+      expect(await L.page.evaluate(() => window.Konva.stages[0].find(n => (n.name() || '') === 'mezz-part:stair:0').length)).toBe(1)
+      // the PDF: the markers' texts with the marks
+      const pdf = await L.S('return import("/src/export/pdfExport.js").then(M => { const st = S.getState(); return M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations }) })')
+      expect([pdf.includes('0" · needs 10\' 6"'), pdf.includes('6" · needs 3\'')]).toEqual([true, true])
+      // Mark as OK on the gate: its marker goes
+      await gi.getByRole('button', { name: 'Mark as OK' }).click(); await L.page.waitForTimeout(400)
+      expect((await ckMarks()).map(t => t.split(' | ')[1])).toEqual([`6" · needs 3'`])
+    }, 3 * T)
+
+    onceIt('REG-bom-setups-messages (click): (bom-setups B2) the Check card on the crowded and older fixtures and the lane fixtures — every rack item reads what, where and the fix ("… — Fix: ….") with the plan\'s names (R3–R4, D1, T1, K1, C2, M1, a column by its bubbles); a narrow aisle on crowded-vertical has a Fix that moves one rack by the shortfall', async () => {
+      for (const name of ['crowded-vertical', 'older-horizontal', 'carton-flow', 'lanes-horizontal', 'cantilever']) {
+        await lnOpen(name)
+        await ckOpen()
+        const items = await lnCard().locator('[data-check-item]').evaluateAll(els => els.map(e => e.innerText.replace(/\s+/g, ' ')))
+        expect(items.length, name).toBeGreaterThan(0)
+        for (const t of items) expect(t, name).toMatch(/(R\d+|[DTPFKCSM]\d+|Columns block|Aisles) .*Fix: .+\./)
+        if (name === 'crowded-vertical') {
+          const ai = ckItem(/aisle is too narrow to pick/)
+          expect((await ai.innerText()).replace(/\s+/g, ' ')).toMatch(/R13–R14 aisle is too narrow to pick: 9' 6", needs 10' 6" \(176 pallet positions lost\) Fix: move R14–R15 1' right\./)
+          const id = await L.S('return LC.checkLayout(S.getState().objects, { gridSize: 40 }).warnings.find(w => w.kind === "aisle-pick").fixAction.ids[0]')
+          const o0 = await lnObj(id), h = await lnHist()
+          await ai.locator('[data-fix]').click(); await L.page.waitForTimeout(900)
+          expect([(await lnObj(id)).x - o0.x, (await lnHist()) - h]).toEqual([40, 1])
+          expect(await lnCard().locator('[data-check-item]').filter({ hasText: /aisle is too narrow to pick/ }).count()).toBe(0)
+        }
+      }
+    }, 4 * T)
 
     onceIt('REG-lane-fixes-shelving (click): (lane-fixes 5) a shelving run of 3 units: a click on it, its card says 3 of 3 units usable; a zone over one unit (inside the run, both pick faces open), then a click on the run: 2 of 3, one red X', async () => {
       const B = await import('./handCheck/browser.js')

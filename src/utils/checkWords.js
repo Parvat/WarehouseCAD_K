@@ -77,7 +77,8 @@ export function rowIds(objects, id, gridSize = 40) {
 }
 
 /** Do racks `ids` fit moved by (dx, dy)? On their building's floor, on no rack (a mezzanine — a platform — never counts),
- *  zone, column or door clear space they don't move with. `ignore`: ids not counted as obstacles. */
+ *  zone or door clear space they don't move with, and onto no column they did not already stand over (a column in a beam
+ *  rack's flue is how racks are laid — only a NEW one counts). `ignore`: ids not counted as obstacles. */
 export function moveFits(objects, ids, dx, dy, gridSize = 40, ignore = []) {
   const moving = new Set(ids), skip = new Set([...ids, ...ignore])
   const list = objects.filter(o => moving.has(o.id))
@@ -85,13 +86,14 @@ export function moveFits(objects, ids, dx, dy, gridSize = 40, ignore = []) {
   const obstacles = [
     ...objects.filter(o => isRack(o) && o.type !== MEZZ && !skip.has(o.id)).map(o => { const f = rackFootprint(o); return { x: f.x, y: f.y, w: f.w, h: f.h } }),
     ...objects.filter(o => isZone(o) && !skip.has(o.id)).map(o => ({ x: o.x, y: o.y, w: o.width, h: o.height })),
-    ...layoutColumns(objects, gridSize).map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h })),
     ...doorClearRects(objects, gridSize).filter(d => !skip.has(d.doorId)).map(d => ({ x: d.x, y: d.y, w: d.w, h: d.h })),
   ]
+  const cols = layoutColumns(objects, gridSize).map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h }))
   const floors = new Map(objects.filter(isFp).map(f => [f.id, f]))
   for (const o of list) {
-    const f = rackFootprint(o), b = { x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }
+    const f = rackFootprint(o), was = { x: f.x, y: f.y, w: f.w, h: f.h }, b = { x: f.x + dx, y: f.y + dy, w: f.w, h: f.h }
     if (o.type !== MEZZ && obstacles.some(q => overlaps(b, q))) return false
+    if (o.type !== MEZZ && cols.some(q => overlaps(b, q) && !overlaps(was, q))) return false
     const fp = floors.get(o.parentId) || (floors.size === 1 ? [...floors.values()][0] : null)
     if (fp) { let poly = null; try { poly = innerOutline(fp, gridSize) } catch { /* none */ } if (poly && !boxOnFloor(poly, { x: b.x + 0.5, y: b.y + 0.5, w: b.w - 1, h: b.h - 1 })) return false }
   }
