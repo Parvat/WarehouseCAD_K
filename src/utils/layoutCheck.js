@@ -62,7 +62,10 @@ import { oversizedBayIndices } from './capacity'
 import { buildingOutline, boxOnFloor } from './floorGeom'
 import { fmtLen, fmtLenDown, sectionLabel, failingCrossAisles } from './copyChange'
 import { getColumnCheckView } from '../generate/columnCheckView'
-import { elevationIssues } from './elevations'
+import { elevationIssues, ceilingOf, sprinklerClearance, levelsResolver } from './elevations'
+import { getRackCapacity } from './capacity'
+import { laneSpec } from '../racks/laneEngine'
+import { pbTopPallet } from '../racks/pushbackElevation'   // (pb-round 4) a push-back's top pallet
 import { projectReminders } from './project'
 import { useDragPreview } from '../canvas2/dragPreview'
 import { closedZones, walkwayInNow } from './zoneCheck'
@@ -302,6 +305,8 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     const flipWord = g.rack.type === 'rack_pushback' ? 'flip the LOAD · PICK face' : 'flip the entry'
     let fix, action = null, head
     if (shortN.get(g.rack.id) > 1 && g.rack.type !== 'rack_drive_through') fix = `give ${tag} ${len(upInch(need - g.width, gridSize))} more room in front`
+    // (pb-round 4) a push-back: a Fix where one move does it (the button makes the move; the flip is said as the other way)
+    else if (canFlip && moveOk && g.rack.type === 'rack_pushback') { fix = `${mv.text}, or ${flipWord}`; action = mv.action }
     else if (canFlip && moveOk) fix = `${flipWord}, or ${mv.text}`
     else if (canFlip) { fix = flipWord; action = { type: 'flip', id: g.rack.id } }
     else if (moveOk) { fix = mv.text; action = mv.action }
@@ -551,6 +556,32 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     if (e.severity === 'warning') warnings.push({ severity: 'warning', kind: e.kind, ids: e.ids, box: union(boxes), highlight: boxes.map(b => outline(b, HL.amber)), text: e.text })
     else errors.push({ severity: 'error', kind: e.kind, ids: e.ids, box: union(boxes), highlight: boxes.map(b => shade(b, HL.red)), text: e.text })
   }
+  /* (pb-round 4) a PUSH-BACK's top pallet (its top beam + its pallet height) above the clear height, or within the sprinkler
+     clearance under the sprinkler heads — the project's settings (none set: no check; Check's reminders say so). A warning
+     with the numbers and the fix: the level spacing that fits, or the levels to remove. */
+  { const ceil = ceilingOf(elevations, null)
+    if (ceil && !ceil.assumed) {
+      const sprClr = sprinklerClearance(elevations), levelsAt = levelsResolver(elevations)
+      for (const r of racks.filter(q => q.type === 'rack_pushback')) {
+        const s = laneSpec(r, gridSize), V = Math.max(1, getRackCapacity(r, undefined, levelsAt)?.levels ?? s.levels), top = pbTopPallet(s, V)
+        const overClear = ceil.clearHeightIn > 0 && top > ceil.clearHeightIn + 1e-6
+        const overSpr = !overClear && ceil.sprinklerIn > 0 && top > ceil.sprinklerIn - sprClr + 1e-6
+        if (!overClear && !overSpr) continue
+        const maxTop = Math.min(ceil.clearHeightIn > 0 ? ceil.clearHeightIn : Infinity, ceil.sprinklerIn > 0 ? ceil.sprinklerIn - sprClr : Infinity)
+        const inch = (v) => len((v / 12) * gridSize), tag = N.rack(r.id)
+        const sp = V > 1 ? Math.floor((maxTop - s.firstIn - s.palletHIn) / (V - 1)) : 0
+        const fitV = Math.max(0, Math.floor((maxTop - s.firstIn - s.palletHIn) / s.spacingIn) + 1), drop = V - fitV
+        const fix = V > 1 && sp >= s.palletHIn + 2
+          ? `lower the level spacing to ${inch(sp)} or less, or remove ${drop > 1 ? drop + ' levels' : 'a level'}`
+          : `remove ${drop > 1 ? drop + ' levels' : 'a level'}`
+        const head = overClear
+          ? `${tag} top pallet is at ${inch(top)}, above the clear height ${inch(ceil.clearHeightIn)}`
+          : `${tag} top pallet is at ${inch(top)}, within ${inch(sprClr)} of the sprinklers at ${inch(ceil.sprinklerIn)} (max ${inch(maxTop)})`
+        const b = boxOf(foot.get(r.id))
+        warnings.push({ severity: 'warning', kind: 'pb-height', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id }, ...say(tag, head, fix) })
+      }
+    }
+  }
   // ── racks in two sections facing each other across a section edge, closer than the aisle width — a WARNING (STUDIO.md
   //    §7a Sections: each section is filled on its own, so the aisle between them is the user's to keep) ──
   { const m = membership(objects), secOf = new Map()
@@ -610,7 +641,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   return { errors: errors.sort(byKind), warnings: warnings.sort(byKind), ...(reminders.length ? { reminders } : {}) }
 }
 
-const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate']
+const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'pb-height', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate']
 function byKind(a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) }
 
 /** (small-bugs) Do polygons A and B overlap — an edge of one crossing an edge of the other, or a point of one strictly

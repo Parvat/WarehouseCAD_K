@@ -197,7 +197,7 @@ export function faceAisleLabels(objects, gridSize = 40, { profile = MHE_PROFILES
     const gapLo = isHoriz ? b.y : b.x, gapHi = isHoriz ? b.y + b.h : b.x + b.w
     const runLo = isHoriz ? b.x : b.y, runLen = isHoriz ? b.w : b.h
     const need = (g.level === 1 ? (profile.travelFt ?? 8) : profile.aisleFt) * gridSize
-    return { isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [runLo + runLen / 2], level: g.level, text: `${fmtLenDown(g.width, gridSize)} · needs ${fmtLen(need, gridSize)}`, rackId: g.rack.id, runLo, runLen, key: keyOf(g) }
+    return { isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [runLo + runLen / 2], level: g.level, text: `${fmtLenDown(g.width, gridSize)} · needs ${fmtLen(need, gridSize)}`, rackId: g.rack.id, runLo, runLen, key: keyOf(g), warn: true }   // (pb-round 6) Check's wall-face / zone-face are warnings: amber
   })
 }
 

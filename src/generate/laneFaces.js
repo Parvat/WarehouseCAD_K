@@ -112,6 +112,10 @@ export function laneFaceGaps(objects, { gridSize = 40, profile = MHE_PROFILES.re
         isHoriz, gapLo, gapHi, labelMid: (gapLo + gapHi) / 2, positions: [(fl.a + fl.c) / 2], text: `${fmtLenDown(m.d, gridSize)} · needs ${fmtLen(need, gridSize)}`, runLo: fl.a, runLen: fl.c - fl.a, key: 'aisle-face:' + r.id })
     }
   }
+  // (pb-round 6) its Check grade (utils/layoutCheck.js, the same rule): an error under the travel width, else a warning — and
+  // a warning at either grade for a drive-through short at one end only, a shelving unit open on both sides short on one
+  const n = new Map(); for (const g of out) n.set(g.rackId, (n.get(g.rackId) || 0) + 1)
+  for (const g of out) g.warn = g.level !== 1 || (g.rack.type === 'rack_drive_through' && n.get(g.rackId) === 1) || (g.rack.type === 'rack_shelving' && g.nSides === 2 && n.get(g.rackId) === 1)
   return out
 }
 

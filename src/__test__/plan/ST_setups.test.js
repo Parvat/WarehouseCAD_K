@@ -143,14 +143,14 @@ describe('every per type, height bands, quote styles', () => {
     const line = { num: 1, bands: [{ overIn: 120, num: 2 }, { overIn: 192, num: 4 }, { overIn: 144, num: 3 }] }
     expect([96, 120, 121, 150, 192, 200].map(h => bandNum(line, h))).toEqual([1, 1, 2, 3, 3, 4])
   })
-  it('Per position: one line, N positions × the price; Lump sum: one line, 1 × the price; part lines ignored', () => {
+  it('Per position: one line, N positions × the price; Lump sum: one line, 1 × the price ONCE per setup per layout (pb-round 3, PP — was per rack); part lines ignored', () => {
     const di = lane('rack_drive_in')
     const pp = { id: 'p', name: 'Per pos', type: 'rack_drive_in', quote: 'position', price: 85, lines: STANDARD.rack_drive_in.lines }
     expect(setupLines(pp, di, { gridSize: GS, levels: 4 })).toEqual([{ part: 'Drive-in system', size: 'pallet positions', qty: 80, price: 85, fixed: false }])
     const ls = { ...pp, quote: 'lump', price: 12000 }
-    expect(setupLines(ls, di, { gridSize: GS })).toEqual([{ part: 'Drive-in system', size: '', qty: 1, price: 12000, fixed: false }])
+    expect(setupLines(ls, di, { gridSize: GS })).toEqual([{ part: 'Drive-in system', size: '', qty: 1, price: 12000, fixed: true }])
     const b = setupBom([di, { ...di, id: 'd2' }], { setupOf: () => ls, gridSize: GS, levelsOf: () => 4 })
-    expect([b.sections[0].lines[0].qty, b.total]).toEqual([2, 24000])
+    expect([b.sections[0].lines[0].qty, b.total]).toEqual([1, 12000])   // (pb-round 3) two racks on it: still once
   })
   it('a custom size, None, and a 0 quantity hidden in the BOM', () => {
     const s = { id: 'c', name: 'C', type: 'rack_shelving', quote: 'itemized', lines: [{ part: 'Label kit', size: { custom: 'Blue' }, num: 1, per: 'rack', bands: [] }, { part: 'Nothing', size: 'none', num: 0, per: 'unit', bands: [] }] }

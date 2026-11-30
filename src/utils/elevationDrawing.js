@@ -56,6 +56,8 @@ export const sheetScale = (box) => Math.max(0.1, Math.min(box.w / CARD_SHEET.w, 
 /** 30'-0" → 30′-0″ (the Studio drawing's primes) */
 const prime = (str) => String(str).replace(/'/g, '′').replace(/"/g, '″')
 const LOAD = '#E8DCC2', LOAD_EDGE = '#B08F52', DECK = '#C9A870', MISFIT = '#F5E7E3'
+/** (pb-round 5) The paper palette, for another rack's elevation drawn in the same style (racks/pushbackElevation.js). */
+export const ELEV_PALETTE = { ...S, load: LOAD, loadEdge: LOAD_EDGE }
 /** What a label never lies on: the loads (both views), the beams, the uprights, the frames and the flue spacers. */
 const SOLID_TAGS = new Set(['load', 'side-load', 'side-overhang', 'beam', 'upright', 'frame', 'spacer'])
 

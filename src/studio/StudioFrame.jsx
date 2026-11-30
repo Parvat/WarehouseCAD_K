@@ -26,6 +26,7 @@ import { lineNumbering, setLineNumbering } from '../utils/lineNames'
 import { LayerBody } from '../components/RightPanel/LayerPanel'
 import { useHelp, toggleHelp, closeHelp, HelpBody } from './HelpCard'
 import { useClearanceView, setShowClearances } from '../canvas2/clearanceView'
+import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 /* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1): the canvas fills the
    window and these islands float on it — top-left (logo, project name ▾, Auto-saved), top-right (undo, redo,
@@ -317,6 +318,7 @@ export function StudioFrame({ onHub }) {
       <BottomRight />
       <TallyHost />
       <SetupsEditorHost />
+      <PushbackElevationPanel />
     </>
   )
 }

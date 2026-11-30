@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
-import { Head, Sec, Field, Grid2, NumInput, ToggleRow, Seg, Btn, Hint, Caption } from './cardParts'
+import { Head, Sec, Field, Grid2, NumInput, ToggleRow, Seg, Btn, Hint, Caption, Fold } from './cardParts'
 import { SizeInput } from './textSizeCard'
 import { CardLock } from './CardLock'
 import { laneSpec, laneChange, LANE_NAMES, LANE_DEFAULTS } from '../racks/laneEngine'
@@ -17,8 +17,10 @@ import { rackNumbersNow } from '../utils/rackLines'
 import { lineNamer } from '../utils/lineNames'
 import { parseLengthAs, showLengthAs, useUnits } from '../utils/units'
 import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
+import { openPbElevation } from './PushbackElevation'   // (pb-round 5) its elevation panel
 
 const PALLET_W = [40, 42, 48], PALLET_D = [40, 48], CLEAR = [2, 3, 4], POST = [3, 4], SPACING = [48, 54, 60, 66, 72]
+const PALLET_H = [36, 42, 48, 54, 60, 72]   // (pb-round 2) the push-back's Pallet height list
 const n = (v) => Math.round(v * 100) / 100
 
 /** Its number as the plan draws it (D1 …). */
@@ -45,6 +47,75 @@ export function Inches({ value, aria, options, onCommit }) {   // (r6-cantilever
   )
 }
 
+/* (pb-round 2) PALLET SIZE — one field "width × depth" (in): its value is the pair packed in one number (the size list's
+   key), typed as 40 x 48, 40×48, 40 by 48, in any length form the project's units read (3' x 4', 1016 x 1219 mm). */
+const SIZE_PACK = 1e5
+const packSize = (w, d) => Math.round(w * 100) * SIZE_PACK + Math.round(d * 100)
+const unpackSize = (k) => ({ w: Math.floor(k / SIZE_PACK) / 100, d: (k % SIZE_PACK) / 100 })
+const PALLET_SIZES = [[40, 48], [42, 42], [48, 40], [48, 48]].map(([w, d]) => packSize(w, d))
+/** Parse "40 x 48" (any length forms) → [w, d] inches, or null. */
+export function parsePalletSize(t, u) {
+  const parts = String(t).split(/\s*(?:×|x|X|\*|by)\s*/).filter(Boolean)
+  if (parts.length !== 2) return null
+  const a = parseLengthAs(parts[0], 'in', u), b = parseLengthAs(parts[1], 'in', u)
+  return a > 0 && b > 0 ? [n(a), n(b)] : null
+}
+export function PalletSize({ w, d, aria = 'Pallet size (in)', onCommit }) {
+  const u = useUnits()
+  return (
+    <SizeInput inches={packSize(w, d)} aria={aria} options={PALLET_SIZES} custom width="100%"
+      parse={(t) => { const p = parsePalletSize(t, u); return p ? packSize(p[0], p[1]) : null }}
+      format={(k) => { if (k === '' || k == null) return ''; const p = unpackSize(k); return `${showLengthAs(n(p.w), 'in', u)} × ${showLengthAs(n(p.d), 'in', u)}` }}
+      onCommit={(k) => { if (k != null) { const p = unpackSize(k); onCommit(p.w, p.d) } }} />
+  )
+}
+
+/* (pb-round 2) THE PUSH-BACK CARD — every field in one block, in the dealer's order: Lanes, Deep, Levels, Pallet size, Lane
+   clearance, First beam height, Level spacing, Pallet height, Max pallets per frame, Longer frame at, Row spacer length,
+   Spacers per joint, then Setup — all on screen without scrolling (1440 × 900). Post size and the overall height (rarely
+   changed) fold away under it. The head's Elevation opens its front and side views (studio/PushbackElevation.jsx). */
+function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
+  return (
+    <div data-lane-card={obj.type} style={{ display: 'contents' }}>
+      <Head caption={laneHeadline(obj, { tag, levels, pal })} right={<>
+        <Btn kind="inset" aria-label="Elevation" title="Its front and side views" data-pb-elevation-open onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', fontSize: 12 }}>Elevation</Btn>
+        <CardLock obj={obj} />
+      </>} />
+      <Sec aria-label="Push-back" gap={9}>
+        <Grid2>
+          <Field label="Lanes"><NumInput aria="Lanes" value={s.lanes} min={1} step={1} onCommit={v => { if (v >= 1) set({ lanes: Math.round(v) }) }} /></Field>
+          <Field label="Deep (pallets)" title="2 to 6 deep"><NumInput aria="Deep (pallets)" value={s.deep} min={2} step={1} onCommit={v => { if (v >= 1) set({ deep: Math.round(v) }) }} /></Field>
+          <Field label="Levels"><NumInput aria="Levels" value={levels} min={1} step={1} onCommit={v => { if (v >= 1) set({ levels: Math.round(v) }) }} /></Field>
+          <Field label="Pallet size (in)" title="Width × depth"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
+          <Field label="Lane clearance (in)"><Inches aria="Lane clearance (in)" value={s.clearIn} options={CLEAR} onCommit={v => set({ clearIn: v })} /></Field>
+          <Field label="First beam height (in)"><Inches aria="First beam height (in)" value={s.firstIn} onCommit={v => set({ firstIn: v })} /></Field>
+          <Field label="Level spacing (in)"><Inches aria="Level spacing (in)" value={s.spacingIn} options={SPACING} onCommit={v => v > 0 && set({ spacingIn: v })} /></Field>
+          <Field label="Pallet height (in)"><Inches aria="Pallet height (in)" value={s.palletHIn} options={PALLET_H} onCommit={v => v > 0 && set({ palletHIn: v })} /></Field>
+          <Field label="Max pallets per frame"><NumInput aria="Max pallets per frame" value={s.maxPerFrame} min={2} step={1} onCommit={v => { const k = Math.round(v); if (k >= 2 && k <= 6) set({ maxPerFrame: k }) }} /></Field>
+          <Field label="Longer frame at">
+            <Seg aria="Longer frame at" value={s.longerAt} onChange={(v) => { if (v !== s.longerAt) set({ longerAt: v }) }}
+              options={[{ value: 'front', label: 'Front', aria: 'Front' }, { value: 'rear', label: 'Rear', aria: 'Rear' }]} />
+          </Field>
+          <Field label="Row spacer length (in)"><Inches aria="Row spacer length (in)" value={s.spacerIn} onCommit={v => set({ spacerIn: v })} /></Field>
+          <Field label="Spacers per joint"><NumInput aria="Spacers per joint" value={s.spacersPerJoint} min={1} step={1} onCommit={v => { if (v >= 1) set({ spacersPerJoint: Math.round(v) }) }} /></Field>
+        </Grid2>
+        <span data-pushback-frames style={{ display: 'contents' }}><Hint>{s.frames.length > 1
+          ? `${s.frames.length} frames (${[...s.frames].reverse().map(k => `${k} deep`).join(' + ')}) joined by ${showLengthAs(n(s.spacerIn), 'in')} in row spacers`
+          : '1 frame, no row spacer'}</Hint></span>
+      </Sec>
+      <SetupSec obj={obj} />
+      <Fold title="Posts and overall height" aria="Posts and overall height" last>
+        <Grid2>
+          <Field label="Post size (in)"><Inches aria="Post size (in)" value={s.postIn} options={POST} onCommit={v => v > 0 && set({ postIn: v })} /></Field>
+          <Field label="Overall height (in)"><Inches aria="Overall height (in)" value={s.heightTyped ? s.heightIn : heightAuto} onCommit={v => v > 0 && set({ heightIn: Math.abs(v - heightAuto) < 1e-6 ? null : v })} /></Field>
+        </Grid2>
+        {s.heightTyped && <Btn kind="ghost" aria-label="Height from the levels" onClick={() => set({ heightIn: null })}>{`Back to first + levels × spacing (${n(heightAuto)} in)`}</Btn>}
+        <Hint data-lane-derived>{`Lane ${showLengthAs(n(s.laneWIn), 'in')} in · depth station ${showLengthAs(n(s.stationIn), 'in')} in`}</Hint>
+      </Fold>
+    </div>
+  )
+}
+
 export function LaneCard({ obj }) {
   const { objects, gridSize, T } = useCanvasStore(useShallow(s => ({ objects: s.objects, gridSize: s.gridSize || 40, T: s.elevations })))
   const s = laneSpec(obj, gridSize)
@@ -56,6 +127,7 @@ export function LaneCard({ obj }) {
   const lanesType = obj.type === 'rack_drive_in' || obj.type === 'rack_drive_through'
   const d = LANE_DEFAULTS[obj.type]
   const heightAuto = s.firstIn + levels * s.spacingIn
+  if (obj.type === 'rack_pushback') return <PushbackCard obj={obj} s={s} levels={levels} pal={pal} tag={tag} set={set} heightAuto={heightAuto} />   // (pb-round 2)
   return (
     <div data-lane-card={obj.type} style={{ display: 'contents' }}>
       <Head caption={laneHeadline(obj, { tag, levels, pal })} right={<CardLock obj={obj} />} />

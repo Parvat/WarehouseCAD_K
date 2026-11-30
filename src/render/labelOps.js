@@ -49,16 +49,18 @@ export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#
  *  in Check layout's red (the "under travel" clearance labels' style). A cross-aisle label is 1 or 3 only
  *  (crossAisleLabels: red over a cross-aisle Check layout lists as an error). */
 export const AISLE_PICK_COLOR = '#B87309', AISLE_DRIVE_COLOR = '#C0392B'
-/* (bom-setups B1, PP: "only problems turn red") a problem chip is red at either grade — its text says what it needs
-   ("9' 6" · needs 10' 6"") — was: under the pick width amber */
+/* (pb-round 6, PP: the old behaviour back) a WARNING's arrow and chip are amber, an ERROR's red — the chip still says what
+   it needs ("9' 6" · needs 10' 6""). Under the pick width (level 2, Check's warning) amber; under the travel width red; a
+   chip whose Check item is a warning (`L.warn`: a face with a wall or zone in front, a drive-through open at one end, a
+   mezzanine's gate or landing …) amber at either grade. (bom-setups B1 had them all red.) */
 const AISLE_LOOK = {
   3: { clr: '#f0b429', text: '#92400e', bg: 'rgba(255,251,235,0.9)', stroke: '#f0b429', sw: 0.5 },
-  2: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
+  2: { clr: AISLE_PICK_COLOR, text: '#7a4a06', bg: 'rgba(253,230,138,0.95)', stroke: AISLE_PICK_COLOR, sw: 1 },
   1: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
 }
 export function aisleLabelOps(L, lz, { solids = null } = {}) {
   const { isHoriz, gapLo, gapHi, labelMid, positions } = L
-  const look = AISLE_LOOK[L.level] || AISLE_LOOK[3]
+  const look = (L.warn && L.level < 3 ? AISLE_LOOK[2] : AISLE_LOOK[L.level]) || AISLE_LOOK[3]
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
   /* (bom-setups B1) a problem chip reads "<actual> · needs <required>"; across a gap too narrow for it that still holds the
      width alone (an aisle running up the page, its chip laid across it), the width alone, red — Check says what it needs */

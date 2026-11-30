@@ -1,0 +1,72 @@
+// pbElevationSheet.js — (pb-round 5) the push-back elevations in the PDF: one sheet per push-back (racks built the same
+// way, with the same setup, share one — "P1, P3 · Push-back · Standard"), when the Elevations switch is on (the elevation
+// panel's "Print in PDF", off by default — studio/PushbackElevation.jsx). The drawing is the panel's
+// (racks/pushbackElevation.js), scaled onto the paper at the largest architectural scale it fits, the scale noted under it
+// — the beam racks' elevation sheet's title block (export/pdfExport.js buildElevationSheets): the drawing's label at the top
+// left, "PUSH-BACK ELEVATION" and "SCALE: …" under it, "<title> · sheet N" at the top right, the border.
+import { create } from 'zustand'
+import { pbElevationLayout } from '../racks/pushbackElevation'
+import { laneSpec } from '../racks/laneEngine'
+import { itemSVG, archScale } from '../utils/elevationDrawing'
+import { textInches } from '../utils/textSizes'
+import { getRackCapacity } from '../utils/capacity'
+import { levelsResolver } from '../utils/elevations'
+import { checkNames } from '../utils/checkWords'
+import { setupFor } from '../racks/setupStore'
+
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/* ── the Elevations switch: print the push-back elevations in the PDF (off by default; per browser) ── */
+const LS = 'trace.pbElevPrint.v1'
+const readOn = () => { try { return JSON.parse(localStorage.getItem(LS) || 'false') === true } catch { return false } }
+export const usePbPrint = create(() => ({ on: readOn() }))
+export function setPbPrint(on) {
+  usePbPrint.setState({ on: !!on })
+  try { localStorage.setItem(LS, JSON.stringify(!!on)) } catch { /* private window */ }
+}
+export const pbPrintOn = () => usePbPrint.getState().on
+
+/** A push-back's levels as counted (its own, else its elevation type's). */
+export const pbLevels = (o, T) => getRackCapacity(o, undefined, levelsResolver(T))?.levels ?? laneSpec(o).levels
+/** Its title: "P1 · Push-back · Standard" (`tags`: several racks drawn the same). */
+export const pbTitle = (tags, setup) => `${[].concat(tags).filter(Boolean).join(', ') || 'Push-back'} · Push-back · ${setup?.name || 'Standard'}`
+
+/** The push-backs grouped by drawing: [{ racks, tags, setup, key }] — the same build and the same setup share one. */
+export function pbGroups(objects, { gridSize = 40, elevations = null } = {}) {
+  const N = checkNames(objects, elevations, gridSize), out = new Map()
+  for (const o of objects.filter(x => x?.type === 'rack_pushback' && x.width > 0 && x.height > 0)) {
+    const s = laneSpec(o, gridSize), setup = setupFor(o)
+    const key = JSON.stringify([s.lanes, s.deep, pbLevels(o, elevations), s.palletWIn, s.palletDIn, s.palletHIn, s.clearIn, s.postIn, s.firstIn, s.spacingIn, s.heightIn, s.spacerIn, s.spacersPerJoint, s.frames, s.stationIn, setup?.id || ''])
+    if (!out.has(key)) out.set(key, { key, racks: [], tags: [], setup })
+    const g = out.get(key); g.racks.push(o); g.tags.push(N.rack(o.id))
+  }
+  return [...out.values()]
+}
+
+/** The sheets: [{ svg, paperW, paperH }] — one per group, on the plan's paper; `first`: the first sheet's number. */
+export function buildPbElevationSheets(objects, { title = 'Untitled Layout', elevations = null, gridSize = 40, paperW = 420, paperH = 297, first = 2 } = {}) {
+  const groups = pbGroups(objects, { gridSize, elevations })
+  const margin = 16, head = 16, textIn = textInches('elevation')
+  return groups.map((g, p) => {
+    const o = g.racks[0], fs = 4.2
+    const boxMm = { w: paperW - 2 * margin - 8, h: paperH - 2 * margin - head - fs * 9 }
+    // the panel's composition (px), scaled onto the paper: k mm per px, at an architectural scale
+    const base = { w: 1000, h: (1000 * boxMm.h) / boxMm.w }
+    const fit = pbElevationLayout(o, { gridSize, levels: pbLevels(o, elevations), textIn, box: base })
+    const k0 = boxMm.w / base.w
+    const sc = archScale(fit.s * k0)                                 // mm per real inch
+    const d = pbElevationLayout(o, { gridSize, levels: pbLevels(o, elevations), textIn, box: base, scale: sc.mmPerIn / k0 })
+    const x = margin + 4, y = margin + head
+    const label = pbTitle(g.tags, g.setup)
+    const svgParts =
+      `<g transform="translate(${x} ${y})" data-pb-elevation-sheet="${esc(g.tags.join(','))}">` +
+      `<text x="0" y="${fs}" font-size="${fs * 1.15}" font-weight="700" font-family="Arial, sans-serif" fill="#111">${esc(label)}</text>` +
+      `<text x="${boxMm.w}" y="${fs}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${g.racks.length} rack${g.racks.length === 1 ? '' : 's'}</text>` +
+      `<g transform="translate(0 ${fs * 2}) scale(${k0})" data-pb-elev-drawing>${d.items.map(itemSVG).join('')}</g>` +
+      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 3}" font-size="${fs * 1.7}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.6" fill="#222">PUSH-BACK ELEVATION</text>` +
+      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 4.6}" font-size="${fs * 1.05}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.3" fill="#222" data-pb-scale>SCALE: ${esc(sc.label)}</text></g>`
+    const header = `<text x="${paperW - margin}" y="${margin + 9}" font-size="4.5" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${esc(title)} · sheet ${first + p}</text>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="#fff"/>${header}${svgParts}<rect x="2" y="2" width="${paperW - 4}" height="${paperH - 4}" fill="none" stroke="#111" stroke-width="0.4"/></svg>`
+    return { svg, paperW, paperH, scale: sc.label, tags: g.tags }
+  })
+}

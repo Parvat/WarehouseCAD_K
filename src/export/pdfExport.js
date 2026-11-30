@@ -85,6 +85,7 @@ import { lineNamer, lineSections, chipText } from '../utils/lineNames'
 import { RACK_NUMBER } from '../render/rackFamily'
 import { useViewPrefs } from '../studio/viewPrefs'
 import { gridBuilding } from '../utils/columnGrid'
+import { buildPbElevationSheets, pbPrintOn } from './pbElevationSheet'   // (pb-round 5) the push-back elevations, with the Elevations switch
 
 /* (basics-fixes) An object with no symbol of its own (the Ops and Safety items, a column / pillar, a partition wall, a
    window): its box, filled and edged as on the canvas, turned with it, its name in the middle when it fits — the canvas's
@@ -442,7 +443,7 @@ export function labelsSVG(objects, gridSize, opts) {
       { const faces = laneFaceGaps(objects, { gridSize, profile: opts.profile || undefined, walkwayIn: walkwayInNow() }), solids = chipSolids(objects, gridSize)
         // (rack-round3 4) the lost positions' red X (no line on the face), the chip red
         ops.push(...overlapOps(faceLostMarks(objects, { gridSize, profile: opts.profile || undefined, faces }), opts.px ? 1.5 * opts.px : 1.5 / lz))
-        for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: 1 }, textLz('aisle', gridSize), { solids }))
+        for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, textLz('aisle', gridSize), { solids }))   // (pb-round 6) a warning amber
         // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
         // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen
         // (bom-setups B1) a chip keeps off the row numbers too
@@ -780,6 +781,8 @@ export function exportLayoutToPDF(filename, storeState) {
   const { svg, paperW, paperH } = buildLayoutSVG(objects, layers, gridSize, { title, labels: { showAisles: storeState.showAisles ?? true }, elevations: storeState.elevations })
   // a second sheet: every elevation type in use, drawn (utils/elevationDraw.js)
   const sheets = buildElevationSheets(objects, { title, elevations: storeState.elevations })
+  // (pb-round 5) each push-back's front and side views on a sheet of its own — the Elevations switch on (off by default)
+  const pbSheets = pbPrintOn() ? buildPbElevationSheets(objects, { title, elevations: storeState.elevations, gridSize, paperW, paperH, first: 2 + sheets.length }) : []
   // then the bill of materials (utils/bom.js; export/bomSheet.js), on the plan's paper size
   const bomPages = buildBomSheets(computeBom(objects, storeState.elevations, { gridSize }), { title, paperW, paperH })
   // then the layout check: errors, warnings, and the items marked as OK, listed as accepted (export/checkSheet.js)
@@ -821,6 +824,7 @@ export function exportLayoutToPDF(filename, storeState) {
   </div>
   <div class="page">${svg}</div>
   ${sheets.map(p => `<div class="page" style="page-break-before: always">${p.svg}</div>`).join('')}
+  ${pbSheets.map(p => `<div class="page" style="page-break-before: always">${p.svg}</div>`).join('')}
   ${bomPages.map(p => `<div class="page" style="page-break-before: always">${p.svg}</div>`).join('')}
   ${checkPages.map(p => `<div class="page" style="page-break-before: always">${p.svg}</div>`).join('')}
   <script>window.focus()</script>

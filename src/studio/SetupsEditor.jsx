@@ -149,7 +149,7 @@ function SetupsEditor() {
   const set = (p) => setDraft(d => ({ ...d, ...p }))
   const setLine = (i, p) => setDraft(d => ({ ...d, lines: d.lines.map((l, k) => (k === i ? { ...l, ...p } : l)) }))
   const setBand = (i, j, p) => setDraft(d => ({ ...d, lines: d.lines.map((l, k) => (k === i ? { ...l, bands: l.bands.map((b, m) => (m === j ? { ...b, ...p } : b)) } : l)) }))
-  const addLine = () => { setDraft(d => ({ ...d, lines: [...d.lines, { key: lineKey(), part: '', sizeSel: 'none', custom: '', numT: '1', per: 'rack', priceT: '', bands: [] }] })); setSelLine(draft.lines.length) }
+  const addLine = () => { setDraft(d => ({ ...d, lines: [...d.lines, { key: lineKey(), part: '', sizeSel: 'none', custom: '', numT: '1', per: d.type === 'rack_pushback' ? 'position' : 'rack', priceT: '', bands: [] }] })); setSelLine(draft.lines.length) }
   const addBand = () => { if (selLine < 0 || !draft.lines[selLine]) return; const l = draft.lines[selLine]; setLine(selLine, { bands: [...l.bands, { key: lineKey(), overT: showLengthAs(12, 'ft', u), numT: l.numT }] }) }
   const resetStd = () => setDraft(d => ({ ...d, lines: toDraft(STANDARD[d.type], u).lines }))
 

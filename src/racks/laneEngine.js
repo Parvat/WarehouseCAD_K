@@ -25,6 +25,8 @@ export const isLaneEngine = (o) => !!o && LANE_ENGINE_TYPES.has(o.type)
 
 /** Each type's defaults (a new rack) — inches. `stationAddIn`: the depth station over the pallet depth. */
 const BASE = { palletWIn: 40, palletDIn: 48, clearIn: 3, stationAddIn: 4, postIn: 3, spacingIn: 60 }
+/** (pb-round 2) A pallet's height (in) when a rack does not carry its own (`palletHIn`): the elevation and the height check. */
+export const PALLET_H_IN = 48
 export const LANE_DEFAULTS = {
   rack_drive_in:      { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
   rack_drive_through: { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
@@ -85,8 +87,9 @@ export function laneSpec(o, gridSize = 40) {
   const levels = int(o.levels, 1)
   const firstIn = nonneg(o.firstIn, d.firstIn), spacingIn = pos(o.spacingIn, d.spacingIn)
   const heightIn = o.heightIn != null ? pos(o.heightIn, firstIn + levels * spacingIn) : firstIn + levels * spacingIn
+  const palletHIn = pos(o.palletHIn, PALLET_H_IN)   // (pb-round 2) the elevation's pallets; nothing about the size
   return {
-    type: o.type, lanes, deep, levels, palletWIn, palletDIn, clearIn, stationIn, postIn, firstIn, spacingIn, heightIn,
+    type: o.type, lanes, deep, levels, palletWIn, palletDIn, palletHIn, clearIn, stationIn, postIn, firstIn, spacingIn, heightIn,
     heightTyped: o.heightIn != null, laneWIn: palletWIn + 2 * clearIn,
     floorGuides: o.floorGuides ?? !!d.floorGuides, pitchInPerFt: o.pitchInPerFt ?? d.pitchInPerFt ?? null,
     spacerIn, spacersPerJoint, maxPerFrame, longerAt, frames: laneFrames(o?.type, deep, maxPerFrame, longerAt),
@@ -139,6 +142,7 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
   if (p.spacingIn != null) out.spacingIn = pos(p.spacingIn, s.spacingIn)
   if ('heightIn' in p) out.heightIn = p.heightIn == null ? undefined : pos(p.heightIn, s.heightIn)
   if (p.floorGuides != null) out.floorGuides = !!p.floorGuides
+  if (p.palletHIn != null) out.palletHIn = pos(p.palletHIn, s.palletHIn)   // (pb-round 2) the elevation only: the size stays
   if (Math.abs(width - o.width) > 1e-9 || Math.abs(height - o.height) > 1e-9) Object.assign(out, anchoredResize(o, { width, height }, anchor))
   return out
 }

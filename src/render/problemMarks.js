@@ -45,7 +45,8 @@ export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.
   const foot = new Map(racks.map(r => [r.id, rackFootprint(r)]))
   // a mezzanine's pallet gates and stair landings
   for (const m of mezzWarnings(objects, gridSize, profile)) {
-    out.push({ key: key(m.kind === 'gate' ? 'mezz-gate' : 'mezz-landing', [m.id]), kind: 'dim', from: m.from, dir: m.dir, clear: m.clear, text: `${short(m.clear)} · needs ${len(m.need)}` })
+    // (pb-round 6) Check lists these as warnings: amber
+    out.push({ key: key(m.kind === 'gate' ? 'mezz-gate' : 'mezz-landing', [m.id]), kind: 'dim', warn: true, from: m.from, dir: m.dir, clear: m.clear, text: `${short(m.clear)} · needs ${len(m.need)}` })
   }
   // overlaps: candidate pairs by a sweep along x, each confirmed by the one rule (utils/bayBeam.js rackIssues)
   const list = racks.filter(r => r.type !== MEZZ).map(r => ({ r, f: foot.get(r.id) })).sort((a, b) => a.f.x - b.f.x)
@@ -101,7 +102,7 @@ export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
     const L = horiz
       ? { isHoriz: true, gapLo: Math.min(m.from.y, e.y), gapHi: Math.max(m.from.y, e.y), positions: [m.from.x], runLo: m.from.x, runLen: 0 }
       : { isHoriz: false, gapLo: Math.min(m.from.x, e.x), gapHi: Math.max(m.from.x, e.x), positions: [m.from.y], runLo: m.from.y, runLen: 0 }
-    return aisleLabelOps({ ...L, labelMid: (L.gapLo + L.gapHi) / 2, level: 1, text: m.text }, lz, { solids })
+    return aisleLabelOps({ ...L, labelMid: (L.gapLo + L.gapHi) / 2, level: m.warn ? 2 : 1, text: m.text }, lz, { solids })   // (pb-round 6) a warning's arrow amber
   }
   const z = chipLz, fs = AISLE_LABEL_FONT_PX / z, padX = AISLE_LABEL_PADX_PX / z
   const w = m.text.length * fs * 0.62 + padX * 2, h = fs * 1.5, gap = 4 / z

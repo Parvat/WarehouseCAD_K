@@ -97,7 +97,7 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
      the overlap's red X inside each slot, and its chip is red (a face that loses nothing: the chip alone) */
   const faceOps = useMemo(() => (faces.length ? overlapOps(faceLostMarks(src, { gridSize, profile, faces }), 1.5 / z) : []), [faces, src, gridSize, profile, z])
   // (bom-setups B1) each short face's chip — "9' 9" · needs 10' 6"", on the arrow across its aisle; marked as OK in Check: none
-  const chips = useMemo(() => faces.filter(g => !(okMarks && okMarks.has(g.key))).map(g => ({ ...g, level: 1 })), [faces, okMarks])
+  const chips = useMemo(() => faces.filter(g => !(okMarks && okMarks.has(g.key))).map(g => ({ ...g, level: g.warn ? 2 : 1 })), [faces, okMarks])   // (pb-round 6) a warning amber, an error red
   const solids = useMemo(() => (faces.length ? chipSolids(src, gridSize) : null), [faces.length, src, gridSize])   // (rack-round2 8)
   const marks = useMemo(() => (dragging ? null : overlapMarks(src, gridSize)), [src, gridSize, dragging])
   const moving = useDragPreview(st => st.ids)

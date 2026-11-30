@@ -152,7 +152,7 @@ describe('(bom-setups B2) the Fix: exactly the stated move, one undo; a click se
 describe('(bom-setups B1) every warning type draws its marker; Mark as OK hides it', () => {
   const s = () => m.useCanvasStore.getState()
   const markers = (objs, extra = {}) => m.PM.problemMarkers(objs, { gridSize: GS, ...extra })
-  it('a beam aisle under the drive / pick width: its width chip reads "<actual> · needs <required>", red at either grade; marked as OK: the plain label', () => {
+  it('a beam aisle under the drive / pick width: its width chip reads "<actual> · needs <required>" (pb-round 6: a warning amber, an error red — was red at either grade); marked as OK: the plain label', () => {
     const objs = [pair('a', 1000, 1000), pair('b', 1000, 1000 + H + 9 * GS)], aisle = { id: 'ai', type: 'aisle', row1Id: 'a', row2Id: 'b' }
     const L = m.HT.aisleLabelLayout(aisle, objs, GS, { profile: m.CC.MHE_PROFILES.reach })
     expect([L.level, L.text]).toEqual([2, `9' · needs 10' 6"`])
@@ -171,6 +171,7 @@ describe('(bom-setups B1) every warning type draws its marker; Mark as OK hides 
     const ops = m.PM.problemMarkOps(ms[0], 1)
     expect(ops.some(o => o.op === 'line')).toBe(true)                                              // the arrow
     expect(ops.find(o => o.op === 'text').text).toBe(`6" · needs 3'`)                               // the chip
+    expect(ops.find(o => o.op === 'line').stroke).toBe('#B87309')                                    // (pb-round 6) a warning: amber
   })
   it('a rack in a door\'s clear space: an arrow from the door with the clear and the depth it needs', async () => {
     const { doorAt, doorObject, doorTypes } = await import('../../utils/doorTool')

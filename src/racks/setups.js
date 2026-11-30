@@ -12,8 +12,8 @@
 //   bands — "over <height>, use <number> instead": checked against the rack's height (strictly over); the highest band that
 //           applies wins
 //   price — each (optional)
-// Per position: one line "<Type> system", N positions × the price; Lump sum: one line "<Type> system", 1 × the price per
-// rack. Part lines are ignored for both.
+// Per position: one line "<Type> system", N positions × the price; Lump sum: one line "<Type> system", 1 × the price ONCE per
+// setup per layout (pb-round 3, PP — was once per rack). Part lines are ignored for both.
 //
 // THE STANDARD SETUPS (id `std:<type>`, read-only — Duplicate to change) are today's formulas as lines: push-back, cantilever
 // and shelving exactly the BOM they gave (racks/laneBom.js laneParts, cantilever.js cantParts, shelving.js shelfParts — the
@@ -167,7 +167,7 @@ export function setupLines(setup, rack, ctx = {}) {
   if (!setup || !g) return []
   const name = TYPE_NAMES[setup.type] || 'Rack'
   if (setup.quote === 'position') return [{ part: `${name} system`, size: positionWord(setup.type), qty: g.positions, price: priceOf(setup.price), fixed: false }]
-  if (setup.quote === 'lump') return [{ part: `${name} system`, size: '', qty: 1, price: priceOf(setup.price), fixed: false }]
+  if (setup.quote === 'lump') return [{ part: `${name} system`, size: '', qty: 1, price: priceOf(setup.price), fixed: true }]   // (pb-round 3) once per setup per layout
   const out = []
   for (const line of setup.lines || []) {
     const per = line.per || 'rack', num = bandNum(line, g.height), price = priceOf(line.price), fixed = per === 'fixed'
