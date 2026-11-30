@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { laneSpec, laneNew, laneChange, laneResize, laneSizeIn } from '../../racks/laneEngine'
 const laneChange0 = (type, deep) => { const o = { id: 'r', type, x: 0, y: 0, rotation: 0, ...laneNew(type, 40) }; return { ...o, ...laneChange(o, { deep }, 40) } }
-import { laneParts, laneBom, laneBomTypes } from '../../racks/laneBom'
+import { laneParts } from '../../racks/laneBom'
 import { getRackCapacity, laneLevels } from '../../utils/capacity'
 import { computeBom } from '../../utils/bom'
 
@@ -117,16 +117,13 @@ describe('lane BOM — the formulas (L 4, D 5, V 4)', () => {
   it('the BOM: its own section under its letters; the beam racks\' BOM untouched', () => {
     const f = load('lane-drive')
     const b = computeBom(f.objects, f.elevations, { gridSize: GS })
-    // (lane-fixes 0, PP) the drive-in and drive-through BOMs are off until the dealer details are in: no section, listed
-    // under "not in this BOM" as before; the sections are still there behind the one setting
-    expect(b.types).toEqual([])
-    expect(b.flags.find(x => x.key === 'other').ids.sort()).toEqual(f.objects.filter(o => /^rack_drive/.test(o.type)).map(o => o.id).sort())
-    expect(laneBom(f.objects, f.elevations, { gridSize: GS, types: laneBomTypes(true) }).map(t => [t.id, t.name, t.rows.map(r => r.tag)])).toEqual([['rack_drive_in', 'Drive-in racking', ['D1']], ['rack_drive_through', 'Drive-through racking', ['T1']]])
+    // (bom-setups) the lane-BOM setting is gone: the drive-in and drive-through sections through their Standard setups
+    expect(b.types.map(t => [t.type, t.name, t.rows.map(r => r.tag)])).toEqual([['rack_drive_in', 'Drive-in · Standard', ['D1']], ['rack_drive_through', 'Drive-through · Standard', ['T1']]])
+    expect(b.flags.find(x => x.key === 'other')).toBe(undefined)
     for (const name of ['older-horizontal', 'crowded-vertical']) {
       const g = load(name), bb = computeBom(g.objects, g.elevations, { gridSize: GS })
       expect([name, bb.types]).toEqual([name, []])
     }
-    expect(laneBom(f.objects, f.elevations, { gridSize: GS, types: new Set(['rack_drive_in']) }).length).toBe(1)
   })
 })
 
@@ -157,7 +154,7 @@ describe('(r4-push-back) push-back on the lane engine', () => {
   })
   it('the BOM: a Push-back racking section under P1, P2', () => {
     const f = load('lane-push'), b = computeBom(f.objects, f.elevations, { gridSize: GS })
-    expect(b.types.map(t => [t.name, t.rows.map(r => r.tag)])).toEqual([['Push-back racking', ['P1', 'P2']]])
+    expect(b.types.map(t => [t.name, t.rows.map(r => r.tag)])).toEqual([['Push-back · Standard', ['P1', 'P2']]])   // (bom-setups) <Type> · <Setup>
     expect(b.types[0].lines.find(l => l.part === 'Cart').qty).toBe(2 * 27)
   })
 })
@@ -181,9 +178,8 @@ describe('(r5-pallet-flow) pallet flow on the lane engine', () => {
   })
   it('the BOM: a Pallet flow racking section under F1, F2', () => {
     const f = load('lane-flow'), b = computeBom(f.objects, f.elevations, { gridSize: GS })
-    // (lane-fixes 0) off until the dealer details are in: flagged as before; behind the setting, its section
-    expect(b.types).toEqual([])
-    expect(b.flags.find(x => x.key === 'other').ids.length).toBe(2)
-    expect(laneBom(f.objects, f.elevations, { gridSize: GS, types: laneBomTypes(true) }).map(t => [t.name, t.rows.map(r => r.tag)])).toEqual([['Pallet flow racking', ['F1', 'F2']]])
+    // (bom-setups) the setting is gone: its Standard (draft) section, nothing flagged
+    expect(b.types.map(t => [t.name, t.rows.map(r => r.tag)])).toEqual([['Pallet flow · Standard', ['F1', 'F2']]])
+    expect(b.flags.find(x => x.key === 'other')).toBe(undefined)
   })
 })

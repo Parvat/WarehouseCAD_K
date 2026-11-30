@@ -6,6 +6,7 @@ import { rebuildAisles } from './aisleRebuild'
 import { getTextSizes, loadTextSizes } from './textSizes'
 import { getDrawStyles, loadDrawStyles } from './drawStyles'
 import { isDrawn, hasCorners } from '../render/drawnShapes'
+import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
 // ─── Scene serialization / deserialization ────────────────────────────────────
 // Format version — bump when breaking changes are made to the schema
 const SCHEMA_VERSION = 2      // 2: the elevation types as their own field (`elevations`)
@@ -22,6 +23,7 @@ export function serializeScene(s) {
     elevations:   s.elevations ?? null,   // the layout's elevation types (utils/elevations.js)
     textSizes:    getTextSizes(),         // the label types' text heights, inches (utils/textSizes.js — labels-cad)
     drawStyles:   getDrawStyles(),        // (d1-polish) each drawing kind's last used style (utils/drawStyles.js)
+    setups:       setupsForFile(s.objects), // (bom-setups) a copy of each BOM setup its racks use, and the defaults they read
     groups:       s.groups || [],
     layers:       s.layers,
     activeLayerId: s.activeLayerId,
@@ -64,6 +66,8 @@ export function deserializeScene(json, s) {
     // (d2-labels) a shape saved before corners were a setting (no `corners`) was drawn round: it keeps round ends and corners
     .map(o => (o && hasCorners(o) && isDrawn(o) && o.corners == null ? { ...o, corners: 'round' } : o))
   s.elevations   = data.elevations ?? legacy.table ?? null
+  // (bom-setups) its BOM setups into this browser's My setups (the clash rule), its racks re-pointed where one was renamed
+  s.objects      = loadFileSetups(data.setups || null, s.objects)
   // the label types' text heights (utils/textSizes.js): the file's own, or the defaults
   loadTextSizes(data.textSizes || null)
   loadDrawStyles(data.drawStyles || null)   // (d1-polish) new shapes and texts start with these

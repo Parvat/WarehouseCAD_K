@@ -9,6 +9,7 @@ import { C, MONO, Note, Btn, Seg } from './cardParts'
 import { Icon } from './Icon'
 import { useViewPrefs } from './viewPrefs'
 import { BomTable, ByRowTable, LaneTables, highlightLine, downloadCsv, downloadXlsx, baseName, PART_CELL, SIZE_CELL } from './BomTab'
+import { useSetups } from '../racks/setupStore'   // (bom-setups)
 import { setTallyFocus, setTallied, clearTallied, checkedNos } from './tally'
 import { useTally, closeTally, popOutTally, closeTallyModal, TALLY_LEFT, TALLY_RIGHT, TALLY_BOTTOM, TALLY_ISLAND_GAP, selectedLineNos, useShownTallyH } from './tally'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
@@ -205,7 +206,8 @@ export function TallyHost() {
   const { open, modal } = useTally(useShallow(s => ({ open: s.open, modal: s.modal })))
   const { objects, T, gs, filename } = useSettledStore((s => ({ objects: s.objects, T: s.elevations, gs: s.gridSize || 40, filename: s.currentFilename })))
   const any = open || modal
-  const bom = useMemo(() => (any ? computeBom(objects, T, { gridSize: gs }) : null), [any, objects, T, gs])
+  const setups = useSetups()   // (bom-setups)
+  const bom = useMemo(() => (any ? computeBom(objects, T, { gridSize: gs, setups }) : null), [any, objects, T, gs, setups])
   useEffect(() => { useViewPrefs.getState().setBomFull(any); return () => useViewPrefs.getState().setBomFull(false) }, [any])
   // the bottom islands stand above the open drawer: Hub · zoom, the tool pill and the notices 8px; View · Layers · Fit · ?
   // 12px, at the right (the right card ends 12px above it: StudioFrame RightCard)

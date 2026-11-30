@@ -36,7 +36,7 @@ import { isSection, polygonOf, pointInPolygon } from './sectionAreas'
 import { lineNamer, namedRows, lineSections } from './lineNames'
 import { isDefaultUnits, fmtLength, unitsNow } from '../utils/units'   // (units) the project's units
 import { deepOf, deepGapOf } from './deep'   // (r2-double-deep)
-import { laneBom, laneBomTypes } from '../racks/laneBom'   // (r3-drive-in) the lane racks' own sections; (lane-fixes) only those on
+import { setupSections } from '../racks/laneBom'   // (r3-drive-in) the lane racks' own sections; (bom-setups) every setup type, through its setup
 
 export const BOM_DEFAULTS = {
   decks: [
@@ -100,7 +100,7 @@ export function deckSet(decks, beamIn) {
  *   (the total), sections: [{ id, name, rows: [no], lines }] (each drawn section, then Unassigned when it has lines),
  *   rows: [{ no, label 'R1', sectionId, ids, ws, bays (its counted bays, on its side) }], hasSections, flags: [{ key, text, ids }], counted: { racks, bays } }
  */
-export function computeBom(objects, T, { gridSize = 40, settings = null } = {}) {
+export function computeBom(objects, T, { gridSize = 40, settings = null, setups } = {}) {
   const S = settings || bomSettings(T?.project)
   const racks = (objects || []).filter(isBomRack)
   const ledger = bayLedger(objects || [], gridSize, T)
@@ -197,11 +197,13 @@ export function computeBom(objects, T, { gridSize = 40, settings = null } = {}) 
   }
 
   // (r3-drive-in) the lane racks the engine runs have their own sections (`types`); the rest are still flagged
-  // (lane-fixes) only the lane types whose BOM is on (push-back); drive-in, drive-through and pallet flow are flagged again
-  const laneOn = laneBomTypes()
-  const others = (objects || []).filter(o => OTHER_RACK.test(o.type || '') && !isBomRack(o) && !laneOn.has(o.type))
+  // (bom-setups) one section per setup in use (racks/setups.js); a rack whose setup gives no line (a mezzanine on Standard)
+  // is flagged, as every other kind
+  const setupBomNow = setupSections(objects || [], T, { gridSize, ...(setups ? { setups } : {}) })
+  const covered = new Set(setupBomNow.sections.flatMap(t => t.rows.map(r => r.id)))
+  const others = (objects || []).filter(o => OTHER_RACK.test(o.type || '') && !isBomRack(o) && !covered.has(o.id))
   if (others.length) for (const o of others) flag('other', (n) => `${n} rack${n === 1 ? '' : 's'} of another kind not in this BOM (selective and back-to-back only)`, o.id)
-  const types = laneBom(objects || [], T, { gridSize, types: laneOn })
+  const types = setupBomNow.sections
 
   // the lines R1 … that have a count, each in the drawn section holding its middle (else Unassigned)
   const secs = (objects || []).filter(isSection), polys = secs.map(polygonOf)
@@ -229,6 +231,7 @@ export function computeBom(objects, T, { gridSize = 40, settings = null } = {}) 
     counted: { racks: racks.filter(r => ledger.racks.get(r.id)?.bays > 0).length, bays: racks.reduce((t, r) => t + (ledger.racks.get(r.id)?.bays || 0), 0) },
     // (r3-drive-in) one section per lane rack type, under its letter lines (D1, T1 …): racks/laneBom.js
     types,
+    setupTotal: setupBomNow.total,   // (bom-setups) the priced sections' total (null: no price anywhere)
   }
 }
 
@@ -336,9 +339,18 @@ export function rowsText(nos, names = null, sec = null) {
  *  first as comment lines. */
 export function bomCsv(bom) {
   const esc = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-  const rows = [['Section', 'Rows', 'Part', 'Size', 'Qty', 'Pairs']]
-  for (const g of bomGroups(bom)) for (const l of g.lines) rows.push([g.name, rowsText(g.rows, bom.names, bom.sec), l.part, l.size, l.qty, l.part === 'Beam' ? l.pairs : ''])
-  // (r3-drive-in) each lane rack type's section after the beam racks'
-  for (const t of bom.types || []) for (const l of t.lines) rows.push([t.name, t.rows.map(r => r.tag).join(' '), l.part, l.size, l.qty, ''])
+  // (bom-setups) with a price anywhere: Price and Total columns, each priced section's total and the layout's total
+  const priced = (bom.types || []).some(t => t.priced)
+  const rows = [['Section', 'Rows', 'Part', 'Size', 'Qty', 'Pairs', ...(priced ? ['Price', 'Total'] : [])]]
+  const pad = priced ? ['', ''] : []
+  for (const g of bomGroups(bom)) for (const l of g.lines) rows.push([g.name, rowsText(g.rows, bom.names, bom.sec), l.part, l.size, l.qty, l.part === 'Beam' ? l.pairs : '', ...pad])
+  // (r3-drive-in) each lane rack type's section after the beam racks'; (bom-setups) one per setup in use
+  const cash = (v) => (v == null ? '' : (Math.round(v * 100) / 100).toFixed(2))
+  for (const t of bom.types || []) {
+    const tag = t.rows.map(r => r.tag).join(' ')
+    for (const l of t.lines) rows.push([t.name, tag, l.part, l.size, l.qty, '', ...(priced ? [cash(l.price), cash(l.total)] : [])])
+    if (t.priced) rows.push([t.name, tag, 'Section total', '', '', '', '', cash(t.total)])
+  }
+  if (priced) rows.push(['Layout total', '', '', '', '', '', '', cash(bom.setupTotal)])
   return [...bom.flags.map(f => '# ' + f.text), ...rows.map(r => r.map(esc).join(','))].join('\r\n') + '\r\n'
 }

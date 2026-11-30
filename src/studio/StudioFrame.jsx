@@ -16,6 +16,7 @@ import { useColumnCheck } from '../generate/useColumnCheck'
 import { useElevView, setShowColors } from '../utils/elevationDraw'
 import { useViewPrefs, fitRef, CARD_W } from './viewPrefs'
 import { TallyHost } from './TallyDrawer'
+import { SetupsEditorHost } from './SetupsEditor'   // (bom-setups)
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from './tally'
 import { useElevTab } from '../utils/elevTab'
 import { Icon } from './Icon'
@@ -315,6 +316,7 @@ export function StudioFrame({ onHub }) {
       <BottomLeft onHub={onHub} />
       <BottomRight />
       <TallyHost />
+      <SetupsEditorHost />
     </>
   )
 }

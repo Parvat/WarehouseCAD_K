@@ -121,10 +121,10 @@ describe('(pushback-frames) saved push-backs keep their outer size exactly', () 
     }
   })
   it('the section: a saved rack and a new one — each part\'s sizes listed together, frames first', async () => {
-    const { laneBom } = await import('../../racks/laneBom')
+    const { setupSections } = await import('../../racks/laneBom')   // (bom-setups) the section through its Standard setup
     const f = load('lane-push'), p1 = f.objects.find(x => x.type === 'rack_pushback')
     const objs = [...f.objects, mk({ id: 'pb-new', x: p1.x + p1.width + 400, y: p1.y, layerId: p1.layerId })]
-    const t = laneBom(objs, f.elevations, { gridSize: GS, types: new Set(['rack_pushback']) })[0]
+    const t = setupSections(objs, f.elevations, { gridSize: GS }).sections.find(x => x.type === 'rack_pushback')
     expect(t.lines.map(l => l.part)).toEqual(['Upright frame', 'Upright frame', 'Row spacer', 'Row spacer', 'Beam', 'Rail set', 'Cart', 'Entry guide', 'Anchor'])
   })
   it('the BOM of a saved one: frames by depth, its row spacers listed at the length that fits', () => {

@@ -16,6 +16,7 @@ import { levelsResolver } from '../utils/elevations'
 import { rackNumbersNow } from '../utils/rackLines'
 import { lineNamer } from '../utils/lineNames'
 import { parseLengthAs, showLengthAs, useUnits } from '../utils/units'
+import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 
 const PALLET_W = [40, 42, 48], PALLET_D = [40, 48], CLEAR = [2, 3, 4], POST = [3, 4], SPACING = [48, 54, 60, 66, 72]
 const n = (v) => Math.round(v * 100) / 100
@@ -124,6 +125,7 @@ export function LaneCard({ obj }) {
           <ToggleRow label="Floor guides" aria="Floor guides" on={s.floorGuides} onClick={() => set({ floorGuides: !s.floorGuides })} />
         </Sec>
       )}
+      <SetupSec obj={obj} last />
     </div>
   )
 }

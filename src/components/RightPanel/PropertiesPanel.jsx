@@ -206,6 +206,7 @@ import { isDoor } from '../../utils/doorTool'
 import { LayoutSummary, SectionSummary, LineSummary, BaySummary, SelectionSummary, SummaryFold } from '../../studio/summaryCards'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { sizeUpdate, setBuildingSize } from '../../utils/buildingSize'
+import { SetupField } from '../../studio/SetupField'   // (bom-setups) a shelving run's BOM setup
 import { Head, Sec, Grid2, Field, InlineField, TextInput, NumInput, SelectField, StaticField, Row, ToggleRow, Seg, Btn,
   IconBtn, Note, Hint, SecLabel, Fold, C, MONO, LockedFields } from '../../studio/cardParts'
 
@@ -699,6 +700,8 @@ function ShelvingFields({ obj, gridSize }) {
       <div data-shelving-usable={use.usable} style={{ fontSize: 12, color: use.lost ? C.text : C.muted }}>
         {`${use.usable} of ${use.units} unit${use.units === 1 ? '' : 's'} usable`}{use.lost ? ` · ${use.lost} lost` : ''}
       </div>
+      {/* (bom-setups) its BOM setup */}
+      <Field label="Setup"><SetupField obj={obj} /></Field>
     </div>
   )
 }

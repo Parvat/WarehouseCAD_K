@@ -5,6 +5,7 @@
 import { byRowTable, partShort, sizeWords } from '../utils/bom'
 import { writeXlsx, colName } from '../utils/xlsx'
 import { laneTable } from '../racks/laneBom'   // (lane-fixes)
+import { QUOTE_WORDS } from '../racks/setups'   // (bom-setups)
 
 /** The sheet's rows (what writeXlsx gets, and what the tests read back): { rows, merges, widths, bold }. */
 export function bomXlsxSheet(bom, title = '') {
@@ -33,10 +34,13 @@ export function bomXlsxSheet(bom, title = '') {
   for (const t of bom.types || []) {
     const { cols, parts: lp } = laneTable(t)
     rows.push([])
-    bold.add(rows.length); rows.push([t.name + ' · ' + cols.join(', ')])
-    bold.add(rows.length); rows.push(['Part', 'Size', ...cols, 'Total'])
-    for (const p of lp) rows.push([partShort(p.part), sizeWords(p.size), ...cols.map(c => p.cells[c]), p.total])
+    // (bom-setups) a section per setup in use: its name (Type · Setup), its racks and its quote; a priced one: Price and Amount
+    bold.add(rows.length); rows.push([t.name + ' · ' + cols.join(', ') + (t.quote && t.quote !== 'itemized' ? ' · ' + QUOTE_WORDS[t.quote] : '')])
+    bold.add(rows.length); rows.push(['Part', 'Size', ...cols, 'Total', ...(t.priced ? ['Price', 'Amount'] : [])])
+    for (const p of lp) rows.push([partShort(p.part), sizeWords(p.size), ...cols.map(c => p.cells[c]), p.total, ...(t.priced ? [p.price ?? '', p.amount ?? ''] : [])])
+    if (t.priced) { bold.add(rows.length); rows.push(['Section total', '', ...cols.map(() => ''), '', '', t.total]) }
   }
+  if (bom.setupTotal != null) { rows.push([]); bold.add(rows.length); rows.push(['Layout total', bom.setupTotal]) }
   // the beam table's widths as they were; a lane section wider than it: 7 more each
   const widths = [18, 20, ...head3.slice(2).map(h => Math.max(7, String(h).length + 2))]
   while (widths.length < Math.max(...rows.map(r => r.length))) widths.push(7)

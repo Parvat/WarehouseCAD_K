@@ -11,6 +11,7 @@ import { Inches, laneTag } from './LaneCard'
 import { mezzSpec, mezzChange, mezzHeadline, DECK_TYPES } from '../racks/mezzanine'
 import { mezzWarnings } from '../racks/mezzCheck'
 import { useUnits } from '../utils/units'
+import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 
 const n = (v) => Math.round(v * 100) / 100
 
@@ -57,6 +58,7 @@ export function MezzanineCard({ obj }) {
           {warns.map((w, i) => <span key={i} data-mezz-warn={w.kind} style={{ display: 'contents' }}><Hint>{w.text}</Hint></span>)}
         </Sec>
       )}
+      <SetupSec obj={obj} last />
     </div>
   )
 }
