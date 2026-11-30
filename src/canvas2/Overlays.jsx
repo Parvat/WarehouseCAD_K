@@ -114,10 +114,10 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
 /** (bom-setups B1) The problem markers the width labels don't carry (render/problemMarks.js): a pallet gate's, a stair's, a
  *  door's dimension arrow with its chip; one chip on an overlap, a column on an upright frame, a rack in a zone. Live from the
  *  previewed layout; an item marked as OK in Check: none. Its own component, so only its inputs redraw it. */
-const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprightHits, marks, T, lz }) {
+const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprightHits, marks, T, lz, chipLz }) {
   const list = useMemo(() => problemMarkers(src, { gridSize, profile: profile || undefined, uprightHits, marks, T }), [src, gridSize, profile, uprightHits, marks, T])
   const solids = useMemo(() => (list.length ? chipSolids(src, gridSize) : null), [list.length, src, gridSize])
-  const ops = useMemo(() => { const s = solids ? solids.slice() : null; return list.map(m => ({ key: m.key, ops: problemMarkOps(m, lz, s) })) }, [list, lz, solids])
+  const ops = useMemo(() => { const s = solids ? solids.slice() : null; return list.map(m => ({ key: m.key, ops: problemMarkOps(m, lz, s, chipLz) })) }, [list, lz, solids, chipLz])
   return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key} fit={false} />)}</>
 })
 
@@ -287,7 +287,7 @@ function OverlaysView({
       </Group>
       {/* (rack-fixes 1) drawn from the live preview (never deferred, never in the rigid group: already moved) */}
       {overlapSrc && <OverlapMarks src={overlapSrc} dragging={dragNowMarks} gridSize={gridSize} profile={mhe} aisleLz={aisleLz} marks={marks} />}
-      {overlapSrc && !dragNowMarks && <ProblemMarks src={overlapSrc} gridSize={gridSize} profile={mhe} uprightHits={uprightShown} marks={marks} T={elevations} lz={aisleLz} />}
+      {overlapSrc && !dragNowMarks && <ProblemMarks src={overlapSrc} gridSize={gridSize} profile={mhe} uprightHits={uprightShown} marks={marks} T={elevations} lz={aisleLz} chipLz={clearLz} />}
       {/* (bom-setups B2) a pallet gate or a stair picked from Check (or pressed on the plan): its own outline */}
       {chromePart && <MezzPartOutline objects={objects} gridSize={gridSize} selectedIds={selectedObjects.map(o => o.id)} />}
       {/* Smart-guide alignment lines, live during a plain object drag —

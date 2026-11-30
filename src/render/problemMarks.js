@@ -4,8 +4,10 @@
 //     red dimension arrow from the gate, the stair's foot or the door to what blocks it, and a red chip on it
 //     "<actual> · needs <required>" (laid out as an aisle chip is: on the arrow when it fits, else just past it, clear of
 //     racks, columns and other chips);
-//   - an overlap, a column on an upright frame, a rack inside a zone: ONE red chip at the spot — "overlaps R4 by 1' 4"",
-//     "hits column C4", "inside the Office by 2'" (the X marks on the lost positions stay as they are).
+//   - an overlap, a column on an upright frame, a rack inside a zone: ONE red chip by the spot — "overlaps R4 by 1' 4"",
+//     "hits column C4" ("hits 5 columns" past two — Check lists them), "inside the Office by 2'" — at the clearances' text
+//     height (9″), on the spot when it is clear, else just beside it, off racks, columns, walls, zones and the other chips
+//     (the X marks on the lost positions stay as they are).
 // The beam aisles, the faces with a wall or zone in front, the lane racks' faces (ENTRY, LOAD, PICK, the arm side, the
 // pick side), the cross-aisles and the columns in an aisle carry theirs on their own width labels (hitTest.js
 // aisleLabelLayout, faceAisles.js, laneFaces.js, crossAisles.js, aisleMarks.js) — "9' 6" · needs 10' 6"", red.
@@ -85,15 +87,15 @@ export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.
       const cs = [...set].map(i => cols[i]).filter(Boolean)
       if (!cs.length) continue
       const nm = cs.map(c => names().column(c)), list2 = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0]
-      out.push({ key: key('upright', [id]), kind: 'chip', at: mid(cs[0]), text: `hits column${cs.length === 1 ? '' : 's'} ${list2}` })
+      out.push({ key: key('upright', [id]), kind: 'chip', at: mid(cs[0]), text: cs.length > 2 ? `hits ${cs.length} columns` : `hits column${cs.length === 1 ? '' : 's'} ${list2}` })
     }
   }
   return marks ? out.filter(m => !marks.has(m.key)) : out
 }
 
-/** One marker's label ops at text scale `lz` (the aisle labels'): a dimension arrow and its chip, or a chip. `solids`: what
- *  a chip keeps off (labelOps chipSolids — it grows as chips are laid). */
-export function problemMarkOps(m, lz, solids = null) {
+/** One marker's label ops at text scale `lz` (the aisle labels') — a dimension arrow and its chip — or a chip at `chipLz`
+ *  (the clearances'). `solids`: what a chip keeps off (labelOps chipSolids — it grows as chips are laid). */
+export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
   if (m.kind === 'dim') {
     const [ux, uy] = m.dir, horiz = !!uy, e = { x: m.from.x + ux * m.clear, y: m.from.y + uy * m.clear }
     const L = horiz
@@ -101,7 +103,19 @@ export function problemMarkOps(m, lz, solids = null) {
       : { isHoriz: false, gapLo: Math.min(m.from.x, e.x), gapHi: Math.max(m.from.x, e.x), positions: [m.from.y], runLo: m.from.y, runLen: 0 }
     return aisleLabelOps({ ...L, labelMid: (L.gapLo + L.gapHi) / 2, level: 1, text: m.text }, lz, { solids })
   }
-  const fs = AISLE_LABEL_FONT_PX / lz
-  return pillOps(m.at.x, m.at.y, m.text, fs, lz, { color: '#FFFFFF', bg: AISLE_DRIVE_COLOR, padX: AISLE_LABEL_PADX_PX / lz, heightScale: 1.5, rx: 2 / lz, opacity: 0.95 })
+  const z = chipLz, fs = AISLE_LABEL_FONT_PX / z, padX = AISLE_LABEL_PADX_PX / z
+  const w = m.text.length * fs * 0.62 + padX * 2, h = fs * 1.5, gap = 4 / z
+  // on the spot, else the nearest of: above, below, left, right of it (one and two chip-steps out) — clear of the solids
+  const at = { ...m.at }
+  if (solids) {
+    const box = (c) => ({ x: c.x - w / 2, y: c.y - h / 2, w, h })
+    const free = (b) => !solids.some(q => Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x) > 0.5 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 0.5)
+    const cands = [{ x: at.x, y: at.y }]
+    for (const k of [1, 2, 3, 4]) cands.push({ x: at.x, y: at.y - k * (h + gap) }, { x: at.x, y: at.y + k * (h + gap) }, { x: at.x - k * (w + gap), y: at.y }, { x: at.x + k * (w + gap), y: at.y })
+    const pick = cands.find(c => free(box(c)))
+    if (pick) { at.x = pick.x; at.y = pick.y }
+    solids.push(box(at))
+  }
+  return pillOps(at.x, at.y, m.text, fs, z, { color: '#FFFFFF', bg: AISLE_DRIVE_COLOR, padX, heightScale: 1.5, rx: 2 / z, opacity: 0.95 })
 }
 void LABEL_FONT

@@ -246,7 +246,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       const fixes = [...(anyWall([...set]) ? ['re-run Fill or Generate on this area (a wall column)'] : []), ...(slide ? [slide] : []), ...(bay ? [`remove bay ${bay}`] : [])]
       errors.push({ severity: 'error', kind: 'upright', ids: [id], box: boxes.length ? union(boxes) : boxOf(foot.get(id)),
         highlight: [...frames.get(id).values()].map(b => shade(b, HL.orange)), target: { id },
-        marker: boxes.length ? { kind: 'chip', text: `hits column${n === 1 ? '' : 's'} ${list}`, at: ctr(boxes[0]) } : null,
+        marker: boxes.length ? { kind: 'chip', text: n > 2 ? `hits ${n} columns` : `hits column${n === 1 ? '' : 's'} ${list}`, at: ctr(boxes[0]) } : null,   // (the plan's chip: past two, the count)
         ...say(tag, `${tag} hits column${n === 1 ? '' : 's'} ${list}`, fixes.length ? fixes.join(', or ') : 'move it clear of the column') })
     }
     // pallet positions lost to columns (in the rack and in its pick zones): one item per
@@ -310,7 +310,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     else head = `${tag} ${what} faces ${by}: ${short(g.width)} clear, needs ${len(need)}${oneSide ? '; it is picked from the other side only' : ''}`
     const gap = { x: g.box.x, y: g.box.y, w: Math.max(g.box.w, 1), h: Math.max(g.box.h, 1) }
     const item = { severity: g.level === 1 ? 'error' : 'warning', kind: 'aisle-face', ids: [g.rack.id], box: union([gap, foot.get(g.rack.id)]),
-      highlight: [shade(gap, HL.red, `${short(g.width)} · needs ${len(need)}`)], target: { id: g.rack.id }, fixAction: action, ...say(tag, head, fix) }
+      highlight: [shade(gap, HL.red)], target: { id: g.rack.id }, fixAction: action, ...say(tag, head, fix) }
     if (asDriveIn || oneSide) item.severity = 'warning'
     ;(g.level === 1 && !asDriveIn && !oneSide ? errors : warnings).push(item)
   }
@@ -601,7 +601,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     const end = { x: m.from.x + m.dir[0] * m.clear, y: m.from.y + m.dir[1] * m.clear }
     const gap = { x: Math.min(m.from.x, end.x) - 0.5, y: Math.min(m.from.y, end.y) - 0.5, w: Math.abs(end.x - m.from.x) + 1, h: Math.abs(end.y - m.from.y) + 1 }
     warnings.push({ severity: 'warning', kind: gate ? 'mezz-gate' : 'mezz-landing', ids: [m.id], box: b ? union([b, gap]) : gap,
-      highlight: [shade(gap, HL.red, `${short(m.clear)} · needs ${len(m.need)}`)], target: { id: m.id, part: { kind: gate ? 'gate' : 'stair', i: m.i } },
+      highlight: [shade(gap, HL.red)], target: { id: m.id, part: { kind: gate ? 'gate' : 'stair', i: m.i } },
       marker: { kind: 'dim', from: m.from, dir: m.dir, clear: m.clear, need: m.need, text: `${short(m.clear)} · needs ${len(m.need)}` },
       ...say(`${what}${nth} on ${tag}`, `${what}${nth} on ${tag} is too close to ${by}: ${short(m.clear)} clear, needs ${len(m.need)}`, fix) })
   }

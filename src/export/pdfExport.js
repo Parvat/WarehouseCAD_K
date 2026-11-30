@@ -443,7 +443,7 @@ export function labelsSVG(objects, gridSize, opts) {
         for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: 1 }, textLz('aisle', gridSize), { solids }))
         // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
         // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen
-        for (const m of problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids)) }
+        for (const m of problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids, textLz('clearance', gridSize))) }
     }
   }
   /* (rack-round3 6) each shelving unit's size label — "S1 · 4 units · 48×24 · 5 shelves" — under it, at the row numbers'

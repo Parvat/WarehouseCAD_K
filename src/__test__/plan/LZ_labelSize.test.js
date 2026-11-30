@@ -123,8 +123,8 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
     expect(nCross).toBeGreaterThan(0)
     // aisle + cross-aisle labels, every one, at the aisle widths' 1 ft 6 in — whatever the old Label size option says
     const at15 = (svg) => fontSizes(svg).filter(v => Math.abs(inFt(v) - 1.5) < 1e-9).length
-    // (bom-setups B1) + the problem markers' chips (a column on an upright frame: "hits column C4"), at the same height
-    const nMarks = problemMarkers(p, { gridSize: GS, profile: MHE_PROFILES.reach, uprightHits: runColumnCheck(p, { gridSize: GS })?.uprightHits || [] }).length
+    // (bom-setups B1) + the problem markers' dimension chips (a gate, a stair, a door), at the same height
+    const nMarks = problemMarkers(p, { gridSize: GS, profile: MHE_PROFILES.reach, uprightHits: runColumnCheck(p, { gridSize: GS })?.uprightHits || [] }).filter(x => x.kind === 'dim').length   // (a chip is at the clearances' 9 in)
     expect([at15(med), at15(big)]).toEqual([nAisle + nCross + nMarks, nAisle + nCross + nMarks])
     // switch off: the grey numbers go, the red "under travel" ones and the shades stay
     const off = at({ labelSize: 'medium', showColumnLabels: false })
