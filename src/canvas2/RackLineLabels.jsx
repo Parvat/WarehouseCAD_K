@@ -31,6 +31,7 @@ import { RACK_NUMBER } from '../render/rackFamily'   // (rack-design) the rack n
 
 const WORDS = RACK_NUMBER, TICK = '#2E7D5B', FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 import { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls } from './rowLabelPlace'   // (lane-fixes 8) the placement, pure: the canvas and the PDF
+import { aisleWarnProfile } from './hitTest'   // (bom-setups B1)
 export { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls }
 void MIN_TEXT_PX
 /** The labels as the canvas draws them now, for a layout that must keep clear of them (the column chain, the door chain):
@@ -44,7 +45,8 @@ export function useRowPlaces(on) {
   return useMemo(() => {
     if (!on || !rowsShown || !layerShown(layers, 'racking')) return []
     const lines = rackLinesNow(objects, gs)
-    return lines.length ? placeRowLabels(lines, fs, aisleLabelBoxes(objects, gs, labelSize), lineNamer(objects, T, gs), objects, gs) : []
+    // (bom-setups B1) the aisle chips as drawn — a failing one reads "… · needs …" (wider): graded as the canvas grades them
+    return lines.length ? placeRowLabels(lines, fs, aisleLabelBoxes(objects, gs, labelSize, { profile: aisleWarnProfile(layers) }), lineNamer(objects, T, gs), objects, gs) : []
   }, [on, rowsShown, layers, objects, gs, fs, labelSize, T, sizes])
 }
 
@@ -65,7 +67,7 @@ export function RackLineLabels() {
   const sizes = useTextSizes(s => s.sizes)
   const lz = textLz('row', gs, null, sizes), fs = ROW_LABEL_PX / lz, fsL = fs, k0 = 1
   const lines = useMemo(() => rackLinesNow(objects, gs), [objects, gs])
-  const avoid = useMemo(() => (shown && lines.length ? aisleLabelBoxes(objects, gs, labelSize) : []), [shown, lines.length, objects, gs, labelSize, sizes])
+  const avoid = useMemo(() => (shown && lines.length ? aisleLabelBoxes(objects, gs, labelSize, { profile: aisleWarnProfile(layers) }) : []), [shown, lines.length, objects, gs, labelSize, sizes, layers])   // (bom-setups B1) as drawn
   const namer = useMemo(() => lineNamer(objects, T, gs), [objects, T, gs])
   const places = useMemo(() => placeRowLabels(lines, fsL, avoid, namer, objects, gs), [lines, fsL, avoid, namer, objects, gs])
   // Per section (row-numbering fixes): each chip filled with its section's colour, the text white or dark to read on it

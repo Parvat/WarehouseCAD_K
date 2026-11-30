@@ -57,9 +57,17 @@ const AISLE_LOOK = {
   1: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
 }
 export function aisleLabelOps(L, lz, { solids = null } = {}) {
-  const { isHoriz, gapLo, gapHi, labelMid, positions, text } = L
+  const { isHoriz, gapLo, gapHi, labelMid, positions } = L
   const look = AISLE_LOOK[L.level] || AISLE_LOOK[3]
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
+  /* (bom-setups B1) a problem chip reads "<actual> · needs <required>"; across a gap too narrow for it that still holds the
+     width alone (an aisle running up the page, its chip laid across it), the width alone, red — Check says what it needs */
+  let text = L.text
+  if (/ · needs /.test(text)) {
+    const room = (gapHi - gapLo) - 6 / lz, len = (t) => (isHoriz ? fs * 1.5 : t.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2)
+    const short = text.split(' · needs ')[0]
+    if (len(text) > room + 1e-6 && len(short) <= room + 1e-6) text = short
+  }
   const out = []
   for (const pos of positions) {
     const lx = isHoriz ? pos : labelMid, ly = isHoriz ? labelMid : pos
@@ -98,6 +106,12 @@ export function aisleLabelOps(L, lz, { solids = null } = {}) {
         const r0 = L.runLo - off * 3 - runHalf, r1 = L.runLo + L.runLen + off * 3 + runHalf   // clear of the rack's outline at any zoom
         for (const v of [labelMid, a2 + off + half, a1 - off - half]) {
           cands.push({ p: at(r0, v), lead: null }, { p: at(r1, v), lead: null })
+        }
+        // (bom-setups B1) a longer chip ("0" · needs 10' 6"") with a neighbour at either end: further along the run, a chip
+        // length at a time, beside the rack on the floor
+        for (let k = 1; k <= 4; k++) for (const v of [a2 + off + half, a1 - off - half, labelMid]) {
+          const step = k * (runHalf * 2 + off)
+          cands.push({ p: at(r0 - step, v), lead: null }, { p: at(r1 + step, v), lead: null })
         }
       }
       const pick = cands.find(c => free(boxAt(c.p[0], c.p[1])))

@@ -47,8 +47,8 @@
  ],
  "tally": "Bill of materials\nSummary\nBy row\nDownload xlsx\nDownload CSV\nPart\tSize\tQty\n\nTotal\nR1–R25\n\nFrame\t20 ft x 42 in\t350\nBeam\t96 in x 4 in face\t1,950 (975 pairs)\nSafety pin\t—\t3,900\nWire deck\t46 in x 42 in\t1,950\nRow spacer\t9 in flue\t252\nRow spacer\t12 in flue\t56\nAnchor\t—\t700",
  "check": [
-  "columns-lost:0DOiL0FHYpNCqomhNS0WG,36SzBTV1O4Tjnb9YCaSKs,6gqMJRQmFLvkOOqhKTDms,B3s5x1Yji1y-oEUpFZhwN,BXDMEuvoe4GvHYfIRmCvu,RyUOji_y7f0BywjIzHl1r,TWcA7JKyOH5MnHjVbaS9z,U1h79q2tpdLsvFJwmwLch,dkDkArevcmn8xzwW5yG7t,mGSGpjq5apJOFMFHY7Q-M Section 1: columns block 208 pallet positions on 10 rows — a wall column: re-run Fill or Generate on this area to fix it",
-  "upright:6gqMJRQmFLvkOOqhKTDms Row 1, section 1: a column stands on an upright frame — a wall column: re-run Fill or Generate on this area to fix it"
+  "columns-lost:0DOiL0FHYpNCqomhNS0WG,36SzBTV1O4Tjnb9YCaSKs,6gqMJRQmFLvkOOqhKTDms,B3s5x1Yji1y-oEUpFZhwN,BXDMEuvoe4GvHYfIRmCvu,RyUOji_y7f0BywjIzHl1r,TWcA7JKyOH5MnHjVbaS9z,U1h79q2tpdLsvFJwmwLch,dkDkArevcmn8xzwW5yG7t,mGSGpjq5apJOFMFHY7Q-M Columns block 208 pallet positions on 10 rows (Section 1) — Fix: re-run Fill or Generate on this area (a wall column), or slide the rows clear of the columns, or Mark as OK to accept the loss.",
+  "upright:6gqMJRQmFLvkOOqhKTDms R1 hits column A1 — Fix: re-run Fill or Generate on this area (a wall column), or slide R1 9\" down, or remove bay 1."
  ],
  "positions": {
   "total": 2600,

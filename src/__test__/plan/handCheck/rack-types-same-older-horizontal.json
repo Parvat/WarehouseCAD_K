@@ -41,11 +41,11 @@
  ],
  "tally": "Bill of materials\nSummary\nBy row\nDownload xlsx\nDownload CSV\nPart\tSize\tQty\n\nTotal\nR1–R11\n\nFrame\t20 ft x 42 in\t319\nBeam\t96 in x 4 in face\t1,794 (897 pairs)\nSafety pin\t—\t3,588\nWire deck\t46 in x 42 in\t1,794\nRow spacer\t9 in flue\t232\nAnchor\t—\t638",
  "check": [
-  "columns-lost:0TWQW_2Xlp9YnYjQLwQUn,5OKywDmNh8pG57pY3zpYf,7RNqyP_nmo7vAnSSHL9YC,BtOHcS-E5ud7N9tycGo3_,klfE-WD22rzaCPV4ekN4t,vVFe5EGrlJqF4kAvUczUT Section 1: columns block 148 pallet positions on 6 rows — a wall column: re-run Fill or Generate on this area to fix it",
-  "columns-lost:BuFWgKO4n5KQ7ZjN_Xnhf,OXPNXwdKY3_cKbt_4Jc4E,V14XOv6okvExiDlPE4Sje,yGUur1gzTdLUgwIRp9UuP Section 2: columns block 80 pallet positions on 4 rows",
-  "upright:5OKywDmNh8pG57pY3zpYf Row 1, section 1: 5 columns stand on upright frames — a wall column: re-run Fill or Generate on this area to fix it",
-  "upright:7RNqyP_nmo7vAnSSHL9YC Row 4, section 1: 5 columns stand on upright frames — a wall column: re-run Fill or Generate on this area to fix it",
-  "upright:klfE-WD22rzaCPV4ekN4t Row 7, section 1: 5 columns stand on upright frames — a wall column: re-run Fill or Generate on this area to fix it"
+  "columns-lost:0TWQW_2Xlp9YnYjQLwQUn,5OKywDmNh8pG57pY3zpYf,7RNqyP_nmo7vAnSSHL9YC,BtOHcS-E5ud7N9tycGo3_,klfE-WD22rzaCPV4ekN4t,vVFe5EGrlJqF4kAvUczUT Columns block 148 pallet positions on 6 rows (Section 1) — Fix: re-run Fill or Generate on this area (a wall column), or slide the rows clear of the columns, or Mark as OK to accept the loss.",
+  "columns-lost:BuFWgKO4n5KQ7ZjN_Xnhf,OXPNXwdKY3_cKbt_4Jc4E,V14XOv6okvExiDlPE4Sje,yGUur1gzTdLUgwIRp9UuP Columns block 80 pallet positions on R2–R3, R4–R5, R6–R7, R8–R9 (Section 2) — Fix: slide the rows clear of the columns, or Mark as OK to accept the loss.",
+  "upright:5OKywDmNh8pG57pY3zpYf R1 hits columns A1, B1, C1, D1 and E1 — Fix: re-run Fill or Generate on this area (a wall column), or slide R1 2' 3\" right.",
+  "upright:7RNqyP_nmo7vAnSSHL9YC R6–R7 hits columns A3, B3, C3, D3 and E3 — Fix: re-run Fill or Generate on this area (a wall column), or slide R6–R7 1' right.",
+  "upright:klfE-WD22rzaCPV4ekN4t R11 hits columns A5, B5, C5, D5 and E5 — Fix: re-run Fill or Generate on this area (a wall column), or slide R11 2' 3\" right."
  ],
  "positions": {
   "total": 2392,

@@ -3765,7 +3765,8 @@ describe('REG — the hand check by real clicks', () => {
       const w = 25 * gs, h = (93 / 12) * gs, xL = col.x + col.w / 2 - w / 2, yTop = col.y - 0.2 * gs - h
       await placePairs([{ id: 'ct', x: xL, y: yTop }, { id: 'cb', x: xL, y: yTop + h + 8.5 * gs }])
       await L.page.getByRole('button', { name: 'Fit', exact: true }).click(); await L.page.waitForTimeout(300)
-      const marks = () => L.page.evaluate(() => window.Konva.stages[0].find('.aisle-warning').length)
+      // (bom-setups B1 — was: the red dashed aisle shade, gone) the column's red clearance numbers that say what they need
+      const marks = () => L.page.evaluate(() => window.Konva.stages[0].find(n => /^aisle-column:/.test(n.name() || '')).filter(g => g.find('Text').some(t => / · needs /.test(t.text()))).length)
       const listed = (items) => items.filter(i => i.kind === 'aisle-drive' && /column/.test(i.text) && i.ids.includes('ct') && i.ids.includes('cb')).length
       // on the project's reach truck (8 ft to move): the plan marks it and the list lists it
       const before = await checkItems()
@@ -3833,7 +3834,7 @@ describe('REG — the hand check by real clicks', () => {
       await setEq('vna')
       const narrow = (await lookOf()).filter(g => g.ft < 7 - 1e-6 && g.ft > 2)
       expect(narrow.length).toBeGreaterThan(0)
-      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#B87309'])                     // the failing pick colour
+      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#C0392B'])                     // (bom-setups B1: a problem chip is red at either grade — was the pick amber)
       const items = aisleItems(await checkItems(), await rackIdsNow())
       for (const g of narrow) expect(items.some(i => i.kind === 'aisle-pick' && g.rows.every(id => i.ids.includes(id)))).toBe(true)   // each listed
       expect(await xMarks()).toBeGreaterThan(0)                                               // and X marked
@@ -4810,7 +4811,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check/ }).click(); await L.page.waitForTimeout(400)
       const items = await warned()
       expect([w0.length < items.length || (g.gap < 10.5 * gs && w0.length > 0), items.length > 0]).toEqual([true, true])
-      expect(items[0]).toMatch(/^Section 1 and Section 2: racks face each other across the section edge .* apart, needs .* aisle$/)
+      expect(items[0]).toMatch(/^R\d+–R\d+ aisle across the edge of Section 1 and Section 2 is too narrow: .+, needs .+ — Fix: .+\.$/)   // (bom-setups B2)
     }, T)
 
     it('REG-section-notch (click): neighbours stop at their real shapes, not their boxes — a rectangle drawn into an L\u2019s notch fills it, touching the L along two edges (allowed: no overlap); dragged into the L it stops at the L\u2019s actual edge', async () => {
@@ -5566,7 +5567,7 @@ describe('REG — the hand check by real clicks', () => {
       const items = (await checkItems()).filter(i => i.kind === 'max-run')
       // one per row: a pair’s two sides one item, as the plan names them; the single row at the edge its own
       expect(items.length).toBe(new Set((await areaRows(area)).map(q => q.s0.toFixed(2))).size)
-      for (const i of items) expect(i.text).toMatch(new RegExp(`^R\\d+(–R\\d+)? runs ${longFt} ft without a cross aisle, max 140 ft$`))
+      for (const i of items) expect(i.text).toMatch(new RegExp(`^R\\d+(–R\\d+)? runs ${longFt} ft without a cross aisle, max 140 ft — Fix: cut a cross aisle with the Cross aisle tool\\.$`))   // (bom-setups B2)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       await cutAcross(f.ids, 0.5)
       expect((await checkItems()).filter(i => i.kind === 'max-run')).toEqual([])
@@ -5698,7 +5699,7 @@ describe('REG — the hand check by real clicks', () => {
       // Check: the error, named by the rows either side
       const errs = (await checkItems()).filter(i => i.kind === 'no-way-in')
       expect(errs.length).toBeGreaterThan(0)
-      for (const e of errs) expect(e.text).toMatch(/^Aisles (between R\d+–R\d+|beside R\d+) have no way in\. Add a cross aisle\.$/)
+      for (const e of errs) expect(e.text).toMatch(/^Aisles (between R\d+–R\d+|beside R\d+) have no way in — Fix: add a cross aisle with the Cross aisle tool\.$/)   // (bom-setups B2)
       // a click on it lights those aisles
       await L.page.getByRole('button', { name: errs[0].text }).click(); await L.page.waitForTimeout(300)
       const hl = await L.S('return import("/src/utils/layoutCheck.js").then(LC => { const h = LC.useLayoutCheck.getState().highlight; return h ? { kind: h.kind, n: h.shapes.length } : null })')
@@ -5749,7 +5750,7 @@ describe('REG — the hand check by real clicks', () => {
       const racksOf = (os) => os.filter(o => /^rack_/.test(o.type)).map(o => [o.id, Math.round(o.x), Math.round(o.y), o.beams?.length].join(':')).sort()
       expect(racksOf(await L.S('return S.getState().objects'))).toEqual(racksOf(saved.objects || saved.scene.objects))
       const items = await checkItems()
-      expect(items.some(i => /a wall column: re-run Fill or Generate on this area to fix it$/.test(i.text))).toBe(true)
+      expect(items.some(i => /Fix: re-run Fill or Generate on this area \(a wall column\)/.test(i.text))).toBe(true)   // (bom-setups B2 — was "— a wall column: re-run …")
       await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // every wall column fully inside, its outer face on the inner face
       const inside = await L.S(`return Promise.all([import('/src/utils/floorGeom.js'), import('/src/utils/columnGrid.js')]).then(([G, CG]) => { const st = S.getState(), gs = st.gridSize || 40
@@ -9899,7 +9900,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(sheet.svg.includes(`stroke-dasharray="${4 * sheet.px} ${3 * sheet.px}"`)).toBe(true)
       // Check: a reach truck (the project's) reaches only its first pallet
       const deepWarn = () => L.S('return import("/src/utils/layoutCheck.js").then(M => M.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40, elevations: S.getState().elevations }).warnings.filter(w => w.kind === "deep-reach" && w.ids.includes(arg)).map(w => w.text))', id)
-      expect((await deepWarn())[0]).toMatch(/2 deep — needs a deep-reach truck/)
+      expect((await deepWarn())[0]).toMatch(/ is 2 deep: it needs a deep-reach truck .* — Fix: set its section's equipment to a deep-reach truck\./)   // (bom-setups B2)
       const deepOk = await L.S('return Promise.all([import("/src/utils/layoutCheck.js"), import("/src/generate/columnCheck.js")]).then(([M, CC]) => M.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40, profile: CC.MHE_PROFILES.deep_reach }).warnings.filter(w => w.kind === "deep-reach").length)')
       expect(deepOk).toBe(0)
       // Back-to-back on (the card's switch): a pair 2 + 2 deep — one undo
@@ -10948,7 +10949,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(chips).toEqual(['lane-face:dt-wall:top'])
       expect(await r2Konva('.lane-faces')).toEqual([])              // one end open: nothing lost, no X marks
       const check = await L.S('const r = LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }); return [...r.errors, ...r.warnings].filter(e => e.kind === "aisle-face").map(e => e.severity + ":" + e.text)')
-      expect(check.length).toBe(1); expect(check[0]).toMatch(/^warning:.*ENTRY face has 0.*works as drive-in only$/)
+      expect(check.length).toBe(1); expect(check[0]).toMatch(/^warning:T\d+ works as drive-in only: its (top|bottom|left|right) ENTRY has 0" clear — Fix: /)   // (bom-setups B2)
       // the drive-in dragged until its bottom ENTRY is 4 ft above the drive-through's top: red while dragging and after
       await r2View({ x: (dt.x + di.x) / 2, y: (dt.y + di.y) / 2 }, 0.15)
       const a = await L.toScreen({ x: di.x + di.width / 2, y: di.y + di.height / 2 })
@@ -11205,7 +11206,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await r2Card()).toEqual({ positions: 80, usable: 80 })
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(500)
       const card = (await L.page.locator('[data-island="right-card"]').innerText()).replace(/\s+/g, ' ')
-      expect(card).toMatch(/ENTRY face has 0.{0,80}works as drive-in only/)
+      expect(card).toMatch(/T\d+ works as drive-in only: its (top|bottom|left|right) ENTRY has 0" clear/)   // (bom-setups B2)
       const sev = await L.S('const r = LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }); return { e: r.errors.filter(x => x.kind === "aisle-face").length, w: r.warnings.filter(x => x.kind === "aisle-face").length }')
       expect(sev).toEqual({ e: 0, w: 1 })
     }, 2 * T)
@@ -11653,12 +11654,12 @@ describe('REG — the hand check by real clicks', () => {
       expect(await qty('Upright frame', '15 ft 8 in × 8 ft 8 in')).toBe('8')   // the new rack's 4 × 2 short frames (8 in + 3 × 60 high)
       expect(await qty('Row spacer', '6 in')).toBe('12')                       // 4 × 1 × 3
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
-      // 3 deep: (pushback-config — the rule changed: a new rack is max 2 a frame, was 1 frame at 3 deep) 2 frames, 2 + 1, one joint
+      // 3 deep: (bom-setups A1, PP — a new rack is max 3 a frame again; pushback-config had 2: 2 frames, 2 + 1) one frame, no joint
       await lnSelect(b)
       await lnType('Deep (pallets)', 3)
       const c = await lnObj(placed.id)
-      expect([c.palletDeep, in12(c.height)]).toEqual([3, 3 * 52 + 6])
-      expect(await lnCard().locator('[data-pushback-frames]').innerText()).toBe('2 frames (2 deep + 1 deep) joined by 6 in row spacers')
+      expect([c.palletDeep, in12(c.height)]).toEqual([3, 3 * 52])
+      expect(await lnCard().locator('[data-pushback-frames]').innerText()).toBe('1 frame, no row spacer')
       // the saved push-backs: their size exactly as saved
       for (const id of ['lane-1', 'lane-2']) { const o = await lnObj(id); expect(in12(o.height)).toBe(4 * 52) }
     }, 3 * T)
@@ -11893,10 +11894,11 @@ describe('REG — the hand check by real clicks', () => {
       // Check layout: the rack on the landing — a warning; the rack under the deck — none
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
       const txt = (await lnCard().innerText()).replace(/\s+/g, ' ')
-      expect(txt).toMatch(/Mezzanine Stair 1: needs a 3 ft clear landing at its foot \(a rack is there\)/)
+      // (bom-setups B2 — was "Mezzanine — Stair 1: needs a 3 ft clear landing …") what, where, the fix
+      expect(txt).toMatch(/Stair on M1 is too close to R2: \d+" clear, needs 3' Fix: drag the stair to another edge, or move R2 [^.]+ away\./)   // (the deck now 12 ft: a longer stair)
       // the other warning is its pallet gate, which faces a building column here (a face aisle like a rack face); none for the rack under the deck
-      expect(txt).toMatch(/Mezzanine Pallet gate 1: its face aisle is 0/)
-      expect((txt.match(/Warning Mezzanine/g) || []).length).toBe(2)
+      expect(txt).toMatch(/Pallet gate on M1 is too close to column [A-Z]+\d+: 0" clear, needs 10' 6"/)
+      expect((txt.match(/Warning (Stair|Pallet gate) on M1/g) || []).length).toBe(2)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
       // drawn: its columns as squares at the grid
       const cols = await L.S('return import("/src/render/rackOps.js").then(K => K.rackDrawOps(S.getState().objects.find(o => o.id === "mezz-1"), { gridSize: 40 }).find(op => op.name === "mezz-columns").rects.length)')

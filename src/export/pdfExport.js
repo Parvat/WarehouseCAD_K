@@ -54,7 +54,7 @@ import { columnAnnot, ANNOT } from '../render/columnAnnot'
 import { doorDrawing, doorDrawingSVG } from '../render/doorAnnot'
 import { buildingDims, DIM_INK } from '../render/buildingDims'
 import { columnGridOps } from '../render/columnDraw'
-import { aisleLabelLayout, aisleGapShown, gapShown, gapBase } from '../canvas2/hitTest'
+import { aisleLabelLayout, aisleGapShown, gapShown, gapBase, aisleWarnProfile } from '../canvas2/hitTest'
 import { equipmentResolver, designNotes } from '../utils/equipment'
 import { crossAisleLabels } from '../canvas2/crossAisles'
 import { faceAisleLabels } from '../generate/faceAisles'
@@ -255,7 +255,9 @@ export function rowNumberPlaces(objects, gridSize, elevations = null, { layerMap
   const lines = rackNumbersNow(objects, gridSize)
   if (!lines.length) return []
   const fs = rowLabelFs(textLz('row', gridSize))
-  return placeRowLabels(lines, fs, aisleLabelBoxes(objects, gridSize, useLabelPrefs.getState().labelSize), lineNamer(objects, elevations, gridSize), objects, gridSize).map(p => ({ ...p, fs }))
+  // (bom-setups B1) the aisle chips as printed — a failing one with what it needs (graded as the plan grades them)
+  let warn = null; try { warn = aisleWarnProfile(layerMap || [{ id: 'checks', visible: true }]) } catch { /* plain */ }
+  return placeRowLabels(lines, fs, aisleLabelBoxes(objects, gridSize, useLabelPrefs.getState().labelSize, { profile: warn }), lineNamer(objects, elevations, gridSize), objects, gridSize).map(p => ({ ...p, fs }))
 }
 export function rowNumbersSVG(places, objects, gridSize, elevations = null) {
   if (!places.length) return ''
@@ -443,7 +445,10 @@ export function labelsSVG(objects, gridSize, opts) {
         for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: 1 }, textLz('aisle', gridSize), { solids }))
         // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
         // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen
-        for (const m of problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids, textLz('clearance', gridSize))) }
+        // (bom-setups B1) a chip keeps off the row numbers too
+        const pms = problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })
+        if (pms.length) { try { for (const p of rowNumberPlaces(objects, gridSize, opts.elevations || null)) solids.push({ x: p.x, y: p.y, w: p.w, h: p.h }) } catch { /* none */ } }
+        for (const m of pms) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids, textLz('clearance', gridSize))) }
     }
   }
   /* (rack-round3 6) each shelving unit's size label — "S1 · 4 units · 48×24 · 5 shelves" — under it, at the row numbers'

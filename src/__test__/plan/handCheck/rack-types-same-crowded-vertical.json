@@ -47,9 +47,9 @@
  ],
  "tally": "Bill of materials\nSummary\nBy row\nDownload xlsx\nDownload CSV\nPart\tSize\tQty\n\nTotal\nR1–R25\n\nFrame\t20 ft x 42 in\t350\nBeam\t96 in x 4 in face\t1,950 (975 pairs)\nSafety pin\t—\t3,900\nWire deck\t46 in x 42 in\t1,950\nRow spacer\t9 in flue\t252\nRow spacer\t12 in flue\t56\nAnchor\t—\t700",
  "check": [
-  "aisle-pick:WWLa5FxxJeS3MaaPh7Jmn,nLpqXhj2NRzCiTyU71JdM Aisle between rows 7 and 8, section 1: 9' 6\", needs 10' 6\" to pick — 176 pallet positions lost",
-  "columns-lost:7hezt0uVvKmQPgER3p3fT,BWqH8E1TpJenuhnm8Kukk,D143Qlfj5cv8LxaQzP4gr,Jnj65bCCErDdYrti4pOP_,V_ufIYSKn1ANxxJVc9s5a,WWLa5FxxJeS3MaaPh7Jmn,d0msJfc5h5mK8b2eqIu1d,nLpqXhj2NRzCiTyU71JdM,uRwzD-r9G6OSs_2DTG9zY,udRJzwPAxkqVXcKCsCVWf Section 1: columns block 208 pallet positions on 10 rows — a wall column: re-run Fill or Generate on this area to fix it",
-  "upright:BWqH8E1TpJenuhnm8Kukk Row 1, section 1: a column stands on an upright frame — a wall column: re-run Fill or Generate on this area to fix it"
+  "aisle-pick:WWLa5FxxJeS3MaaPh7Jmn,nLpqXhj2NRzCiTyU71JdM R13–R14 aisle is too narrow to pick: 9' 6\", needs 10' 6\" (176 pallet positions lost) — Fix: move R14–R15 1' right.",
+  "columns-lost:7hezt0uVvKmQPgER3p3fT,BWqH8E1TpJenuhnm8Kukk,D143Qlfj5cv8LxaQzP4gr,Jnj65bCCErDdYrti4pOP_,V_ufIYSKn1ANxxJVc9s5a,WWLa5FxxJeS3MaaPh7Jmn,d0msJfc5h5mK8b2eqIu1d,nLpqXhj2NRzCiTyU71JdM,uRwzD-r9G6OSs_2DTG9zY,udRJzwPAxkqVXcKCsCVWf Columns block 208 pallet positions on 10 rows (Section 1) — Fix: re-run Fill or Generate on this area (a wall column), or slide the rows clear of the columns, or Mark as OK to accept the loss.",
+  "upright:BWqH8E1TpJenuhnm8Kukk R1 hits column A1 — Fix: re-run Fill or Generate on this area (a wall column), or slide R1 9\" down, or remove bay 1."
  ],
  "positions": {
   "total": 2600,

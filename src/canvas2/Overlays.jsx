@@ -32,6 +32,7 @@ import { useSettledObjects } from './settled'   // (drag-perf-bar)
 import { checkMarks } from '../utils/layoutCheck'   // (bom-setups B1) an item marked as OK: its marker hidden
 import { problemMarkers, problemMarkOps } from '../render/problemMarks'
 import { MezzPartOutline } from './MezzPartOutline'
+import { useRowPlaces } from './RackLineLabels'
 
 const FP_TYPES = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const near = (a, b) => Math.abs(a - b) < 1e-6
@@ -116,9 +117,10 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
  *  previewed layout; an item marked as OK in Check: none. Its own component, so only its inputs redraw it. */
 const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprightHits, marks, T, lz, chipLz }) {
   const list = useMemo(() => problemMarkers(src, { gridSize, profile: profile || undefined, uprightHits, marks, T }), [src, gridSize, profile, uprightHits, marks, T])
-  const solids = useMemo(() => (list.length ? chipSolids(src, gridSize) : null), [list.length, src, gridSize])
+  const rows = useRowPlaces(list.length > 0)   // a chip keeps off the row numbers as drawn
+  const solids = useMemo(() => (list.length ? [...chipSolids(src, gridSize), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))] : null), [list.length, src, gridSize, rows])
   const ops = useMemo(() => { const s = solids ? solids.slice() : null; return list.map(m => ({ key: m.key, ops: problemMarkOps(m, lz, s, chipLz) })) }, [list, lz, solids, chipLz])
-  return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key} fit={false} />)}</>
+  return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key + '#' + i} fit={false} />)}</>
 })
 
 function OverlaysView({
