@@ -36,6 +36,20 @@ Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 9. **Zoom p95 53 ms (CPU slowed 4×):** accepted. Do not cache racks as an image.
 10. **Older customer files:** PP will add some later. Nothing to do now.
 
+**bom-setups (2026-11-30, PP away; branch bom-setups, from two-day-run, not merged):** report docs/reports/bom-setups.md.
+- **A:** new push-backs Max 3 per frame / Front (3 deep one frame, 5 deep 3 + 2, 6 deep 3 + 3); the mezzanine handrail on the
+  edge; a pallet gate needs the full truck aisle, graded exactly as a rack face.
+- **B:** every rack problem on the plan — a red arrow and "<actual> · needs <required>" on aisles, faces, gates, stair
+  landings, door clear spaces; one red chip on an overlap, a column hit, a rack in a zone; no dashed box. Check messages in
+  three parts (what, where — the plan's names, the fix) with a Fix button for a single move or flip (one undo); a click
+  selects the object itself (a gate, not its mezzanine); Mark as OK hides the marker; the PDF prints them with the Checks
+  layer. GATE / STAIR tags, the mezzanine's cross gapped behind its title.
+- **C:** dealer setups for the BOM (racks/setups.js, studio/SetupsEditor.jsx): Standard = today's formulas (push-back,
+  cantilever, shelving exactly); the lane-BOM switch removed (drive-in, drive-through, pallet flow, carton flow appear
+  through their drafts); a Setup list on every card of the 8 types; setup sections with prices in the BOM tab, CSV, xlsx,
+  Tally, PDF; My setups in localStorage, a copy in the file. The mockup (design/setups-mock.png) was not on disk — the editor
+  follows the brief's words.
+
 **Two-day run (2026-11-27, PP away; branch two-day-run, not merged):** pushback-config, then r6-cantilever,
 r7-shelving, r8-carton-flow, r9-mezzanine and filler-text-pdf, chained in that order (each branch from the one before);
 two-day-run is their tip. Each has a report in docs/reports/<branch>.md; the run's questions for PP are at the end of each.

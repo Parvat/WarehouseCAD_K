@@ -32,6 +32,11 @@ Platform (PL1–PL5) after its open questions are answered (FEATURES.md, Platfor
   a BOM section per type. **Not built:** Fill / Generate blocks of lanes (Generate has no rack-type choice — parked by PP with
   Generate option B), elevations of lane racks, carton flow. The holiday prompt numbered push-back R4 and pallet flow R5; in this plan both
   are R4. **R5 (cantilever + shelving)** is not started beyond rack-round3 (shelving sizes) and rack-xmarks.
+- **bom-setups (2026-11-30, branch bom-setups, not merged):** the BOM of push-back, drive-in, drive-through, pallet flow,
+  carton flow, cantilever, shelving and mezzanine now comes from **dealer setups** (Standard = the formulas below / the r6–r8
+  drafts; dealers duplicate and edit parts, sizes, counts, height bands, prices, quote style). This answers the "BOM formulas
+  are a question for PP" items of R3–R9: the dealer sets them. Beam racks' BOM unchanged. Every rack warning is on the plan
+  with its fix in Check (docs/reports/bom-setups.md).
 - **R6–R9 — built on branch two-day-run (2026-11-27, PP away; not merged):** R6 cantilever (card, load spots, BOM),
   R7 shelving (height, back-to-back, BOM), R8 carton flow (a new type; BOM off behind LANE_BOMS_PENDING_ON), R9 mezzanine
   (card, column grid, stairs, gates, handrail, warnings; BOM off). Reports r6-cantilever … r9-mezzanine; their BOM

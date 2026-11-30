@@ -165,12 +165,13 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Rack overlaps wall / column / rack | 1 | Done |
 | Aisle too narrow, cross aisle below travel width | 1 | Done |
 | No way in, max run | 1 | Done |
-| Rack in a door clear space | 1 | Todo |
+| Rack in a door clear space | 1 | Done — (bom-setups) flagged with the clear it leaves and the depth it needs, an arrow from the door, Fix moves it back |
 | Rack exceeds clear height / sprinkler clearance | 1 | Done |
 | Fire exit blocked | 2 | Todo |
 | Check runs automatically on save, never blocks | 1 | Partial — runs before PDF export (asks, never blocks); not on save |
 | Check layout button: specific issues, click zooms to and highlights each, mark as OK (from TRACE_ROADMAP) | 1 | Done |
 | Column on an upright frame, unreachable rack (no pick side), angled racks flagged as unchecked (from TRACE_ROADMAP) | 1 | Done |
+| Every rack warning on the plan (red arrow + "<actual> · needs <required>", a chip on overlaps and column hits) and in Check as what / where / fix, with a Fix button for one move or a flip (bom-setups) | 1 | Done |
 
 ## 10. Output
 
@@ -179,7 +180,7 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | PDF export: plan, elevations, BOM, legend key | 1 | Done |
 | Print: scale, multiple sheets, landscape / portrait, title block, company logo, revision table | 1 | Partial — A1, auto scale and orientation, title block, several sheets; no sheet choice, logo or revision table |
 | BOM: xlsx, CSV, by row, by section | 1 | Done |
-| BOM prices and quote | 2 | Todo |
+| BOM prices and quote | 2 | Partial — (bom-setups) dealer setups for the non-beam racks: prices per line, Itemized / Per position / Lump sum, section and layout totals in the BOM tab, CSV, xlsx, Tally, PDF; the beam racks' BOM has no prices yet |
 | Truck count for the BOM | 2 | Todo |
 | PNG / SVG export | 2 | Todo |
 | DXF export | 2 | Todo |
