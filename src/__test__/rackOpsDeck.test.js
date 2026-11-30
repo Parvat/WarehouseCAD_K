@@ -22,9 +22,32 @@ describe('rackOps — mezzanine', () => {
     expect(by('mezz-edge').segs).toHaveLength(4 * 4)
   })
 
-  it('crosses corner to corner with a thin line', () => {
-    expect(by('mezz-cross').segs).toEqual([0, 0, 1200, 800, 1200, 0, 0, 800])
+  it('crosses corner to corner with a thin line — (bom-setups B3) with a gap behind its name and size', () => {
+    const s = by('mezz-cross').segs
     expect(by('mezz-cross').strokeWidth).toBe(RACK_LINE.hair)
+    // 4 pieces: each diagonal from its corner to the text box, and on from the box to the other corner
+    expect(s.length).toBe(4 * 4)
+    expect([s.slice(0, 2), s.slice(6, 8), s.slice(8, 10), s.slice(14, 16)]).toEqual([[0, 0], [1200, 800], [1200, 0], [0, 800]])
+    // the gap holds the text block: the name's top and the size line's bottom lie between the cut ends
+    const t = ops.filter(o => o.op === 'text' && !o.name)
+    const y0 = t[0].y, y1 = t[1].y + t[1].size
+    expect(s[3]).toBeLessThan(y0); expect(s[5]).toBeGreaterThan(y1)
+    // still on the diagonal
+    expect(Math.abs(s[3] / s[2] - 800 / 1200)).toBeLessThan(1e-9)
+    // a deck too small for its name: the cross is whole
+    expect(rackMezzanineOps({ ...deck, width: 200, height: 120 }, GS).find(o => o.name === 'mezz-cross').segs).toEqual([0, 0, 200, 120, 200, 0, 0, 120])
+  })
+
+  it('(bom-setups B3) the pallet gate is a 4 px bar in its colour with GATE beside it, inside the deck; the stair has STAIR beside it; the handrail is on the edge (A2)', () => {
+    const g = by('mezz-gates')
+    expect(g).toMatchObject({ op: 'lines', stroke: RACK_FAMILIES.mezz.line, strokeWidth: 4 })
+    expect(g.segs).toEqual([500, 0, 700, 0])                          // 5 ft, the middle of the top edge, on it
+    const gt = ops.find(o => o.name === 'mezz-gate-tag'), st = ops.find(o => o.name === 'mezz-stair-tag')
+    expect([gt.text, gt.x, gt.y > 0, gt.size]).toEqual(['GATE', 600, true, 30])   // 9 in at 40 px a foot
+    expect(st.text).toBe('STAIR')
+    // the handrail: every segment on an edge line (x 0 / 1200 or y 0 / 800)
+    const r = by('mezz-rail').segs
+    for (let i = 0; i < r.length; i += 4) expect([r[i], r[i + 2]].every(v => v === 0 || v === 1200) || [r[i + 1], r[i + 3]].every(v => v === 0 || v === 800)).toBe(true)
   })
 
   // (r9-mezzanine) its columns: small squares at a grid about 20 ft each way, whole bays (were: dots along the edges, 25 ft apart)
@@ -38,8 +61,8 @@ describe('rackOps — mezzanine', () => {
   })
 
   it('names itself and its size in the middle', () => {
-    expect(ops.filter(o => o.op === 'text').map(o => o.text)).toEqual(['MEZZANINE', '30′ × 20′'])
-    for (const t of ops.filter(o => o.op === 'text')) expect(Math.abs(t.x - 600)).toBeLessThan(1e-9)
+    expect(ops.filter(o => o.op === 'text' && !o.name).map(o => o.text)).toEqual(['MEZZANINE', '30′ × 20′'])
+    for (const t of ops.filter(o => o.op === 'text' && !o.name)) expect(Math.abs(t.x - 600)).toBeLessThan(1e-9)
   })
 })
 

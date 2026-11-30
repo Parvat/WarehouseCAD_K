@@ -453,6 +453,16 @@ export function markBoxes(obj, gridSize = 40) {
   return (rackDrawOps(obj, { gridSize }) || []).filter(o => o.op === 'slots').flatMap(o => o.rects)
 }
 
+/** (bom-setups B3) A pallet gate's bar: screen px (as the mezzanine's dashed edge, 3 px); GATE and STAIR: a real text
+ *  height (Rule 8), inches; a rack-text glyph's width per unit of its height (the box the cross keeps clear of). */
+export const MEZZ_GATE_PX = 4, MEZZ_TAG_IN = 9, MEZZ_GLYPH = 0.62
+/** Where a tag's text goes beside bar { x1, y1, x2, y2 }: its middle, moved along (nx, ny) by the text's half size and a
+ *  gap → the text op's { x (centre), y (top) }. */
+function mezzTagAt(bar, nx, ny, size, text) {
+  const mx = (bar.x1 + bar.x2) / 2, my = (bar.y1 + bar.y2) / 2, tw = text.length * size * MEZZ_GLYPH
+  const off = ny ? size * 0.5 + size * 0.3 : tw / 2 + size * 0.4
+  return { x: mx + nx * off, y: my + ny * off - size / 2 }
+}
 /** MEZZANINE — a raised floor, not a rack: a dashed outline with a thin cross, its posts along the edges, and its name
  *  and size in the middle. */
 export function rackMezzanineOps(obj, gridSize) {
@@ -460,20 +470,30 @@ export function rackMezzanineOps(obj, gridSize) {
   const c = colorsOf(obj)
   const ops = [{ ...body(x, y, w, h, null) }]   // the body: its hit area only — its edge is the dashed line below
   ops.push(linesOp([x, y, x + w, y, x + w, y, x + w, y + h, x + w, y + h, x, y + h, x, y + h, x, y], c.line, RACK_LINE.mezz, { name: 'mezz-edge', dash: [9, 5] }))
-  ops.push(linesOp([x, y, x + w, y + h, x + w, y, x, y + h], c.line, RACK_LINE.hair, { name: 'mezz-cross', opacity: 0.6 }))
+  /* (bom-setups B3) the name and size, centred, when they fit — the cross lines leave a gap behind them (each diagonal
+     stops at the text block's box and goes on past it) */
+  const s1 = inch(14, gridSize), s2 = inch(11, gridSize)   // (rack-design-match — was 16″ / 12″)
+  const named = w > s1 * 7 && h > (s1 + s2) * 1.6
+  const blockH = s1 * 1.5 + s2 * 1.2, top = y + h / 2 - blockH / 2
+  const ftOf = (v) => `${Math.round((v / gridSize) * 10) / 10}′`, sizeText = `${ftOf(w)} × ${ftOf(h)}`
+  { const pad = s2 * 0.5, hw = Math.max(9 * s1 * MEZZ_GLYPH, sizeText.length * s2 * MEZZ_GLYPH) / 2 + pad, hh = blockH / 2 + pad
+    const d = named ? Math.min(0.5, Math.min(hw / w, hh / h)) : 0
+    const diag = (x0, y0, x1, y1) => (d > 0 ? [x0, y0, x0 + (x1 - x0) * (0.5 - d), y0 + (y1 - y0) * (0.5 - d), x0 + (x1 - x0) * (0.5 + d), y0 + (y1 - y0) * (0.5 + d), x1, y1] : [x0, y0, x1, y1])
+    ops.push(linesOp([...diag(x, y, x + w, y + h), ...diag(x + w, y, x, y + h)], c.line, RACK_LINE.hair, { name: 'mezz-cross', opacity: 0.6 })) }
   /* (r9-mezzanine) its columns: small squares at the column grid (about 20 ft each way, whole bays — racks/mezzanine.js;
-     were: dots along the edges only, no more than 25 ft apart); the handrail on the open edges, 6 in inside; each pallet
-     gate a short bar on its edge; each stair a footprint outside its edge — its treads, and an arrow up toward the deck */
+     were: dots along the edges only, no more than 25 ft apart); the handrail on the open edges, ON the edge (bom-setups A2,
+     PP — was 6 in inside); each pallet gate a 4 px bar on its edge with GATE beside it (bom-setups B3 — was a 4 in
+     rect); each stair a footprint outside its edge — its treads, an arrow up toward the deck, STAIR beside it */
   const cs = inch(8, gridSize)
   ops.push({ op: 'uprights', name: 'mezz-columns', rects: mezzColumns(obj, gridSize).map(p => ({ x: p.x - cs / 2, y: p.y - cs / 2, w: cs, h: cs })), fill: c.line })
-  const rail = mezzRail(obj, gridSize), ins = inch(6, gridSize)
-  const railSegs = []
-  for (let i = 0; i < rail.length; i += 4) { const horiz = Math.abs(rail[i + 1] - rail[i + 3]) < 1e-6; const dy = horiz ? (Math.abs(rail[i + 1] - y) < 1e-6 ? ins : -ins) : 0, dx = horiz ? 0 : (Math.abs(rail[i] - x) < 1e-6 ? ins : -ins); railSegs.push(rail[i] + dx, rail[i + 1] + dy, rail[i + 2] + dx, rail[i + 3] + dy) }
-  const ro = linesOp(railSegs, c.line, RACK_LINE.hair, { name: 'mezz-rail' })
+  const ro = linesOp(mezzRail(obj, gridSize), c.line, RACK_LINE.hair, { name: 'mezz-rail' })
   if (ro) ops.push(ro)
-  const gt = inch(4, gridSize)
-  const gates = mezzGates(obj, gridSize).map(g => { const horiz = g.edge === 'top' || g.edge === 'bottom'; const x0 = Math.min(g.bar.x1, g.bar.x2), y0 = Math.min(g.bar.y1, g.bar.y2); return horiz ? { x: x0, y: y0 - gt / 2, w: Math.abs(g.bar.x2 - g.bar.x1), h: gt } : { x: x0 - gt / 2, y: y0, w: gt, h: Math.abs(g.bar.y2 - g.bar.y1) } })
-  if (gates.length) ops.push({ op: 'uprights', name: 'mezz-gates', rects: gates, fill: c.line })
+  const gateList = mezzGates(obj, gridSize), tag = inch(MEZZ_TAG_IN, gridSize)
+  if (gateList.length) {
+    ops.push(linesOp(gateList.flatMap(g => [g.bar.x1, g.bar.y1, g.bar.x2, g.bar.y2]), c.line, MEZZ_GATE_PX, { name: 'mezz-gates' }))
+    // GATE beside each bar, inside the deck (Rule 8: a real height)
+    for (const g of gateList) { const p = mezzTagAt(g.bar, -g.nx, -g.ny, tag, 'GATE'); ops.push({ op: 'text', name: 'mezz-gate-tag', x: p.x, y: p.y, size: tag, text: 'GATE', color: c.line, bold: true, halo: true }) }
+  }
   const stairs = mezzStairs(obj, gridSize)
   if (stairs.length) {
     const treads = [], going = inch(11, gridSize)
@@ -488,14 +508,18 @@ export function rackMezzanineOps(obj, gridSize) {
     const ar = [], hd = inch(12, gridSize)
     for (const st of stairs) { const a = st.arrow, L = Math.hypot(a.x1 - a.x0, a.y1 - a.y0) || 1, ux = (a.x1 - a.x0) / L, uy = (a.y1 - a.y0) / L; ar.push(a.x0, a.y0, a.x1, a.y1, a.x1, a.y1, a.x1 - ux * hd - uy * hd * 0.5, a.y1 - uy * hd + ux * hd * 0.5, a.x1, a.y1, a.x1 - ux * hd + uy * hd * 0.5, a.y1 - uy * hd - ux * hd * 0.5) }
     ops.push(linesOp(ar, c.line, RACK_LINE.edge, { name: 'mezz-stair-arrows' }))
+    // (bom-setups B3) STAIR beside each stair: past its long side, at the middle of its run
+    for (const st of stairs) {
+      const b = st.box, horiz = st.edge === 'top' || st.edge === 'bottom', tw = 5 * tag * MEZZ_GLYPH
+      const p = horiz ? { x: b.x + b.w + tag * 0.4 + tw / 2, y: b.y + b.h / 2 - tag / 2 } : { x: b.x + b.w / 2, y: b.y + b.h + tag * 0.3 }
+      ops.push({ op: 'text', name: 'mezz-stair-tag', x: p.x, y: p.y, size: tag, text: 'STAIR', color: c.line, bold: true, halo: true })
+    }
   }
-  // its name and size, centred
-  const s1 = inch(14, gridSize), s2 = inch(11, gridSize)   // (rack-design-match — was 16″ / 12″)
-  if (w > s1 * 7 && h > (s1 + s2) * 1.6) {
-    const ft = (v) => `${Math.round((v / gridSize) * 10) / 10}′`
+  // its name and size, centred (the cross leaves them a gap — above)
+  if (named) {
     // (filler-text-pdf) the size line a half line further down: the name and the size touched (the overlap scan)
-    ops.push({ op: 'text', x: x + w / 2, y: y + h / 2 - (s1 * 1.5 + s2 * 1.2) / 2, size: s1, text: 'MEZZANINE', color: c.line, bold: true, halo: true })
-    ops.push({ op: 'text', x: x + w / 2, y: y + h / 2 - (s1 * 1.5 + s2 * 1.2) / 2 + s1 * 1.5, size: s2, text: `${ft(w)} × ${ft(h)}`, color: c.line, halo: true })
+    ops.push({ op: 'text', x: x + w / 2, y: top, size: s1, text: 'MEZZANINE', color: c.line, bold: true, halo: true })
+    ops.push({ op: 'text', x: x + w / 2, y: top + s1 * 1.5, size: s2, text: sizeText, color: c.line, halo: true })
   }
   return ops
 }

@@ -1,6 +1,6 @@
 // PC_pushbackConfig.test.js — (pushback-config, docs/reports/pushback-config.md) the push-back frame split is a DEALER
 // SETTING on the card (PP is not sure; dealers differ):
-//   Max pallets per frame (2 to 6; a new rack 2) — N = ceil(deep / max)
+//   Max pallets per frame (2 to 6; a new rack 3 — bom-setups A1, PP; was 2) — N = ceil(deep / max)
 //   Longer frame at (Front or Rear; a new rack Front) — the pallets split as evenly as they go, the longer frames at that end
 //   depth, drawing and BOM follow N; a saved push-back reads max 3 / Front, the split it always had, so nothing changes
 import { describe, it, expect } from 'vitest'
@@ -13,17 +13,23 @@ const GS = 40, px = (inch) => (inch / 12) * GS, inch = (v) => Math.round((v / GS
 const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad`, import.meta.url), 'utf8'))
 const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
 const ch = (o, p) => ({ ...o, ...laneChange(o, p, GS) })
+// (bom-setups A1) a rack set to max 2 (the pushback-config default before PP's answer) — the max-2 cases kept
+const mk2 = (over = {}) => ch(mk(over), { maxPerFrame: 2 })
 // the frames front first, as the card's line reads them (laneSpec lists them rear → front)
 const front = (o) => [...laneSpec(o, GS).frames].reverse()
 const qty = (o, part) => laneParts(o, 3, GS).filter(p => p.part === part).reduce((a, p) => a + p.qty, 0)
 
-describe('(pushback-config) a new push-back: max 2 a frame, longer frame at the front', () => {
-  it('the defaults, saved on the rack', () => {
+describe('(pushback-config; bom-setups A1) a new push-back: max 3 a frame, longer frame at the front', () => {
+  it('the defaults, saved on the rack (PP: Max pallets per frame 3, Longer frame at Front)', () => {
     const o = mk()
-    expect([o.maxPerFrame, o.longerAt, laneSpec(o, GS).maxPerFrame, laneSpec(o, GS).longerAt]).toEqual([2, 'front', 2, 'front'])
+    expect([o.maxPerFrame, o.longerAt, laneSpec(o, GS).maxPerFrame, laneSpec(o, GS).longerAt]).toEqual([3, 'front', 3, 'front'])
+  })
+  it('(bom-setups A1) a new rack: 3 deep = 1 frame, 5 deep = 3 + 2, 6 deep = 3 + 3 (front first)', () => {
+    expect([3, 5, 6].map(D => front(ch(mk(), { deep: D })))).toEqual([[3], [3, 2], [3, 3]])
+    expect(inch(ch(mk(), { deep: 3 }).height)).toBe(3 * 52)
   })
   it('max 2: N = ceil(deep / 2), 2 to 6 deep', () => {
-    expect([2, 3, 4, 5, 6].map(D => front(ch(mk(), { deep: D })))).toEqual([[2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2]])
+    expect([2, 3, 4, 5, 6].map(D => front(ch(mk2(), { deep: D })))).toEqual([[2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2]])
   })
   it('max 3: N = ceil(deep / 3)', () => {
     const o = ch(mk(), { maxPerFrame: 3 })
@@ -50,7 +56,7 @@ describe('(pushback-config) Longer frame at: Front or Rear', () => {
     expect(front(ch(o, { longerAt: 'rear' }))).toEqual([2, 3])
   })
   it('5 deep at max 2: 2 + 2 + 1 with Front, 1 + 2 + 2 with Rear', () => {
-    const o = ch(mk(), { deep: 5 })
+    const o = ch(mk2(), { deep: 5 })
     expect(front(o)).toEqual([2, 2, 1])
     expect(front(ch(o, { longerAt: 'rear' }))).toEqual([1, 2, 2])
   })
@@ -73,18 +79,18 @@ describe('(pushback-config) Longer frame at: Front or Rear', () => {
 })
 
 describe('(pushback-config) depth and BOM follow N', () => {
-  it('a new 3-deep: 2 frames (2 + 1), one joint: 3 × 52 + 6 deep; frames P × 2, spacers P × 1 × 2, beams L V × 3, anchors 2 P × 4', () => {
-    const o = ch(mk(), { deep: 3 })
+  it('a 3-deep at max 2: 2 frames (2 + 1), one joint: 3 × 52 + 6 deep; frames P × 2, spacers P × 1 × 2, beams L V × 3, anchors 2 P × 4', () => {
+    const o = ch(mk2(), { deep: 3 })
     expect(inch(o.height)).toBe(3 * 52 + 6)
     expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 2, 4 * 1 * 2, 3 * 3 * 3, 2 * 4 * 4])
   })
-  it('a new 5-deep: 3 frames (2 + 2 + 1), two joints: 5 × 52 + 12; frames P × 3, spacers P × 2 × 2, beams L V × 4, anchors 2 P × 6', () => {
-    const o = ch(mk(), { deep: 5 })
+  it('a 5-deep at max 2: 3 frames (2 + 2 + 1), two joints: 5 × 52 + 12; frames P × 3, spacers P × 2 × 2, beams L V × 4, anchors 2 P × 6', () => {
+    const o = ch(mk2(), { deep: 5 })
     expect(inch(o.height)).toBe(5 * 52 + 12)
     expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 3, 4 * 2 * 2, 3 * 3 * 4, 2 * 4 * 6])
   })
   it('Max pallets per frame changed: the depth follows (a joint more or less), the anchored corner held', () => {
-    const o = ch(mk(), { deep: 5 }), r = ch(o, { maxPerFrame: 3 })
+    const o = ch(mk2(), { deep: 5 }), r = ch(o, { maxPerFrame: 3 })
     expect([inch(r.height), r.x, r.y]).toEqual([5 * 52 + 6, o.x, o.y])
     expect(inch(ch(r, { maxPerFrame: 6 }).height)).toBe(5 * 52)
   })

@@ -28,7 +28,7 @@ const BASE = { palletWIn: 40, palletDIn: 48, clearIn: 3, stationAddIn: 4, postIn
 export const LANE_DEFAULTS = {
   rack_drive_in:      { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
   rack_drive_through: { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
-  rack_pushback:      { ...BASE, lanes: 3, deep: 4, levels: 3, firstIn: 0, newFirstIn: 8, minDeep: 2, maxDeep: 6, spacerIn: 6, spacersPerJoint: 2, maxPerFrame: 2, longerAt: 'front' },   // (lane-fixes) a new one: first beam 8 in, rails on it; a saved one without the field reads 0
+  rack_pushback:      { ...BASE, lanes: 3, deep: 4, levels: 3, firstIn: 0, newFirstIn: 8, minDeep: 2, maxDeep: 6, spacerIn: 6, spacersPerJoint: 2, maxPerFrame: 3, longerAt: 'front' },   // (bom-setups A1, PP) a new one: Max 3 per frame — 3 deep one frame, 5 deep 3 + 2, 6 deep 3 + 3   // (lane-fixes) a new one: first beam 8 in, rails on it; a saved one without the field reads 0
   rack_pallet_flow:   { ...BASE, lanes: 3, deep: 4, levels: 3, firstIn: 0, pitchInPerFt: 0.375 },
 }
 /** (pushback-frames) PUSH-BACK FRAMES — PP's option B: a deep push-back is two short frames tied with row spacers, not
