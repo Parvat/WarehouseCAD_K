@@ -8,7 +8,8 @@ import { rackFamilyOf } from '../../render/rackFamily'
 import { RACK_LETTERS } from '../../utils/rackLines'
 import { facesOf, FACE_WORD } from '../../generate/laneFaces'
 import { getRackCapacity, getLayoutCapacity } from '../../utils/capacity'
-import { laneBomTypes, LANE_BOM_PENDING, LANE_BOMS_PENDING_ON } from '../../racks/laneBom'
+import * as LB from '../../racks/laneBom'
+import { STANDARD } from '../../racks/setups'   // (bom-setups)
 
 const GS = 40, inch = (v) => Math.round((v / GS) * 12 * 100) / 100
 const mk = (over = {}) => ({ id: 'k', type: 'rack_carton_flow', x: 1000, y: 1000, rotation: 0, ...cartonNew(GS), ...over })
@@ -68,10 +69,9 @@ describe('(r8-carton-flow) edits and handles', () => {
   })
 })
 
-describe('(r8-carton-flow) the BOM: off, behind the lane BOMs\' setting', () => {
-  it('pending with drive-in, drive-through and pallet flow; not in the BOM while the setting is off', () => {
-    expect(LANE_BOM_PENDING.has('rack_carton_flow')).toBe(true)
-    expect(LANE_BOMS_PENDING_ON).toBe(false)
-    expect(laneBomTypes().has('rack_carton_flow')).toBe(false)
+describe('(r8-carton-flow → bom-setups) the BOM: through its Standard setup (its draft)', () => {
+  it('(was: pending, off behind the setting) the setting is gone; its Standard setup is the draft', () => {
+    expect(LB.LANE_BOM_PENDING).toBe(undefined)
+    expect(STANDARD.rack_carton_flow.lines.map(l => l.part)).toEqual(['Upright frame', 'Carton lane', 'Shelf beam'])
   })
 })

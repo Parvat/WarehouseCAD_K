@@ -11,6 +11,7 @@ import { Inches, laneTag } from './LaneCard'
 import { cartonSpec, cartonChange, cartonLanes, cartonHeadline, CARTON_BAY_IN, CARTON_DEPTH_IN, CARTON_HEIGHT_IN } from '../racks/cartonFlow'
 import { rackUsable } from '../utils/rackUsable'
 import { useColumnCheck } from '../generate/useColumnCheck'
+import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 
 export function CartonFlowCard({ obj }) {
   const { objects, gridSize, T } = useCanvasStore(useShallow(s => ({ objects: s.objects, gridSize: s.gridSize || 40, T: s.elevations })))
@@ -46,6 +47,7 @@ export function CartonFlowCard({ obj }) {
         <span data-carton-lanes={lanes} style={{ display: 'contents' }}><Hint>{`${s.bays} bay${s.bays === 1 ? '' : 's'} × ${s.levels} level${s.levels === 1 ? '' : 's'} × ${s.lanesPerLevel} lane${s.lanesPerLevel === 1 ? '' : 's'} = ${lanes} carton lane${lanes === 1 ? '' : 's'}`}</Hint></span>
         <span data-carton-usable={use.usable * perBay} style={{ display: 'contents' }}><Hint>{`${use.usable * perBay} of ${use.boxes * perBay} usable${use.lost ? ` · ${use.lost * perBay} lost` : ''} · cartons, not pallet positions`}</Hint></span>
       </Sec>
+      <SetupSec obj={obj} last />
     </div>
   )
 }

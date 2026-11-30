@@ -12,6 +12,7 @@ import { Inches, laneTag } from './LaneCard'
 import { cantSpec, cantChange, cantSpots, cantHeadline, CANT_ARM_IN, CANT_SPACING_IN, CANT_HEIGHT_IN, ARM_TYPES } from '../racks/cantilever'
 import { rackUsable } from '../utils/rackUsable'
 import { useColumnCheck } from '../generate/useColumnCheck'
+import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 
 const n = (v) => Math.round(v * 100) / 100
 
@@ -57,6 +58,7 @@ export function CantileverCard({ obj }) {
         <span data-cant-spots={spots} style={{ display: 'contents' }}><Hint>{`${pl(s.bays, 'bay')} × ${pl(s.levels, 'level')} × ${pl(s.sides, 'side')} = ${spots} load spot${spots === 1 ? '' : 's'}`}</Hint></span>
         <span data-cant-usable={use.usable} style={{ display: 'contents' }}><Hint>{`${use.usable} of ${use.boxes} arm bay${use.boxes === 1 ? '' : 's'} usable${use.lost ? ` · ${use.lost} lost` : ''} · loads, not pallet positions`}</Hint></span>
       </Sec>
+      <SetupSec obj={obj} last />
     </div>
   )
 }

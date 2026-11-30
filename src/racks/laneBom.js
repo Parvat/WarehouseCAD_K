@@ -27,29 +27,25 @@
 //     Speed controller  2 × L × V × ceil(D / 2)  a brake every two pallets on each track
 //     Pallet stop       L × V                  at the PICK end
 //     Entry guide       2 × L × V              at the LOAD end
-import { laneSpec, laneFrames, LANE_NAMES } from './laneEngine'
+import { laneSpec, laneFrames } from './laneEngine'
 import { cantParts } from './cantilever'   // (r6-cantilever)
 import { shelfParts } from './shelving'   // (r7-shelving)
 import { cartonParts } from './cartonFlow'   // (r8-carton-flow)
+import { setupBom, isSetupRack } from './setups'   // (bom-setups)
+import { useSetups, setupFor } from './setupStore'
+import { LANE_ENGINE_TYPES } from './laneEngine'
 import { rackNumbersNow } from '../utils/rackLines'
 import { lineNamer } from '../utils/lineNames'
 import { laneLevels } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 
-/** (lane-fixes) THE ONE SETTING: the drive-in, drive-through and pallet-flow BOM sections. OFF — PP: each dealer's setup
- *  differs; part names, frame spacing, ties, guides and brakes are needed first (docs/EPICS.md). The formulas stay; while
- *  it is off those racks are listed under "not in this BOM", as before the holiday run. Push-back's section is always on. */
-export const LANE_BOMS_PENDING_ON = false
-export const LANE_BOM_PENDING = new Set(['rack_drive_in', 'rack_drive_through', 'rack_pallet_flow', 'rack_carton_flow'])   // (r8-carton-flow) + carton flow
-/** The lane types whose BOM section is on. */
-export const laneBomTypes = (pendingOn = LANE_BOMS_PENDING_ON) => new Set(['rack_pushback', 'rack_cantilever', 'rack_shelving', ...(pendingOn ? LANE_BOM_PENDING : [])])   // (r6-cantilever) + cantilever (its own section: racks/cantilever.js)
-/** Each section's name. */
-const SECTION_NAMES = { ...LANE_NAMES, rack_cantilever: 'Cantilever', rack_shelving: 'Shelving', rack_carton_flow: 'Carton flow' }
+/** (bom-setups) The lane-BOM setting is gone: every lane rack type (and carton flow, cantilever, shelving, mezzanine) is in
+ *  the BOM through its SETUP (racks/setups.js) — the Standard setups are the formulas here, as lines. These formulas stay
+ *  as the reference the Standard setups are tested against (ST_setups). */
 /** Push-back: anchors per post (PP); its beam lines — front, each joint, rear: N + 1 (2 up to 3 deep, 3 from 4 deep). */
 export const ANCHORS_PER_POST = 2
 export const pushbackFrameLines = (D, perFrame) => laneFrames('rack_pushback', D, perFrame).length + 1
 
-const isOn = (o, types) => !!o && types.has(o.type) && o.width > 0 && o.height > 0
 const inch = (v) => `${Math.round(v * 100) / 100} in`
 const ftIn = (v) => { const t = Math.round(v), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f} ft ${i} in` : `${f} ft` }
 
@@ -101,39 +97,22 @@ export function laneParts(o, levels, gridSize = 40) {
   return []
 }
 
-/** The lane racks' BOM sections, the types in `types` (a Set), in the order drive-in, drive-through, push-back, pallet
- *  flow: [{ id (the type), name ('Drive-in racking'), letter, rows: [{ tag ('D1'), id }], lines: [{ key, part, size,
- *  qty, ids, rows: { [tag]: qty } }] }] — a type with no rack: none. */
-export function laneBom(objects, T, { gridSize = 40, types } = {}) {
-  const list = (objects || []).filter(o => isOn(o, types))
-  if (!list.length) return []
+/** (bom-setups) The setup sections of the BOM (racks/setups.js setupBom): each rack of a setup type under its letter line
+ *  (D1, T1, P1 …), grouped by the setup it uses (setups: the setup store's state — racks/setupStore.js). → { sections,
+ *  empty (rack ids whose setup gives no line), total (the layout's priced total, or null) }. */
+export function setupSections(objects, T, { gridSize = 40, setups = useSetups.getState() } = {}) {
+  const list = (objects || []).filter(isSetupRack)
+  if (!list.length) return { sections: [], empty: [], total: null }
   const nums = rackNumbersNow(objects, gridSize), name = (() => { try { return lineNamer(objects, T, gridSize) } catch { return null } })()
   const tagOf = new Map()
   for (const l of nums) if (l.other) tagOf.set(l.ids[0], (name && name(l.no)) || l.tag)
   const levelsAt = levelsResolver(T)
-  const out = []
-  for (const type of ['rack_drive_in', 'rack_drive_through', 'rack_pushback', 'rack_pallet_flow', 'rack_carton_flow', 'rack_cantilever', 'rack_shelving']) {
-    if (!types.has(type)) continue
-    const racks = list.filter(o => o.type === type).map(o => ({ o, tag: tagOf.get(o.id) || '' }))
-      .sort((a, b) => (a.tag.length - b.tag.length) || a.tag.localeCompare(b.tag))
-    if (!racks.length) continue
-    const m = new Map(), partAt = new Map()
-    for (const { o, tag } of racks) for (const p of laneParts(o, laneLevels(o, levelsAt), gridSize)) {
-      if (!(p.qty > 0)) continue
-      const key = p.part + '|' + p.size
-      if (!partAt.has(p.part)) partAt.set(p.part, partAt.size)
-      if (!m.has(key)) m.set(key, { key, part: p.part, size: p.size, qty: 0, ids: [], rows: {}, at: m.size })
-      const l = m.get(key)
-      l.qty += p.qty; if (!l.ids.includes(o.id)) l.ids.push(o.id); l.rows[tag] = (l.rows[tag] || 0) + p.qty
-    }
-    out.push({ id: type, name: SECTION_NAMES[type] + ' racking', rows: racks.map(r => ({ tag: r.tag, id: r.o.id })), lines: [...m.values()].sort((a, b) => (partAt.get(a.part) - partAt.get(b.part)) || (a.at - b.at)).map(({ at, ...l }) => l) })   // (pushback-frames) a part's sizes together (frames by depth), in the order the parts first come
-  }
-  return out
+  return setupBom(list, { setupOf: (o) => setupFor(o, setups), tagOf: (id) => tagOf.get(id) || '', levelsOf: (o) => (LANE_ENGINE_TYPES.has(o.type) ? laneLevels(o, levelsAt) : undefined), gridSize })
 }
 
 /** (lane-fixes) A lane section as a by-row table (the Tally and the xlsx, the same as the beam racks' By row): its letter
  *  lines across (P1, P2 …), the parts down — { cols: ['P1' …], parts: [{ key, part, size, cells: { [tag]: qty }, total }] }. */
 export function laneTable(t) {
   const cols = t.rows.map(r => r.tag)
-  return { cols, parts: t.lines.map(l => ({ key: l.key, part: l.part, size: l.size, cells: Object.fromEntries(cols.map(c => [c, l.rows[c] || 0])), total: l.qty })) }
+  return { cols, parts: t.lines.map(l => ({ key: l.key, part: l.part, size: l.size, cells: Object.fromEntries(cols.map(c => [c, l.rows[c] || 0])), total: l.qty, price: l.price ?? null, amount: l.total ?? null })) }
 }

@@ -9,7 +9,9 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { laneNew, laneSpec } from '../../racks/laneEngine'
-import { laneParts, laneBom, laneBomTypes, LANE_BOMS_PENDING_ON, LANE_BOM_PENDING, laneTable, pushbackFrameLines, ANCHORS_PER_POST } from '../../racks/laneBom'
+import { laneParts, laneTable, pushbackFrameLines, ANCHORS_PER_POST } from '../../racks/laneBom'
+import * as LB from '../../racks/laneBom'
+import { SETUP_TYPES } from '../../racks/setups'   // (bom-setups)
 import { computeBom, bomCsv } from '../../utils/bom'
 import { bomXlsxSheet } from '../../export/bomXlsx'
 import { shelvingUsable } from '../../utils/shelving'
@@ -19,31 +21,31 @@ const GS = 40, px = (inch) => (inch / 12) * GS
 const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad`, import.meta.url), 'utf8'))
 const mk = (type, over = {}) => ({ id: 'r', type, x: 1000, y: 1000, rotation: 0, ...laneNew(type, GS), ...over })
 
-describe('(lane-fixes 0) drive-in, drive-through and pallet-flow BOMs off until the dealer details are in', () => {
-  it('the one setting is OFF, and holds exactly those three types', () => {
-    expect(LANE_BOMS_PENDING_ON).toBe(false)
-    expect([...LANE_BOM_PENDING].sort()).toEqual(['rack_carton_flow', 'rack_drive_in', 'rack_drive_through', 'rack_pallet_flow'])   // (r8-carton-flow) + carton flow, off with them
-    expect([...laneBomTypes()]).toEqual(['rack_pushback', 'rack_cantilever', 'rack_shelving'])   // (r6-cantilever) + cantilever's own section; (r7-shelving) + shelving's
+describe('(lane-fixes 0 → bom-setups) the lane-BOM setting is gone: every lane type is in the BOM through its setup', () => {
+  it('(was: the one setting is OFF) no setting left; every setup type has a Standard setup', () => {
+    expect(LB.LANE_BOMS_PENDING_ON).toBe(undefined)
+    expect(LB.laneBomTypes).toBe(undefined)
+    expect(SETUP_TYPES.slice().sort()).toEqual(['rack_cantilever', 'rack_carton_flow', 'rack_drive_in', 'rack_drive_through', 'rack_mezzanine', 'rack_pallet_flow', 'rack_pushback', 'rack_shelving'])
   })
-  it('no section in the BOM, the CSV or the xlsx; listed under "not in this BOM" as before the holiday run', () => {
+  it('(was: no section) drive-in, drive-through and pallet flow: their Standard (draft) sections in the BOM, the CSV and the xlsx; none flagged', () => {
     for (const name of ['lane-drive', 'lane-flow', 'lanes-horizontal', 'zone-lane']) {
       const f = load(name), b = computeBom(f.objects, f.elevations, { gridSize: GS })
-      const lanes = f.objects.filter(o => LANE_BOM_PENDING.has(o.type))
-      expect([name, b.types]).toEqual([name, []])
-      expect([name, b.flags.find(x => x.key === 'other')?.ids.length]).toEqual([name, lanes.length])
-      expect(bomCsv(b)).not.toMatch(/Drive-in|Drive-through|Pallet flow/)
-      expect(JSON.stringify(bomXlsxSheet(b).rows)).not.toMatch(/Drive-in|Drive-through|Pallet flow/)
+      const lanes = f.objects.filter(o => /^rack_(drive_in|drive_through|pallet_flow)$/.test(o.type) && o.width > 0 && o.height > 0)
+      expect([name, b.types.flatMap(t => t.rows.map(r => r.id)).filter(id => lanes.some(o => o.id === id)).length]).toEqual([name, lanes.length])
+      expect([name, (b.flags.find(x => x.key === 'other')?.ids || []).filter(id => lanes.some(o => o.id === id))]).toEqual([name, []])
+      if (lanes.length) expect(bomCsv(b)).toMatch(/Drive-in · Standard|Drive-through · Standard|Pallet flow · Standard/)
+      if (lanes.length) expect(JSON.stringify(bomXlsxSheet(b).rows)).toMatch(/Drive-in · Standard|Drive-through · Standard|Pallet flow · Standard/)
     }
   })
-  it('the formulas are kept: behind the setting the three sections come back', () => {
+  it('the formulas are kept: the Standard sections are them', () => {
     const f = load('lane-drive')
-    expect(laneBom(f.objects, f.elevations, { gridSize: GS, types: laneBomTypes(true) }).map(t => t.name)).toEqual(['Drive-in racking', 'Drive-through racking'])
+    expect(computeBom(f.objects, f.elevations, { gridSize: GS }).types.map(t => t.name)).toEqual(['Drive-in · Standard', 'Drive-through · Standard'])
     expect(laneParts(mk('rack_drive_in'), 4, GS).length).toBe(6)
     expect(laneParts(mk('rack_pallet_flow'), 3, GS).length).toBe(6)
   })
-  it('push-back keeps its section (walls-racks: the drive-in flagged, the push-back counted)', () => {
+  it('push-back keeps its section (walls-racks: the drive-in now counted too, the push-back counted)', () => {
     const f = load('walls-racks'), b = computeBom(f.objects, f.elevations, { gridSize: GS })
-    expect(b.types.map(t => t.name)).toEqual(['Push-back racking', 'Cantilever racking', 'Shelving racking'])   // (r6-cantilever) the cantilever counted too; (r7-shelving) the shelving run too
+    expect(b.types.map(t => t.name)).toEqual(['Drive-in · Standard', 'Push-back · Standard', 'Cantilever · Standard', 'Shelving · Standard'])   // (r6-cantilever) the cantilever counted too; (r7-shelving) the shelving run too; (bom-setups) the drive-in through its Standard setup
   })
 })
 
@@ -82,12 +84,12 @@ describe('(lane-fixes 4) the xlsx: the push-back section as the BOM tab and the 
   it('its name and letter lines, Part · Size · P1 · P2 · Total, each part', () => {
     const f = load('lane-push'), b = computeBom(f.objects, f.elevations, { gridSize: GS })
     const rows = bomXlsxSheet(b).rows.map(r => r.map(String))
-    const at = rows.findIndex(r => /^Push-back racking/.test(r[0] || ''))
-    expect(rows[at][0]).toBe('Push-back racking · P1, P2')
+    const at = rows.findIndex(r => /^Push-back · Standard/.test(r[0] || ''))
+    expect(rows[at][0]).toBe('Push-back · Standard · P1, P2')   // (bom-setups) <Type> · <Setup>
     expect(rows[at + 1]).toEqual(['Part', 'Size', 'P1', 'P2', 'Total'])
-    const t = laneTable(b.types[0])
+    const t = laneTable(b.types.find(x => x.type === 'rack_pushback'))
     expect(rows.slice(at + 2, at + 2 + t.parts.length).map(r => r[r.length - 1])).toEqual(t.parts.map(p => String(p.total)))
-    expect(rows.slice(at + 2).map(r => r[0])).toEqual(['Frame', 'Row spacer', 'Beam', 'Rail set', 'Cart', 'Entry guide', 'Anchor'])   // (pushback-frames) + row spacers
+    expect(rows.slice(at + 2, at + 2 + t.parts.length).map(r => r[0])).toEqual(['Frame', 'Row spacer', 'Beam', 'Rail set', 'Cart', 'Entry guide', 'Anchor'])   // (pushback-frames) + row spacers
   })
   it('the beam racks\' table is exactly as it was (no lane section: the same rows, widths and bold rows)', () => {
     for (const name of ['older-horizontal', 'crowded-vertical', 'walls-racks']) {

@@ -10183,6 +10183,67 @@ describe('REG — the hand check by real clicks', () => {
       })
     }
 
+    /* (bom-setups) the BOM setups editor and a rack card's Setup list through the Basics contract (Rule 9) — hard fails */
+    basicsIt('REG-basics (click) — BOM setups: a cantilever placed from the library gets its type\'s default setup; its card\'s Setup list opens attached to its field (pointer cursor), Esc closes it; a pick is one undo and one redo; the editor opens from the BOM tab — a click selects a setup, Tab and Enter move through its fields, its fields show the I-beam and its buttons the pointer, a bad price shows an inline error, Esc with changes shows the Discard bar; save and reload keep the rack\'s setup and its BOM section; the PDF BOM sheet prints the section', async () => {
+      await open()
+      const fp = await L.S('return S.getState().objects.find(o => /^fp_/.test(o.type))')
+      await L.S('S.setState({ zoom: 0.12, panX: 560 - (arg.x + arg.width / 2) * 0.12, panY: 450 - (arg.y + arg.height / 2) * 0.12 })', fp); await L.page.waitForTimeout(250)
+      const bad = []
+      const check = (name, ok, detail) => { if (!ok) bad.push(name + ' · ' + JSON.stringify(detail ?? null)) }
+      // placed from the library: the default setup written on it
+      const spot = { x: fp.x + fp.width / 2, y: fp.y + fp.height + 600 }
+      await lnView({ x: spot.x, y: spot.y, width: 0, height: 0 }, 0.2)
+      const placed = await lnPlace('Cantilever', spot)
+      check('placed: its setup', placed && placed.setupId === 'std:rack_cantilever', placed && placed.setupId)
+      await lnView(placed, 0.25); await lnSelect(placed)
+      // the card's list: attached, pointer, Esc closes it
+      const field = lnCard().getByRole('combobox', { name: 'Setup', exact: true })
+      check('card list: pointer', (await field.evaluate(el => getComputedStyle(el).cursor)) === 'pointer')
+      let { list, attached } = await stOpenList()
+      check('card list: attached', attached)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      check('card list: Esc closes', (await list.count()) === 0)
+      check('card list: Esc keeps the selection', (await L.S('return S.getState().selectedIds')).includes(placed.id))
+      // a pick: one undo, one redo
+      const id = await stDealer()
+      ;({ list } = await stOpenList())
+      const h = await lnHist()
+      await list.getByRole('option', { name: /^Dealer A/ }).click(); await L.page.waitForTimeout(250)
+      check('pick: one step', (await lnHist()) - h === 1 && (await lnObj(placed.id)).setupId === id)
+      await lnBlurUndo()
+      check('pick: one undo', (await lnObj(placed.id)).setupId === 'std:rack_cantilever')
+      await L.page.keyboard.press('Control+y'); await L.page.waitForTimeout(300)
+      check('pick: redo', (await lnObj(placed.id)).setupId === id)
+      // the editor from the BOM tab: a click selects a setup; Tab, Enter; cursors; an inline error; the Discard bar
+      await stBomTab()
+      await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Manage setups' }).click(); await L.page.waitForTimeout(300)
+      const d = stDialog()
+      await d.locator('[data-setup-item="' + id + '"]').click(); await L.page.waitForTimeout(150)
+      check('editor: click selects', (await d.locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')) === id)
+      const name = d.getByRole('textbox', { name: 'Setup name' })
+      check('editor: I-beam', (await name.evaluate(el => getComputedStyle(el).cursor)) === 'text')
+      check('editor: pointer', (await d.getByRole('button', { name: 'Save', exact: true }).evaluate(el => getComputedStyle(el).cursor)) !== 'text')
+      await name.click(); await L.page.keyboard.press('Tab')
+      check('editor: Tab', (await stActive()) === 'Quote as')   // Rack type is locked while a rack uses the setup
+      await name.click(); await L.page.keyboard.press('Enter')
+      check('editor: Enter', (await stActive()) === 'Quote as')
+      const pr = d.getByRole('textbox', { name: 'Line 1 price each' })
+      await pr.fill('-5'); await L.page.waitForTimeout(100)
+      check('editor: inline error', (await pr.getAttribute('aria-invalid')) === 'true' && (await d.locator('[data-line-error="0"]').count()) === 1)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      check('editor: Esc bar', await d.locator('[data-discard-bar]').isVisible())
+      await d.getByRole('button', { name: 'Discard', exact: true }).click(); await L.page.waitForTimeout(200)
+      check('editor: Discard closes', (await stDialog().count()) === 0)
+      // save and reload: the rack's setup and its section; the PDF prints the section
+      const saved = await L.S('return SL.serializeScene(S.getState())')
+      const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
+      const after = await L.S('return import("/src/utils/bom.js").then(B => { const st = S.getState(); return B.computeBom(st.objects, st.elevations, { gridSize: st.gridSize || 40 }).types.map(t => t.name) })')
+      check('save and reload', (await lnObj(placed.id)).setupId !== undefined && after.includes('Cantilever · Dealer A'), after)
+      const pdf = await L.S('return Promise.all([import("/src/utils/bom.js"), import("/src/export/bomSheet.js")]).then(([B, P]) => { const st = S.getState(); return P.buildBomSheets(B.computeBom(st.objects, st.elevations, { gridSize: st.gridSize || 40 }), { title: "t" }).map(p => p.svg).join("") })')
+      check('PDF: the section', /Cantilever · Dealer A/.test(pdf) && /Layout total/.test(pdf))
+      expect(bad).toEqual([])
+    })
+
     it('REG-rack-depth-label (click): a rack clicked at Fit and at 50 % — its dimension labels never drawn over a row number (R2, R2–R3 …): an end label (a depth, a double row’s front / back) whose end is taken goes to the rack’s other end, never over the number (CLAUDE.md Rule 8 — labels never overlap)', async () => {
       await open()
       const fit = async () => { await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'Fit' }).click(); await L.page.waitForTimeout(300) }
@@ -11459,11 +11520,12 @@ describe('REG — the hand check by real clicks', () => {
       // Floor guides off: out of the BOM
       await lnCard().getByRole('switch', { name: 'Floor guides' }).click(); await L.page.waitForTimeout(300)
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
-      // (lane-fixes 0, PP) the drive-in and drive-through BOMs are off until the dealer details are in: no section, both
-      // racks listed under "not in this BOM" as before the holiday run (the Floor guides switch stays on the card)
-      expect(await L.page.locator('[data-bom-card="rack_drive_in"]').count()).toBe(0)
-      expect(await L.page.locator('[data-bom-card="rack_drive_through"]').count()).toBe(0)
-      expect(await L.page.locator('[data-bom-flag="other"]').innerText()).toMatch(/not in this BOM/)
+      // (bom-setups) the lane-BOM setting is gone: the drive-in's Standard section, its Floor guide line gone with the switch
+      // off; nothing under "not in this BOM" (was: lane-fixes 0 — no section, both racks flagged)
+      expect(await L.page.locator('[data-bom-card="rack_drive_in"]').count()).toBe(1)
+      expect(await L.page.locator('[data-bom-card="rack_drive_in"] [data-part="Floor guide"]').count()).toBe(0)
+      expect(await L.page.locator('[data-bom-card="rack_drive_in"] [data-part="Rail arm"]').count()).toBe(1)
+      expect(await L.page.locator('[data-bom-flag="other"]').count()).toBe(0)
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
       // save and reload: every field kept
       const keep = ['lanes', 'palletDeep', 'levels', 'levelsOwn', 'palletWIn', 'palletDIn', 'clearIn', 'stationIn', 'uprightWidth', 'firstIn', 'spacingIn', 'floorGuides', 'width', 'height', 'x', 'y', 'rotation', 'type']
@@ -11510,7 +11572,7 @@ describe('REG — the hand check by real clicks', () => {
       // the BOM
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
       const st = (await L.page.locator('[data-bom-card="rack_pushback"]').innerText()).replace(/\s+/g, ' ')
-      expect(st).toMatch(/^Push-back racking P1, P2 /)
+      expect(st).toMatch(/^Push-back · Standard P1, P2 · itemized /)   // (bom-setups) <Type> · <Setup>, its racks and quote style
       for (const part of ['Frame', 'Beam', 'Rail set', 'Cart', 'Entry guide', 'Anchor']) expect([part, st.includes(part)]).toEqual([part, true])   // (lane-fixes 2) + anchors
       expect(st).toMatch(/Cart 54( |$)/)                          // 2 racks × (4 − 1) × 3 × 3
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
@@ -11557,9 +11619,10 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo()
       // the BOM
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
-      // (lane-fixes 0, PP) the pallet-flow BOM is off until the dealer details are in: no section; listed under "not in this BOM"
-      expect(await L.page.locator('[data-bom-card="rack_pallet_flow"]').count()).toBe(0)
-      expect(await L.page.locator('[data-bom-flag="other"]').innerText()).toMatch(/not in this BOM/)
+      // (bom-setups) the setting is gone: its Standard (draft) section — roller tracks, speed controllers, pallet stops, entry
+      // guides; nothing flagged (was: lane-fixes 0 — no section, listed under "not in this BOM")
+      for (const part of ['Roller track', 'Speed controller', 'Pallet stop', 'Entry guide']) expect([part, await L.page.locator('[data-bom-card="rack_pallet_flow"] [data-part="' + part + '"]').count()]).toEqual([part, 1])
+      expect(await L.page.locator('[data-bom-flag="other"]').count()).toBe(0)
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
       const before = await lnObj('lane-1')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, await L.S('return SL.serializeScene(S.getState())'))
@@ -11573,16 +11636,18 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-drive')
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
       const tab = L.page.getByRole('tabpanel', { name: 'BOM' })
-      expect(await L.page.locator('[data-bom-card^="rack_"]').count()).toBe(0)
-      expect(await tab.locator('[data-bom-flag="other"]').innerText()).toMatch(/2 racks of another kind not in this BOM/)
+      // (bom-setups) the setting is gone: both Standard sections, nothing flagged (was: no section, 2 racks flagged)
+      expect(await L.page.locator('[data-bom-card^="rack_"]').evaluateAll(s => s.map(x => x.getAttribute('data-bom-card')))).toEqual(['rack_drive_in', 'rack_drive_through'])
+      expect(await tab.locator('[data-bom-flag="other"]').count()).toBe(0)
       // the CSV of a layout with beam racks and a drive-in (crossaisle-drivein): the beam lines, no drive-in section
       await lnOpen('crossaisle-drivein')
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
       const [csv] = await Promise.all([L.page.waitForEvent('download'), L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Download CSV' }).click()])
       const csvText = fs.readFileSync(await csv.path(), 'utf8')
-      expect(csvText).toMatch(/not in this BOM/)
+      // (bom-setups) the drive-in's Standard section after the beam lines; nothing flagged
+      expect(csvText).not.toMatch(/not in this BOM/)
       expect(csvText).toMatch(/Beam/)
-      expect(csvText).not.toMatch(/Drive-in|Drive-through|Rail arm/)
+      expect(csvText).toMatch(/Drive-in · Standard,D1,Rail arm,/)
       // lane-push: the section, beams L × V × F and anchors 2 per post, both racks 3 × 4 × 3 (F = 3)
       await lnOpen('lane-push')
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
@@ -11593,7 +11658,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Tally', exact: true }).click(); await L.page.waitForTimeout(500)
       const drawer = L.page.locator('[data-tally-drawer]')
       const lt = drawer.locator('[data-lane-table="rack_pushback"]')
-      expect((await lt.innerText()).replace(/\s+/g, ' ')).toMatch(/^Push-back racking ?P1, P2 Part Size P1 P2 Total /)
+      expect((await lt.innerText()).replace(/\s+/g, ' ')).toMatch(/^Push-back · Standard ?P1, P2 Part Size P1 P2 Total /)   // (bom-setups) <Type> · <Setup>
       expect(await lt.locator('[data-lane-part="Anchor"] [data-grand-total]').innerText()).toBe('64')   // (pushback-frames) was 48
       await drawer.getByText('Summary', { exact: true }).click(); await L.page.waitForTimeout(300)
       expect(await drawer.locator('[data-lane-table="rack_pushback"]').count()).toBe(1)
@@ -11603,7 +11668,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await dlg.locator('[data-lane-table="rack_pushback"]').count()).toBe(1)
       const [dl] = await Promise.all([L.page.waitForEvent('download'), dlg.getByRole('button', { name: 'Download xlsx' }).click()])
       const cells = X.sheetCells(X.readStoredZip(new Uint8Array(fs.readFileSync(await dl.path())))['xl/worksheets/sheet1.xml'])
-      const at = cells.findIndex(r => r && r[0] === 'Push-back racking · P1, P2')
+      const at = cells.findIndex(r => r && r[0] === 'Push-back · Standard · P1, P2')   // (bom-setups) <Type> · <Setup>
       expect(at).toBeGreaterThan(2)
       expect(cells[at + 1].filter(v => v != null)).toEqual(['Part', 'Size', 'P1', 'P2', 'Total'])
       const anchor = cells.slice(at + 2).find(r => r && r[0] === 'Anchor')
@@ -11848,14 +11913,147 @@ describe('REG — the hand check by real clicks', () => {
       expect(await pal()).toBe(pal0)
       // the BOM: not in it (dealer setups vary)
       await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
-      expect(await L.page.locator('[data-bom-card="rack_carton_flow"]').count()).toBe(0)
-      expect((await L.page.locator('[data-island="right-card"]').innerText()).replace(/\s+/g, ' ')).toMatch(/3 racks of another kind not in this BOM/)
+      // (bom-setups) the setting is gone: its Standard (draft) section, the three carton flows in it; nothing flagged
+      expect(await L.page.locator('[data-bom-card="rack_carton_flow"]').count()).toBe(1)
+      expect(await L.page.locator('[data-bom-card="rack_carton_flow"] [data-part="Carton lane"]').count()).toBe(1)
+      expect((await L.page.locator('[data-island="right-card"]').innerText()).replace(/\s+/g, ' ')).not.toMatch(/not in this BOM/)
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
       // save and reload
       const saved = await L.S('return SL.serializeScene(S.getState())')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
       o = await lnObj(placed.id)
       expect([o.type, o.bays, o.levels, o.lanesPerLevel, o.bayWidthIn, o.depthIn]).toEqual(['rack_carton_flow', 3, 4, 8, 96, 96])
+    }, 3 * T)
+
+    /* ── (bom-setups, Part C) dealer setups for the BOM (racks/setups.js, racks/setupStore.js, studio/SetupsEditor.jsx) ── */
+    const stDialog = () => L.page.getByRole('dialog', { name: 'BOM setups' })
+    const stBomTab = async () => { await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(250) }
+    const stActive = () => L.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '')
+    const stCursor = (loc) => loc.evaluate(el => getComputedStyle(el).cursor)
+    /** The worked example as a saved setup in this page's browser (a real setup in My setups) → its id. */
+    const stDealer = () => L.S('return import("/src/racks/setupStore.js").then(M => M.saveSetup({ id: "", name: "Dealer A", type: "rack_cantilever", quote: "itemized", lines: [' +
+      '{ part: "Column", size: "height", num: 1, per: "column", bands: [], price: 310 }, { part: "Arm", size: "lengthType", num: 1, per: "arm", bands: [], price: 64 }, ' +
+      '{ part: "Base", size: "baseLength", num: 1, per: "column", bands: [], price: 180 }, { part: "X-brace", size: "spacing", num: 2, per: "bay", bands: [{ overIn: 144, num: 3 }], price: 42 }, ' +
+      '{ part: "Straight brace", size: "spacing", num: 1, per: "bay", bands: [], price: 28 }, { part: "Anchor", size: "none", num: 6, per: "base", bands: [], price: 3.5 }] }))')
+    /** The card's Setup list: opened by a click, attached to its field (directly below or above it, left-aligned). */
+    const stOpenList = async () => {
+      const f = lnCard().getByRole('combobox', { name: 'Setup', exact: true })
+      await f.click(); await L.page.waitForTimeout(200)
+      const list = L.page.getByRole('listbox', { name: 'Setups' })
+      const fb = await f.boundingBox(), lb = await list.boundingBox()
+      const below = lb.y - (fb.y + fb.height), above = fb.y - (lb.y + lb.height)
+      return { list, attached: ((below >= -1 && below <= 12) || (above >= -1 && above <= 12)) && Math.abs(lb.x - fb.x) <= 1.5 }
+    }
+
+    onceIt('REG-setups-card (click): (bom-setups) a cantilever\'s card has a Setup list attached to its field (Standard, then My setups, then Edit setups…); picking Dealer A is one undo and the BOM tab shows "Cantilever · Dealer A" under C1 with its prices — Column 4, Arm 12, Base 4, X-brace 6, Straight brace 3, Anchor 24, $3,148.00 (the worked example); Ctrl+Z back to Standard; Edit setups… opens the editor on it; save, then the file opened in a fresh browser brings Dealer A and the same BOM', async () => {
+      await lnOpen('cantilever')
+      const id = await stDealer()
+      const c = await lnObj('cant-1')
+      await lnView(c, 0.25); await lnSelect(c)
+      expect(await L.S('return S.getState().selectedIds')).toEqual(['cant-1'])
+      // the list: attached, the type's setups and Edit setups… last
+      let { list, attached } = await stOpenList()
+      expect(attached).toBe(true)
+      expect(await list.getByRole('option').allInnerTexts()).toEqual(['Standard\nDefault', 'Dealer A', 'Edit setups…'].map(s => expect.stringMatching(new RegExp('^' + s.split('\n')[0]))))
+      const h = await lnHist()
+      await list.getByRole('option', { name: /^Dealer A/ }).click(); await L.page.waitForTimeout(300)
+      expect([(await lnObj('cant-1')).setupId, (await lnHist()) - h]).toEqual([id, 1])
+      // the BOM tab: its section after the beam racks', with prices and the totals
+      await stBomTab()
+      const sec = L.page.locator('[data-setup-section="' + id + '"]')
+      expect((await sec.innerText()).replace(/\s+/g, ' ')).toMatch(/Cantilever · Dealer A C1 · itemized/)
+      expect(await sec.locator('[data-bom-line]').evaluateAll(b => b.map(x => x.getAttribute('data-part') + ' ' + x.getAttribute('data-qty')))).toEqual(['Column 4', 'Arm 12', 'Base 4', 'X-brace 6', 'Straight brace 3', 'Anchor 24'])
+      expect(await sec.locator('[data-section-total]').innerText()).toMatch(/\$3,148\.00/)
+      // the beam racks' sections first, then the setups'
+      const order = await L.page.getByRole('tabpanel', { name: 'BOM' }).locator('[data-bom-card]').evaluateAll(s => s.map(x => x.getAttribute('data-bom-card')))
+      expect(order.indexOf('total')).toBeLessThan(order.findIndex(k => /^rack_cantilever\|/.test(k)))
+      // one undo: back to Standard
+      await lnBlurUndo()
+      expect((await lnObj('cant-1')).setupId ?? null).toBe(null)
+      // Edit setups… opens the editor on the rack's setup
+      await lnSelect(c); await L.page.getByRole('tab', { name: 'Properties' }).click().catch(() => {}); await L.page.waitForTimeout(200)
+      ;({ list } = await stOpenList())
+      await list.getByRole('option', { name: 'Edit setups…' }).click(); await L.page.waitForTimeout(300)
+      expect(await stDialog().isVisible()).toBe(true)
+      expect(await stDialog().locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')).toBe('std:rack_cantilever')
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      expect(await stDialog().count()).toBe(0)
+      // save with Dealer A on C1, then open the file in a fresh browser (a new page: its own storage, empty)
+      await L.S('S.getState().commitObjectUpdate("cant-1", { setupId: arg })', id)
+      const saved = await L.S('return SL.serializeScene(S.getState())')
+      const bomOf = () => L.S('return import("/src/utils/bom.js").then(B => { const st = S.getState(); return B.computeBom(st.objects, st.elevations, { gridSize: st.gridSize || 40 }).types.map(t => t.name + ":" + t.rows.map(r => r.tag).join(",") + ":" + t.lines.map(l => l.part + "=" + l.qty + "@" + l.price).join(";") + ":" + t.total) })')
+      const before = await bomOf()
+      const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.name))')).toEqual(['Dealer A'])
+      expect(await bomOf()).toEqual(before)
+      expect(before.some(t => /^Cantilever · Dealer A:C1:Column=4@310;Arm=12@64;Base=4@180;X-brace=6@42;Straight brace=3@28;Anchor=24@3.5:3148$/.test(t))).toBe(true)
+    }, 3 * T)
+
+    onceIt('REG-setups-editor (click): (bom-setups) Manage setups opens the editor (about 900 px); Standard is read-only and Duplicate makes an editable copy; Tab goes Name → Rack type → Quote as; Enter moves to the next field; a count of -2 shows an inline error and Save does not save; Esc with changes shows the Discard bar (Keep editing keeps it open, Discard closes it); Save writes it to My setups and the Preview shows the selected rack\'s quantities (C1 — the BOM\'s own calculation); I-beam on its fields, pointer on its buttons', async () => {
+      await lnOpen('cantilever')
+      const c = await lnObj('cant-1')
+      await lnView(c, 0.25); await lnSelect(c)
+      await stBomTab()
+      await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Manage setups' }).click(); await L.page.waitForTimeout(300)
+      const d = stDialog(), box = await d.boundingBox()
+      expect(Math.abs(box.width - 900) <= 2).toBe(true)
+      // the cantilever's Standard: read-only
+      await d.locator('[data-setup-item="std:rack_cantilever"]').click(); await L.page.waitForTimeout(200)
+      expect(await d.locator('[data-setup-readonly]').count()).toBe(1)
+      expect(await d.getByRole('textbox', { name: 'Setup name' }).isDisabled()).toBe(true)
+      // its Preview: C1 (the selected rack), Standard's lines
+      expect(await d.locator('[data-preview-rack]').innerText()).toBe('C1')
+      expect(await d.locator('[data-preview-line]').evaluateAll(r => r.map(x => x.getAttribute('data-preview-line') + ' ' + x.querySelector('[data-preview-qty]').textContent))).toEqual(['Column 4', 'Arm 12', 'Base 4', 'Brace 3', 'Anchor 8'])
+      // Duplicate: an editable copy, saved, selected
+      await d.getByRole('button', { name: 'Duplicate', exact: true }).click(); await L.page.waitForTimeout(250)
+      const copy = await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.name))')
+      expect(copy).toEqual(['Standard copy'])
+      const name = d.getByRole('textbox', { name: 'Setup name' })
+      expect(await name.isDisabled()).toBe(false)
+      // cursors: the I-beam on a field, the pointer on a button
+      expect([await stCursor(name), await stCursor(d.getByRole('button', { name: 'Duplicate', exact: true }))]).toEqual(['text', 'pointer'])
+      // Tab order: Name → Rack type → Quote as
+      await name.click(); await L.page.keyboard.press('Tab'); const t1 = await stActive(); await L.page.keyboard.press('Tab'); const t2 = await stActive()
+      expect([t1, t2]).toEqual(['Rack type', 'Quote as'])
+      // Enter: the next field
+      await name.click(); await name.fill('Dealer B'); await L.page.keyboard.press('Enter')
+      expect(await stActive()).toBe('Rack type')
+      // a bad count: the inline error, Save does not save
+      const cnt = d.getByRole('textbox', { name: 'Line 5 count' })
+      await cnt.click(); await cnt.fill('-2'); await L.page.waitForTimeout(100)
+      expect([await cnt.getAttribute('aria-invalid'), await d.locator('[data-line-error="4"]').innerText()]).toEqual(['true', 'Count: Must be 0 or more'])
+      await d.getByRole('button', { name: 'Save', exact: true }).click(); await L.page.waitForTimeout(200)
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.name))')).toEqual(['Standard copy'])
+      await cnt.fill('6'); await L.page.waitForTimeout(100)
+      expect(await cnt.getAttribute('aria-invalid')).toBe(null)
+      // a height band on the selected line (the 4th, Brace): over 12 ft use 3 — the Preview follows (one calculation)
+      await d.getByRole('textbox', { name: 'Line 4 part' }).click()
+      await d.getByRole('button', { name: '+ Height band' }).click(); await L.page.waitForTimeout(100)
+      await d.getByRole('textbox', { name: 'Line 4 band 1 count' }).fill('3'); await L.page.waitForTimeout(100)
+      expect(await d.locator('[data-preview-line="Brace"] [data-preview-qty]').innerText()).toBe('3')   // C1's columns are 12 ft — not over
+      expect(await d.locator('[data-preview-line="Anchor"] [data-preview-qty]').innerText()).toBe('24')
+      // Esc with changes: the Discard bar; Keep editing keeps the editor open
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      expect(await d.locator('[data-discard-bar]').isVisible()).toBe(true)
+      await d.getByRole('button', { name: 'Keep editing' }).click(); await L.page.waitForTimeout(150)
+      expect([await d.locator('[data-discard-bar]').count(), await d.isVisible()]).toEqual([0, true])
+      // Save: in My setups, renamed; the BOM uses it once a rack does
+      await d.getByRole('button', { name: 'Save', exact: true }).click(); await L.page.waitForTimeout(250)
+      const mine = await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.name + ":" + s.lines.find(l => l.part === "Anchor").num + ":" + s.lines.find(l => l.part === "Brace").bands.length))')
+      expect(mine).toEqual(['Dealer B:6:1'])
+      // a change then Esc → Discard closes it, the change gone
+      await name.fill('Dealer C'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await d.getByRole('button', { name: 'Discard', exact: true }).click(); await L.page.waitForTimeout(200)
+      expect(await stDialog().count()).toBe(0)
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.name))')).toEqual(['Dealer B'])
+      // a setup in use can't be deleted: the racks listed
+      const dbId = await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine[0].id)')
+      await L.S('S.getState().commitObjectUpdate("cant-1", { setupId: arg })', dbId)
+      await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Manage setups' }).click(); await L.page.waitForTimeout(300)
+      await stDialog().locator('[data-setup-item="' + dbId + '"]').click(); await L.page.waitForTimeout(150)
+      await stDialog().getByRole('button', { name: 'Delete', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect(await stDialog().locator('[data-setup-msg]').innerText()).toMatch(/In use by C1 — switch it to another setup first/)
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.length)')).toBe(1)
     }, 3 * T)
 
     onceIt('REG-r9-mezzanine (click): (r9-mezzanine) a mezzanine selected: its card reads "M1 · 30 × 20 ft · 600 sq ft · deck 10 ft" with its column grid (2 × 1 bays); Deck height typed in feet (12 ft) is one undo; the deck type picked from its list; Stairs 2 adds one (one undo); its stair pressed and dragged to the right edge moves there (one undo, Ctrl+Z back); a rack on a stair landing is a Check layout warning (the rack under the deck is allowed — no warning for it); its columns are drawn as squares; save and reload keep every field; a new one from the library places as before', async () => {
