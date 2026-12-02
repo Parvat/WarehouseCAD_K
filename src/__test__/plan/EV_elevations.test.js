@@ -769,7 +769,7 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     // 2A. the list (C2): "In this layout" with Depth and Full screen; 48h rows (swatch, name, sub line, DEFAULT, More); Apply (primary) and New (ghost)
     const listUi = tab.slice(tab.indexOf('function List('), tab.indexOf('function Editor('))
     expect(['>In this layout</span>', '<SheetButtons view={view} onFull={onFull} />', 'role="list" aria-label="Elevation list"', 'height: 48, flexShrink: 0', "background: on ? C.active : 'transparent'", '{counts.get(t.id) || 0}</span> bays', '>DEFAULT</span>', 'startSheet(store, t.id)', '<Icon name="Edit" />', '<IconBtn name="More" ', 'Apply to ${rowsSelected} selected row', 'Select rows to apply', '<Plus />New</Btn>'].map(k => listUi.indexOf(k)).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1]))).toBe(true)
-    expect(listUi).toMatch(/onClick=\{\(\) => useElevTab\.setState\(\{ activeId: t\.id \}\)\}/)                  // a click picks it; Apply assigns
+    expect(listUi).toMatch(/onClick=\{\(\) => \{ useElevTab\.setState\(\{ activeId: t\.id \}\); usePbPick\.setState\(\{ key: 'beam' \}\) \}\}/)   // a click picks it; Apply assigns (pb-round3 5: and leaves a rack-style row)
     expect(listUi.includes("{ceil?.name ? `${ceil.name} · ` : ''}{face !== faceDefault ? `${face}″ beam · ` : ''}")).toBe(true)   // the sub line: ceiling · beam if not the default · bays
     expect(listUi).toMatch(/<Btn kind="primary" disabled=\{!canApply\}/)                                   // Apply: disabled (45%) with no row selected
     // 2B. the editor (C3): Back · title · Depth · Full screen; Name; Ceiling typed; the Pallet box (four typed values); the Rack box (Frame depth, Beam size, Beam length; the frame warning); Cancel and Save
