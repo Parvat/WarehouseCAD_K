@@ -106,11 +106,11 @@ describe('(pb-round 5) the elevation', () => {
     expect([n('pb-front-upright'), n('pb-front-beam'), n('pb-front-pallet')]).toEqual([4, 9, 9])
     expect([n('pb-side-pallet'), n('pb-cart'), n('pb-side-upright'), n('pb-spacer'), n('pb-rail')]).toEqual([12, 9, 4, 2, 3])
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
-    for (const t of ['8″', '5′-8″', '10′-8″', 'Frame 15′-8″', 'Top of load 15′-4″',   // (pb-round2: "Top of load"; pb-round3: from the rear beam)
- 'Lane 3′-10″', '3″ clear', '12′-6″', '8′-8″ · 2 deep', 'Spacer 6″', '17′-10″', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane'])
+    // (pb-round3, the mockup design/pb-elevation-install.png) the chain is level 1's height then each gap; the depths say "overall"
+    for (const t of ['8″', '5′-0″', 'Frame 15′-8″', 'Top of load 15′-4″', 'Lane 3′-10″', '12′-6″', '8′-8″ · 2 deep', '17′-10″ overall', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'LOAD · PICK →'])
       expect([t, texts.includes(t)]).toEqual([t, true])
-    expect(texts.some(t => /Rails rise 1\/2″ per ft toward the back/.test(t))).toBe(true)
-    expect(texts.some(t => /^Pallet 4′-0″ × 3′-4″ × 4′-0″ · beam 4″$/.test(t))).toBe(true)   // (pb-round2 3) depth × width × height
+    expect(texts.some(t => /^Spacer 6″ between frames · carts under back pallets$/.test(t))).toBe(true)
+    expect(texts.some(t => /^Pallet 48 × 40 × 48 in · beam 4 in$/.test(t))).toBe(true)   // (pb-round2 3) depth × width × height; (pb-round3) in plain inches
     // the back pallets ride on carts: their bottoms a cart's height over the front one's on the same level
     const side = d.items.filter(i => i.tag === 'pb-side-pallet')
     expect((side[0].y + side[0].h) - (side[1].y + side[1].h)).toBeGreaterThan(PB_CART_IN * d.s)   // (pb-round3) a cart's plate, and the rail risen one station back

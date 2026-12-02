@@ -18,7 +18,7 @@ import { useUnits, parseLengthAs } from '../utils/units'
 import { useSetups, setupFor } from '../racks/setupStore'
 import { checkNames } from '../utils/checkWords'
 import { laneChange } from '../racks/laneEngine'
-import { pbEditPatch, pbInstallNote } from '../racks/pushbackElevation'
+import { pbEditPatch, pbInstallNote, pbInch } from '../racks/pushbackElevation'
 import { usePbPrint, setPbPrint, pbTitle, pbDrawing } from '../export/pbElevationSheet'
 
 export const usePbElev = create(() => ({ id: null }))
@@ -77,51 +77,52 @@ export function ElevationSvg({ d, obj }) {
     <div style={{ position: 'relative', width: d.w, height: Math.min(d.h, Math.ceil(d.bottom) + 6), overflow: 'hidden' }} data-pb-svg>   {/* no blank paper under the drawing */}
       <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svgOf(d) }} />
       {targets.map(({ n, i, box }) => (
-        <button key={n} type="button" data-pb-edit={i.edit.kind === 'level' ? 'level:' + i.edit.k : i.edit.kind} aria-label={`Type ${i.edit.kind === 'level' ? `level ${i.edit.k + 1} height` : 'frame height'} (${i.s})`} title="Click to type a new height"
+        <button key={n} type="button" data-pb-edit={i.edit.kind === 'frame' ? 'frame' : i.edit.kind + ':' + i.edit.k} aria-label={`Type ${i.edit.kind === 'level' ? 'level 1 height' : i.edit.kind === 'gap' ? `the gap to level ${i.edit.k + 1}` : 'frame height'} (${i.s})`} title="Click to type a new height"
           onClick={() => setEd({ edit: i.edit, box, value: String(i.s).replace(/^Frame /, '') })}
           style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, padding: 0, border: 0, background: 'transparent', cursor: 'text' }} />
       ))}
-      {ed && <TypeBox x={Math.max(0, ed.box.x - 4)} y={ed.box.y} w={Math.max(70, ed.box.w + 8)} h={Math.max(22, Math.min(ed.box.h, 24))} value={ed.value} aria={ed.edit.kind === 'level' ? `Level ${ed.edit.k + 1} height` : 'Frame height'}
+      {ed && <TypeBox x={Math.max(0, ed.box.x - 4)} y={ed.box.y} w={Math.max(70, ed.box.w + 8)} h={Math.max(22, Math.min(ed.box.h, 24))} value={ed.value} aria={ed.edit.kind === 'level' ? 'Level 1 height' : ed.edit.kind === 'gap' ? `Gap to level ${ed.edit.k + 1}` : 'Frame height'}
         onCancel={() => setEd(null)}
         onDone={(t) => { const v = parseLengthAs(t.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null && commitEdit(obj, ed.edit, v, gridSize)) setEd(null); else setEd(null) }} />}
     </div>
   )
 }
 
-/** INSTALL HEIGHTS · top of beam from the floor: one row per level from the top down, Front · Joint … · Rear; a cell
- *  click types over it (snapped to the hole pitch, one undo), a typed cell bold with its reset ×; the note under it. */
-export function InstallTable({ d, obj, dark = true }) {
+/** INSTALL HEIGHTS · top of beam from floor (design/pb-elevation-install.png): on the white sheet under the side view — one
+ *  row per level from the top down, Level · Front · Joint … · Rear in plain inches; a cell click types over it (snapped to
+ *  the hole pitch, one undo), a typed cell bold with its reset ×; the note under it. */
+export function InstallTable({ d, obj }) {
   const gridSize = useCanvasStore(s => s.gridSize || 40)
   const u = useUnits()
   const [ed, setEd] = useState(null)
-  const ins = d.install, fg = dark ? C.text : '#1F2321', muted = dark ? C.muted : '#767C74'
-  const cell = { padding: '3px 6px', textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, whiteSpace: 'nowrap' }
+  const ins = d.install, fg = '#1F2321', muted = '#767C74', rule = '1px solid #E6E4DE'
+  const cell = { padding: '6px 4px', textAlign: 'right', fontSize: 12, whiteSpace: 'nowrap', borderBottom: rule }
   return (
-    <div data-pb-install style={{ display: 'flex', flexDirection: 'column', gap: 4, color: fg, fontSize: 12 }}>
-      <span style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase', color: muted }}>Install heights · top of beam from the floor</span>
-      <table role="table" aria-label="Install heights" style={{ borderCollapse: 'collapse', width: 'max-content' }}>
-        <thead><tr><th style={{ ...cell, textAlign: 'left', color: muted, fontWeight: 500 }}>Level</th>{ins.cols.map(c => <th key={c.key} style={{ ...cell, color: muted, fontWeight: 500 }}>{c.label}</th>)}</tr></thead>
+    <div data-pb-install style={{ display: 'flex', flexDirection: 'column', gap: 6, color: fg, fontSize: 12, padding: '4px 10px 10px', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+      <span style={{ fontWeight: 700, fontSize: 12, color: fg }}>INSTALL HEIGHTS · top of beam from floor</span>
+      <table role="table" aria-label="Install heights" style={{ borderCollapse: 'collapse', width: '100%' }}>
+        <thead><tr><th style={{ ...cell, textAlign: 'left', color: muted, fontWeight: 400 }}>Level</th>{ins.cols.map(c => <th key={c.key} style={{ ...cell, color: muted, fontWeight: 400 }}>{c.label}</th>)}</tr></thead>
         <tbody>
           {[...ins.rows].reverse().map(r => (
             <tr key={r.k} data-install-row={r.k + 1}>
-              <td style={{ ...cell, textAlign: 'left' }}>L{r.k + 1}</td>
+              <td style={{ ...cell, textAlign: 'left' }}>{r.k + 1}</td>
               {r.cells.map(c => {
                 const on = ed && ed.k === r.k && ed.col === c.key
                 return (
-                  <td key={c.key} data-install-cell={`${r.k}:${c.key}`} data-typed={c.typed || undefined} style={{ ...cell, fontWeight: c.typed ? 700 : 400, position: 'relative' }}>
+                  <td key={c.key} data-install-cell={`${r.k}:${c.key}`} data-typed={c.typed || undefined} style={{ ...cell, fontWeight: c.typed ? 700 : 400 }}>
                     {on
-                      ? <input autoFocus aria-label={`Level ${r.k + 1} ${c.key} install height`} defaultValue={pr(c.value)} className="st-field"
+                      ? <input autoFocus aria-label={`Level ${r.k + 1} ${c.key} install height`} defaultValue={pbInch(c.value)} className="st-field"
                           onFocus={e => e.target.select()} onBlur={() => setEd(null)}
                           onKeyDown={e => {
                             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); setEd(null) }
                             if (e.key === 'Enter') { e.preventDefault(); const v = parseLengthAs(e.target.value.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null) commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, v, gridSize); setEd(null) }
                           }}
-                          style={{ width: 64, height: 22, padding: '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: '#1F2321', font: "12px 'JetBrains Mono', monospace" }} />
-                      : <button type="button" aria-label={`Level ${r.k + 1} ${c.label} ${pr(c.value)}`} onClick={() => setEd({ k: r.k, col: c.key })}
-                          style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 'inherit', cursor: 'text' }}>{pr(c.value)}</button>}
+                          style={{ width: 60, height: 22, padding: '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: fg, font: "12px 'Plus Jakarta Sans', system-ui, sans-serif", textAlign: 'right' }} />
+                      : <button type="button" aria-label={`Level ${r.k + 1} ${c.label} ${pbInch(c.value)}`} onClick={() => setEd({ k: r.k, col: c.key })}
+                          style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 'inherit', cursor: 'text' }}>{pbInch(c.value)}</button>}
                     {c.typed && !on && <button type="button" aria-label={`Reset level ${r.k + 1} ${c.label}`} title="Back to the worked height" data-install-reset
                       onClick={() => commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, null, gridSize)}
-                      style={{ marginLeft: 4, width: 14, height: 14, padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: muted, cursor: 'pointer', fontSize: 11, lineHeight: '14px' }}>×</button>}
+                      style={{ marginLeft: 3, width: 14, height: 14, padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: muted, cursor: 'pointer', fontSize: 11, lineHeight: '14px' }}>×</button>}
                   </td>
                 )
               })}
@@ -150,8 +151,8 @@ export function PushbackNarrow({ obj, w, h }) {
       <div role="tablist" aria-label="Elevation view" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, background: C.inset }}>{seg('front', 'Front')}{seg('side', 'Side')}</div>
       <div data-pb-tab-sheet style={{ borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
         <ElevationSvg d={d} obj={obj} />
+        {view === 'side' && <InstallTable d={d} obj={obj} />}
       </div>
-      {view === 'side' && <InstallTable d={d} obj={obj} />}
     </div>
   )
 }
@@ -204,10 +205,10 @@ export function PushbackElevationPanel() {
         </label>
         <IconBtn name="Close" label="Close elevation" onClick={closePbElevation} />
       </div>
-      <div data-pb-elevation-sheet style={{ margin: '0 8px', flexShrink: 0, background: '#FFFFFF', borderRadius: 8, overflow: 'hidden' }}>
+      <div data-pb-elevation-sheet style={{ margin: '0 8px 8px', flex: 1, minHeight: 0, background: '#FFFFFF', borderRadius: 8, overflow: 'auto' }}>
         <ElevationSvg d={d} obj={o} />
+        <div style={{ maxWidth: 520 }}><InstallTable d={d} obj={o} /></div>
       </div>
-      <div style={{ padding: '10px 16px', overflow: 'auto' }}><InstallTable d={d} obj={o} /></div>
     </div>
   )
 }

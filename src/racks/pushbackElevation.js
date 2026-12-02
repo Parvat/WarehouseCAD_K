@@ -19,6 +19,7 @@
 // the rails from exactly these heights; the top of load is the highest (the rear) beam + the pallet.
 import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN } from './laneEngine'
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX } from '../utils/elevationDrawing'
+import { unitsNow } from '../utils/units'
 
 /** The rails rise toward the back about this much (in per ft) on a rack without its own (`risePerFtIn`). */
 export const PB_SLOPE_IN_PER_FT = RISE_PER_FT_IN
@@ -32,12 +33,16 @@ const prime = (s) => String(s).replace(/'/g, '′').replace(/"/g, '″')
 const L = (v) => prime(ftInDash(v))
 const r3 = (v) => Math.round(v * 1000) / 1000
 /** An inch fraction to the nearest 1/16: 0.5 → 1/2″, 0.4375 → 7/16″, 1.25 → 1-1/4″. */
-export function fracIn(v) {
-  const n = Math.round(v * 16), w = Math.floor(n / 16), f = n - w * 16
+const GLYPH = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/8': '⅛', '3/8': '⅜', '5/8': '⅝', '7/8': '⅞' }
+export function fracIn(v, step = 16) {
+  const n = Math.round(v * step), w = Math.floor(n / step), f = n - w * step
   if (!f) return `${w}″`
-  let a = f, b = 16; while (a % 2 === 0) { a /= 2; b /= 2 }
-  return `${w ? w + '-' : ''}${a}/${b}″`
+  let a = f, b = step; while (a % 2 === 0) { a /= 2; b /= 2 }
+  const g = GLYPH[`${a}/${b}`]
+  return g ? `${w || ''}${g}″` : `${w ? w + '-' : ''}${a}/${b}″`
 }
+/** An install height as the table says it: plain inches (128″), or the project's units in Metric. */
+export const pbInch = (v) => (unitsNow().metric ? L(v) : `${r3(v)}″`)
 
 const levelsOf = (s, levels) => Math.max(1, Math.round(levels ?? s.levels))
 /** The FRONT beam heights (in, to the top of each beam), level 1 up: the first beam height, then each level's own gap. */
@@ -80,7 +85,7 @@ export function pbInstall(s, levels) {
 /** The install note: "rounded to the 2″ hole pitch · rise 7″ over 17′-10″ (about 1/2″ per ft)". */
 export function pbInstallNote(ins) {
   const rate = ins.depthIn > 0 ? ins.riseTotal / (ins.depthIn / 12) : 0
-  return `rounded to the ${fracIn(ins.pitch)} hole pitch · rise ${fracIn(ins.riseTotal)} over ${L(ins.depthIn)} (about ${fracIn(rate)} per ft)`
+  return `Rounded to the ${fracIn(ins.pitch)} hole pitch · rise ${fracIn(ins.riseTotal)} over ${L(ins.depthIn)} (about ${fracIn(rate, 8)} per ft)`   // (the mockup's words; the rate to the 1/8)
 }
 /** The top of load (in): the highest beam of the top level (the rear, the rails rising) + the pallet height. */
 export function pbTopPallet(s, levels) {
@@ -109,10 +114,16 @@ export function pbTopIssue(s, levels, building, clearanceIn = SPRINKLER_CLEARANC
   return null
 }
 
-/** The drawing of push-back `o`: { items (px), w, h (the box), s (px per in), u, beams, install, topIn, topIssue, fit,
- *  frames, joints, widthIn, depthIn, heightIn, message, bottom }. opts: gridSize, levels (as counted), box ({ w, h } px),
- *  fontPx (the label size — the beam elevation's), building, sprinklerClearanceIn, view ('front' | 'side' | 'both'), scale
- *  (px per in: fixed, not fitted). A label a click may type over carries `edit` ({ kind: 'level', k } | { kind: 'frame' }). */
+/** The drawing of push-back `o` (pb-round3 — design/pb-elevation-install.png): { items (px), w, h (the box), s (px per in), u,
+ *  beams, install, topIn, topIssue, fit, frames, joints, widthIn, depthIn, heightIn, message, bottom }. opts: gridSize, levels
+ *  (as counted), box ({ w, h } px), fontPx (the label size — the beam elevation's), building, sprinklerClearanceIn, view
+ *  ('front' | 'side' | 'both'), scale (px per in: fixed, not fitted). A label a click may type over carries `edit`
+ *  ({ kind: 'level', k: 0 } level 1's height | { kind: 'gap', k } the gap to level k + 1 | { kind: 'frame' }).
+ *  FRONT VIEW: the frame height and, beside the posts, a chain of heights — level 1's, then each gap — all turned along their
+ *  lines on the left; the top of load on the right (red when it tops the ceiling); the lane and the overall width below;
+ *  "FRONT VIEW · LOAD · PICK face" and "Pallet 48 × 40 × 54 in · beam 4 in · - - - ceiling 13′-0″" under it.
+ *  SIDE VIEW: "LOAD · PICK →" over its front; the frame height on the left; each frame's depth with its pallets deep and the
+ *  overall depth below; "SIDE VIEW · along a lane" and "Spacer 6″ between frames · carts under back pallets" under it. */
 export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h: 420 }, fontPx = CARD_FONT_PX, building = null, sprinklerClearanceIn = SPRINKLER_CLEARANCE_IN, view = 'both', scale = null } = {}) {
   const s = laneSpec(o, gridSize), u = fontPx / 9.4, fs = 10 * u
   const beams = pbBeams(s, levels), V = beams.length, ins = pbInstall(s, levels), topIn = pbTopPallet(s, levels)
@@ -125,18 +136,20 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const fit = pbFitIssues(s, levels)
   const overMax = (z) => !building?.assumed && maxLoadS != null && z + s.palletHIn > maxLoadS + 1e-6
   const badLevel = (k) => fit.some(f => f.k === k) || (k === V - 1 && !!topIssue) || overMax(Math.max(...ins.rows[k].cells.map(c => c.value)))
-  const message = [topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null,
-    ...fit.map(f => `Level ${f.k + 1} pallets don't fit (${L(f.open)} open at the ${f.col.toLowerCase()}, needs ${L(f.need)})`)].filter(Boolean).join(' · ')
+  // a problem said ONCE above the drawing, in short (Check gives the numbers): one line, or one line each when it won't fit across
+  const msgParts = [topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null,
+    ...fit.map(f => `Level ${f.k + 1} pallets don't fit`)].filter(Boolean)
+  const message = msgParts.join(' · ')
   const H = Math.max(s.heightIn, topIn + PB_CART_IN, ceilS || 0, maxLoadS || 0)
   const showF = view !== 'side', showS = view !== 'front'
   // the margins (px, in label units): the labels' room round each view, a gap from the rack
-  const fL = 76 * u, fR = 30 * u, sLm = 56 * u, sRm = 30 * u, G = 26 * u, mT = 40 * u, mB = 140 * u
+  const fL = 52 * u, fR = 34 * u, sLm = 34 * u, sRm = 12 * u, G = 30 * u, mT = (34 + 13 * Math.max(0, msgParts.length - 1)) * u, mB = 100 * u
   const bands = [showF && { kind: 'front', wIn: W, l: fL, r: fR }, showS && { kind: 'side', wIn: D, l: sLm, r: sRm }].filter(Boolean)
   const fixedW = bands.reduce((a, b) => a + b.l + b.r, 0) + (bands.length - 1) * G, inW = bands.reduce((a, b) => a + b.wIn, 0)
   const fit0 = Math.min((box.w - fixedW) / inW, (box.h - mT - mB) / H)
   const sc = scale && scale > 0 ? scale : Math.max(0.01, fit0)
   const cw = fixedW + inW * sc, ch = mT + H * sc + mB
-  const ox = Math.max(0, (box.w - cw) / 2), oy = Math.max(0, Math.min((box.h - ch) / 2, 12 * u))   // anchored near the top
+  const ox = Math.max(0, (box.w - cw) / 2), oy = Math.max(0, Math.min((box.h - ch) / 2, 8 * u))   // anchored near the top
   const floorY = oy + mT + H * sc
   let cx = ox
   const at = {}
@@ -149,135 +162,121 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const tw = (str, size = fs) => String(str).length * size * 0.56
   const beamPx = Math.max(2.5, s.beamHIn * sc), postPx = Math.max(2.5, s.postIn * sc)
   const view0 = (v) => ({ X: (x) => v.x0 + x * sc, Y: (z) => v.floor - z * sc })
-  // a horizontal dimension at y (below the floor): its line and ticks; its label over the middle, else the short form, else
-  // just past its end on the open side; never on another label (`taken`: the row's label boxes)
-  const dimH = (x1, x2, y, label, { tag, short = null, under = null, side = 'left', taken = [] } = {}) => {
+  const inch = (v) => (unitsNow().metric ? L(v) : `${r3(v)}`)   // a size in the caption: plain inches, or the project's units
+  // a horizontal dimension at y under the floor: its line and ticks, its label UNDER it (centred, or from its start); the
+  // short form when the full one would run into a neighbour (`taken`)
+  const dimH = (x1, x2, y, label, { tag, short = null, anchor = 'middle', taken = [] } = {}) => {
     line(x1, y, x2, y); for (const x of [x1, x2]) line(x, y - 5 * u, x, y + 5 * u)
-    const tryAt = (x, str, anchor) => {
-      const w = tw(str), a = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x, b = { a, z: a + w }
-      if (taken.some(t => b.a < t.z + 4 * u && t.a < b.z + 4 * u)) return false
-      taken.push(b); text(x, y - 4 * u, str, { anchor, tag }); return true
+    const place = (str) => {
+      const w = tw(str), xa = anchor === 'start' ? x1 : (x1 + x2) / 2, a = anchor === 'start' ? xa : xa - w / 2, b = { a, z: a + w }
+      if (taken.some(t => b.a < t.z + 6 * u && t.a < b.z + 6 * u)) return false
+      taken.push(b); text(xa, y + 13 * u, str, { anchor, tag }); return true
     }
-    if (tw(label) + 8 * u <= x2 - x1 && tryAt((x1 + x2) / 2, label, 'middle')) return
-    if (short && tw(short) + 6 * u <= x2 - x1 && tryAt((x1 + x2) / 2, short, 'middle')) { if (under && tw(under, 9 * u) + 4 * u <= x2 - x1) text((x1 + x2) / 2, y + 12 * u, under, { tag: tag + '-under', size: 9 * u, weight: 500 }); return }
-    if (side === 'right') tryAt(x2 + 6 * u, label, 'start'); else tryAt(x1 - 6 * u, label, 'end')
+    if (!place(label) && short) place(short)
   }
-  // each beam's height from the floor up a chain left of the view (clickable: `edit`), never on the label below
-  const chainV = (V2, x, zs, tag) => {
-    line(x, V2.Y(0), x, V2.Y(zs[zs.length - 1]))
-    for (const z of [0, ...zs]) line(x - 5 * u, V2.Y(z), x + 5 * u, V2.Y(z))
-    let last = Infinity
-    zs.forEach((z, k) => {
-      const y = Math.min(V2.Y(z) + 3.5 * u, last - 12 * u)
-      text(x - 7 * u, y, L(z), { anchor: 'end', tag, edit: { kind: 'level', k } })
-      last = y
-    })
+  // a vertical dimension at x from z0 to z1 (in): its line and ticks; its label turned along it, left of the line
+  const dimV = (V2, x, z0, z1, label, { tag, edit, color = P.blue, side = 'left' } = {}) => {
+    line(x, V2.Y(z0), x, V2.Y(z1), { stroke: color }); for (const z of [z0, z1]) line(x - 5 * u, V2.Y(z), x + 5 * u, V2.Y(z), { stroke: color })
+    text(x + (side === 'left' ? -4 * u : 11 * u), (V2.Y(z0) + V2.Y(z1)) / 2, label, { rot: -90, tag, edit, fill: color })
   }
-  // an overall height: a vertical dimension at x, its label turned along it (on the side away from the rack)
-  const dimV = (V2, x, z, label, side, tag, edit) => {
-    line(x, V2.Y(0), x, V2.Y(z)); for (const zz of [0, z]) line(x - 5 * u, V2.Y(zz), x + 5 * u, V2.Y(zz))
-    text(x + (side === 'left' ? -5 * u : 12 * u), (V2.Y(0) + V2.Y(z)) / 2, label, { rot: -90, tag, edit })
-  }
-  // the building: the dashed ceiling, the band, the max load line — no labels (the caption says them)
+  // the building: the band, the dashed ceiling, the max load line — no labels (the caption says the ceiling)
   const shell = (V2, x0, x1) => {
     if (!ceilS) return
     const yC = V2.Y(ceilS), yM = V2.Y(maxLoadS)
-    rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: P.band, opacity: 0.22, tag: 'band' })
-    line(x0, yC, x1, yC, { stroke: P.ceil, sw: 1.2, dash: '6 4', tag: 'clear' })
-    line(x0, yM, x1, yM, { stroke: P.maxLine, sw: 1.2, dash: '5 3', tag: 'max-load' })
+    rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: P.band, opacity: 0.35, tag: 'band' })
+    line(x0, yC, x1, yC, { stroke: P.ceil, sw: 1.1, dash: '5 4', tag: 'clear' })
+    line(x0, yM, x1, yM, { stroke: P.maxLine, sw: 0.8, dash: '3 3', opacity: 0.6, tag: 'max-load' })
   }
-  const ceilWords = ceilS ? (building?.assumed ? `Ceiling ${Math.round(ceilS / 12)} ft (assumed)` : `Ceiling ${L(ceilS)}`) + ` · max load ${L(maxLoadS)}${bSpr ? ` (${sprinklerClearanceIn}″ below sprinklers)` : ''}` : 'Clear height not set'
-  const ground = (x0, x1, y) => {
-    line(x0, y, x1, y, { stroke: P.ink, sw: 2.5 })
-    for (let x = x0 + 14 * u; x <= x1; x += 14 * u) line(x, y, x - 7 * u, y + 7 * u, { stroke: P.hatch, sw: 1 })
-  }
+  const ceilWords = ceilS ? `- - - ceiling ${building?.assumed ? Math.round(ceilS / 12) + ' ft (assumed)' : L(ceilS)}` : null
+  const ground = (x0, x1, y) => line(x0, y, x1, y, { stroke: P.up, sw: 2.5, tag: 'ground' })
   const pallet = (x, yBottom, w, bad, tag) => {
-    const h = s.palletHIn * sc, deck = Math.min(Math.max(2, 4 * sc), h)
-    rect(x, yBottom - h, w, h - deck, { fill: P.load, stroke: bad ? P.red : P.loadEdge, sw: bad ? 1.6 : 1, tag })
-    rect(x, yBottom - deck, w, deck, { fill: P.deck, stroke: bad ? P.red : undefined, sw: bad ? 1.6 : undefined, tag: tag + '-deck' })
+    const h = s.palletHIn * sc
+    rect(x, yBottom - h, w, h, { fill: bad ? P.misfit : P.load, stroke: bad ? P.red : P.loadEdge, sw: bad ? 1.4 : 1, tag })
   }
   const topY = floorY - Math.max(s.heightIn, topIn) * sc   // the rack's top (its frame or its top load)
+  const sayMessage = (mid, room, y0) => {
+    const lines = tw(message) <= room ? [message] : msgParts
+    lines.forEach((m, i) => text(mid, y0 - (lines.length - 1 - i) * 13 * u, m, { fill: P.red, weight: 700, tag: 'pb-message' }))
+  }
 
   /* ── FRONT VIEW (x from the left post's outside) ── */
   if (showF) {
     const F = view0(at.front), x0 = F.X(0), x1 = F.X(W)
-    shell(F, x0 - 10 * u, x1 + 10 * u)
-    ground(x0 - 14 * u, x1 + 14 * u, floorY)
+    shell(F, x0 - 4 * u, x1 + 8 * u)
+    ground(x0 - 4 * u, x1 + 4 * u, floorY)
     for (let i = 0; i <= s.lanes; i++) rect(F.X(i * (s.laneWIn + s.postIn)), F.Y(s.heightIn), postPx, s.heightIn * sc, { fill: P.up, tag: 'pb-front-upright' })
     beams.forEach((z, k) => {
       for (let i = 0; i < s.lanes; i++) {
         const a = i * (s.laneWIn + s.postIn) + s.postIn
         if (z > 0) rect(F.X(a), F.Y(z), s.laneWIn * sc, beamPx, { fill: P.up, tag: 'pb-front-beam' })
-        pallet(F.X(a + s.clearIn), F.Y(z), s.palletWIn * sc, badLevel(k), 'pb-front-pallet')
+        pallet(F.X(a + s.clearIn), F.Y(z) - (z > 0 ? 0 : 0), s.palletWIn * sc, badLevel(k), 'pb-front-pallet')
       }
     })
-    const taken1 = [], taken2 = []
-    dimH(F.X(s.postIn), F.X(s.postIn + s.clearIn), floorY + 24 * u, L(s.clearIn) + ' clear', { tag: 'pb-dim-clear', taken: taken1 })
-    dimH(F.X(s.postIn), F.X(s.postIn + s.laneWIn), floorY + 58 * u, 'Lane ' + L(s.laneWIn), { tag: 'pb-dim-lane', side: 'right', taken: taken2 })
-    dimH(x0, x1, floorY + 78 * u, L(W), { tag: 'pb-dim-width' })
-    chainV(F, x0 - 12 * u, beams, 'pb-beam-height')
-    dimV(F, x0 - 60 * u, s.heightIn, `Frame ${L(s.heightIn)}`, 'left', 'pb-frame-height', { kind: 'frame' })
-    dimV(F, x1 + 12 * u, topIn, `Top of load ${L(topIn)}`, 'right', 'pb-top-load')
+    // left: the frame height; beside the posts the chain — level 1's height, then each gap (each typed by a click)
+    dimV(F, x0 - 36 * u, 0, s.heightIn, `Frame ${L(s.heightIn)}`, { tag: 'pb-frame-height', edit: { kind: 'frame' } })
+    const cxh = x0 - 12 * u
+    beams.forEach((z, k) => {
+      const z0 = k ? beams[k - 1] : 0
+      dimV(F, cxh, z0, z, L(z - z0), { tag: k ? 'pb-gap' : 'pb-level1', edit: k ? { kind: 'gap', k } : { kind: 'level', k: 0 } })
+    })
+    // right: the top of load — red when it tops the ceiling or the sprinkler line
+    dimV(F, x1 + 16 * u, 0, topIn, `Top of load ${L(topIn)}`, { tag: 'pb-top-load', side: 'right', color: topIssue ? P.red : P.blue })
+    const taken = []
+    dimH(F.X(s.postIn), F.X(s.postIn + s.laneWIn), floorY + 16 * u, `Lane ${L(s.laneWIn)}`, { tag: 'pb-dim-lane', anchor: 'start', taken })
+    dimH(x0, x1, floorY + 42 * u, L(W), { tag: 'pb-dim-width' })
     const mid = (x0 + x1) / 2
-    text(mid, floorY + 102 * u, 'FRONT VIEW · LOAD · PICK face', { fill: P.ink, weight: 700, tag: 'pb-title-front' })
-    text(mid, floorY + 116 * u, ceilWords, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-ceiling-caption' })
-    text(mid, floorY + 129 * u, `Pallet ${L(s.palletDIn)} × ${L(s.palletWIn)} × ${L(s.palletHIn)} · beam ${L(s.beamHIn)}`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-pallet-size' })
+    text(mid, floorY + 76 * u, 'FRONT VIEW · LOAD · PICK face', { fill: P.ink, weight: 700, tag: 'pb-title-front' })
+    text(mid, floorY + 90 * u, [`Pallet ${inch(s.palletDIn)} × ${inch(s.palletWIn)} × ${inch(s.palletHIn)}${unitsNow().metric ? '' : ' in'}`, `beam ${unitsNow().metric ? L(s.beamHIn) : s.beamHIn + ' in'}`, ceilWords].filter(Boolean).join(' · '), { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-front' })
+    if (message) sayMessage(mid, x1 - x0 + fL + fR, topY - 7 * u)
   }
 
   /* ── SIDE VIEW (x from the LOAD · PICK face, toward the back) ── */
   if (showS) {
     const Sd = view0(at.side), x0 = Sd.X(0), x1 = Sd.X(D)
-    shell(Sd, x0 - 10 * u, x1 + 10 * u)
-    ground(x0 - 14 * u, x1 + 14 * u, floorY)
-    // the install height at x (in): along each level's rail, straight between its frame lines
+    shell(Sd, x0 - 4 * u, x1 + 4 * u)
+    ground(x0 - 4 * u, x1 + 4 * u, floorY)
     const colX = ins.cols.map(c => c.x)
     const railAt = (k, x) => {
       const v = ins.rows[k].cells.map(c => c.value)
       for (let i = 0; i + 1 < colX.length; i++) if (x <= colX[i + 1] + 1e-9) { const t = colX[i + 1] > colX[i] ? (x - colX[i]) / (colX[i + 1] - colX[i]) : 0; return v[i] + (v[i + 1] - v[i]) * Math.max(0, Math.min(1, t)) }
       return v[v.length - 1]
     }
-    // frames: a post at each end, light bracing between; the row spacer gap at each joint
+    // frames: a post at each end and light bracing; the row spacer gap at each joint
     const posts = []
     for (const f of frames) {
       for (const px of [f.x, f.x + f.depthIn - s.postIn]) { rect(Sd.X(px), Sd.Y(s.heightIn), postPx, s.heightIn * sc, { fill: P.up, tag: 'pb-side-upright' }); posts.push(px) }
-      const a = Sd.X(f.x + s.postIn), b = Sd.X(f.x + f.depthIn - s.postIn), step = Math.max(24, Math.min(60, f.depthIn))
-      for (let z = 6, up = true; z + step / 2 < s.heightIn; z += step / 2, up = !up) line(up ? a : b, Sd.Y(z), up ? b : a, Sd.Y(z + step / 2), { stroke: '#B9BDB6', sw: 0.8, tag: 'pb-brace' })
+      const a = Sd.X(f.x + s.postIn), b = Sd.X(f.x + f.depthIn - s.postIn)
+      line(a, Sd.Y(4), b, Sd.Y(Math.min(s.heightIn * 0.33, f.depthIn * 0.5)), { stroke: '#C9CCC5', sw: 0.8, tag: 'pb-brace' })
     }
     for (const j of joints) {
       const n = Math.max(1, s.spacersPerJoint)
       for (let k = 1; k <= n; k++) { const z = (s.heightIn * k) / (n + 1); rect(Sd.X(j.x), Sd.Y(z + 1), j.w * sc, Math.max(1.5, 2 * sc), { fill: P.up, tag: 'pb-spacer' }) }
     }
     beams.forEach((_, k) => {
+      // one rail per level through its install heights, rising to the back
+      push({ t: 'poly', points: ins.cols.map((c, i) => [Sd.X(c.x), Sd.Y(ins.rows[k].cells[i].value)]), stroke: P.up, sw: 2, tag: 'pb-rail' })
       // the beams seen end-on: a small dark square at each post, at the beam's height there
-      for (const px of posts) { const z = railAt(k, px + s.postIn / 2); if (z > 0) rect(Sd.X(px), Sd.Y(z), postPx, beamPx, { fill: P.ink, tag: 'pb-side-beam' }) }
-      // one rail per level through its install heights
-      push({ t: 'poly', points: ins.cols.map((c, i) => [Sd.X(c.x), Sd.Y(ins.rows[k].cells[i].value)]), stroke: P.ink, sw: 1.4, tag: 'pb-rail' })
-      // the pallets on the rail; under each but the front one its cart, a thin grey plate
+      for (const px of posts) { const z = railAt(k, px + s.postIn / 2); rect(Sd.X(px) - 1, Sd.Y(z) - 1, postPx + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) }
+      // the pallets on the rail: the front one on it, each one behind on its cart (a thin grey plate)
       let i = 0
       for (const f of frames) for (let q = 0; q < f.pallets; q++, i++) {
         const px = f.x + q * s.stationIn + (s.stationIn - s.palletDIn) / 2, base = railAt(k, px + s.palletDIn / 2)
-        if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), (s.palletDIn - 4) * sc, Math.max(1.5, PB_CART_IN * sc), { fill: '#A7ACA5', tag: 'pb-cart' })
+        if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), (s.palletDIn - 4) * sc, Math.max(1.5, PB_CART_IN * sc), { fill: '#9AA29C', tag: 'pb-cart' })
         pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), s.palletDIn * sc, badLevel(k), 'pb-side-pallet')
       }
     })
-    // LOAD · PICK: an arrow into the rack at its front, over the rack
-    const ya = topY - 10 * u
-    push({ t: 'polygon', points: [[x0 + 2 * u, ya + 7 * u], [x0 - 2 * u, ya + 1 * u], [x0 + 6 * u, ya + 1 * u]], fill: P.blue, tag: 'pb-face-arrow' })
-    line(x0 + 2 * u, ya - 6 * u, x0 + 2 * u, ya + 1 * u, { stroke: P.blue, sw: 1.2, tag: 'pb-face-arrow' })
-    text(x0 + 9 * u, ya - 1 * u, 'LOAD · PICK', { anchor: 'start', fill: P.blue, weight: 600, size: 9 * u, tag: 'pb-face-word' })
-    const taken1 = [], taken2 = []
-    frames.forEach((f, i) => dimH(Sd.X(f.x), Sd.X(f.x + f.depthIn), floorY + 24 * u, `${L(f.depthIn)} · ${f.pallets} deep`, { tag: 'pb-dim-frame', short: L(f.depthIn), under: `${f.pallets} deep`, side: i === 0 ? 'left' : 'right', taken: taken1 }))
-    for (const j of joints) dimH(Sd.X(j.x), Sd.X(j.x + j.w), floorY + 58 * u, `Spacer ${L(j.w)}`, { tag: 'pb-dim-spacer', side: 'right', taken: taken2 })
-    dimH(x0, x1, floorY + 78 * u, L(D), { tag: 'pb-dim-depth' })
-    chainV(Sd, x0 - 12 * u, beams, 'pb-beam-height-side')
-    dimV(Sd, x1 + 12 * u, topIn, `Top of load ${L(topIn)}`, 'right', 'pb-top-load-side')
+    // LOAD · PICK → over the front, off the drawing
+    text(x0, topY - 7 * u, 'LOAD · PICK →', { anchor: 'start', fill: P.ink, weight: 700, tag: 'pb-face-word' })
+    if (message && !showF) sayMessage((x0 + x1) / 2, x1 - x0 + sLm + sRm, topY - 21 * u)
+    // left: the frame height (typed by a click); below: each frame's depth with its pallets deep, the overall depth
+    dimV(Sd, x0 - 14 * u, 0, s.heightIn, `Frame ${L(s.heightIn)}`, { tag: 'pb-frame-height-side', edit: { kind: 'frame' } })
+    const taken = []
+    frames.forEach(f => dimH(Sd.X(f.x), Sd.X(f.x + f.depthIn), floorY + 16 * u, `${L(f.depthIn)} · ${f.pallets} deep`, { tag: 'pb-dim-frame', short: `${f.pallets} deep`, taken }))
+    dimH(x0, x1, floorY + 42 * u, `${L(D)} overall`, { tag: 'pb-dim-depth', short: L(D) })
     const mid = (x0 + x1) / 2
-    text(mid, floorY + 102 * u, 'SIDE VIEW · along a lane', { fill: P.ink, weight: 700, tag: 'pb-title-side' })
-    text(mid, floorY + 116 * u, ceilWords, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-ceiling-caption' })
-    text(mid, floorY + 129 * u, `Rails rise ${fracIn(s.risePerFtIn ?? RISE_PER_FT_IN)} per ft toward the back`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-slope-note' })
+    text(mid, floorY + 76 * u, 'SIDE VIEW · along a lane', { fill: P.ink, weight: 700, tag: 'pb-title-side' })
+    text(mid, floorY + 90 * u, `${joints.length ? `Spacer ${L(s.spacerIn)} between frames` : 'One frame'} · carts under back pallets`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-side' })
   }
-  // a problem: said ONCE, above the drawing
-  if (message) text(ox + cw / 2, oy + 12 * u, message, { fill: P.red, weight: 600, tag: 'pb-message' })
   return { items, w: box.w, h: box.h, s: sc, u, beams, install: ins, topIn, topIssue, fit, frames, joints, widthIn: W, depthIn: D, heightIn: s.heightIn, spec: s, message, bottom: oy + ch }
 }
 

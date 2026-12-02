@@ -2,8 +2,26 @@
 
 Branch `pb-round3` from `pb-round2`. It was run unattended.
 
-**The mockup `design/pb-elevation-install.png` is not on this machine**, so it could not be matched or force-added. The
-drawing follows the brief's words, in the beam elevation's style.
+**The mockup `design/pb-elevation-install.png`** came after the first pass. It is now in the repo (force-added) and the drawing
+was given a pass against it:
+- **Front view:**
+  - on the left, the frame height and a chain of level 1's height, then each gap (8″ · 5′-0″ · 4′), all turned along
+    their lines; each is clickable to type;
+  - the top of load on the right, red when it tops the ceiling;
+  - "Lane" and the overall width below;
+  - the caption "Pallet 48 × 40 × 54 in · beam 4 in · - - - ceiling 13′-0″".
+- **Pallets above the ceiling:** pink with a red outline.
+- **Side view:**
+  - "LOAD · PICK →" over the front;
+  - the frame height on the left;
+  - "13′-0″ · 3 deep", "8′-8″ · 2 deep" and "22′-2″ overall" below;
+  - the caption "Spacer 6″ between frames · carts under back pallets";
+  - thick rails through the beam squares.
+- **The install table** sits on the white sheet in plain inches (128″ …), titled "INSTALL HEIGHTS · top of beam from
+  floor", with the note "Rounded to the 2″ hole pitch · rise 12″ over 22′-2″ (about ½″ per ft)".
+- **Kept from the brief, where the mockup differs:** the Front | Side switch in the narrow panel (the mockup stacks both
+  views). Long problem messages are shortened ("Level 2 pallets don't fit"; Check gives the numbers) and go one per line
+  when they don't fit across.
 
 Hand-check screenshots are in `pb-round3/`.
 
@@ -113,7 +131,8 @@ Hand-check screenshots are in `pb-round3/`.
 
 ## Questions for PP
 
-1. Please send `design/pb-elevation-install.png`. The drawing should then get a pass against it.
+1. The mockup stacks the front and side views in the narrow panel, but the brief asked for a Front | Side switch. I kept the
+   switch. Do you want them stacked instead?
 2. The Joint column is at the middle of the row spacer. Should it instead be one column for each of the joint's two post
    lines?
 3. Only push-back draws an elevation. Which rack type should come next?

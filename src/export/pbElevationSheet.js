@@ -5,7 +5,7 @@
 // — the beam racks' elevation sheet's title block (export/pdfExport.js buildElevationSheets): the drawing's label at the top
 // left, "PUSH-BACK ELEVATION" and "SCALE: …" under it, "<title> · sheet N" at the top right, the border.
 import { create } from 'zustand'
-import { pbElevationLayout, pbInstall, pbInstallNote } from '../racks/pushbackElevation'
+import { pbElevationLayout, pbInstall, pbInstallNote, pbInch } from '../racks/pushbackElevation'
 import { ftInDash } from '../utils/elevationDrawing'
 import { laneSpec } from '../racks/laneEngine'
 import { itemSVG, archScale, CARD_FONT_PX, sheetScale } from '../utils/elevationDrawing'
@@ -58,14 +58,14 @@ const pr = (v) => String(ftInDash(v)).replace(/'/g, '′').replace(/"/g, '″')
  *  from the top down — Level | Front | Joint … | Rear — a typed cell bold, the note under it → { svg, h }. */
 export function installTableSVG(ins, { x = 0, y = 0, w = 200, fs = 3.6 } = {}) {
   const cols = ['Level', ...ins.cols.map(c => c.label)], cw = Math.min(w / cols.length, fs * 9), rh = fs * 1.9
-  const out = [`<text x="${x}" y="${y + fs}" font-size="${fs * 1.1}" font-weight="700" font-family="Arial, sans-serif" fill="#111">INSTALL HEIGHTS · top of beam from the floor</text>`]
+  const out = [`<text x="${x}" y="${y + fs}" font-size="${fs * 1.1}" font-weight="700" font-family="Arial, sans-serif" fill="#111">INSTALL HEIGHTS · top of beam from floor</text>`]
   let yy = y + fs * 2.6
   out.push(cols.map((c, i) => `<text x="${x + i * cw + (i ? cw - 2 : 0)}" y="${yy}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="${i ? 'end' : 'start'}" fill="#555">${esc(c)}</text>`).join(''))
   out.push(`<line x1="${x}" y1="${yy + fs * 0.5}" x2="${x + cols.length * cw}" y2="${yy + fs * 0.5}" stroke="#999" stroke-width="0.2"/>`)
   for (const r of [...ins.rows].reverse()) {
     yy += rh
-    out.push(`<text x="${x}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" fill="#111">L${r.k + 1}</text>`)
-    r.cells.forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pr(c.value))}</text>`))
+    out.push(`<text x="${x}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" fill="#111">${r.k + 1}</text>`)
+    r.cells.forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
   }
   yy += rh * 0.9
   out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">${esc(pbInstallNote(ins))}</text>`)

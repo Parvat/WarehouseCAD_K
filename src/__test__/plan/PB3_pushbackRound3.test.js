@@ -36,11 +36,11 @@ describe('(pb-round3 1) the drawing', () => {
       expect(pairs).toEqual([])
     })
   }
-  it('the ceiling: the dashed line and the band, said in the caption ("Ceiling 13′-0″ · max load …"), never a label on the drawing', () => {
+  it('the ceiling: the dashed line and the band, said in the caption ("- - - ceiling 13′-0″"), never a label on the drawing', () => {
     const d = pbElevationLayout(pb(), { gridSize: GS, levels: 3, box: { w: 900, h: 500 }, building: { clearHeightIn: 156, sprinklerIn: null } })
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
-    expect(texts.filter(t => /^Ceiling 13′-0″ · max load 11′-6″$/.test(t)).length).toBe(2)   // under each view
-    expect(texts.some(t => /^Ceiling$|^Max load/.test(t))).toBe(false)
+    expect(texts.filter(t => /· - - - ceiling 13′-0″$/.test(t)).length).toBe(1)   // under the front view (the mockup)
+    expect(texts.some(t => /^Ceiling|^Max load/.test(t))).toBe(false)
     expect(d.items.filter(i => i.tag === 'clear').length).toBe(2)
   })
   it('pallets above the ceiling: a red outline, "Above the ceiling" said once above the drawing', () => {
@@ -89,7 +89,7 @@ describe('(pb-round3 3) install heights', () => {
     const s = laneSpec(deep5(), GS), ins = pbInstall(s, 3)
     expect(pbColumns(s).map(c => [c.label, c.x])).toEqual([['Front', 0], ['Joint', 159], ['Rear', 266]])
     expect(ins.rows.map(r => r.cells.map(c => c.value))).toEqual([[8, 14, 20], [68, 74, 80], [128, 134, 140]])
-    expect(pbInstallNote(ins)).toBe('rounded to the 2″ hole pitch · rise 12″ over 22′-2″ (about 9/16″ per ft)')
+    expect(pbInstallNote(ins)).toBe('Rounded to the 2″ hole pitch · rise 12″ over 22′-2″ (about ½″ per ft)')   // the mockup's
   })
   it('a typed cell wins (snapped) until reset; the rails and the top of load follow it', () => {
     const o = deep5(), t = apply(o, { kind: 'cell', k: 2, col: 'rear' }, 141)
@@ -105,7 +105,7 @@ describe('(pb-round3 3) install heights', () => {
   it('the PDF installer sheet: "Installer sheet · …", both views, the install heights table (a typed cell bold), its scale', () => {
     const o = apply(deep5(), { kind: 'cell', k: 0, col: 'j1' }, 16)
     const [sh] = buildPbElevationSheets([o], { gridSize: GS, paperW: 420, paperH: 297 })
-    for (const w of ['Installer sheet · ', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'data-pb-install-table', 'INSTALL HEIGHTS · top of beam from the floor', 'data-typed="1"', 'rounded to the 2″ hole pitch'])
+    for (const w of ['Installer sheet · ', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'data-pb-install-table', 'INSTALL HEIGHTS · top of beam from floor', 'data-typed="1"', 'Rounded to the 2″ hole pitch', '>16″<'])
       expect([w, sh.svg.includes(w)]).toEqual([w, true])
     expect(sh.svg).toMatch(/SCALE: [\d/-]+(&quot;|")=1'/)
   })

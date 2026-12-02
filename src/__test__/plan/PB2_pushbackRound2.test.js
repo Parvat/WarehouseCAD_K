@@ -28,15 +28,15 @@ describe('(pb-round2 2) the building on the push-back elevation, as on the beam 
     const d = draw(pb(), { clearHeightIn: 288, sprinklerIn: null, assumed: true })
     expect([tagged(d, 'clear').length, tagged(d, 'max-load').length, tagged(d, 'band').length]).toEqual([2, 2, 2])   // both views
     // (pb-round3) said in the caption under the view, not on the drawing
-    expect(texts(d).some(t => /^Ceiling 24 ft \(assumed\) · max load 22′-6″/.test(t))).toBe(true)
+    expect(texts(d).some(t => /· - - - ceiling 24 ft \(assumed\)$/.test(t))).toBe(true)   // (the mockup's caption)
     expect(d.topIssue).toBe(null)
   })
   it('the top load above the clear height: its pallets red, "Above the ceiling"; within the sprinkler clearance: "Within 18″ of sprinklers"', () => {
     const o = pb()   // 3 levels: top beam 128 in at the front, 136 at the rear (pb-round3): top of load 184 in
     const a = draw(o, { clearHeightIn: 168, sprinklerIn: null })
-    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).some(t => /^Ceiling 14′-0″/.test(t))]).toEqual(['clear', true, true])
+    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).some(t => /- - - ceiling 14′-0″$/.test(t))]).toEqual(['clear', true, true])
     expect(texts(a).filter(t => t === 'Above the ceiling').length).toBe(1)   // (pb-round3) said once, above the drawing
-    const red = tagged(a, 'pb-front-pallet').filter(r => r.stroke === ELEV_PALETTE.red)   // (pb-round3) a red outline
+    const red = tagged(a, 'pb-front-pallet').filter(r => r.stroke === ELEV_PALETTE.red && r.fill === ELEV_PALETTE.misfit)   // (pb-round3) a red outline on pink, as the mockup
     expect(red.length).toBe(3)                                            // the top level's three lanes
     const b = draw(o, { clearHeightIn: 300, sprinklerIn: 190 })
     expect([b.topIssue, texts(b).includes('Within 18″ of sprinklers')]).toEqual(['sprinkler', true])
@@ -45,10 +45,10 @@ describe('(pb-round2 2) the building on the push-back elevation, as on the beam 
   it('a pallet change redraws it: 42 × 42 × 60 — the drawn pallets that wide and tall, the top of load 16′-4″ (the rear beam)', () => {
     const o = pb(), o2 = { ...o, ...laneChange(o, { palletWIn: 42, palletDIn: 42, palletHIn: 60 }, GS) }
     const d0 = draw(o), d = draw(o2)
-    const fp = tagged(d, 'pb-front-pallet')[0], sp = tagged(d, 'pb-side-pallet')[0], deck = tagged(d, 'pb-front-pallet-deck')[0]
-    expect([Math.round(fp.w / d.s), Math.round((fp.h + deck.h) / d.s), Math.round(sp.w / d.s)]).toEqual([42, 60, 42])
+    const fp = tagged(d, 'pb-front-pallet')[0], sp = tagged(d, 'pb-side-pallet')[0]
+    expect([Math.round(fp.w / d.s), Math.round(fp.h / d.s), Math.round(sp.w / d.s)]).toEqual([42, 60, 42])
     expect([texts(d0).includes('Top of load 15′-4″'), texts(d).includes('Top of load 16′-4″')]).toEqual([true, true])
-    expect(texts(d)).toContain('Pallet 3′-6″ × 3′-6″ × 5′-0″ · beam 4″')
+    expect(texts(d).some(t => /^Pallet 42 × 42 × 60 in · beam 4 in/.test(t))).toBe(true)
   })
   it('the same drawing wherever it is shown: the tab\'s Front and Side views together draw what the wide panel draws (pb-round3)', () => {
     const o = pb()
