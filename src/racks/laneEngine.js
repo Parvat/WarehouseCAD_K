@@ -29,6 +29,18 @@ const BASE = { palletWIn: 40, palletDIn: 48, clearIn: 3, stationAddIn: 4, postIn
 export const PALLET_H_IN = 48
 /** (pb-round2 4) A beam's height (in) when a push-back does not carry its own (`beamHIn`): the elevations and the opening check. */
 export const BEAM_H_IN = 4
+/** (pb-round3) A push-back's hole pitch (in): every beam height typed snaps to it. */
+export const HOLE_PITCH_IN = 2
+/** (pb-round3) Its rails' rise toward the back (in per ft of depth). */
+export const RISE_PER_FT_IN = 0.5
+/** A height snapped to the hole pitch (the nearest hole). */
+export const snapHole = (v, pitch = HOLE_PITCH_IN) => (pitch > 0 ? Math.round(v / pitch) * pitch : v)
+/** (pb-round3) A push-back's gaps between levels (in), level 2 up: its own (`gapsIn`), else every one the level spacing
+ *  — a rack saved with one spacing reads equal gaps, its beam heights the same; a level more takes the last gap. */
+export function gapsOf(o, levels, spacingIn) {
+  const n = Math.max(0, levels - 1), own = Array.isArray(o?.gapsIn) ? o.gapsIn.filter(g => Number.isFinite(Number(g)) && Number(g) > 0).map(Number) : []
+  return Array.from({ length: n }, (_, i) => own[i] ?? own[own.length - 1] ?? spacingIn)
+}
 export const LANE_DEFAULTS = {
   rack_drive_in:      { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
   rack_drive_through: { ...BASE, lanes: 4, deep: 5, levels: 4, firstIn: 8, floorGuides: true },
@@ -88,7 +100,10 @@ export function laneSpec(o, gridSize = 40) {
   const spacersPerJoint = int(o.spacersPerJoint, d.spacersPerJoint ?? 2)
   const levels = int(o.levels, 1)
   const firstIn = nonneg(o.firstIn, d.firstIn), spacingIn = pos(o.spacingIn, d.spacingIn)
-  const heightIn = o.heightIn != null ? pos(o.heightIn, firstIn + levels * spacingIn) : firstIn + levels * spacingIn
+  // (pb-round3) a push-back: its own gap per level; its frame the top beam + the last gap (first + levels × spacing for equal gaps)
+  const pb = o.type === 'rack_pushback', gapsIn = pb ? gapsOf(o, levels, spacingIn) : null
+  const heightAuto = pb ? firstIn + gapsIn.reduce((a, g) => a + g, 0) + (gapsIn.length ? gapsIn[gapsIn.length - 1] : spacingIn) : firstIn + levels * spacingIn
+  const heightIn = o.heightIn != null ? pos(o.heightIn, heightAuto) : heightAuto
   const palletHIn = pos(o.palletHIn, PALLET_H_IN)   // (pb-round 2) the elevation's pallets; nothing about the size
   const beamHIn = pos(o.beamHIn, BEAM_H_IN)   // (pb-round2 4) the beam's height: the elevations, the opening check
   return {
@@ -96,6 +111,7 @@ export function laneSpec(o, gridSize = 40) {
     heightTyped: o.heightIn != null, laneWIn: palletWIn + 2 * clearIn,
     floorGuides: o.floorGuides ?? !!d.floorGuides, pitchInPerFt: o.pitchInPerFt ?? d.pitchInPerFt ?? null,
     spacerIn, spacersPerJoint, maxPerFrame, longerAt, frames: laneFrames(o?.type, deep, maxPerFrame, longerAt),
+    ...(pb ? { gapsIn, heightAuto, holePitchIn: pos(o.holePitchIn, HOLE_PITCH_IN), risePerFtIn: nonneg(o.risePerFtIn, RISE_PER_FT_IN), installIn: o.installIn && typeof o.installIn === 'object' ? o.installIn : {} } : {}),   // (pb-round3)
   }
 }
 /** The footprint of spec `s` (inches). */
@@ -141,6 +157,11 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
   if (type === 'rack_pushback') { out.spacerIn = spacerIn; out.spacersPerJoint = p.spacersPerJoint != null ? int(p.spacersPerJoint, s.spacersPerJoint) : s.spacersPerJoint; out.maxPerFrame = maxPerFrame; out.longerAt = p.longerAt != null ? longerOf(p.longerAt, s.longerAt) : s.longerAt }   // (pushback-frames)
   if (p.type && p.type !== o.type) out.type = p.type
   if (p.levels != null) { out.levels = int(p.levels, s.levels); out.levelsOwn = true }
+  // (pb-round3) a push-back's gaps (one per level above the first) follow its levels: a level more takes the last gap
+  if (type === 'rack_pushback' && (p.gapsIn != null || (p.levels != null && out.levels !== s.levels))) out.gapsIn = gapsOf({ gapsIn: p.gapsIn ?? s.gapsIn }, out.levels ?? s.levels, s.spacingIn)
+  if (p.holePitchIn != null) out.holePitchIn = pos(p.holePitchIn, s.holePitchIn ?? HOLE_PITCH_IN)
+  if (p.risePerFtIn != null) out.risePerFtIn = nonneg(p.risePerFtIn, s.risePerFtIn ?? RISE_PER_FT_IN)
+  if ('installIn' in p) out.installIn = p.installIn && Object.keys(p.installIn).length ? p.installIn : undefined
   if (p.firstIn != null) out.firstIn = nonneg(p.firstIn, s.firstIn)
   if (p.spacingIn != null) out.spacingIn = pos(p.spacingIn, s.spacingIn)
   if ('heightIn' in p) out.heightIn = p.heightIn == null ? undefined : pos(p.heightIn, s.heightIn)

@@ -27,33 +27,34 @@ describe('(pb-round2 2) the building on the push-back elevation, as on the beam 
   it('an assumed ceiling: the dashed ceiling "(assumed)", the max load line and band — no red against it', () => {
     const d = draw(pb(), { clearHeightIn: 288, sprinklerIn: null, assumed: true })
     expect([tagged(d, 'clear').length, tagged(d, 'max-load').length, tagged(d, 'band').length]).toEqual([2, 2, 2])   // both views
-    expect(texts(d)).toContain('Ceiling 24 ft (assumed)')
-    expect(texts(d).some(t => /^Max load (height )?22′-6″/.test(t))).toBe(true)
+    // (pb-round3) said in the caption under the view, not on the drawing
+    expect(texts(d).some(t => /^Ceiling 24 ft \(assumed\) · max load 22′-6″/.test(t))).toBe(true)
     expect(d.topIssue).toBe(null)
   })
   it('the top load above the clear height: its pallets red, "Above the ceiling"; within the sprinkler clearance: "Within 18″ of sprinklers"', () => {
-    const o = pb()   // 3 levels: top beam 128 in, top of load 176 in
+    const o = pb()   // 3 levels: top beam 128 in at the front, 136 at the rear (pb-round3): top of load 184 in
     const a = draw(o, { clearHeightIn: 168, sprinklerIn: null })
-    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).includes('Ceiling 14′-0″')]).toEqual(['clear', true, true])
-    const red = tagged(a, 'pb-front-pallet').filter(r => r.fill === ELEV_PALETTE.misfit)
+    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).some(t => /^Ceiling 14′-0″/.test(t))]).toEqual(['clear', true, true])
+    expect(texts(a).filter(t => t === 'Above the ceiling').length).toBe(1)   // (pb-round3) said once, above the drawing
+    const red = tagged(a, 'pb-front-pallet').filter(r => r.stroke === ELEV_PALETTE.red)   // (pb-round3) a red outline
     expect(red.length).toBe(3)                                            // the top level's three lanes
     const b = draw(o, { clearHeightIn: 300, sprinklerIn: 190 })
     expect([b.topIssue, texts(b).includes('Within 18″ of sprinklers')]).toEqual(['sprinkler', true])
-    expect(pbTopIssue(laneSpec(o, GS), 3, { clearHeightIn: 300, sprinklerIn: 200 })).toBe(null)
+    expect(pbTopIssue(laneSpec(o, GS), 3, { clearHeightIn: 300, sprinklerIn: 210 })).toBe(null)
   })
-  it('a pallet change redraws it: 42 × 42 × 60 — the drawn pallets that wide and tall, the top of load 15′-8″', () => {
+  it('a pallet change redraws it: 42 × 42 × 60 — the drawn pallets that wide and tall, the top of load 16′-4″ (the rear beam)', () => {
     const o = pb(), o2 = { ...o, ...laneChange(o, { palletWIn: 42, palletDIn: 42, palletHIn: 60 }, GS) }
     const d0 = draw(o), d = draw(o2)
     const fp = tagged(d, 'pb-front-pallet')[0], sp = tagged(d, 'pb-side-pallet')[0], deck = tagged(d, 'pb-front-pallet-deck')[0]
     expect([Math.round(fp.w / d.s), Math.round((fp.h + deck.h) / d.s), Math.round(sp.w / d.s)]).toEqual([42, 60, 42])
-    expect([texts(d0).includes('Top of load 14′-8″'), texts(d).includes('Top of load 15′-8″')]).toEqual([true, true])
+    expect([texts(d0).includes('Top of load 15′-4″'), texts(d).includes('Top of load 16′-4″')]).toEqual([true, true])
     expect(texts(d)).toContain('Pallet 3′-6″ × 3′-6″ × 5′-0″ · beam 4″')
   })
-  it('the same drawing wherever it is shown: the tab\'s stacked sheet and the panel draw the same parts', () => {
+  it('the same drawing wherever it is shown: the tab\'s Front and Side views together draw what the wide panel draws (pb-round3)', () => {
     const o = pb()
-    const a = pbDrawing(o, { objects: [o], box: { w: 276, h: 600 }, stacked: true }), b = pbDrawing(o, { objects: [o], box: { w: 800, h: 410 } })
+    const f = pbDrawing(o, { objects: [o], box: { w: 276, h: 600 }, view: 'front' }), sd = pbDrawing(o, { objects: [o], box: { w: 276, h: 600 }, view: 'side' }), b = pbDrawing(o, { objects: [o], box: { w: 800, h: 410 } })
     const parts = (d) => ['pb-front-upright', 'pb-front-beam', 'pb-front-pallet', 'pb-side-pallet', 'pb-cart', 'pb-rail'].map(t => tagged(d, t).length)
-    expect(parts(a)).toEqual(parts(b))
+    expect(parts(f).map((n, i) => n + parts(sd)[i])).toEqual(parts(b))
   })
 })
 
@@ -74,14 +75,15 @@ describe('(pb-round2 4) Beam height', () => {
     expect([p.beamHIn, p.width, p.height]).toEqual([6, o.width, o.height])
     const d = draw({ ...o, ...p })
     expect(Math.round(tagged(d, 'pb-front-beam')[0].h / d.s)).toBe(6)
-    expect(Math.round(tagged(d, 'pb-cart')[0].h / d.s)).toBe(5)              // carts stay a fixed size
+    expect(Math.round(tagged(d, 'pb-cart')[0].h / d.s)).toBe(2)              // carts stay a fixed size (pb-round3: a thin plate)
   })
-  it('a pallet taller than its opening (spacing less the beam): "Doesn\'t fit" on the drawing, and a Check warning with the fix', () => {
-    const o = pb({ parentId: 'fp', palletHIn: 58 })   // 60 spacing − 4 beam = 56 open < 58
+  it('(pb-round3 4) a pallet taller than its opening (the gap less the beam) plus the 4 in lift, at any frame line: said once above the drawing, red, and a Check warning per level with the fix', () => {
+    const o = pb({ parentId: 'fp', palletHIn: 54 })   // 60 gap − 4 beam = 56 open < 54 + 4
     expect(pbFits(laneSpec(o, GS))).toBe(false)
-    expect(texts(draw(o)).filter(t => t === "Doesn't fit").length).toBe(2)   // levels 1 and 2 (the top has no beam above)
+    const d = draw(o)
+    expect([d.fit.map(f => f.k), texts(d).filter(t => /^Level 1 pallets don't fit/.test(t)).length]).toEqual([[0, 1], 1])
     const w = checkLayout([building(), o], { gridSize: GS, profile: MHE_PROFILES.reach }).warnings.filter(x => x.kind === 'pb-fit')
-    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ pallets don't fit between its levels: 4' 8" open \(5' spacing less the 4" beam\), needs 4' 10" — Fix: raise the level spacing to 5' 2" or more, or lower the pallet height to 4' 8"\.$/)])
+    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ level 1 pallets don't fit at the (front|joint|rear): 4' 8" open \(5' gap less the 4" beam\), needs 4' 10" \(the 4' 6" pallet \+ 4" lift\) — Fix: raise the gap to level 2 by 2", or lower the pallet height to 4' 4"\.$/), expect.stringMatching(/ level 2 pallets don't fit/)])
     expect(checkLayout([building(), pb({ parentId: 'fp' })], { gridSize: GS, profile: MHE_PROFILES.reach }).warnings.filter(x => x.kind === 'pb-fit')).toEqual([])
   })
 })

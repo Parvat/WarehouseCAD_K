@@ -11549,7 +11549,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       await lnView(p1); await lnSelect(p1)
       expect(await lnText()).toContain('P1 · 3 lanes × 4 deep × 3 levels · 36 PAL')
-      expect(await lnText()).toContain('First beam height (in)')   // (pb-round 2) was "First beam (in)"
+      expect(await lnText()).toContain('Level 1 height (in)')   // (pb-round3 2) was "First beam height (in)" (pb-round 2), "First beam (in)" before
       // Deep 9 → 6 (2 to 6), one undo
       let h0 = await lnHist()
       await lnType('Deep (pallets)', 9)
@@ -11683,9 +11683,9 @@ describe('REG — the hand check by real clicks', () => {
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
       expect([placed.type, placed.firstIn]).toEqual(['rack_pushback', 8])
       await lnView(placed); await lnSelect(placed)
-      expect(await lnCard().getByRole('combobox', { name: 'First beam height (in)' }).inputValue()).toBe('8')   // (pb-round 2) the field's name
+      expect(await lnCard().getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe('8')   // (pb-round3 2) the field's name (was First beam height)
       await lnView(p1); await lnSelect(p1)
-      expect(await lnCard().getByRole('combobox', { name: 'First beam height (in)' }).inputValue()).toBe(String(saved ?? 0))
+      expect(await lnCard().getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe(String(saved ?? 0))
       expect((await lnObj('lane-1')).firstIn).toBe(saved)
     }, 2 * T)
 
@@ -12322,7 +12322,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnView(placed); await lnSelect(placed)
       expect(await lnText()).toMatch(/P\d+ · 3 lanes × 4 deep × 3 levels · 36 PAL/)
       const sec = lnCard().locator('[aria-label="Push-back"]')
-      expect(await sec.locator('label > span:first-child').allInnerTexts()).toEqual(['Lanes', 'Deep (pallets)', 'Levels', 'Pallet size (in)', 'Lane clearance (in)', 'First beam height (in)', 'Level spacing (in)', 'Pallet height (in)', 'Beam height (in)', 'Max pallets per frame', 'Longer frame at', 'Row spacer length (in)', 'Spacers per joint'])   // (pb-round2 4) + Beam height
+      expect(await sec.locator('label > span:first-child').allInnerTexts()).toEqual(['Lanes', 'Deep (pallets)', 'Levels', 'Pallet size (in)', 'Lane clearance (in)', 'Level 1 height (in)', 'Gap to level 2 (in)', 'Gap to level 3 (in)', 'Pallet height (in)', 'Beam height (in)', 'Hole pitch (in)', 'Max pallets per frame', 'Longer frame at', 'Row spacer length (in)', 'Spacers per joint', 'Rise per ft (in)'])   // (pb-round2 4) + Beam height; (pb-round3 2, 3) Level 1 height and a gap per level (was First beam height, Level spacing), Hole pitch, Rise per ft
       // Setup after them, on screen, inside the card, with no scrolling
       const setup = lnCard().getByRole('combobox', { name: 'Setup', exact: true }), cb = await lnCard().boundingBox(), sb = await setup.boundingBox(), last = await sec.getByRole('spinbutton', { name: 'Spacers per joint' }).boundingBox()
       expect([sb.y > last.y, sb.y + sb.height <= cb.y + cb.height, sb.y + sb.height <= 900]).toEqual([true, true, true])
@@ -12403,7 +12403,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lnCard().locator('[data-check-item]').filter({ hasText: /top pallet/ }).count()).toBe(0)
       await L.S('const s = S.getState(), T = s.elevations || {}; S.setState({ elevations: { ...T, project: { ...(T.project || {}), ceilings: [{ id: "c1", name: "Main", clearHeightIn: 160, sprinklerIn: null }], defaultCeilingId: "c1" } } })')
       await L.page.keyboard.press('Escape'); await ckOpen()
-      expect((await ckItem(/top pallet/).innerText()).replace(/\s+/g, ' ')).toMatch(/P1 top pallet is at 14', above the clear height 13' 4" Fix: lower the level spacing to 4' 8" or less, or remove a level\./)
+      expect((await ckItem(/top pallet/).innerText()).replace(/\s+/g, ' ')).toMatch(/P1 top pallet is at 14' 8", above the clear height 13' 4" Fix: lower the gaps to 4' 4" or less, or remove a level\./)
     }, 3 * T)
 
     onceIt('REG-pb-elevation (click): (pb-round 5) the card\'s Elevation opens the push-back\'s front and side views left of the card (its right edge 8 px before the card, never over it), titled "P1 · Push-back · Standard"; a card field changed redraws it at once (Levels 4: a pallet more per lane and per deep); the frame split as built (5 deep: 3 + 2 front to back; Rear: 2 + 3); the Text panel\'s Elevation labels size grows its text; Print in PDF on: the PDF has a sheet "PUSH-BACK ELEVATION" with its scale; off: none; Esc closes it', async () => {
@@ -12439,7 +12439,7 @@ describe('REG — the hand check by real clicks', () => {
       expect((await pdf()).includes('data-pb-elevation-sheet')).toBe(false)
       await pbPanel().getByRole('switch', { name: 'Print elevations in the PDF' }).click(); await L.page.waitForTimeout(200)
       const html = await pdf()
-      expect([html.includes('data-pb-elevation-sheet="P1"'), /PUSH-BACK ELEVATION/.test(html), /SCALE: [\d/-]+(&quot;|")=1'/.test(html), html.includes('P1 · Push-back · Standard')]).toEqual([true, true, true, true])
+      expect([html.includes('data-pb-elevation-sheet="P1"'), /PUSH-BACK ELEVATION/.test(html), /SCALE: [\d/-]+(&quot;|")=1'/.test(html), html.includes('Installer sheet · P1') && html.includes('Push-back · Standard')]).toEqual([true, true, true, true])   // (pb-round3 3) the installer sheet
       await pbPanel().getByRole('switch', { name: 'Print elevations in the PDF' }).click(); await L.page.waitForTimeout(200)
       // Esc closes it
       await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
@@ -12470,10 +12470,15 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
       expect(await pbTab().count()).toBe(1)
       expect(await pbTab().locator('[data-pb-elevation-title]').innerText()).toBe('P1 · Push-back · Standard')
-      expect(await L.page.locator('[data-pb-tab-sheet] svg rect[fill="#E8DCC2"]').count()).toBe(3 * 3 + 4 * 3)
+      // (pb-round3 1) one view at a time: Front (3 lanes × 3 levels), then Side (4 deep × 3 levels)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      expect(await L.page.locator('[data-pb-tab-sheet] svg rect[fill="#E8DCC2"]').count()).toBe(4 * 3)
+      expect((await tabTexts()).includes('SIDE VIEW · along a lane')).toBe(true)
+      await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(300)
+      expect(await L.page.locator('[data-pb-tab-sheet] svg rect[fill="#E8DCC2"]').count()).toBe(3 * 3)
       let t = await tabTexts()
-      expect(['FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'Ceiling 24 ft (assumed)', 'Top of load 14′-0″'].map(x => [x, t.includes(x)])).toEqual(['FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'Ceiling 24 ft (assumed)', 'Top of load 14′-0″'].map(x => [x, true]))
-      expect(t.some(x => /^Max load/.test(x))).toBe(true)
+      expect(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, t.includes(x)])).toEqual(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, true]))   // (pb-round3: the rear beam's top of load)
+      expect(t.some(x => /^Ceiling 24 ft \(assumed\) · max load/.test(x))).toBe(true)   // (pb-round3) said in the caption
       // the card: Pallet size 48 × 42, Pallet height 60 — the tab redrawn
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
       const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
@@ -12483,10 +12488,10 @@ describe('REG — the hand check by real clicks', () => {
       expect([(await lnObj('lane-1')).palletDIn, (await lnObj('lane-1')).palletWIn, (await lnObj('lane-1')).palletHIn]).toEqual([48, 42, 54])
       await lnCard().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       const panelTop = await pbPanel().locator('svg text').allTextContents()
-      expect(panelTop.includes('Top of load 14′-6″')).toBe(true)
+      expect(panelTop.includes('Top of load 15′-2″')).toBe(true)   // (pb-round3) the rear beam 128 + 54
       await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
       t = await tabTexts()
-      expect([t.includes('Top of load 14′-6″'), t.some(x => /^Pallet 4′-0″ × 3′-6″ × 4′-6″/.test(x))]).toEqual([true, true])
+      expect([t.includes('Top of load 15′-2″'), t.some(x => /^Pallet 4′-0″ × 3′-6″ × 4′-6″/.test(x))]).toEqual([true, true])
       // the drawn pallets: as wide as the pallet (front), as tall (load + deck), in the drawing's own scale (the lane's posts)
       const dims = await L.page.locator('[data-pb-tab-sheet] svg').evaluate(svg => {
         const loads = [...svg.querySelectorAll('rect[fill="#E8DCC2"]')].map(r => ({ x: +r.getAttribute('x'), w: +r.getAttribute('width'), h: +r.getAttribute('height'), y: +r.getAttribute('y') }))
@@ -12546,6 +12551,109 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Manage setups' }).click(); await L.page.waitForTimeout(400)
       expect(await stDialog().locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')).toBe('std:rack_mezzanine')
       expect(await stDialog().locator('[data-setup-group]').evaluateAll(g => g.map(x => x.getAttribute('data-setup-group')))).toEqual(['rack_mezzanine'])
+    }, 3 * T)
+
+    /* ── (pb-round3) the push-back elevation redrawn: Front | Side, heights typed in the drawing, gaps, install heights; the tab's rack styles ── */
+    const pb3Texts = () => L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()
+    onceIt('REG-pb3-views (click): (pb-round3 1) the Elevations tab\'s Front | Side switch shows one view at a time across the panel — the install heights table under Side only — and remembers the choice; Side by side opens both views with the table', async () => {
+      await lnOpen('lane-push')
+      const p1 = await lnObj('lane-1')
+      await lnView(p1, 0.25); await lnSelect(p1)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      expect(await L.page.locator('[data-pb-view="front"]').getAttribute('aria-selected')).toBe('true')
+      let t = await pb3Texts()
+      expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install]').count()]).toEqual([true, false, 0])
+      const wFront = await L.page.locator('[data-pb-tab-sheet] svg').evaluate(s => s.getBBox().width)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      t = await pb3Texts()
+      expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install] [data-install-row]').count()]).toEqual([false, true, 3])
+      expect(wFront).toBeGreaterThan(200)                                   // the view across the panel's width
+      // remembered: away and back, still Side
+      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(300)
+      expect(await L.page.locator('[data-pb-view="side"]').getAttribute('aria-selected')).toBe('true')
+      // Side by side: both views and the table
+      await L.page.getByRole('button', { name: 'Side by side' }).click(); await L.page.waitForTimeout(400)
+      const pt = await pbPanel().locator('svg text').allTextContents()
+      expect([pt.includes('FRONT VIEW · LOAD · PICK face'), pt.includes('SIDE VIEW · along a lane'), await pbPanel().locator('[data-install-row]').count()]).toEqual([true, true, 3])
+    }, 3 * T)
+
+    onceIt('REG-pb3-edit (click): (pb-round3 2) a beam height clicked in the drawing and typed (6\') moves its level and every level above, each keeping its gap — one undo, Esc cancels; the card shows Level 1 height and a Gap per level — Gap to level 3 typed 50 moves level 3 only; Hole pitch 3: Level 1 height 10 snaps to 9', async () => {
+      await lnOpen('lane-push')
+      const p1 = await lnObj('lane-1')                                      // a saved rack: levels 0, 60, 120 (equal gaps)
+      await lnView(p1, 0.25); await lnSelect(p1)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(200)
+      // Esc cancels
+      await L.page.locator('[data-pb-edit="level:1"]').click(); await L.page.waitForTimeout(150)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.type("7'"); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      expect((await lnObj('lane-1')).gapsIn).toBe(undefined)
+      // typed 6': its gap 72, level 3 moved with it; one undo
+      const h = await lnHist()
+      await L.page.locator('[data-pb-edit="level:1"]').click(); await L.page.waitForTimeout(150)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.type("6'"); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(400)
+      expect([(await lnObj('lane-1')).gapsIn, (await lnHist()) - h]).toEqual([[72, 60], 1])
+      const t = await pb3Texts()
+      expect([t.includes('6′-0″'), t.includes('11′-0″')]).toEqual([true, true])
+      // the card: Level 1 height, Gap to level 2, Gap to level 3
+      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      expect(await lnCard().getByRole('combobox', { name: 'Gap to level 2 (in)' }).inputValue()).toBe('72')
+      const g3 = lnCard().getByRole('combobox', { name: 'Gap to level 3 (in)' })
+      await g3.click(); await g3.fill('50'); await g3.press('Enter'); await L.page.waitForTimeout(300)
+      expect((await lnObj('lane-1')).gapsIn).toEqual([72, 50])
+      // Hole pitch 3: a height typed snaps to it
+      const hp = lnCard().getByRole('combobox', { name: 'Hole pitch (in)' })
+      await hp.click(); await hp.fill('3'); await hp.press('Enter'); await L.page.waitForTimeout(250)
+      const l1 = lnCard().getByRole('combobox', { name: 'Level 1 height (in)' })
+      await l1.click(); await l1.fill('10'); await l1.press('Enter'); await L.page.waitForTimeout(250)
+      expect([(await lnObj('lane-1')).holePitchIn, (await lnObj('lane-1')).firstIn]).toEqual([3, 9])
+    }, 3 * T)
+
+    onceIt('REG-pb3-install (click): (pb-round3 3) the Side view\'s INSTALL HEIGHTS (top of beam from the floor): one row per level from the top, Front · Joint · Rear, rounded to the 2″ hole with its note; a cell typed over shows bold with a reset × (one undo), the reset brings the worked height back; the PDF installer sheet has both views and the table', async () => {
+      await lnOpen('lane-push')
+      const p1 = await lnObj('lane-1')
+      await lnView(p1, 0.25); await lnSelect(p1)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      const tbl = L.page.locator('[data-pb-install]')
+      expect(await tbl.locator('[data-install-row]').evaluateAll(r => r.map(x => x.getAttribute('data-install-row')))).toEqual(['3', '2', '1'])
+      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Level', 'Front', 'Joint', 'Rear'])
+      expect(await tbl.locator('[data-install-note]').innerText()).toMatch(/^rounded to the 2″ hole pitch · rise \S+ over \S+ \(about \S+ per ft\)$/)
+      const cell = tbl.locator('[data-install-cell="2:rear"]'), was = await cell.locator('button').first().innerText()
+      const h = await lnHist()
+      await cell.locator('button').first().click(); await L.page.waitForTimeout(150)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.type("11' 5"); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(300)
+      expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), (await lnHist()) - h, (await lnObj('lane-1')).installIn]).toEqual(['true', '11′-6″', 1, { '2:rear': 138 }])
+      expect(await cell.evaluate(el => getComputedStyle(el).fontWeight)).toBe('700')
+      // the PDF: the installer sheet, both views and the table (the typed cell bold)
+      const pop = L.page.waitForEvent('popup', { timeout: 15000 })
+      await L.page.getByRole('switch', { name: 'Print elevations in the PDF' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('button[title="Export PDF"]').click(); await L.page.waitForTimeout(400)
+      const any = L.page.getByRole('button', { name: 'Export anyway' }); if (await any.count()) await any.click()
+      const w = await pop; await w.waitForLoadState(); const html = await w.content(); await w.close()
+      for (const s of ['Installer sheet · P1', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'data-pb-install-table', 'data-typed="1"']) expect([s, html.includes(s)]).toEqual([s, true])
+      // the reset ×
+      await cell.locator('[data-install-reset]').click(); await L.page.waitForTimeout(300)
+      expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), (await lnObj('lane-1')).installIn]).toEqual([null, was, undefined])
+    }, 3 * T)
+
+    onceIt('REG-pb3-styles (click): (pb-round3 5) nothing selected: the Elevations tab lists the layout\'s rack styles under the beam rows ("Push-back P1, P2"), shows the push-back in place of an elevation no rack uses; a beam row shows the beam racks\' drawing as before; a cantilever layout\'s row says its elevation is not drawn yet', async () => {
+      await lnOpen('lane-push')
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      const rows = await L.page.locator('[data-style-row]').allInnerTexts()
+      expect(rows.map(r => r.split('\n')[0])).toEqual(['Push-back P1, P2'])
+      expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
+      expect(await L.page.locator('[data-style-row]').getAttribute('aria-selected')).toBe('true')
+      // a beam row: the beam racks' drawing and list, as before
+      await L.page.locator('[role="listitem"][data-type-id]').first().click(); await L.page.waitForTimeout(300)
+      expect([await L.page.locator('[data-style-view]').count(), await L.page.locator('[data-drawing-box]').count()]).toEqual([0, 1])
+      await L.page.locator('[data-style-row]').first().click(); await L.page.waitForTimeout(300)
+      expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
+      await lnOpen('cantilever')
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      const c = L.page.locator('[data-style-row]').filter({ hasText: /^Cantilever / })
+      await c.click(); await L.page.waitForTimeout(300)
+      expect(await L.page.locator('[data-style-view]').innerText()).toMatch(/its elevation is not drawn yet/)
     }, 3 * T)
   })
 })

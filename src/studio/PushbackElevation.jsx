@@ -1,35 +1,159 @@
-// PushbackElevation.jsx — (pb-round 5; pb-round2 2) a push-back's ELEVATION, in two places, ONE drawing
-// (export/pbElevationSheet.js pbDrawing → racks/pushbackElevation.js, the beam racks' elevation style):
-//   - the card's Elevation panel: front and side views side by side, floating left of the right card — its right edge 8 px
-//     before the card's left edge, its top at the card's, never over it — so the card's fields stay in reach; it follows
-//     the selection while a single push-back is selected; "Print in PDF" (the Elevations switch, off by default); ✕ or Esc
-//     closes it;
-//   - the Elevations tab while a push-back is selected (`PushbackSheet`): the tab's own white gridded sheet, the side view
-//     under the front view.
-// Both read the rack from the store: any card change redraws them at once.
+// PushbackElevation.jsx — (pb-round 5; pb-round2 2; pb-round3 1–3) a push-back's ELEVATION, ONE drawing
+// (export/pbElevationSheet.js pbDrawing → racks/pushbackElevation.js, the beam racks' elevation style), in two places:
+//   - the Elevations tab (narrow, `PushbackSheet`): a Front | Side switch shows one view at a time across the full width
+//     (it remembers the last choice); the INSTALL HEIGHTS table under the Side view only; "Side by side" opens —
+//   - the wide panel (the card's Elevation, or Side by side): both views and the table together, floating left of the right
+//     card (its right edge 8 px before the card, its top at the card's, never over it) so the card stays in reach; it follows
+//     the selection while a single push-back is selected; "Print in PDF" (the Elevations switch, off); ✕ or Esc closes it.
+// HEIGHTS ARE TYPED IN THE DRAWING: a click on a beam height (either view) or the frame height opens a box on it — typed in
+// any length form the project's units read, snapped to the hole pitch; Enter applies (one undo), Esc cancels. Any install
+// height cell typed over likewise, shown bold with its reset ×. Both places read the rack from the store: any change redraws.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { C, Toggle, IconBtn } from './cardParts'
-import { itemSVG } from '../utils/elevationDrawing'
-import { useUnits } from '../utils/units'
+import { itemSVG, ftInDash } from '../utils/elevationDrawing'
+import { useUnits, parseLengthAs } from '../utils/units'
 import { useSetups, setupFor } from '../racks/setupStore'
 import { checkNames } from '../utils/checkWords'
+import { laneChange } from '../racks/laneEngine'
+import { pbEditPatch, pbInstallNote } from '../racks/pushbackElevation'
 import { usePbPrint, setPbPrint, pbTitle, pbDrawing } from '../export/pbElevationSheet'
 
 export const usePbElev = create(() => ({ id: null }))
 export const openPbElevation = (id) => usePbElev.setState({ id })
 export const closePbElevation = () => usePbElev.setState({ id: null })
 
-const GAP = 8, PANEL_H = 470, HEAD_H = 44
+/* the narrow view's Front | Side choice, remembered (per browser) */
+const VIEW_LS = 'trace.pbElevView.v1'
+const readView = () => { try { return localStorage.getItem(VIEW_LS) === 'side' ? 'side' : 'front' } catch { return 'front' } }
+export const usePbView = create(() => ({ view: readView() }))
+export function setPbView(v) { usePbView.setState({ view: v }); try { localStorage.setItem(VIEW_LS, v) } catch { /* private window */ } }
+
+const GAP = 8, HEAD_H = 44
+const pr = (v) => String(ftInDash(v)).replace(/'/g, '′').replace(/"/g, '″')
 const svgOf = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}">${d.items.map(itemSVG).join('')}</svg>`
+
+/** A height edit → the rack's patch, committed (one undo). */
+function commitEdit(o, edit, v, gridSize) {
+  const p = pbEditPatch(o, edit, v, gridSize)
+  if (!p) return false
+  useCanvasStore.getState().commitObjectUpdate(o.id, laneChange(o, p, gridSize))
+  return true
+}
 
 /** "P1 · Push-back · Standard". */
 function useTitle(o) {
   const { objects, T, gridSize } = useCanvasStore(useShallow(s => ({ objects: s.objects, T: s.elevations, gridSize: s.gridSize || 40 })))
   const st = useSetups()
   return o ? pbTitle(checkNames(objects, T, gridSize).rack(o.id), setupFor(o, st)) : ''
+}
+
+/** A box typed over a value: Enter → onDone(text), Esc → onCancel. */
+function TypeBox({ x, y, w, h, value, aria, onDone, onCancel }) {
+  const [t, setT] = useState(value)
+  const ref = useRef(null)
+  useEffect(() => { ref.current?.focus(); ref.current?.select() }, [])
+  return (
+    <input ref={ref} aria-label={aria} value={t} onChange={e => setT(e.target.value)} className="st-field"
+      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onDone(t) } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); onCancel() } }}
+      onBlur={onCancel}
+      style={{ position: 'absolute', left: x, top: y, width: w, height: h, zIndex: 2, padding: '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: '#1F2321', font: "600 12px 'Plus Jakarta Sans', system-ui, sans-serif", outline: 'none' }} />
+  )
+}
+
+/** The drawing with its typed-over heights: each label carrying `edit` gets a click target over it. */
+export function ElevationSvg({ d, obj }) {
+  const gridSize = useCanvasStore(s => s.gridSize || 40)
+  const u = useUnits()
+  const [ed, setEd] = useState(null)
+  const targets = d.items.filter(i => i.t === 'text' && i.edit).map((i, n) => {
+    const w = String(i.s).length * i.size * 0.56 + 6, h = i.size * 1.4
+    const box = i.rot ? { x: i.x - h / 2 - h * 0.25, y: i.y - w / 2, w: h, h: w } : { x: (i.anchor === 'end' ? i.x - w : i.anchor === 'middle' ? i.x - w / 2 : i.x) - 2, y: i.y - i.size * 1.05, w: w + 4, h }
+    return { n, i, box }
+  })
+  return (
+    <div style={{ position: 'relative', width: d.w, height: Math.min(d.h, Math.ceil(d.bottom) + 6), overflow: 'hidden' }} data-pb-svg>   {/* no blank paper under the drawing */}
+      <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svgOf(d) }} />
+      {targets.map(({ n, i, box }) => (
+        <button key={n} type="button" data-pb-edit={i.edit.kind === 'level' ? 'level:' + i.edit.k : i.edit.kind} aria-label={`Type ${i.edit.kind === 'level' ? `level ${i.edit.k + 1} height` : 'frame height'} (${i.s})`} title="Click to type a new height"
+          onClick={() => setEd({ edit: i.edit, box, value: String(i.s).replace(/^Frame /, '') })}
+          style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, padding: 0, border: 0, background: 'transparent', cursor: 'text' }} />
+      ))}
+      {ed && <TypeBox x={Math.max(0, ed.box.x - 4)} y={ed.box.y} w={Math.max(70, ed.box.w + 8)} h={Math.max(22, Math.min(ed.box.h, 24))} value={ed.value} aria={ed.edit.kind === 'level' ? `Level ${ed.edit.k + 1} height` : 'Frame height'}
+        onCancel={() => setEd(null)}
+        onDone={(t) => { const v = parseLengthAs(t.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null && commitEdit(obj, ed.edit, v, gridSize)) setEd(null); else setEd(null) }} />}
+    </div>
+  )
+}
+
+/** INSTALL HEIGHTS · top of beam from the floor: one row per level from the top down, Front · Joint … · Rear; a cell
+ *  click types over it (snapped to the hole pitch, one undo), a typed cell bold with its reset ×; the note under it. */
+export function InstallTable({ d, obj, dark = true }) {
+  const gridSize = useCanvasStore(s => s.gridSize || 40)
+  const u = useUnits()
+  const [ed, setEd] = useState(null)
+  const ins = d.install, fg = dark ? C.text : '#1F2321', muted = dark ? C.muted : '#767C74'
+  const cell = { padding: '3px 6px', textAlign: 'right', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, whiteSpace: 'nowrap' }
+  return (
+    <div data-pb-install style={{ display: 'flex', flexDirection: 'column', gap: 4, color: fg, fontSize: 12 }}>
+      <span style={{ fontWeight: 600, fontSize: 11, letterSpacing: '.04em', textTransform: 'uppercase', color: muted }}>Install heights · top of beam from the floor</span>
+      <table role="table" aria-label="Install heights" style={{ borderCollapse: 'collapse', width: 'max-content' }}>
+        <thead><tr><th style={{ ...cell, textAlign: 'left', color: muted, fontWeight: 500 }}>Level</th>{ins.cols.map(c => <th key={c.key} style={{ ...cell, color: muted, fontWeight: 500 }}>{c.label}</th>)}</tr></thead>
+        <tbody>
+          {[...ins.rows].reverse().map(r => (
+            <tr key={r.k} data-install-row={r.k + 1}>
+              <td style={{ ...cell, textAlign: 'left' }}>L{r.k + 1}</td>
+              {r.cells.map(c => {
+                const on = ed && ed.k === r.k && ed.col === c.key
+                return (
+                  <td key={c.key} data-install-cell={`${r.k}:${c.key}`} data-typed={c.typed || undefined} style={{ ...cell, fontWeight: c.typed ? 700 : 400, position: 'relative' }}>
+                    {on
+                      ? <input autoFocus aria-label={`Level ${r.k + 1} ${c.key} install height`} defaultValue={pr(c.value)} className="st-field"
+                          onFocus={e => e.target.select()} onBlur={() => setEd(null)}
+                          onKeyDown={e => {
+                            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); setEd(null) }
+                            if (e.key === 'Enter') { e.preventDefault(); const v = parseLengthAs(e.target.value.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null) commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, v, gridSize); setEd(null) }
+                          }}
+                          style={{ width: 64, height: 22, padding: '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: '#1F2321', font: "12px 'JetBrains Mono', monospace" }} />
+                      : <button type="button" aria-label={`Level ${r.k + 1} ${c.label} ${pr(c.value)}`} onClick={() => setEd({ k: r.k, col: c.key })}
+                          style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 'inherit', cursor: 'text' }}>{pr(c.value)}</button>}
+                    {c.typed && !on && <button type="button" aria-label={`Reset level ${r.k + 1} ${c.label}`} title="Back to the worked height" data-install-reset
+                      onClick={() => commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, null, gridSize)}
+                      style={{ marginLeft: 4, width: 14, height: 14, padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: muted, cursor: 'pointer', fontSize: 11, lineHeight: '14px' }}>×</button>}
+                  </td>
+                )
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <span data-install-note style={{ color: muted, fontSize: 11 }}>{pbInstallNote(ins)}</span>
+    </div>
+  )
+}
+
+/** The narrow view: the Front | Side switch (remembered), one view across the full width `w`, the table under Side. */
+export function PushbackNarrow({ obj, w, h }) {
+  const { objects, T, gridSize } = useCanvasStore(useShallow(s => ({ objects: s.objects, T: s.elevations, gridSize: s.gridSize || 40 })))
+  const u = useUnits()
+  const view = usePbView(s => s.view)
+  const tableH = view === 'side' ? 96 + 22 * Math.max(1, obj.levels || 3) : 0
+  const d = useMemo(() => pbDrawing(obj, { objects, T, gridSize, view, box: { w, h: Math.max(220, h - 40 - tableH) }, fontPx: 10 }), [obj, objects, T, gridSize, view, w, h, tableH, u])   // eslint-disable-line react-hooks/exhaustive-deps
+  const seg = (v, label) => (
+    <button type="button" role="tab" aria-selected={view === v} data-pb-view={v} onClick={() => setPbView(v)}
+      style={{ flex: 1, height: 26, border: 0, borderRadius: 6, background: view === v ? C.active : 'transparent', color: view === v ? C.strong : C.muted, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{label}</button>
+  )
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div role="tablist" aria-label="Elevation view" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, background: C.inset }}>{seg('front', 'Front')}{seg('side', 'Side')}</div>
+      <div data-pb-tab-sheet style={{ borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
+        <ElevationSvg d={d} obj={obj} />
+      </div>
+      {view === 'side' && <InstallTable d={d} obj={obj} />}
+    </div>
+  )
 }
 
 export function PushbackElevationPanel() {
@@ -40,23 +164,20 @@ export function PushbackElevationPanel() {
   const [at, setAt] = useState(null)
   const o = id ? objects.find(x => x.id === id) : null
   const title = useTitle(o)
-  // a single push-back selected: the panel follows it
   useEffect(() => {
     if (!id || selectedIds.length !== 1 || selectedIds[0] === id) return
     const q = objects.find(x => x.id === selectedIds[0])
     if (q?.type === 'rack_pushback') openPbElevation(q.id)
   }, [id, selectedIds, objects])
-  // gone (deleted, undone): closed
   useEffect(() => { if (id && !o) closePbElevation() }, [id, o])
-  // its place: left of the right card, its top at the card's
   useEffect(() => {
     if (!id) return
     const place = () => {
       const r = document.querySelector('[data-island="right-card"]')?.getBoundingClientRect()
       const rail = document.querySelector('[data-island="rail"]')?.getBoundingClientRect()
-      const right = r ? r.left - GAP : window.innerWidth - GAP, left0 = (rail ? rail.right : 0) + GAP
-      const w = Math.max(320, Math.min(820, right - left0))
-      setAt({ left: right - w, top: r ? r.top : 76, w, h: Math.min(PANEL_H, window.innerHeight - (r ? r.top : 76) - 90) })
+      const right = r ? r.left - GAP : window.innerWidth - GAP, left0 = (rail ? rail.right : 0) + GAP, top = r ? r.top : 76
+      const w = Math.max(320, Math.min(900, right - left0))
+      setAt({ left: right - w, top, w, h: Math.max(360, window.innerHeight - top - 76) })
     }
     place()
     window.addEventListener('resize', place)
@@ -68,7 +189,9 @@ export function PushbackElevationPanel() {
     window.addEventListener('keydown', esc)
     return () => window.removeEventListener('keydown', esc)
   }, [id])
-  const d = useMemo(() => (o && at ? pbDrawing(o, { objects, T, gridSize, box: { w: at.w - 16, h: at.h - HEAD_H - 16 } }) : null), [o, at, objects, T, gridSize, u])   // eslint-disable-line react-hooks/exhaustive-deps
+  const levels = o?.levels || 3
+  const tableH = 74 + 22 * levels
+  const d = useMemo(() => (o && at ? pbDrawing(o, { objects, T, gridSize, view: 'both', box: { w: at.w - 16, h: at.h - HEAD_H - 24 - tableH } }) : null), [o, at, objects, T, gridSize, tableH, u])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!o || o.type !== 'rack_pushback' || !at || !d) return null
   return (
     <div role="dialog" aria-label="Push-back elevation" data-pb-elevation={o.id} data-card-dark
@@ -81,37 +204,33 @@ export function PushbackElevationPanel() {
         </label>
         <IconBtn name="Close" label="Close elevation" onClick={closePbElevation} />
       </div>
-      <div data-pb-elevation-sheet style={{ margin: '0 8px 8px', flex: 1, minHeight: 0, background: '#FFFFFF', borderRadius: 8, overflow: 'hidden' }}
-        dangerouslySetInnerHTML={{ __html: svgOf(d) }} />
+      <div data-pb-elevation-sheet style={{ margin: '0 8px', flexShrink: 0, background: '#FFFFFF', borderRadius: 8, overflow: 'hidden' }}>
+        <ElevationSvg d={d} obj={o} />
+      </div>
+      <div style={{ padding: '10px 16px', overflow: 'auto' }}><InstallTable d={d} obj={o} /></div>
     </div>
   )
 }
 
-/** The Elevations tab while push-back `obj` is selected: its title, the drawing on the tab's sheet (the side view under the
- *  front view), Print in PDF, and the card's Elevation panel for the two side by side. */
-export function PushbackSheet({ obj }) {
-  const { objects, T, gridSize } = useCanvasStore(useShallow(s => ({ objects: s.objects, T: s.elevations, gridSize: s.gridSize || 40 })))
-  const u = useUnits()
+/** The Elevations tab while push-back `obj` is selected (or its row is picked): its title, the narrow view, Print in PDF,
+ *  Side by side. */
+export function PushbackSheet({ obj, height = null }) {
   const print = usePbPrint(s => s.on)
   const title = useTitle(obj)
   const box = useRef(null)
-  const [size, setSize] = useState({ w: 276, h: 420 })
+  const [size, setSize] = useState({ w: 276, h: 480 })
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const read = () => { const r = el.getBoundingClientRect(); if (r.width > 0) setSize({ w: Math.round(r.width), h: Math.round(Math.max(300, window.innerHeight - r.top - 150)) }) }
+    const read = () => { const r = el.getBoundingClientRect(); if (r.width > 0) setSize({ w: Math.round(r.width), h: height ?? Math.round(Math.max(320, window.innerHeight - r.top - 110)) }) }
     read()
     window.addEventListener('resize', read)
     return () => window.removeEventListener('resize', read)
-  }, [])
-  const d = useMemo(() => pbDrawing(obj, { objects, T, gridSize, box: size, stacked: true }), [obj, objects, T, gridSize, size, u])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [height])
   return (
-    <div aria-label="Elevations" data-pb-tab={obj.id} style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
-      <div style={{ margin: '0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span data-pb-elevation-title style={{ flex: 1, minWidth: 0, color: C.strong, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-      </div>
-      <div ref={box} data-pb-tab-sheet data-sheet style={{ margin: '0 12px', height: size.h, borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}
-        dangerouslySetInnerHTML={{ __html: svgOf(d) }} />
+    <div aria-label="Elevations" data-pb-tab={obj.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
+      <span data-pb-elevation-title style={{ margin: '0 12px', color: C.strong, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+      <div ref={box} style={{ margin: '0 12px' }}><PushbackNarrow obj={obj} w={size.w} h={size.h} /></div>
       <div style={{ margin: '0 12px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 12, cursor: 'pointer' }}>
           Print in PDF <Toggle on={print} label="Print elevations in the PDF" onClick={() => setPbPrint(!print)} />
@@ -120,4 +239,54 @@ export function PushbackSheet({ obj }) {
       </div>
     </div>
   )
+}
+
+/* ── (pb-round3 5) THE ELEVATIONS TAB'S RACK STYLES: one row per rack style in the layout that is not a beam rack — each
+   push-back build ("Push-back P1, P3"), each other type ("Cantilever C1, C2") — under the beam racks' rows, which are
+   kept as they are. A click shows that style's elevation in the tab (a beam row: the beam racks' again). ── */
+import { pbGroups, pbLevels } from '../export/pbElevationSheet'
+import { TYPE_NAMES } from '../racks/setups'
+import { laneSpec } from '../racks/laneEngine'
+import { rackColors } from '../render/rackFamily'
+import { BEAM_TYPES as BEAM_RACKS } from '../utils/rackTypes'
+/** The picked row: a style's key, 'beam' (a beam row was clicked), or null (none yet: the tab may show the first push-back). */
+export const usePbPick = create(() => ({ key: null }))
+/** The layout's rack styles that are not beam racks: [{ key, kind: 'pushback' | 'other', type, label, sub, rack }]. */
+export function rackStyles(objects, T, gridSize = 40) {
+  const out = []
+  for (const g of pbGroups(objects, { gridSize, elevations: T })) {
+    const s = laneSpec(g.racks[0], gridSize), V = pbLevels(g.racks[0], T)
+    out.push({ key: 'pb:' + g.racks[0].id, kind: 'pushback', type: 'rack_pushback', label: `Push-back ${g.tags.join(', ')}`, sub: `${s.lanes} lanes × ${s.deep} deep × ${V} levels`, rack: g.racks[0] })
+  }
+  const N = checkNames(objects, T, gridSize), by = new Map()
+  for (const o of objects) {
+    if (typeof o?.type !== 'string' || !o.type.startsWith('rack_') || BEAM_RACKS.has(o.type) || o.type === 'rack_pushback' || !(o.width > 0)) continue
+    if (!by.has(o.type)) by.set(o.type, [])
+    by.get(o.type).push(o)
+  }
+  for (const [t, rs] of by) out.push({ key: 'type:' + t, kind: 'other', type: t, label: `${TYPE_NAMES[t] || t.replace('rack_', '')} ${[...new Set(rs.map(r => N.rack(r.id)))].join(', ')}`, sub: 'Its elevation is not drawn yet', rack: rs[0] })
+  return out
+}
+/** The style rows (inside the tab's list, after the beam rows). */
+export function StyleRows({ styles, pickedKey }) {
+  return styles.map(st => {
+    const on = st.key === pickedKey
+    return (
+      <div key={st.key} role="listitem" className="st-hov" data-style-row={st.key} aria-selected={on} data-on={on || undefined} onClick={() => usePbPick.setState({ key: st.key })}
+        style={{ height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 6px 0 10px', borderRadius: 8, cursor: 'pointer', background: on ? C.active : 'transparent' }}>
+        <span aria-hidden style={{ width: 10, height: 10, flexShrink: 0, borderRadius: 2, background: rackColors(st.type)?.icon || C.muted }} />
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.strong }}>{st.label}</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.muted, fontSize: 12 }}>{st.sub}</span>
+        </span>
+      </div>
+    )
+  })
+}
+/** A picked style's elevation in the tab: a push-back's narrow view, another type's note. */
+export function StyleView({ style, height }) {
+  const objects = useCanvasStore(s => s.objects)
+  const o = objects.find(x => x.id === style.rack.id) || style.rack
+  if (style.kind === 'pushback') return <div data-style-view={style.key} style={{ margin: '0 12px' }}><PushbackNarrow obj={o} w={276} h={height} /></div>
+  return <div data-style-view={style.key} style={{ margin: '0 12px', height: 120, borderRadius: 8, background: '#FFFFFF', color: '#767C74', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>{style.label}: its elevation is not drawn yet.</div>
 }

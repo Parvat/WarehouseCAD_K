@@ -17,7 +17,7 @@ import { projectOf, ceilingFor, palletFor, openSetup, previewName, advancedOf, A
 import { bayLedger } from '../../utils/bayLedger'
 import { ElevationDrawing, elevFullOpen } from './ElevationDrawing'
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from '../../studio/tally'
-import { PushbackSheet } from '../../studio/PushbackElevation'   // (pb-round2 2)
+import { PushbackSheet, StyleRows, StyleView, rackStyles, usePbPick } from '../../studio/PushbackElevation'   // (pb-round2 2; pb-round3 5)
 
 /* ── The Elevations tab (STUDIO.md §5, §7; design/studio/Studio.dc.html panels "elev" C2 and "edit" C3) ─────────────
    In the 300 wide right card, under its Properties | Elevations segment:
@@ -148,6 +148,11 @@ function BeamElevationsTab() {
   const pal = shown ? palletFor(dT, shown) : null
   const shownEntry = useMemo(() => ({ ...entry, ...(pal?.faceIn ? { palletWIn: pal.faceIn } : {}), palletDIn: pal?.depthIn ?? null }), [entry, pal])
   const rowsSelected = useMemo(() => rowSideCells({ objects, selectedIds, activeBaySelection }).size, [objects, selectedIds, activeBaySelection])
+  /* (pb-round3 5) the layout's other rack styles (push-backs, cantilevers …) listed under the beam rows; a click shows that
+     style. With nothing picked yet and nothing selected, an elevation no rack uses gives way to the first push-back. */
+  const styles = useMemo(() => rackStyles(objects, T, gridSize), [objects, T, gridSize])
+  const pickKey = usePbPick(s => s.key)
+  const picked = e ? null : styles.find(st => st.key === pickKey) || (pickKey == null && !selectedIds.length && !(active && counts.get(active.id) > 0) ? styles.find(st => st.kind === 'pushback') : null) || null
   const { rules } = useRules()
   const frameDepths = rules?.selective?.frameDepthsIn
   const [fullSignal, setFull] = useState(0)
@@ -189,7 +194,7 @@ function BeamElevationsTab() {
   return (
     <div ref={body} aria-label="Elevations" data-mode={full ? 'editor' : onSheet ? 'sheet' : 'list'} data-pane="open" style={{ display: 'flex', flexDirection: 'column', maxHeight: bodyH, minHeight: 0 }}>
       {/* 1. the sheet: white, 14px grid, radius 8 in every state (the list, C21, C3) — the drawing, and in edit on the sheet its handles */}
-      <div data-drawing-box data-sheet style={{ margin: '0 12px', height: sheetH, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
+      {picked ? <StyleView style={picked} height={sheetH} /> : <div data-drawing-box data-sheet style={{ margin: '0 12px', height: sheetH, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
         {shown
           ? <ElevationDrawing t={shown} title={e ? previewName(dT, e.draft, e.id) : nameOf(T, shown)} entry={shownEntry} building={building} sel={e ? sel : null} sprClr={sprinklerClearance(T)} view={view} height={sheetH} controls={false} fullSignal={fullSignal}
               readOnly={!e} onCommit={e ? (next) => editDraft(store, { ...next, id: e.draft.id }, { fromDrawing: true }) : () => {}}
@@ -197,7 +202,7 @@ function BeamElevationsTab() {
               onEdit={!e && active ? () => startSheet(store, active.id) : null} onSave={() => saveTyped(store)} onCancel={cancelEdit}
               onView={(v) => useElevTab.setState({ view: v })} />
           : <div style={{ padding: 12, color: '#767C74', fontSize: 12 }}>No elevation yet — New below.</div>}
-      </div>
+      </div>}
 
       {/* the grab handle: drag the sheet's share (30–80%), double-click back to the mockup's height */}
       <div role="separator" aria-orientation="horizontal" aria-label="Resize drawing" aria-valuemin={SPLIT_MIN * 100} aria-valuemax={SPLIT_MAX * 100} aria-valuenow={Math.round((sheetH / Math.max(1, room)) * 100)} title="Drag to resize · double-click to reset"
@@ -212,7 +217,7 @@ function BeamElevationsTab() {
           ? <Editor e={e} T={T} dT={dT} objects={objects} selectedIds={selectedIds} activeBaySelection={activeBaySelection} bays={e.id ? counts.get(e.id) || 0 : 0} building={building} sel={sel} frameDepths={frameDepths} view={view} onFull={onFull} rules={rules} onNeed={setFormNeed} />
           : onSheet
           ? <SheetRow e={e} T={T} bays={counts.get(e.id) || 0} />
-          : <List T={T} active={active} counts={counts} made={made} rowsSelected={rowsSelected} view={view} onFull={onFull} />}
+          : <List T={T} active={picked ? null : active} counts={counts} made={made} rowsSelected={rowsSelected} view={view} onFull={onFull} styles={styles} pickedKey={picked?.key ?? null} />}
       </div>
     </div>
   )
@@ -231,7 +236,7 @@ function FixButton({ rows, to, label }) {
 }
 
 /* ── A) the list: choosing and assigning (C2) ────────────────────────────────────────────────────────────────────── */
-function List({ T, active, counts, made, rowsSelected, view, onFull }) {
+function List({ T, active, counts, made, rowsSelected, view, onFull, styles = [], pickedKey = null }) {
   const [menu, setMenu] = useState(null)              // { id, el (the row) } — its menu open
   const closeMenu = useCallback(() => setMenu(null), [])
   const pr = projectOf(T), faceDefault = advancedOf(pr).beamFaceIn
@@ -253,7 +258,7 @@ function List({ T, active, counts, made, rowsSelected, view, onFull }) {
           const title = !t.named && ceil?.name ? name.replace(` · ${ceil.name}`, '') : name
           return (
             <div key={t.id} role="listitem" className="st-hov" data-on={on || undefined} data-type-id={t.id} aria-selected={!!on} data-highlight={lit && flash ? 'flash' : lit ? 'made' : undefined}
-              onClick={() => useElevTab.setState({ activeId: t.id })}
+              onClick={() => { useElevTab.setState({ activeId: t.id }); usePbPick.setState({ key: 'beam' }) }}
               style={{ height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 6px 0 10px', borderRadius: 8, cursor: 'pointer', background: on ? C.active : 'transparent', boxShadow: lit ? `0 0 0 ${flash ? 3 : 2}px ${C.select}` : 'none', transition: 'box-shadow .25s ease' }}>
               <span aria-hidden style={{ width: 10, height: 10, flexShrink: 0, borderRadius: 2, background: tint(t.color) }} />
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -273,6 +278,7 @@ function List({ T, active, counts, made, rowsSelected, view, onFull }) {
             </div>
           )
         })}
+        <StyleRows styles={styles} pickedKey={pickedKey} />
       </div>
       <div style={{ marginTop: 8, display: 'flex', gap: 8, flexShrink: 0 }}>
         <Btn kind="primary" disabled={!canApply} title={canApply ? undefined : 'Select rows on the plan, pick an elevation, then apply'} onClick={() => active && assignSelected(store, active.id) && useElevTab.setState({ made: null })}

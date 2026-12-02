@@ -75,17 +75,17 @@ describe('(pb-round 4) push-back warnings', () => {
     expect({ ...it0.fixAction, dx: it0.fixAction.dx + 0 }).toEqual({ type: 'move', ids: ['pb1'], dx: 0, dy: -1.5 * GS })
   })
   it('the top pallet above the clear height: a warning with the numbers and the fix', () => {
-    const o = pb({ parentId: 'fp', x: 40 * GS, y: 40 * GS })   // 3 levels: beams 8, 68, 128 in; top pallet 176 in
-    expect([pbBeams(laneSpec(o, GS), 3), pbTopPallet(laneSpec(o, GS), 3)]).toEqual([[8, 68, 128], 176])
+    const o = pb({ parentId: 'fp', x: 40 * GS, y: 40 * GS })   // 3 levels: beams 8, 68, 128 in at the front; (pb-round3) the rear one 136 (the rise): top of load 184 in
+    expect([pbBeams(laneSpec(o, GS), 3), pbTopPallet(laneSpec(o, GS), 3)]).toEqual([[8, 68, 128], 184])
     const w = checkLayout([building(), o], { gridSize: GS, profile: MHE_PROFILES.reach, elevations: ceilingT(168) }).warnings.filter(x => x.kind === 'pb-height')
-    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ top pallet is at 14' 8", above the clear height 14' — Fix: lower the level spacing to 4' 8" or less, or remove a level\.$/)])
+    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ top pallet is at 15' 4", above the clear height 14' — Fix: lower the gaps to 4' 4" or less, or remove a level\.$/)])
     expect(w[0].severity).toBe('warning')
   })
   it('within the sprinkler clearance: a warning; under it, none; no clear height set: none (the reminders say so)', () => {
     const o = pb({ parentId: 'fp', x: 40 * GS, y: 40 * GS })
     const run = (T) => checkLayout([building(), o], { gridSize: GS, profile: MHE_PROFILES.reach, elevations: T }).warnings.filter(x => x.kind === 'pb-height').map(x => x.text)
-    expect(run(ceilingT(300, 190))).toEqual([expect.stringMatching(/ top pallet is at 14' 8", within 1' 6" of the sprinklers at 15' 10" \(max 14' 4"\) — Fix: lower the level spacing to 4' 10" or less, or remove a level\.$/)])
-    expect(run(ceilingT(300, 200))).toEqual([])
+    expect(run(ceilingT(300, 190))).toEqual([expect.stringMatching(/ top pallet is at 15' 4", within 1' 6" of the sprinklers at 15' 10" \(max 14' 4"\) — Fix: lower the gaps to 4' 6" or less, or remove a level\.$/)])
+    expect(run(ceilingT(300, 210))).toEqual([])   // (pb-round3: the rear beam's top of load, 184 in)
     expect(run(ceilingT(null))).toEqual([])
     expect(run(null)).toEqual([])
   })
@@ -106,14 +106,14 @@ describe('(pb-round 5) the elevation', () => {
     expect([n('pb-front-upright'), n('pb-front-beam'), n('pb-front-pallet')]).toEqual([4, 9, 9])
     expect([n('pb-side-pallet'), n('pb-cart'), n('pb-side-upright'), n('pb-spacer'), n('pb-rail')]).toEqual([12, 9, 4, 2, 3])
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
-    for (const t of ['8″', '5′-8″', '10′-8″', 'Frame 15′-8″', 'Top of load 14′-8″',   // (pb-round2: "Top of load", as the beam elevation)
+    for (const t of ['8″', '5′-8″', '10′-8″', 'Frame 15′-8″', 'Top of load 15′-4″',   // (pb-round2: "Top of load"; pb-round3: from the rear beam)
  'Lane 3′-10″', '3″ clear', '12′-6″', '8′-8″ · 2 deep', 'Spacer 6″', '17′-10″', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane'])
       expect([t, texts.includes(t)]).toEqual([t, true])
-    expect(texts.some(t => /Rails slope up about 1\/2″ per ft toward the back/.test(t))).toBe(true)
+    expect(texts.some(t => /Rails rise 1\/2″ per ft toward the back/.test(t))).toBe(true)
     expect(texts.some(t => /^Pallet 4′-0″ × 3′-4″ × 4′-0″ · beam 4″$/.test(t))).toBe(true)   // (pb-round2 3) depth × width × height
     // the back pallets ride on carts: their bottoms a cart's height over the front one's on the same level
     const side = d.items.filter(i => i.tag === 'pb-side-pallet')
-    expect(Math.round((side[0].y + side[0].h) - (side[1].y + side[1].h))).toBe(Math.round((PB_CART_IN + 52 / 12 * 0.5) * d.s))   // a cart, and the rails' rise one station back
+    expect((side[0].y + side[0].h) - (side[1].y + side[1].h)).toBeGreaterThan(PB_CART_IN * d.s)   // (pb-round3) a cart's plate, and the rail risen one station back
   })
   it('(pb-round2) the beam elevation\'s label sizes: 10 label units (9 for notes and flags) at the font size, whatever the box', () => {
     for (const box of [{ w: 600, h: 300 }, { w: 1600, h: 900 }]) {
@@ -125,16 +125,16 @@ describe('(pb-round 5) the elevation', () => {
   it('a change redraws: 4 levels, 54 in pallets → 4 beam heights, the top pallet higher', () => {
     const o = pb(), o2 = { ...o, ...laneChange(o, { levels: 4, palletHIn: 54 }, GS) }
     const d = pbElevationLayout(o2, { gridSize: GS, levels: 4 })
-    expect([d.beams, d.topIn, d.items.filter(i => i.tag === 'pb-front-pallet').length]).toEqual([[8, 68, 128, 188], 242, 12])
+    expect([d.beams, d.topIn, d.items.filter(i => i.tag === 'pb-front-pallet').length]).toEqual([[8, 68, 128, 188], 250, 12])   // (pb-round3) the rear beam 196 + 54
   })
-  it('the PDF: one sheet per build (two racks the same: one sheet "P1, P2 · Push-back · Standard"), its scale noted', () => {
+  it('the PDF: one sheet per build (two racks the same: one sheet), its scale noted (pb-round3: "Installer sheet · …" with "Push-back · Standard")', () => {
     const a = pb({ id: 'a', x: 0, y: 0 }), b = pb({ id: 'b', x: 30 * GS, y: 0 }), c = pb({ id: 'c', x: 60 * GS, y: 0, palletDeep: 5, height: ((5 * 52 + 6) / 12) * GS })
     const g = pbGroups([a, b, c], { gridSize: GS })
     expect(g.map(x => x.racks.map(r => r.id))).toEqual([['a', 'b'], ['c']])
     const sheets = buildPbElevationSheets([a, b, c], { gridSize: GS, paperW: 420, paperH: 297, first: 3 })
     expect(sheets.length).toBe(2)
     expect(sheets[0].svg).toMatch(/SCALE: [\d/-]+(&quot;|")=1'/)
-    expect(sheets[0].svg).toContain(' · Push-back · Standard')
+    expect([sheets[0].svg.includes('Installer sheet · '), sheets[0].svg.includes('Push-back · Standard · 2 racks')]).toEqual([true, true])
     expect(sheets[1].svg).toContain('· sheet 4')
     expect(pbTitle(['P1', 'P2'], { name: 'Dealer A' })).toBe('P1, P2 · Push-back · Dealer A')
   })

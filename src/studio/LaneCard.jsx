@@ -18,10 +18,12 @@ import { lineNamer } from '../utils/lineNames'
 import { parseLengthAs, showLengthAs, useUnits } from '../utils/units'
 import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 import { openPbElevation } from './PushbackElevation'   // (pb-round 5) its elevation panel
+import { pbEditPatch } from '../racks/pushbackElevation'   // (pb-round3) a height typed: snapped, the levels above moved
 
 const PALLET_W = [40, 42, 48], PALLET_D = [40, 48], CLEAR = [2, 3, 4], POST = [3, 4], SPACING = [48, 54, 60, 66, 72]
 const PALLET_H = [36, 42, 48, 54, 60, 72]   // (pb-round 2) the push-back's Pallet height list
 const BEAM_H = [3, 4, 5, 6]   // (pb-round2 4) its Beam height list
+const PITCH = [1, 2, 3], RISE = [0.25, 0.375, 0.5, 0.625, 0.75]   // (pb-round3) Hole pitch, Rise per ft
 const n = (v) => Math.round(v * 100) / 100
 
 /** Its number as the plan draws it (D1 …). */
@@ -90,10 +92,15 @@ function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
           <Field label="Levels"><NumInput aria="Levels" value={levels} min={1} step={1} onCommit={v => { if (v >= 1) set({ levels: Math.round(v) }) }} /></Field>
           <Field label="Pallet size (in)" title="Depth × width"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
           <Field label="Lane clearance (in)"><Inches aria="Lane clearance (in)" value={s.clearIn} options={CLEAR} onCommit={v => set({ clearIn: v })} /></Field>
-          <Field label="First beam height (in)"><Inches aria="First beam height (in)" value={s.firstIn} onCommit={v => set({ firstIn: v })} /></Field>
-          <Field label="Level spacing (in)"><Inches aria="Level spacing (in)" value={s.spacingIn} options={SPACING} onCommit={v => v > 0 && set({ spacingIn: v })} /></Field>
+          {/* (pb-round3 2) Level 1 height, then each level's own gap (was one Level spacing): a gap changed moves every
+              level above it, each keeping its own gap; every height snaps to the hole pitch */}
+          <Field label="Level 1 height (in)"><Inches aria="Level 1 height (in)" value={s.firstIn} onCommit={v => { const p = pbEditPatch(obj, { kind: 'level', k: 0 }, v); if (p) set(p) }} /></Field>
+          {s.gapsIn.slice(0, Math.max(0, levels - 1)).map((g, i) => (
+            <Field key={'gap' + i} label={`Gap to level ${i + 2} (in)`}><Inches aria={`Gap to level ${i + 2} (in)`} value={g} options={SPACING} onCommit={v => { const p = pbEditPatch(obj, { kind: 'gap', k: i + 1 }, v); if (p) set(p) }} /></Field>
+          ))}
           <Field label="Pallet height (in)"><Inches aria="Pallet height (in)" value={s.palletHIn} options={PALLET_H} onCommit={v => v > 0 && set({ palletHIn: v })} /></Field>
           <Field label="Beam height (in)"><Inches aria="Beam height (in)" value={s.beamHIn} options={BEAM_H} onCommit={v => v > 0 && set({ beamHIn: v })} /></Field>
+          <Field label="Hole pitch (in)"><Inches aria="Hole pitch (in)" value={s.holePitchIn} options={PITCH} onCommit={v => v > 0 && set({ holePitchIn: v })} /></Field>
           <Field label="Max pallets per frame"><NumInput aria="Max pallets per frame" value={s.maxPerFrame} min={2} step={1} onCommit={v => { const k = Math.round(v); if (k >= 2 && k <= 6) set({ maxPerFrame: k }) }} /></Field>
           <Field label="Longer frame at">
             <Seg aria="Longer frame at" value={s.longerAt} onChange={(v) => { if (v !== s.longerAt) set({ longerAt: v }) }}
@@ -101,6 +108,7 @@ function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
           </Field>
           <Field label="Row spacer length (in)"><Inches aria="Row spacer length (in)" value={s.spacerIn} onCommit={v => set({ spacerIn: v })} /></Field>
           <Field label="Spacers per joint"><NumInput aria="Spacers per joint" value={s.spacersPerJoint} min={1} step={1} onCommit={v => { if (v >= 1) set({ spacersPerJoint: Math.round(v) }) }} /></Field>
+          <Field label="Rise per ft (in)" title="The rails rise toward the back this much per foot of depth"><Inches aria="Rise per ft (in)" value={s.risePerFtIn} options={RISE} onCommit={v => v >= 0 && set({ risePerFtIn: v })} /></Field>
         </Grid2>
         <span data-pushback-frames style={{ display: 'contents' }}><Hint>{s.frames.length > 1
           ? `${s.frames.length} frames (${[...s.frames].reverse().map(k => `${k} deep`).join(' + ')}) joined by ${showLengthAs(n(s.spacerIn), 'in')} in row spacers`
@@ -129,7 +137,7 @@ export function LaneCard({ obj }) {
   const raw = (u) => useCanvasStore.getState().commitObjectUpdate(obj.id, u)
   const lanesType = obj.type === 'rack_drive_in' || obj.type === 'rack_drive_through'
   const d = LANE_DEFAULTS[obj.type]
-  const heightAuto = s.firstIn + levels * s.spacingIn
+  const heightAuto = s.heightAuto ?? s.firstIn + levels * s.spacingIn   // (pb-round3) a push-back: the top beam + its last gap
   if (obj.type === 'rack_pushback') return <PushbackCard obj={obj} s={s} levels={levels} pal={pal} tag={tag} set={set} heightAuto={heightAuto} />   // (pb-round 2)
   return (
     <div data-lane-card={obj.type} style={{ display: 'contents' }}>

@@ -65,7 +65,7 @@ import { getColumnCheckView } from '../generate/columnCheckView'
 import { elevationIssues, ceilingOf, sprinklerClearance, levelsResolver } from './elevations'
 import { getRackCapacity } from './capacity'
 import { laneSpec } from '../racks/laneEngine'
-import { pbTopPallet, pbFits } from '../racks/pushbackElevation'   // (pb-round 4) a push-back's top pallet; (pb-round2 4) its opening
+import { pbTopPallet, pbFitIssues, pbInstall, PB_LIFT_IN } from '../racks/pushbackElevation'   // (pb-round 4) a push-back's top pallet; (pb-round2 4) its opening
 import { projectReminders } from './project'
 import { useDragPreview } from '../canvas2/dragPreview'
 import { closedZones, walkwayInNow } from './zoneCheck'
@@ -559,15 +559,18 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   /* (pb-round 4) a PUSH-BACK's top pallet (its top beam + its pallet height) above the clear height, or within the sprinkler
      clearance under the sprinkler heads — the project's settings (none set: no check; Check's reminders say so). A warning
      with the numbers and the fix: the level spacing that fits, or the levels to remove. */
-  /* (pb-round2 4) a PUSH-BACK's pallet taller than its opening — the level spacing less the beam height — a warning: the
-     spacing it needs, or the pallet height that fits */
+  /* (pb-round2 4; pb-round3 4) a PUSH-BACK's pallet that doesn't fit its opening at some frame line — the gap less the beam
+     under the pallet height + the 4 in lift clearance (the install heights: the front, each joint, the rear) — a warning
+     per level with the numbers: the gap it needs, or the pallet height that fits */
   for (const r of racks.filter(q => q.type === 'rack_pushback')) {
     const s = laneSpec(r, gridSize), V = Math.max(1, getRackCapacity(r, undefined, levelsResolver(elevations))?.levels ?? s.levels)
-    if (V < 2 || pbFits(s)) continue
-    const inch = (v) => len((v / 12) * gridSize), tag = N.rack(r.id), open = s.spacingIn - s.beamHIn, b = boxOf(foot.get(r.id))
-    warnings.push({ severity: 'warning', kind: 'pb-fit', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id },
-      ...say(tag, `${tag} pallets don't fit between its levels: ${inch(open)} open (${inch(s.spacingIn)} spacing less the ${inch(s.beamHIn)} beam), needs ${inch(s.palletHIn)}`,
-        `raise the level spacing to ${inch(s.palletHIn + s.beamHIn)} or more, or lower the pallet height to ${inch(open)}`) })
+    const inch = (v) => len((v / 12) * gridSize), tag = N.rack(r.id), b = boxOf(foot.get(r.id))
+    for (const f of pbFitIssues(s, V)) {
+      const gap = f.open + s.beamHIn, more = f.need - f.open
+      warnings.push({ severity: 'warning', kind: 'pb-fit', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id },
+        ...say(tag, `${tag} level ${f.k + 1} pallets don't fit at the ${f.col.toLowerCase()}: ${inch(f.open)} open (${inch(gap)} gap less the ${inch(s.beamHIn)} beam), needs ${inch(f.need)} (the ${inch(s.palletHIn)} pallet + ${inch(PB_LIFT_IN)} lift)`,
+          `raise the gap to level ${f.k + 2} by ${inch(more)}, or lower the pallet height to ${inch(s.palletHIn - more)}`) })
+    }
   }
   { const ceil = ceilingOf(elevations, null)
     if (ceil && !ceil.assumed) {
@@ -579,10 +582,13 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
         if (!overClear && !overSpr) continue
         const maxTop = Math.min(ceil.clearHeightIn > 0 ? ceil.clearHeightIn : Infinity, ceil.sprinklerIn > 0 ? ceil.sprinklerIn - sprClr : Infinity)
         const inch = (v) => len((v / 12) * gridSize), tag = N.rack(r.id)
-        const sp = V > 1 ? Math.floor((maxTop - s.firstIn - s.palletHIn) / (V - 1)) : 0
-        const fitV = Math.max(0, Math.floor((maxTop - s.firstIn - s.palletHIn) / s.spacingIn) + 1), drop = V - fitV
+        // (pb-round3) the top level's rise to the rear (its highest beam) taken off the room the gaps have; gaps of their own: the average
+        const ins = pbInstall(s, V), topRow = ins.rows[ins.rows.length - 1].cells, riseTop = Math.max(...topRow.map(c => c.value)) - topRow[0].value
+        const avg = V > 1 ? (s.gapsIn || []).slice(0, V - 1).reduce((a, g) => a + g, 0) / (V - 1) : s.spacingIn
+        const sp = V > 1 ? Math.floor((maxTop - riseTop - s.firstIn - s.palletHIn) / (V - 1)) : 0
+        const fitV = Math.max(0, Math.floor((maxTop - riseTop - s.firstIn - s.palletHIn) / (avg || s.spacingIn)) + 1), drop = V - fitV
         const fix = V > 1 && sp >= s.palletHIn + 2
-          ? `lower the level spacing to ${inch(sp)} or less, or remove ${drop > 1 ? drop + ' levels' : 'a level'}`
+          ? `lower the gaps to ${inch(sp)} or less, or remove ${drop > 1 ? drop + ' levels' : 'a level'}`
           : `remove ${drop > 1 ? drop + ' levels' : 'a level'}`
         const head = overClear
           ? `${tag} top pallet is at ${inch(top)}, above the clear height ${inch(ceil.clearHeightIn)}`
