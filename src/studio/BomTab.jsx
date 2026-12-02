@@ -5,7 +5,8 @@ import { computeBom, bomCsv, bomGroups, byRowTable, qtyText, rowsText, partName,
 import { bomXlsx } from '../export/bomXlsx'
 import { laneTable } from '../racks/laneBom'   // (lane-fixes)
 import { money, QUOTE_WORDS } from '../racks/setups'   // (bom-setups)
-import { useSetups } from '../racks/setupStore'
+import { useSetups, setupFor } from '../racks/setupStore'
+import { SETUP_TYPES, isSetupRack } from '../racks/setups'
 import { openSetupsEditor } from './SetupsEditor'
 import { useLayoutCheck } from '../utils/layoutCheck'
 import { rackFootprint } from '../generate/rackFootprint'
@@ -274,7 +275,7 @@ export function BomTab() {
           <Btn kind="inset" style={small} aria-label="Download xlsx" title="Download xlsx" onClick={xlsx} disabled={!bom.lines.length && !(bom.types || []).length}>xlsx</Btn>
           <Btn kind="inset" style={small} aria-label="Download CSV" title="Download CSV" onClick={csv} disabled={!bom.lines.length && !(bom.types || []).length}>CSV</Btn>
           <span style={{ flex: 1 }} />
-          <Btn kind="inset" style={small} aria-label="Manage setups" title="What each rack type turns into on your quote" onClick={() => openSetupsEditor()}>Manage setups</Btn>
+          <Btn kind="inset" style={small} aria-label="Manage setups" title="What each rack type turns into on your quote" onClick={() => { /* (pb-round2 1) on the type of the first rack in the BOM that has a setup (the sections' order), its setup */ const r = SETUP_TYPES.map(t => objects.find(o => o.type === t && isSetupRack(o))).find(Boolean); openSetupsEditor(r ? { id: setupFor(r)?.id, type: r.type } : {}) }}>Manage setups</Btn>
         </div>
         {bom.flags.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

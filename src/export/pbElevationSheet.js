@@ -7,8 +7,9 @@
 import { create } from 'zustand'
 import { pbElevationLayout } from '../racks/pushbackElevation'
 import { laneSpec } from '../racks/laneEngine'
-import { itemSVG, archScale } from '../utils/elevationDrawing'
-import { textInches } from '../utils/textSizes'
+import { itemSVG, archScale, CARD_FONT_PX, sheetScale } from '../utils/elevationDrawing'
+import { ceilingFor } from '../utils/project'
+import { sprinklerClearance } from '../utils/elevations'
 import { getRackCapacity } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { checkNames } from '../utils/checkWords'
@@ -31,6 +32,14 @@ export const pbLevels = (o, T) => getRackCapacity(o, undefined, levelsResolver(T
 /** Its title: "P1 · Push-back · Standard" (`tags`: several racks drawn the same). */
 export const pbTitle = (tags, setup) => `${[].concat(tags).filter(Boolean).join(', ') || 'Push-back'} · Push-back · ${setup?.name || 'Standard'}`
 
+/** (pb-round2) THE push-back drawing, wherever it is shown (the Elevations tab, the card's panel, the PDF): its building
+ *  (the project's ceiling, as the beam racks' elevation reads it) and sprinkler clearance, its levels as counted, the beam
+ *  elevation's label size for `box` (CARD_FONT_PX on the card's sheet, scaled up with it). */
+export function pbDrawing(o, { objects = [], T = null, gridSize = 40, box, stacked = false, scale = null, fontPx = null } = {}) {
+  return pbElevationLayout(o, { gridSize, levels: pbLevels(o, T), box, stacked, scale, fontPx: fontPx ?? CARD_FONT_PX * Math.max(1, sheetScale(box)),
+    building: ceilingFor(T, null, objects, o.parentId), sprinklerClearanceIn: sprinklerClearance(T) })
+}
+
 /** The push-backs grouped by drawing: [{ racks, tags, setup, key }] — the same build and the same setup share one. */
 export function pbGroups(objects, { gridSize = 40, elevations = null } = {}) {
   const N = checkNames(objects, elevations, gridSize), out = new Map()
@@ -46,16 +55,16 @@ export function pbGroups(objects, { gridSize = 40, elevations = null } = {}) {
 /** The sheets: [{ svg, paperW, paperH }] — one per group, on the plan's paper; `first`: the first sheet's number. */
 export function buildPbElevationSheets(objects, { title = 'Untitled Layout', elevations = null, gridSize = 40, paperW = 420, paperH = 297, first = 2 } = {}) {
   const groups = pbGroups(objects, { gridSize, elevations })
-  const margin = 16, head = 16, textIn = textInches('elevation')
+  const margin = 16, head = 16
   return groups.map((g, p) => {
     const o = g.racks[0], fs = 4.2
     const boxMm = { w: paperW - 2 * margin - 8, h: paperH - 2 * margin - head - fs * 9 }
     // the panel's composition (px), scaled onto the paper: k mm per px, at an architectural scale
     const base = { w: 1000, h: (1000 * boxMm.h) / boxMm.w }
-    const fit = pbElevationLayout(o, { gridSize, levels: pbLevels(o, elevations), textIn, box: base })
+    const fit = pbDrawing(o, { objects, T: elevations, gridSize, box: base })
     const k0 = boxMm.w / base.w
     const sc = archScale(fit.s * k0)                                 // mm per real inch
-    const d = pbElevationLayout(o, { gridSize, levels: pbLevels(o, elevations), textIn, box: base, scale: sc.mmPerIn / k0 })
+    const d = pbDrawing(o, { objects, T: elevations, gridSize, box: base, scale: sc.mmPerIn / k0 })
     const x = margin + 4, y = margin + head
     const label = pbTitle(g.tags, g.setup)
     const svgParts =

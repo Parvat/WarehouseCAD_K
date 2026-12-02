@@ -19,7 +19,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { C, MONO, Btn, Note, fieldBox } from './cardParts'
 import { Icon } from './Icon'
-import { SETUP_TYPES, TYPE_NAMES, QUOTES, COUNTS, COUNT_WORDS, MEASURES, STANDARD, isStandard, setupLines, money, positionWord, setupBody } from '../racks/setups'
+import { SETUP_TYPES, TYPE_NAMES, QUOTES, COUNTS, COUNT_WORDS, MEASURES, STANDARD, isStandard, isSetupRack, setupLines, money, positionWord, setupBody } from '../racks/setups'
 import { useSetups, allSetups, setupById, defaultOf, saveSetup, deleteSetup, setDefault, uniqueName, racksUsing, exportSetupsJson, importSetupsJson } from '../racks/setupStore'
 import { rackColors } from '../render/rackFamily'
 import { laneNew, LANE_ENGINE_TYPES } from '../racks/laneEngine'
@@ -111,6 +111,8 @@ function SetupsEditor() {
   const [confirm, setConfirm] = useState(null)      // { then } — "Discard changes?"
   const [msg, setMsg] = useState(null)              // { level, text }
   const [tried, setTried] = useState(false)         // Save pressed with errors: every error shown
+  const [focusId, setFocusId] = useState(() => first.id)   // (pb-round2 1) a setup to bring into view (and its Name to focus)
+  const [otherOpen, setOtherOpen] = useState(false)   // (pb-round2 1) the Other types group
   const panel = useRef(null), fileIn = useRef(null)
 
   const { setup, errors } = useMemo(() => fromDraft(draft, u), [draft, u])
@@ -136,6 +138,16 @@ function SetupsEditor() {
     return () => window.removeEventListener('keydown', k, true)
   })
   useEffect(() => { panel.current?.querySelector('[data-setup-field="name"]')?.focus() }, [])
+  /* (pb-round2 1) the setup just opened, made or duplicated: its row scrolled into view (its group opened), its Name focused */
+  useEffect(() => {
+    if (!focusId) return
+    const item = panel.current?.querySelector(`[data-setup-item="${focusId}"]`)
+    if (!item && !otherOpen) { setOtherOpen(true); return }
+    item?.scrollIntoView({ block: 'nearest' })
+    const nm = panel.current?.querySelector('[data-setup-field="name"]')
+    if (nm && !nm.disabled) { nm.focus(); nm.select?.() }
+    setFocusId(null)
+  }, [focusId, otherOpen, draft.id])
 
   // Enter in a field: the next field (Tab order)
   const onKeyDown = (e) => {
@@ -163,14 +175,18 @@ function SetupsEditor() {
     const saved = setupById(id)
     show(saved); setMsg({ level: 'note', text: 'Saved. Every rack using it has its new BOM.' })
   }
+  /* (pb-round2 1) Duplicate and + New setup make a setup of the type that is open — never another — saved at once, selected,
+     scrolled into view, its Name focused */
   const duplicate = () => guard(() => {
-    const base = draft.std ? STANDARD[draft.type] : (orig || setup)
-    const id = saveSetup({ ...base, id: '', name: uniqueName(`${base.name} copy`, base.type) })
-    show(setupById(id)); setMsg({ level: 'note', text: 'Duplicated — change it and Save.' })
+    const type = draft.type
+    const base = draft.std || !orig || orig.type !== type ? STANDARD[type] : orig
+    const id = saveSetup({ ...base, id: '', type, name: uniqueName(`${draft.std ? 'Standard' : base.name} copy`, type) })
+    show(setupById(id)); setFocusId(id); setMsg({ level: 'note', text: 'Duplicated — change it and Save.' })
   })
   const newSetup = () => guard(() => {
     const type = draft.type
-    show({ ...STANDARD[type], id: '', name: uniqueName('New setup', type) }, true)
+    const id = saveSetup({ ...STANDARD[type], id: '', type, name: uniqueName('New setup', type) })
+    show(setupById(id)); setFocusId(id); setMsg({ level: 'note', text: `A new ${TYPE_NAMES[type]} setup — name it, change it and Save.` })
   })
   const del = () => {
     if (draft.std || draft.isNew) return
@@ -206,6 +222,10 @@ function SetupsEditor() {
 
   const q = search.trim().toLowerCase()
   const groups = SETUP_TYPES.map(t => ({ t, list: allSetups(st).filter(s => s.type === t && (!q || s.name.toLowerCase().includes(q) || TYPE_NAMES[t].toLowerCase().includes(q))) })).filter(g => g.list.length)
+  // (pb-round2 1) the rack types in this layout first; every other type under a closed group "Other types" at the bottom
+  const inLayout = new Set(objects.filter(isSetupRack).map(o => o.type))
+  const mainGroups = groups.filter(g => inLayout.has(g.t)), otherGroups = groups.filter(g => !inLayout.has(g.t))
+  const otherShown = otherOpen || (!!q && otherGroups.length > 0) || !inLayout.size
   const err = (k) => errors[k] || null   // shown as soon as the value is bad
   const field = (k, extra) => ({ className: 'st-field', 'aria-invalid': err(k) ? 'true' : undefined, style: { ...fieldBox(false), ...(err(k) ? { boxShadow: `inset 0 0 0 1px ${ERR}` } : null), ...extra } })
   const words = { ...fieldBox(true) }
@@ -233,9 +253,9 @@ function SetupsEditor() {
               <input type="search" aria-label="Search setups" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="st-field" style={words} />
               <Btn kind="ghost" style={small} onClick={newSetup}>+ New setup</Btn>
             </div>
-            <div style={{ overflowY: 'auto', flex: 1, padding: '0 6px 10px' }}>
-              {groups.map(g => (
-                <div key={g.t} role="group" aria-label={TYPE_NAMES[g.t] + ' setups'} style={{ marginBottom: 8 }}>
+            <div style={{ overflowY: 'auto', flex: 1, padding: '0 6px 10px', display: 'flex', flexDirection: 'column' }}>
+              {[...mainGroups, ...(otherShown ? otherGroups : [])].map((g) => (
+                <div key={g.t} role="group" data-setup-group={g.t} data-other={!inLayout.has(g.t) || undefined} aria-label={TYPE_NAMES[g.t] + ' setups'} style={{ marginBottom: 8, flexShrink: 0, order: inLayout.has(g.t) ? 0 : 2 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', color: C.muted, fontSize: 11, textTransform: 'uppercase' }}>{dot(g.t)}{TYPE_NAMES[g.t]}</div>
                   {g.list.map(s => {
                     const on = !draft.isNew && s.id === draft.id, def = defaultOf(g.t, st).id === s.id
@@ -254,6 +274,13 @@ function SetupsEditor() {
                   })}
                 </div>
               ))}
+              {otherGroups.length > 0 && inLayout.size > 0 && (
+                <button type="button" aria-expanded={otherShown} data-other-types className="st-hov" onClick={() => setOtherOpen(v => !v)}
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', border: 0, borderTop: `1px solid ${C.divider}`, background: 'transparent', color: C.muted, fontSize: 11, textTransform: 'uppercase', textAlign: 'left', cursor: 'pointer', order: 1, flexShrink: 0, margin: '4px 0' }}>
+                  <span style={{ flex: 1 }}>Other types</span>
+                  <span style={{ display: 'flex', transform: otherShown ? 'rotate(180deg)' : 'none' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
+                </button>
+              )}
               {!groups.length && <span style={{ color: C.muted, fontSize: 12, padding: 8 }}>No setup matches.</span>}
             </div>
           </div>

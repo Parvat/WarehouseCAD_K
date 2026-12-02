@@ -17,6 +17,7 @@ import { projectOf, ceilingFor, palletFor, openSetup, previewName, advancedOf, A
 import { bayLedger } from '../../utils/bayLedger'
 import { ElevationDrawing, elevFullOpen } from './ElevationDrawing'
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from '../../studio/tally'
+import { PushbackSheet } from '../../studio/PushbackElevation'   // (pb-round2 2)
 
 /* ── The Elevations tab (STUDIO.md §5, §7; design/studio/Studio.dc.html panels "elev" C2 and "edit" C3) ─────────────
    In the 300 wide right card, under its Properties | Elevations segment:
@@ -124,7 +125,15 @@ function RowMenu({ t, T, anchor, onClose }) {
   )
 }
 
+/* (pb-round2 2) The tab shows the elevation of the SELECTED rack's type: a single push-back selected — its own front and
+   side views (studio/PushbackElevation.jsx PushbackSheet); nothing selected, a beam rack, anything else — the beam racks'
+   elevations exactly as before. (Was: the beam racks' default elevation, whatever was selected.) */
 export function ElevationsTab() {
+  const pb = useCanvasStore(s => (s.selectedIds?.length === 1 ? s.objects.find(o => o.id === s.selectedIds[0] && o.type === 'rack_pushback') || null : null))
+  return pb ? <PushbackSheet obj={pb} /> : <BeamElevationsTab />
+}
+
+function BeamElevationsTab() {
   const { objects, T, gridSize, selectedIds, activeBaySelection } = useCanvasStore(useShallow(s => ({ objects: s.objects, T: s.elevations, gridSize: s.gridSize || 40, selectedIds: s.selectedIds, activeBaySelection: s.activeBaySelection })))
   const { activeId, view, editing: e, made } = useElevTab()
   const { sel } = useElevEditor()

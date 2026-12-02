@@ -21,6 +21,7 @@ import { openPbElevation } from './PushbackElevation'   // (pb-round 5) its elev
 
 const PALLET_W = [40, 42, 48], PALLET_D = [40, 48], CLEAR = [2, 3, 4], POST = [3, 4], SPACING = [48, 54, 60, 66, 72]
 const PALLET_H = [36, 42, 48, 54, 60, 72]   // (pb-round 2) the push-back's Pallet height list
+const BEAM_H = [3, 4, 5, 6]   // (pb-round2 4) its Beam height list
 const n = (v) => Math.round(v * 100) / 100
 
 /** Its number as the plan draws it (D1 …). */
@@ -47,13 +48,14 @@ export function Inches({ value, aria, options, onCommit }) {   // (r6-cantilever
   )
 }
 
-/* (pb-round 2) PALLET SIZE — one field "width × depth" (in): its value is the pair packed in one number (the size list's
-   key), typed as 40 x 48, 40×48, 40 by 48, in any length form the project's units read (3' x 4', 1016 x 1219 mm). */
+/* (pb-round 2) PALLET SIZE — one field, DEPTH × WIDTH (in) as the new-project window says it (pb-round2 3: 48 × 40 — was
+   width × depth): its value is the pair packed in one number (the size list's key), typed as 48 x 40, 48×40, 48 by 40, in
+   any length form the project's units read (4' x 3' 4", 1219 x 1016 mm). The rack keeps palletWIn / palletDIn as before. */
 const SIZE_PACK = 1e5
 const packSize = (w, d) => Math.round(w * 100) * SIZE_PACK + Math.round(d * 100)
 const unpackSize = (k) => ({ w: Math.floor(k / SIZE_PACK) / 100, d: (k % SIZE_PACK) / 100 })
-const PALLET_SIZES = [[40, 48], [42, 42], [48, 40], [48, 48]].map(([w, d]) => packSize(w, d))
-/** Parse "40 x 48" (any length forms) → [w, d] inches, or null. */
+const PALLET_SIZES = [[48, 40], [42, 42], [40, 48], [48, 48]].map(([d, w]) => packSize(w, d))   // listed depth × width
+/** Parse "48 x 40" — depth × width, any length forms — → [depth, width] inches, or null. */
 export function parsePalletSize(t, u) {
   const parts = String(t).split(/\s*(?:×|x|X|\*|by)\s*/).filter(Boolean)
   if (parts.length !== 2) return null
@@ -64,14 +66,14 @@ export function PalletSize({ w, d, aria = 'Pallet size (in)', onCommit }) {
   const u = useUnits()
   return (
     <SizeInput inches={packSize(w, d)} aria={aria} options={PALLET_SIZES} custom width="100%"
-      parse={(t) => { const p = parsePalletSize(t, u); return p ? packSize(p[0], p[1]) : null }}
-      format={(k) => { if (k === '' || k == null) return ''; const p = unpackSize(k); return `${showLengthAs(n(p.w), 'in', u)} × ${showLengthAs(n(p.d), 'in', u)}` }}
+      parse={(t) => { const p = parsePalletSize(t, u); return p ? packSize(p[1], p[0]) : null }}
+      format={(k) => { if (k === '' || k == null) return ''; const p = unpackSize(k); return `${showLengthAs(n(p.d), 'in', u)} × ${showLengthAs(n(p.w), 'in', u)}` }}
       onCommit={(k) => { if (k != null) { const p = unpackSize(k); onCommit(p.w, p.d) } }} />
   )
 }
 
 /* (pb-round 2) THE PUSH-BACK CARD — every field in one block, in the dealer's order: Lanes, Deep, Levels, Pallet size, Lane
-   clearance, First beam height, Level spacing, Pallet height, Max pallets per frame, Longer frame at, Row spacer length,
+   clearance, First beam height, Level spacing, Pallet height, Beam height (pb-round2 4), Max pallets per frame, Longer frame at, Row spacer length,
    Spacers per joint, then Setup — all on screen without scrolling (1440 × 900). Post size and the overall height (rarely
    changed) fold away under it. The head's Elevation opens its front and side views (studio/PushbackElevation.jsx). */
 function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
@@ -86,11 +88,12 @@ function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
           <Field label="Lanes"><NumInput aria="Lanes" value={s.lanes} min={1} step={1} onCommit={v => { if (v >= 1) set({ lanes: Math.round(v) }) }} /></Field>
           <Field label="Deep (pallets)" title="2 to 6 deep"><NumInput aria="Deep (pallets)" value={s.deep} min={2} step={1} onCommit={v => { if (v >= 1) set({ deep: Math.round(v) }) }} /></Field>
           <Field label="Levels"><NumInput aria="Levels" value={levels} min={1} step={1} onCommit={v => { if (v >= 1) set({ levels: Math.round(v) }) }} /></Field>
-          <Field label="Pallet size (in)" title="Width × depth"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
+          <Field label="Pallet size (in)" title="Depth × width"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
           <Field label="Lane clearance (in)"><Inches aria="Lane clearance (in)" value={s.clearIn} options={CLEAR} onCommit={v => set({ clearIn: v })} /></Field>
           <Field label="First beam height (in)"><Inches aria="First beam height (in)" value={s.firstIn} onCommit={v => set({ firstIn: v })} /></Field>
           <Field label="Level spacing (in)"><Inches aria="Level spacing (in)" value={s.spacingIn} options={SPACING} onCommit={v => v > 0 && set({ spacingIn: v })} /></Field>
           <Field label="Pallet height (in)"><Inches aria="Pallet height (in)" value={s.palletHIn} options={PALLET_H} onCommit={v => v > 0 && set({ palletHIn: v })} /></Field>
+          <Field label="Beam height (in)"><Inches aria="Beam height (in)" value={s.beamHIn} options={BEAM_H} onCommit={v => v > 0 && set({ beamHIn: v })} /></Field>
           <Field label="Max pallets per frame"><NumInput aria="Max pallets per frame" value={s.maxPerFrame} min={2} step={1} onCommit={v => { const k = Math.round(v); if (k >= 2 && k <= 6) set({ maxPerFrame: k }) }} /></Field>
           <Field label="Longer frame at">
             <Seg aria="Longer frame at" value={s.longerAt} onChange={(v) => { if (v !== s.longerAt) set({ longerAt: v }) }}

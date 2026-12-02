@@ -12322,7 +12322,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnView(placed); await lnSelect(placed)
       expect(await lnText()).toMatch(/P\d+ · 3 lanes × 4 deep × 3 levels · 36 PAL/)
       const sec = lnCard().locator('[aria-label="Push-back"]')
-      expect(await sec.locator('label > span:first-child').allInnerTexts()).toEqual(['Lanes', 'Deep (pallets)', 'Levels', 'Pallet size (in)', 'Lane clearance (in)', 'First beam height (in)', 'Level spacing (in)', 'Pallet height (in)', 'Max pallets per frame', 'Longer frame at', 'Row spacer length (in)', 'Spacers per joint'])
+      expect(await sec.locator('label > span:first-child').allInnerTexts()).toEqual(['Lanes', 'Deep (pallets)', 'Levels', 'Pallet size (in)', 'Lane clearance (in)', 'First beam height (in)', 'Level spacing (in)', 'Pallet height (in)', 'Beam height (in)', 'Max pallets per frame', 'Longer frame at', 'Row spacer length (in)', 'Spacers per joint'])   // (pb-round2 4) + Beam height
       // Setup after them, on screen, inside the card, with no scrolling
       const setup = lnCard().getByRole('combobox', { name: 'Setup', exact: true }), cb = await lnCard().boundingBox(), sb = await setup.boundingBox(), last = await sec.getByRole('spinbutton', { name: 'Spacers per joint' }).boundingBox()
       expect([sb.y > last.y, sb.y + sb.height <= cb.y + cb.height, sb.y + sb.height <= 900]).toEqual([true, true, true])
@@ -12338,9 +12338,9 @@ describe('REG — the hand check by real clicks', () => {
       expect([o.palletWIn, o.palletDIn, (await lnHist()) - h]).toEqual([42, 42, 1])
       // typed: 40 x 48, one undo
       h = await lnHist()
-      await ps.click(); await ps.fill('40 x 48'); await ps.press('Enter'); await L.page.waitForTimeout(300)
+      await ps.click(); await ps.fill('48 x 40'); await ps.press('Enter'); await L.page.waitForTimeout(300)   // (pb-round2 3) depth × width
       o = await lnObj(placed.id)
-      expect([o.palletWIn, o.palletDIn, (await lnHist()) - h, await ps.inputValue()]).toEqual([40, 48, 1, '40 × 48'])
+      expect([o.palletWIn, o.palletDIn, (await lnHist()) - h, await ps.inputValue()]).toEqual([40, 48, 1, '48 × 40'])
       // Pallet height: 48 shown; "4 ft 6 in" typed → 54, one undo, its size kept
       const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' })
       expect(await ph.inputValue()).toBe('48')
@@ -12426,15 +12426,9 @@ describe('REG — the hand check by real clicks', () => {
       expect(await order()).toEqual(['3', '2'])
       await lnCard().getByRole('group', { name: 'Longer frame at' }).getByRole('button', { name: 'Rear', exact: true }).click(); await L.page.waitForTimeout(300)
       expect(await order()).toEqual(['2', '3'])
-      // Rule 8: the Text panel's Elevation labels size
-      const fs0 = await pbPanel().locator('svg text').first().evaluate(t => Number(t.getAttribute('font-size')))
-      const island = L.page.locator('[data-island="bottom-right"]')
-      await island.getByRole('button', { name: 'Text', exact: true }).click(); await L.page.waitForTimeout(200)
-      const el = L.page.getByRole('dialog', { name: 'Text card' }).getByRole('combobox', { name: 'Elevation labels text size' })
-      await el.fill('18'); await el.press('Enter'); await L.page.waitForTimeout(300)
-      const fs1 = await pbPanel().locator('svg text').first().evaluate(t => Number(t.getAttribute('font-size')))
-      expect(fs1).toBeGreaterThan(fs0 * 1.3)   // twice the height; the drawing refitted round its larger labels
-      await island.getByRole('button', { name: 'Text', exact: true }).click(); await L.page.waitForTimeout(200)
+      // (pb-round2 2 — was: the Text panel's Elevation labels size) the beam elevation's label sizes: the labels 10 label units
+      const sizes = await pbPanel().locator('svg text').evaluateAll(ts => [...new Set(ts.map(t => Math.round(Number(t.getAttribute('font-size')) * 100) / 100))])
+      expect(sizes.length).toBeLessThanOrEqual(2)
       // the PDF: Print in PDF on → its own sheet with its scale; off → none
       const pdf = async () => {
         const pop = L.page.waitForEvent('popup', { timeout: 15000 })
@@ -12464,6 +12458,94 @@ describe('REG — the hand check by real clicks', () => {
       const zoneChip = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => /^problem-mark:zone:/.test(n.name() || '')).flatMap(g => g.find('Rect').map(r => r.fill())) })
       expect(zoneChip).toContain('#C0392B')
       expect([...new Set(await pbStroke('lane-face:di-4'))]).toEqual(['#C0392B'])
+    }, 3 * T)
+
+    /* ── (pb-round2) the push-back's own elevation in the Elevations tab and the card's panel; the setups editor on the right type ── */
+    const pbTab = () => L.page.locator('[data-pb-tab]')
+    const tabTexts = () => L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()
+    onceIt('REG-pb2-tab (click): (pb-round2 2) a push-back selected, the Elevations tab shows ITS elevation — "P1 · Push-back · Standard", the front and side views (its 3 lanes × 3 levels and 4 deep × 3 levels of pallets), the ceiling "(assumed)" and the max load line — not the beam racks\' default; Pallet size 48 × 42 and Pallet height 54 changed on the card: the tab\'s pallets drawn 42 wide and 54 tall, its top of load 14′-6″, and the card\'s Elevation panel the same; nothing selected: the beam racks\' elevations as before', async () => {
+      await lnOpen('lane-push')
+      const p1 = await lnObj('lane-1')
+      await lnView(p1, 0.25); await lnSelect(p1)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      expect(await pbTab().count()).toBe(1)
+      expect(await pbTab().locator('[data-pb-elevation-title]').innerText()).toBe('P1 · Push-back · Standard')
+      expect(await L.page.locator('[data-pb-tab-sheet] svg rect[fill="#E8DCC2"]').count()).toBe(3 * 3 + 4 * 3)
+      let t = await tabTexts()
+      expect(['FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'Ceiling 24 ft (assumed)', 'Top of load 14′-0″'].map(x => [x, t.includes(x)])).toEqual(['FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'Ceiling 24 ft (assumed)', 'Top of load 14′-0″'].map(x => [x, true]))
+      expect(t.some(x => /^Max load/.test(x))).toBe(true)
+      // the card: Pallet size 48 × 42, Pallet height 60 — the tab redrawn
+      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
+      await ps.click(); await ps.fill('48 x 42'); await ps.press('Enter'); await L.page.waitForTimeout(250)
+      const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' })
+      await ph.click(); await ph.fill('54'); await ph.press('Enter'); await L.page.waitForTimeout(250)
+      expect([(await lnObj('lane-1')).palletDIn, (await lnObj('lane-1')).palletWIn, (await lnObj('lane-1')).palletHIn]).toEqual([48, 42, 54])
+      await lnCard().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
+      const panelTop = await pbPanel().locator('svg text').allTextContents()
+      expect(panelTop.includes('Top of load 14′-6″')).toBe(true)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      t = await tabTexts()
+      expect([t.includes('Top of load 14′-6″'), t.some(x => /^Pallet 4′-0″ × 3′-6″ × 4′-6″/.test(x))]).toEqual([true, true])
+      // the drawn pallets: as wide as the pallet (front), as tall (load + deck), in the drawing's own scale (the lane's posts)
+      const dims = await L.page.locator('[data-pb-tab-sheet] svg').evaluate(svg => {
+        const loads = [...svg.querySelectorAll('rect[fill="#E8DCC2"]')].map(r => ({ x: +r.getAttribute('x'), w: +r.getAttribute('width'), h: +r.getAttribute('height'), y: +r.getAttribute('y') }))
+        return loads.sort((a, b) => a.y - b.y || a.x - b.x)
+      })
+      const front = dims.filter(d => Math.abs(d.w - dims[0].w) < 0.01)
+      expect(front.length).toBeGreaterThanOrEqual(9)
+      const ratio = (dims[0].h + 0) / dims[0].w                             // the load (less its deck) over its width
+      expect(ratio).toBeGreaterThan(1.15); expect(ratio).toBeLessThan(1.3)  // (54 − its deck) / 42 ≈ 1.19 … 54 / 42 ≈ 1.29
+      // nothing selected: the beam racks' elevations, as before
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      expect(await pbTab().count()).toBe(0)
+      expect(await L.page.locator('[aria-label="Elevations"][data-pane="open"]').count()).toBe(1)
+    }, 3 * T)
+
+    onceIt('REG-pb2-beam-tab (click): (pb-round2 2) a beam rack selected: the Elevations tab shows the beam racks\' elevation exactly as before (its drawing and the list), never a push-back\'s', async () => {
+      const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, B.fixture('older-horizontal'))
+      const r = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row" || o.type === "rack_row")')
+      await lnView(r, 0.2); await L.click({ x: r.x + r.width * 0.5, y: r.y + r.height * 0.5 }); await L.page.waitForTimeout(300)
+      expect((await L.S('return S.getState().selectedIds')).length).toBeGreaterThan(0)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      expect(await pbTab().count()).toBe(0)
+      expect(await L.page.locator('[aria-label="Elevations"][data-pane="open"] [data-drawing-box]').count()).toBe(1)
+      expect((await L.page.locator('[aria-label="Elevations"][data-pane="open"]').innerText()).replace(/\s+/g, ' ')).toMatch(/IN THIS LAYOUT/i)
+      expect(await L.page.locator('[data-drawing-box] svg text').allTextContents()).toEqual(expect.arrayContaining([expect.stringMatching(/^Beam /)]))
+    }, 2 * T)
+
+    onceIt('REG-pb2-setups (click): (pb-round2 1) the setups editor opens on the right type — from a push-back\'s card (Edit setups…): its setup selected; only the layout\'s rack types listed, every other type under a closed "Other types"; + New setup and Duplicate make a push-back setup, selected at once, in view, its Name focused; from the BOM tab (Manage setups) on a mezzanine layout: the mezzanine\'s type', async () => {
+      await lnOpen('lane-push')
+      const p1 = await lnObj('lane-1')
+      await lnView(p1, 0.25); await lnSelect(p1)
+      const { list } = await stOpenList()
+      await list.getByRole('option', { name: 'Edit setups…' }).click(); await L.page.waitForTimeout(400)
+      const d = stDialog()
+      expect(await d.locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')).toBe('std:rack_pushback')
+      expect(await d.locator('[data-setup-group]').evaluateAll(g => g.map(x => x.getAttribute('data-setup-group')))).toEqual(['rack_pushback'])
+      expect(await d.locator('[data-other-types]').getAttribute('aria-expanded')).toBe('false')
+      await d.getByRole('button', { name: '+ New setup' }).click(); await L.page.waitForTimeout(350)
+      const cur = d.locator('[data-setup-item][aria-current="true"]')
+      const newId = await cur.getAttribute('data-setup-item')
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.type + ":" + s.name))')).toEqual(['rack_pushback:New setup'])
+      expect(await L.page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Setup name')
+      expect(await cur.evaluate(el => { const r = el.getBoundingClientRect(), p = el.closest('[data-setup-list]').getBoundingClientRect(); return r.top >= p.top && r.bottom <= p.bottom })).toBe(true)
+      await d.getByRole('button', { name: 'Duplicate', exact: true }).click(); await L.page.waitForTimeout(350)
+      const dupId = await d.locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')
+      expect(dupId).not.toBe(newId)
+      expect(await L.S('return import("/src/racks/setupStore.js").then(M => M.useSetups.getState().mine.map(s => s.type).sort())')).toEqual(['rack_pushback', 'rack_pushback'])
+      expect(await L.page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Setup name')
+      // Other types: opened on a click, listing the rest
+      await d.locator('[data-other-types]').click(); await L.page.waitForTimeout(150)
+      expect((await d.locator('[data-setup-group][data-other]').count())).toBeGreaterThan(3)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await d.getByRole('button', { name: 'Discard', exact: true }).click().catch(() => {})
+      // the BOM tab on a mezzanine layout: the mezzanine's type
+      await lnOpen('mezzanine')
+      await stBomTab()
+      await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Manage setups' }).click(); await L.page.waitForTimeout(400)
+      expect(await stDialog().locator('[data-setup-item][aria-current="true"]').getAttribute('data-setup-item')).toBe('std:rack_mezzanine')
+      expect(await stDialog().locator('[data-setup-group]').evaluateAll(g => g.map(x => x.getAttribute('data-setup-group')))).toEqual(['rack_mezzanine'])
     }, 3 * T)
   })
 })

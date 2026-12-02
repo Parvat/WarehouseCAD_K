@@ -4,7 +4,7 @@
 //   4  a short LOAD · PICK face with one move that fixes it: a Fix (the move); the top pallet over the clear height or within
 //      the sprinkler clearance: a warning with the numbers and the fix; nothing without a clear height set
 //   5  the elevation: the frame split as built (3 + 2, the longer at the front or the rear, a row spacer at the joint), the
-//      beam heights, one pallet per lane per level (front), every pallet deep with its carts (side), text at its real size,
+//      beam heights, one pallet per lane per level (front), every pallet deep with its carts (side), the beam elevation's label size (pb-round2),
 //      a change redrawn; the PDF sheet (its title, its scale, one per build)
 //   6  a warning's arrow and chip amber, an error's red
 import { describe, it, expect } from 'vitest'
@@ -101,29 +101,30 @@ describe('(pb-round 5) the elevation', () => {
   })
   it('the drawing: uprights at each post line, a beam per lane per level, one pallet per lane per level in front; every pallet deep in the side view, the back ones on carts; its labels', () => {
     const o = pb()   // 3 lanes × 4 deep × 3 levels; first beam 8 in, spacing 60 in; 2 + 2 frames
-    const d = pbElevationLayout(o, { gridSize: GS, levels: 3, textIn: 9, box: { w: 1000, h: 500 } })
+    const d = pbElevationLayout(o, { gridSize: GS, levels: 3, box: { w: 1000, h: 500 } })
     const n = (tag) => d.items.filter(i => i.tag === tag).length
     expect([n('pb-front-upright'), n('pb-front-beam'), n('pb-front-pallet')]).toEqual([4, 9, 9])
     expect([n('pb-side-pallet'), n('pb-cart'), n('pb-side-upright'), n('pb-spacer'), n('pb-rail')]).toEqual([12, 9, 4, 2, 3])
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
-    for (const t of ['8″', '5′-8″', '10′-8″', 'Frame 15′-8″', 'Top of pallet 14′-8″', 'Lane 3′-10″', '3″ clear', '12′-6″', '8′-8″ · 2 deep', 'Spacer 6″', '17′-10″', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane'])
+    for (const t of ['8″', '5′-8″', '10′-8″', 'Frame 15′-8″', 'Top of load 14′-8″',   // (pb-round2: "Top of load", as the beam elevation)
+ 'Lane 3′-10″', '3″ clear', '12′-6″', '8′-8″ · 2 deep', 'Spacer 6″', '17′-10″', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane'])
       expect([t, texts.includes(t)]).toEqual([t, true])
     expect(texts.some(t => /Rails slope up about 1\/2″ per ft toward the back/.test(t))).toBe(true)
-    expect(texts.some(t => /^Pallet 3′-4″ × 4′-0″ × 4′-0″/.test(t))).toBe(true)
+    expect(texts.some(t => /^Pallet 4′-0″ × 3′-4″ × 4′-0″ · beam 4″$/.test(t))).toBe(true)   // (pb-round2 3) depth × width × height
     // the back pallets ride on carts: their bottoms a cart's height over the front one's on the same level
     const side = d.items.filter(i => i.tag === 'pb-side-pallet')
     expect(Math.round((side[0].y + side[0].h) - (side[1].y + side[1].h))).toBe(Math.round((PB_CART_IN + 52 / 12 * 0.5) * d.s))   // a cart, and the rails' rise one station back
   })
-  it('text at its real size: every label is the Text panel\'s elevation height × the drawing scale, the same at any box', () => {
+  it('(pb-round2) the beam elevation\'s label sizes: 10 label units (9 for notes and flags) at the font size, whatever the box', () => {
     for (const box of [{ w: 600, h: 300 }, { w: 1600, h: 900 }]) {
-      const d = pbElevationLayout(pb(), { gridSize: GS, levels: 3, textIn: 9, box })
-      const sizes = new Set(d.items.filter(i => i.t === 'text' && !/^(Pallet|Rails|LOAD)/.test(i.s)).map(i => Math.round(i.size * 1000) / 1000))
-      expect([...sizes]).toEqual([Math.round(9 * d.s * 1000) / 1000])
+      const d = pbElevationLayout(pb(), { gridSize: GS, levels: 3, box, fontPx: 9 })
+      const sizes = new Set(d.items.filter(i => i.t === 'text').map(i => Math.round(i.size * 1000) / 1000))
+      expect([...sizes].sort()).toEqual([Math.round(9 * 9 / 9.4 * 1000) / 1000, Math.round(10 * 9 / 9.4 * 1000) / 1000].sort())
     }
   })
   it('a change redraws: 4 levels, 54 in pallets → 4 beam heights, the top pallet higher', () => {
     const o = pb(), o2 = { ...o, ...laneChange(o, { levels: 4, palletHIn: 54 }, GS) }
-    const d = pbElevationLayout(o2, { gridSize: GS, levels: 4, textIn: 9 })
+    const d = pbElevationLayout(o2, { gridSize: GS, levels: 4 })
     expect([d.beams, d.topIn, d.items.filter(i => i.tag === 'pb-front-pallet').length]).toEqual([[8, 68, 128, 188], 242, 12])
   })
   it('the PDF: one sheet per build (two racks the same: one sheet "P1, P2 · Push-back · Standard"), its scale noted', () => {
