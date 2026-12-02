@@ -267,7 +267,8 @@ function laneOps(obj, gridSize, { faces, arrows, posts }) {
   const { x, y, width: w, height: h } = obj
   // (pushback-frames) a push-back of more than one frame: a row spacer's gap at each joint, the slots its frames' stations
   const fs = obj.type === 'rack_pushback' ? laneSpec(obj, gridSize) : null
-  const frames = fs && fs.deep === laneDeep(obj) ? fs.frames : null, gap = frames && frames.length > 1 ? inch(fs.spacerIn, gridSize) : 0
+  // (pb-round4 4) a push-back with its own depth chain: the pallets spread over its depth (the chain says where the posts are)
+  const frames = fs && !fs.chainOwn && fs.deep === laneDeep(obj) ? fs.frames : null, gap = frames && frames.length > 1 ? inch(fs.spacerIn, gridSize) : 0
   const frameOf = (k) => { if (!gap) return 0; let i = 0, n = frames[0]; while (k >= n && i < frames.length - 1) n += frames[++i]; return i }
   const c = colorsOf(obj), deep = laneDeep(obj), sd = gap ? (h - (frames.length - 1) * gap) / deep : h / deep, inset = inch(SLOT_INSET_IN, gridSize)
   const ops = [body(x, y, w, h, c.line)]
@@ -278,7 +279,31 @@ function laneOps(obj, gridSize, { faces, arrows, posts }) {
   const so = slotsOp(slots, c.tint)
   if (so) ops.push(so)
 
-  if (posts === 'bars') {
+  if (fs && fs.chain) {
+    /* (pb-round4 4, design/pb-plan-chain.png) a push-back's posts where they really stand: on every post line across, each
+       upright of its depth chain (front at the LOAD · PICK face, the bottom); a frame's two posts joined by a thick line (its
+       bracing seen from above), a spacer a thin line between the posts it joins, a mono-post a single post. No letters. */
+    const D = fs.depthIn || 1, k = h / D, Y = (xIn) => y + h - xIn * k
+    const bars = [], posts = [], segs = []
+    const ps = Math.max(upW * 1.35, inch(4, gridSize))
+    for (const px of postXs) {
+      const cx = px + upW / 2
+      let at = 0
+      for (const p of fs.chain) {
+        if (p.t === 'frame') bars.push({ x: px, y: Y(at + p.in), w: upW, h: p.in * k })
+        else if (p.t === 'spacer' && p.in > 0) segs.push(cx, Y(at), cx, Y(at + p.in))
+        at += p.t === 'mono' ? 0 : p.in
+      }
+      for (const u of fs.uprights) {
+        const yy = Math.min(Math.max(Y(u.x), y + ps / 2), y + h - ps / 2)
+        posts.push({ x: cx - ps / 2, y: yy - ps / 2, w: ps, h: ps })
+      }
+    }
+    const so2 = linesOp(segs, c.line, RACK_LINE.hair)
+    if (so2) ops.push({ ...so2, name: 'pb-spacers' })
+    ops.push({ op: 'uprights', name: 'lane-posts', rects: bars, fill: c.line })
+    ops.push({ op: 'uprights', name: 'pb-posts', rects: posts, fill: c.line })
+  } else if (posts === 'bars') {
     ops.push({ op: 'uprights', name: 'lane-posts', rects: postXs.map(px => ({ x: px, y, w: upW, h })), fill: c.line })
   } else {
     // a thin lane line at each post's centre, and a square post at each pallet along it

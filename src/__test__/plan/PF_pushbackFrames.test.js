@@ -8,11 +8,15 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { laneNew, laneSpec, laneChange, laneResize, laneSizeIn, laneFrames, laneJoints, PUSHBACK_PER_FRAME } from '../../racks/laneEngine'
 import { laneParts, pushbackParts } from '../../racks/laneBom'
+import { chainFromFrames } from '../../racks/depthChain'   // (pb-round4)
 import { rackPushbackOps } from '../../render/rackOps'
 
 const GS = 40, px = (inch) => (inch / 12) * GS, inch = (v) => Math.round((v / GS) * 12 * 100) / 100
 const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad`, import.meta.url), 'utf8'))
-const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
+// (pb-round4) a push-back as one was saved before the depth chain: pb-round3's new rack (3 lanes × 4 deep, two frames of
+// 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
+const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
+const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...pre4(), ...over })
 const deepTo = (D, o = mk()) => ({ ...o, ...laneChange(o, { deep: D }, GS) })
 const parts = (o, V = 3) => Object.fromEntries(laneParts(o, V, GS).map(p => [p.part + (p.part === 'Upright frame' ? ' ' + p.size : ''), p.qty]))
 
@@ -50,18 +54,18 @@ describe('(pushback-frames) the BOM — 1, 2 and 3 frames deep', () => {
   })
   it('2 frames (PP\'s example, 3 lanes × 4 deep × 3 levels): 8 frames, 8 row spacers, 27 beams, 32 anchors', () => {
     const p = parts(mk())
-    expect([p['Upright frame 15 ft 8 in × 8 ft 8 in'], p['Row spacer'], p.Beam, p.Anchor, p['Rail set'], p.Cart, p['Entry guide']]).toEqual([8, 8, 27, 32, 9, 27, 6])
+    expect([p['Upright frame 15 ft 8 in × 8 ft 8 in'], p['Row spacer'], p.Beam, p.Anchor, p['Rail set'], p.Cart, p['Entry guide']]).toEqual([8, 8, 36, 32, 9, 27, 6])   // (pb-round4 6) beams at the 4 upright lines: 36 (was 27 — front, joint, rear)
   })
   it('2 frames of different depths (5 deep): each listed by its own depth', () => {
     const l = laneParts(deepTo(5, mk({ maxPerFrame: 3 })), 3, GS).filter(p => p.part === 'Upright frame').map(p => [p.size, p.qty])
-    expect(l).toEqual([['15 ft 8 in × 8 ft 8 in', 4], ['15 ft 8 in × 13 ft', 4]])
+    expect(l).toEqual([['15 ft 8 in × 13 ft', 4], ['15 ft 8 in × 8 ft 8 in', 4]])   // (pb-round4) listed front to back, as the depth chain runs
   })
   it('3 frames (the formulas at N = 3): P × 3 frames, P × 2 × J spacers, L V × 4 beams, 2 × P × 6 anchors', () => {
-    const s = { ...laneSpec(deepTo(6), GS), frames: [2, 2, 2] }
+    const s0 = laneSpec(deepTo(6), GS), s = { ...s0, frames: [2, 2, 2], chain: chainFromFrames([2, 2, 2], s0.stationIn, s0.spacerIn), beamLines: null }   // (pb-round4) its chain
     expect(pushbackParts(s, 3).map(p => [p.part, p.size, p.qty])).toEqual([
       ['Upright frame', '15 ft 8 in × 8 ft 8 in', 4 * 3],
       ['Row spacer', '6 in', 4 * 2 * 2],
-      ['Beam', '46 in', 3 * 3 * 4],
+      ['Beam', '46 in', 3 * 3 * 6],   // (pb-round4 6) a beam at each of the 6 upright lines (was 4)
       ['Rail set', '6 deep', 9],
       ['Cart', '', 5 * 9],
       ['Entry guide', '', 6],

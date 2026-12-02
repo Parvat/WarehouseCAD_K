@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { laneNew, laneSpec } from '../../racks/laneEngine'
+import { chainDefault, chainUprights, chainTotal } from '../../racks/depthChain'   // (pb-round4)
 import { laneParts, laneTable, pushbackFrameLines, ANCHORS_PER_POST } from '../../racks/laneBom'
 import * as LB from '../../racks/laneBom'
 import { SETUP_TYPES } from '../../racks/setups'   // (bom-setups)
@@ -50,12 +51,14 @@ describe('(lane-fixes 0 → bom-setups) the lane-BOM setting is gone: every lane
 })
 
 describe('(lane-fixes 1, 2, 3) push-back beams, anchors and the first level', () => {
-  it('beams = lanes × levels × frame lines, every depth 2 to 6', () => {
+  // (pb-round4 6) the rule now: a beam at every UPRIGHT LINE of the depth chain (was front, each joint, rear); 2 anchors per upright foot
+  it('beams = lanes × levels × upright lines, every depth 2 to 6 (pb-round4: the depth chain)', () => {
     for (const D of [2, 3, 4, 5, 6]) {
-      const o = mk('rack_pushback', { palletDeep: D, height: px(D * 52) }), F = pushbackFrameLines(D, o.maxPerFrame)   // (pushback-config) a new rack's own max per frame
+      const chain = chainDefault(D * 48), U = chainUprights(chain).length
+      const o = mk('rack_pushback', { palletDeep: D, depthChain: chain, height: px(chainTotal(chain)) })
       const parts = Object.fromEntries(laneParts(o, 3, GS).map(p => [p.part, p.qty]))
-      expect([D, parts.Beam]).toEqual([D, 3 * 3 * F])
-      expect([D, parts.Anchor]).toEqual([D, 2 * 4 * 2 * (F - 1)])   // (pushback-frames) 2 per post, 2 posts on each of the N = F − 1 frames on each of the 4 post lines
+      expect([D, parts.Beam]).toEqual([D, 3 * 3 * U])
+      expect([D, parts.Anchor]).toEqual([D, 2 * 4 * U])   // 2 per upright foot, U uprights on each of the 4 post lines
     }
     expect(ANCHORS_PER_POST).toBe(2)
   })
@@ -76,7 +79,7 @@ describe('(lane-fixes 1, 2, 3) push-back beams, anchors and the first level', ()
   })
   it('the bottom level counts: beams, rail sets and carts for every level', () => {
     const p = Object.fromEntries(laneParts(mk('rack_pushback'), 3, GS).map(q => [q.part, q.qty]))
-    expect([p.Beam, p['Rail set'], p.Cart]).toEqual([3 * 3 * 3, 3 * 3, 3 * 3 * 3])
+    expect([p.Beam, p['Rail set'], p.Cart]).toEqual([3 * 3 * 4, 3 * 3, 2 * 3 * 3])   // (pb-round4) a new rack: 3 deep, 4 upright lines (A–D)
   })
 })
 

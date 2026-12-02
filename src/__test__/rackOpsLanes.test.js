@@ -145,9 +145,13 @@ describe('rackOps — push-back and pallet flow', () => {
   })
 
   it('frames each lane with a full-depth post (the flow racks), not a post per pallet', () => {
-    const posts = pb.find(o => o.name === 'lane-posts')
+    const posts = pf.find(o => o.name === 'lane-posts')
     expect(posts.rects).toHaveLength(4 + 1)
     for (const r of posts.rects) expect(r.h).toBeCloseTo(lane.height, 9)
+    // (pb-round4 4) a push-back follows its depth chain: 4 deep saved before = 2 frames on each of the 5 post lines, each its frame's depth
+    const bars = pb.find(o => o.name === 'lane-posts').rects
+    expect(bars).toHaveLength(5 * 2)
+    expect(bars.reduce((a, r) => a + r.h, 0) / 5).toBeLessThanOrEqual(lane.height + 1e-9)
   })
 
   it('names its faces in one table (LANE_FACES), which the builders draw from', () => {

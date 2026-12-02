@@ -11,7 +11,10 @@ import { rackPushbackOps } from '../../render/rackOps'
 
 const GS = 40, px = (inch) => (inch / 12) * GS, inch = (v) => Math.round((v / GS) * 12 * 100) / 100
 const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad`, import.meta.url), 'utf8'))
-const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
+// (pb-round4) a push-back as one was saved before the depth chain: pb-round3's new rack (3 lanes × 4 deep, two frames of
+// 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
+const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
+const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...pre4(), ...over })
 const ch = (o, p) => ({ ...o, ...laneChange(o, p, GS) })
 // (bom-setups A1) a rack set to max 2 (the pushback-config default before PP's answer) — the max-2 cases kept
 const mk2 = (over = {}) => ch(mk(over), { maxPerFrame: 2 })
@@ -82,12 +85,12 @@ describe('(pushback-config) depth and BOM follow N', () => {
   it('a 3-deep at max 2: 2 frames (2 + 1), one joint: 3 × 52 + 6 deep; frames P × 2, spacers P × 1 × 2, beams L V × 3, anchors 2 P × 4', () => {
     const o = ch(mk2(), { deep: 3 })
     expect(inch(o.height)).toBe(3 * 52 + 6)
-    expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 2, 4 * 1 * 2, 3 * 3 * 3, 2 * 4 * 4])
+    expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 2, 4 * 1 * 2, 3 * 3 * 4, 2 * 4 * 4])   // (pb-round4 6) a beam at each of the 4 upright lines (was 3: front, joint, rear)
   })
   it('a 5-deep at max 2: 3 frames (2 + 2 + 1), two joints: 5 × 52 + 12; frames P × 3, spacers P × 2 × 2, beams L V × 4, anchors 2 P × 6', () => {
     const o = ch(mk2(), { deep: 5 })
     expect(inch(o.height)).toBe(5 * 52 + 12)
-    expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 3, 4 * 2 * 2, 3 * 3 * 4, 2 * 4 * 6])
+    expect([qty(o, 'Upright frame'), qty(o, 'Row spacer'), qty(o, 'Beam'), qty(o, 'Anchor')]).toEqual([4 * 3, 4 * 2 * 2, 3 * 3 * 6, 2 * 4 * 6])   // (pb-round4 6) a beam at each of the 6 upright lines (was 4)
   })
   it('Max pallets per frame changed: the depth follows (a joint more or less), the anchored corner held', () => {
     const o = ch(mk2(), { deep: 5 }), r = ch(o, { maxPerFrame: 3 })

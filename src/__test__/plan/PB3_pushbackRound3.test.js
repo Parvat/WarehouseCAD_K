@@ -17,7 +17,10 @@ import { cantNew } from '../../racks/cantilever'
 
 globalThis.document = globalThis.document || { getElementById: () => null }
 
-const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
+// (pb-round4) a push-back as one was saved before the depth chain: pb-round3's new rack (3 lanes × 4 deep, two frames of
+// 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
+const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
+const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...pre4(), ...over })
 const deep5 = (over = {}) => pb({ palletDeep: 5, maxPerFrame: 3, longerAt: 'front', height: ((5 * 52 + 6) / 12) * GS, ...over })
 const apply = (o, edit, v) => ({ ...o, ...laneChange(o, pbEditPatch(o, edit, v, GS), GS) })
 const boxOf = (i) => { const w = String(i.s).length * i.size * 0.56, h = i.size; return i.rot ? { x0: i.x - h, x1: i.x, y0: i.y - w / 2, y1: i.y + w / 2 } : { x0: i.anchor === 'end' ? i.x - w : i.anchor === 'middle' ? i.x - w / 2 : i.x, x1: (i.anchor === 'end' ? i.x - w : i.anchor === 'middle' ? i.x - w / 2 : i.x) + w, y0: i.y - h * 0.8, y1: i.y + h * 0.2 } }
@@ -85,25 +88,28 @@ describe('(pb-round3 2) heights: gaps, the levels above moved, the hole pitch', 
 })
 
 describe('(pb-round3 3) install heights', () => {
-  it('3 + 2 frames with a 1/2 in rise: Front, Joint, Rear — front + rise × distance, rounded to the 2 in hole', () => {
+  // (pb-round4 5) one column per UPRIGHT LINE (A, B, C, D — its post's centre from A's), was Front, Joint, Rear
+  it('3 + 2 frames with a 1/2 in rise: a column per upright line A–D — front + rise × distance, rounded to the 2 in hole', () => {
     const s = laneSpec(deep5(), GS), ins = pbInstall(s, 3)
-    expect(pbColumns(s).map(c => [c.label, c.x])).toEqual([['Front', 0], ['Joint', 159], ['Rear', 266]])
-    expect(ins.rows.map(r => r.cells.map(c => c.value))).toEqual([[8, 14, 20], [68, 74, 80], [128, 134, 140]])
-    expect(pbInstallNote(ins)).toBe('Rounded to the 2″ hole pitch · rise 12″ over 22′-2″ (about ½″ per ft)')   // the mockup's
+    expect(pbColumns(s).map(c => [c.label, c.x])).toEqual([['A', 0], ['B', 153], ['C', 162], ['D', 263]])
+    expect(ins.rows.map(r => r.cells.map(c => c.value))).toEqual([[8, 14, 14, 18], [68, 74, 74, 78], [128, 134, 134, 138]])
+    expect(pbInstallNote(ins)).toBe('Rounded to the 2″ hole pitch · rise 10″ over 21′-11″ (about ½″ per ft)')   // the mockup's
   })
-  it('a typed cell wins (snapped) until reset; the rails and the top of load follow it', () => {
+  it('a typed cell wins (snapped) until reset; the rails and the top of load follow it (a cell typed before as "rear": the last line)', () => {
     const o = deep5(), t = apply(o, { kind: 'cell', k: 2, col: 'rear' }, 141)
-    const ins = pbInstall(laneSpec(t, GS), 3), c = ins.rows[2].cells[2]
-    expect([c.value, c.typed, c.auto, t.installIn]).toEqual([142, true, 140, { '2:rear': 142 }])
+    const ins = pbInstall(laneSpec(t, GS), 3), c = ins.rows[2].cells[3]
+    expect([c.key, c.value, c.typed, c.auto, t.installIn]).toEqual(['D', 142, true, 138, { '2:rear': 142 }])
     expect(pbTopPallet(laneSpec(t, GS), 3)).toBe(142 + 48)
     const d = pbElevationLayout(t, { gridSize: GS, levels: 3, view: 'side', box: { w: 400, h: 500 } })
-    const rail = d.items.filter(i => i.tag === 'pb-rail')[2].points, r0 = rail[0][1], r2 = rail[2][1]
-    expect(Math.round((r0 - r2) / d.s)).toBe(142 - 128)
+    const rail = d.items.filter(i => i.tag === 'pb-rail')[2].points, r0 = rail[0][1], r3 = rail[3][1]
+    expect(Math.round((r0 - r3) / d.s)).toBe(142 - 128)
     const back = apply(t, { kind: 'cell', k: 2, col: 'rear' }, null)
-    expect([back.installIn, pbInstall(laneSpec(back, GS), 3).rows[2].cells[2].value]).toEqual([undefined, 140])
+    expect([back.installIn, pbInstall(laneSpec(back, GS), 3).rows[2].cells[3].value]).toEqual([undefined, 138])
+    const byLetter = apply(o, { kind: 'cell', k: 2, col: 'D' }, 141)
+    expect([byLetter.installIn, pbInstall(laneSpec(byLetter, GS), 3).rows[2].cells[3].value]).toEqual([{ '2:D': 142 }, 142])
   })
   it('the PDF installer sheet: "Installer sheet · …", both views, the install heights table (a typed cell bold), its scale', () => {
-    const o = apply(deep5(), { kind: 'cell', k: 0, col: 'j1' }, 16)
+    const o = apply(deep5(), { kind: 'cell', k: 0, col: 'B' }, 16)   // (pb-round4) line B (was the joint)
     const [sh] = buildPbElevationSheets([o], { gridSize: GS, paperW: 420, paperH: 297 })
     for (const w of ['Installer sheet · ', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'data-pb-install-table', 'INSTALL HEIGHTS · top of beam from floor', 'data-typed="1"', 'Rounded to the 2″ hole pitch', '>16″<'])
       expect([w, sh.svg.includes(w)]).toEqual([w, true])
@@ -118,7 +124,7 @@ describe('(pb-round3 4) checks', () => {
   })
   it('the top of load: the rear (highest) beam + the pallet', () => {
     const s = laneSpec(deep5(), GS)
-    expect(pbTopPallet(s, 3)).toBe(140 + 48)
+    expect(pbTopPallet(s, 3)).toBe(138 + 48)   // (pb-round4) line D, its post's centre 263 in from A's (was the rear face, 266)
   })
 })
 

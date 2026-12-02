@@ -24,7 +24,10 @@ import { parsePalletSize } from '../../studio/LaneCard'
 
 globalThis.document = globalThis.document || { getElementById: () => null }
 
-const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
+// (pb-round4) a push-back as one was saved before the depth chain: pb-round3's new rack (3 lanes × 4 deep, two frames of
+// 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
+const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
+const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...pre4(), ...over })
 const ft = (px) => (px / GS)
 const building = (wFt = 200, hFt = 120) => ({ id: 'fp', type: 'fp_rect', x: 0, y: 0, width: wFt * GS, height: hFt * GS, wallThicknessFt: 0.25, rotation: 0, fpVerts: [{ x: 0, y: 0 }, { x: wFt * GS, y: 0 }, { x: wFt * GS, y: hFt * GS }, { x: 0, y: hFt * GS }] })
 const INNER = 0.25 * GS
@@ -95,9 +98,10 @@ describe('(pb-round 5) the elevation', () => {
   it('the frames as built: 5 deep at 3, longer at the front → 3 + 2 front to back, a row spacer at the joint; Rear → 2 + 3', () => {
     const s = laneSpec(pb({ palletDeep: 5, height: ((5 * 52 + 6) / 12) * GS }), GS)
     const f = pbFrames(s)
-    expect([f.frames.map(x => [x.pallets, x.depthIn, x.x]), f.joints, f.depthIn]).toEqual([[[3, 156, 0], [2, 104, 162]], [{ x: 156, w: 6 }], 266])
+    // (pb-round4) read through its depth chain: Frame 156 (A–B) · Spacer 6 · Frame 104 (C–D)
+    expect([f.frames.map(x => [x.depthIn, x.x, x.letters]), f.joints.map(j => [j.x, j.w]), f.depthIn]).toEqual([[[156, 0, 'A–B'], [104, 162, 'C–D']], [[156, 6]], 266])
     const r = pbFrames(laneSpec(pb({ palletDeep: 5, longerAt: 'rear', height: ((5 * 52 + 6) / 12) * GS }), GS))
-    expect(r.frames.map(x => x.pallets)).toEqual([2, 3])
+    expect(r.frames.map(x => x.depthIn)).toEqual([104, 156])
   })
   it('the drawing: uprights at each post line, a beam per lane per level, one pallet per lane per level in front; every pallet deep in the side view, the back ones on carts; its labels', () => {
     const o = pb()   // 3 lanes × 4 deep × 3 levels; first beam 8 in, spacing 60 in; 2 + 2 frames
@@ -107,7 +111,7 @@ describe('(pb-round 5) the elevation', () => {
     expect([n('pb-side-pallet'), n('pb-cart'), n('pb-side-upright'), n('pb-spacer'), n('pb-rail')]).toEqual([12, 9, 4, 2, 3])
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
     // (pb-round3, the mockup design/pb-elevation-install.png) the chain is level 1's height then each gap; the depths say "overall"
-    for (const t of ['8″', '5′-0″', 'Frame 15′-8″', 'Top of load 15′-4″', 'Lane 3′-10″', '12′-6″', '8′-8″ · 2 deep', '17′-10″ overall', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'LOAD · PICK →'])
+    for (const t of ['8″', '5′-0″', 'Frame 15′-8″', 'Top of load 15′-4″', 'Lane 3′-10″', '12′-6″', '104″', '17′-10″ overall', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'LOAD · PICK →'])
       expect([t, texts.includes(t)]).toEqual([t, true])
     expect(texts.some(t => /^Spacer 6″ between frames · carts under back pallets$/.test(t))).toBe(true)
     expect(texts.some(t => /^Pallet 48 × 40 × 48 in · beam 4 in$/.test(t))).toBe(true)   // (pb-round2 3) depth × width × height; (pb-round3) in plain inches

@@ -7,6 +7,7 @@ import { getTextSizes, loadTextSizes } from './textSizes'
 import { getDrawStyles, loadDrawStyles } from './drawStyles'
 import { isDrawn, hasCorners } from '../render/drawnShapes'
 import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
+import { pbDefaultsForFile, loadPbDefaults } from '../racks/pbDefaults'   // (pb-round4)
 // ─── Scene serialization / deserialization ────────────────────────────────────
 // Format version — bump when breaking changes are made to the schema
 const SCHEMA_VERSION = 2      // 2: the elevation types as their own field (`elevations`)
@@ -24,6 +25,7 @@ export function serializeScene(s) {
     textSizes:    getTextSizes(),         // the label types' text heights, inches (utils/textSizes.js — labels-cad)
     drawStyles:   getDrawStyles(),        // (d1-polish) each drawing kind's last used style (utils/drawStyles.js)
     setups:       setupsForFile(s.objects), // (bom-setups) a copy of each BOM setup its racks use, and the defaults they read
+    pbDefaults:   pbDefaultsForFile(),      // (pb-round4) the dealer's push-back frame depth, max spacer and chain pattern
     groups:       s.groups || [],
     layers:       s.layers,
     activeLayerId: s.activeLayerId,
@@ -68,6 +70,7 @@ export function deserializeScene(json, s) {
   s.elevations   = data.elevations ?? legacy.table ?? null
   // (bom-setups) its BOM setups into this browser's My setups (the clash rule), its racks re-pointed where one was renamed
   s.objects      = loadFileSetups(data.setups || null, s.objects)
+  loadPbDefaults(data.pbDefaults || null)   // (pb-round4) its push-back defaults (none: this browser's)
   // the label types' text heights (utils/textSizes.js): the file's own, or the defaults
   loadTextSizes(data.textSizes || null)
   loadDrawStyles(data.drawStyles || null)   // (d1-polish) new shapes and texts start with these

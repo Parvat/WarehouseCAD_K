@@ -77,11 +77,11 @@ export function ElevationSvg({ d, obj }) {
     <div style={{ position: 'relative', width: d.w, height: Math.min(d.h, Math.ceil(d.bottom) + 6), overflow: 'hidden' }} data-pb-svg>   {/* no blank paper under the drawing */}
       <div style={{ position: 'absolute', inset: 0 }} dangerouslySetInnerHTML={{ __html: svgOf(d) }} />
       {targets.map(({ n, i, box }) => (
-        <button key={n} type="button" data-pb-edit={i.edit.kind === 'frame' ? 'frame' : i.edit.kind + ':' + i.edit.k} aria-label={`Type ${i.edit.kind === 'level' ? 'level 1 height' : i.edit.kind === 'gap' ? `the gap to level ${i.edit.k + 1}` : 'frame height'} (${i.s})`} title="Click to type a new height"
+        <button key={n} type="button" data-pb-edit={i.edit.kind === 'frame' ? 'frame' : i.edit.kind + ':' + (i.edit.k ?? i.edit.i)} aria-label={`Type ${i.edit.kind === 'level' ? 'level 1 height' : i.edit.kind === 'gap' ? `the gap to level ${i.edit.k + 1}` : i.edit.kind === 'part' ? `part ${i.edit.i + 1} of the depth layout` : 'frame height'} (${i.s})`} title={i.edit.kind === 'part' ? 'Click to type a new depth' : 'Click to type a new height'}
           onClick={() => setEd({ edit: i.edit, box, value: String(i.s).replace(/^Frame /, '') })}
           style={{ position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, padding: 0, border: 0, background: 'transparent', cursor: 'text' }} />
       ))}
-      {ed && <TypeBox x={Math.max(0, ed.box.x - 4)} y={ed.box.y} w={Math.max(70, ed.box.w + 8)} h={Math.max(22, Math.min(ed.box.h, 24))} value={ed.value} aria={ed.edit.kind === 'level' ? 'Level 1 height' : ed.edit.kind === 'gap' ? `Gap to level ${ed.edit.k + 1}` : 'Frame height'}
+      {ed && <TypeBox x={Math.max(0, ed.box.x - 4)} y={ed.box.y} w={Math.max(70, ed.box.w + 8)} h={Math.max(22, Math.min(ed.box.h, 24))} value={ed.value} aria={ed.edit.kind === 'level' ? 'Level 1 height' : ed.edit.kind === 'gap' ? `Gap to level ${ed.edit.k + 1}` : ed.edit.kind === 'part' ? 'Depth layout part' : 'Frame height'}
         onCancel={() => setEd(null)}
         onDone={(t) => { const v = parseLengthAs(t.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null && commitEdit(obj, ed.edit, v, gridSize)) setEd(null); else setEd(null) }} />}
     </div>
@@ -130,6 +130,7 @@ export function InstallTable({ d, obj }) {
           ))}
         </tbody>
       </table>
+      <span data-install-legend style={{ color: muted, fontSize: 11 }}>A = front post. Each column is one upright line; the installer hangs that level's beam in that hole. Any cell can be typed over.</span>
       <span data-install-note style={{ color: muted, fontSize: 11 }}>{pbInstallNote(ins)}</span>
     </div>
   )

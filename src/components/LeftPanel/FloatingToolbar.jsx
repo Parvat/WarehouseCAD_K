@@ -8,7 +8,8 @@ import { defaultOf } from '../../racks/setupStore'
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from 'react'
 import { placeFloat, floatAvoidRects, floatFreeHeight } from '../../utils/floatPlace'
 import { SECTION_RECT_TOOL, SECTION_PEN_TOOL } from '../../canvas2/sectionTool'
-import { openSetup } from '../../utils/project'
+import { openSetup, projectOf, defaultPallet } from '../../utils/project'
+import { pbDefaultsNow } from '../../racks/pbDefaults'   // (pb-round4 3) a new push-back: the dealer's chain
 import { createPortal } from 'react-dom'
 import {
   /* chrome */
@@ -1025,7 +1026,7 @@ export function FloatingToolbar({ studio = false } = {}) {
       ...levelsFor(item.type),   // 4 levels, like a generated rack (utils/rackLevels.js)
       // (r3-drive-in) a lane rack the engine runs: its defaults (lanes, deep, levels, pallet, clearance, station, post) and
       // size — last, over the older lane fields above
-      ...(LANE_ENGINE_ON.has(item.type)?laneNew(item.type, GS):{}),
+      ...(LANE_ENGINE_ON.has(item.type)?laneNew(item.type, GS, item.type==='rack_pushback'?{ pallet: (()=>{ try { return defaultPallet(projectOf(useCanvasStore.getState().elevations)) } catch { return null } })(), pb: pbDefaultsNow() }:{}):{}),   // (pb-round4 3) the project pallet, the dealer's chain
       // (r6-cantilever) a cantilever: its defaults (single-sided, 4 columns at 8 ft, 4 ft arms, 3 levels …) and size
       ...(item.type==='rack_cantilever'?cantNew(GS):{}),
       // (r7-shelving) a shelving run: 4 units of 48 × 24, 5 shelves, 7 ft

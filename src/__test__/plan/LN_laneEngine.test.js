@@ -130,8 +130,8 @@ describe('lane BOM — the formulas (L 4, D 5, V 4)', () => {
 describe('(r4-push-back) push-back on the lane engine', () => {
   it('a new push-back: 3 lanes × 4 deep × 3 levels, first beam at 8 in (lane-fixes 3, PP: rails on it, the bottom level push-back too); 36 positions', () => {
     const o = mk('rack_pushback'), s = laneSpec(o, GS)
-    expect([s.lanes, s.deep, s.levels, s.firstIn, s.laneWIn, s.stationIn, inch(o.width), inch(o.height)]).toEqual([3, 4, 3, 8, 46, 52, 3 * 46 + 4 * 3, 4 * 52 + 6])   // (pushback-frames) 2 frames of 2 deep + a 6 in row spacer
-    expect(getRackCapacity(o).total).toBe(36)
+    expect([s.lanes, s.deep, s.levels, s.firstIn, s.laneWIn, s.stationIn, inch(o.width), inch(o.height)]).toEqual([3, 3, 3, 8, 46, 52, 3 * 46 + 4 * 3, 144])   // (pb-round4 3) 3 deep, the default chain Frame 48 – Spacer 48 – Frame 48 (was 4 deep: 2 frames + a 6 in spacer)
+    expect(getRackCapacity(o).total).toBe(27)
   })
   it('deep kept within 2 to 6 — typed and by the handle', () => {
     const o = mk('rack_pushback')
@@ -139,18 +139,18 @@ describe('(r4-push-back) push-back on the lane engine', () => {
     expect(laneResize(o, 'bc', 0, px(52) * 5, GS).palletDeep).toBe(6)
     expect(laneResize(o, 'bc', 0, -px(52) * 5, GS).palletDeep).toBe(2)
   })
-  it('the BOM formulas (L 3, D 4, V 3; pushback-frames: 2 short frames a post line, row spacers at the joint)', () => {
+  it('the BOM formulas (pb-round4: a new rack, L 3, D 3, V 3, the chain Frame 48 – Spacer 48 – Frame 48: 4 upright lines)', () => {
     const o = mk('rack_pushback')
     expect(laneParts(o, 3, GS).map(p => [p.part, p.size, p.qty])).toEqual([
-      ['Upright frame', '15 ft 8 in × 8 ft 8 in', 4 * 2],    // P × N, each frame its own depth (2 × 52) — was P × F full depth
-      ['Row spacer', '6 in', 4 * 1 * 2],                 // P × (N − 1) × spacers per joint
-      ['Beam', '46 in', 3 * 3 * 3],                      // L V (N + 1): front, joint, rear
-      ['Rail set', '4 deep', 3 * 3],                     // L V
-      ['Cart', '', 3 * 3 * 3],                           // (D − 1) L V
+      ['Upright frame', '15 ft 8 in × 4 ft', 4 * 2],      // P per frame, by its depth
+      ['Row spacer', '48 in', 4 * 1 * 2],                // P × spacers per joint, per spacer, by its length
+      ['Beam', '46 in', 3 * 3 * 4],                      // L V × upright lines (A–D)
+      ['Rail set', '3 deep', 3 * 3],                     // L V
+      ['Cart', '', 2 * 3 * 3],                           // (D − 1) L V
       ['Entry guide', '', 2 * 3],                        // 2 L
-      ['Anchor', '', 2 * 4 * 2 * 2],                     // 2 per post, 2 posts a frame: 2 × P × 2N
+      ['Anchor', '', 2 * 4 * 4],                         // 2 per upright foot: 2 × P × U
     ])
-    expect(laneParts(laneChange0('rack_pushback', 3), 3, GS)[0].qty).toBe(4)   // 3 deep: one frame a post line
+    expect(laneParts(laneChange0('rack_pushback', 4), 3, GS).find(p => p.part === 'Mono-post').qty).toBe(4)   // 4 deep: the chain ends on a mono-post, one a post line
   })
   it('the BOM: a Push-back racking section under P1, P2', () => {
     const f = load('lane-push'), b = computeBom(f.objects, f.elevations, { gridSize: GS })

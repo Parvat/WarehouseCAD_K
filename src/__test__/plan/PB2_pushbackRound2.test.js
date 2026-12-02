@@ -17,7 +17,10 @@ import { parsePalletSize } from '../../studio/LaneCard'
 
 globalThis.document = globalThis.document || { getElementById: () => null }
 
-const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...laneNew('rack_pushback', GS), ...over })
+// (pb-round4) a push-back as one was saved before the depth chain: pb-round3's new rack (3 lanes × 4 deep, two frames of
+// 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
+const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
+const pb = (over = {}) => ({ id: 'pb1', type: 'rack_pushback', x: 0, y: 0, rotation: 0, ...pre4(), ...over })
 const building = () => ({ id: 'fp', type: 'fp_rect', x: -200 * GS, y: -200 * GS, width: 400 * GS, height: 400 * GS, wallThicknessFt: 0.25, rotation: 0, fpVerts: [] })
 const draw = (o, building = null) => pbElevationLayout(o, { gridSize: GS, levels: laneSpec(o, GS).levels, box: { w: 1000, h: 500 }, building })
 const texts = (d) => d.items.filter(i => i.t === 'text').map(i => i.s)
@@ -81,9 +84,11 @@ describe('(pb-round2 4) Beam height', () => {
     const o = pb({ parentId: 'fp', palletHIn: 54 })   // 60 gap − 4 beam = 56 open < 54 + 4
     expect(pbFits(laneSpec(o, GS))).toBe(false)
     const d = draw(o)
-    expect([d.fit.map(f => f.k), texts(d).filter(t => /^Level 1 pallets don't fit/.test(t)).length]).toEqual([[0, 1], 1])
+    // (pb-round4 1) said in one line above the drawing; in Check per level pair, in plain inches, with a Fix button
+    expect([d.fit.map(f => f.k), texts(d).filter(t => /^Levels 1 to 2, 2 to 3 don't fit$/.test(t)).length]).toEqual([[0, 1], 1])
     const w = checkLayout([building(), o], { gridSize: GS, profile: MHE_PROFILES.reach }).warnings.filter(x => x.kind === 'pb-fit')
-    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ level 1 pallets don't fit at the (front|joint|rear): 4' 8" open \(5' gap less the 4" beam\), needs 4' 10" \(the 4' 6" pallet \+ 4" lift\) — Fix: raise the gap to level 2 by 2", or lower the pallet height to 4' 4"\.$/), expect.stringMatching(/ level 2 pallets don't fit/)])
+    expect(w.map(x => x.text)).toEqual([expect.stringMatching(/ level 1 to 2: 56 in clear \(60 in gap minus 4 in beam\), needs 58 in \(54 in pallet \+ 4 in lift\) — Fix: raise level 2 to 70 in\.$/), expect.stringMatching(/ level 2 to 3: 56 in clear/)])
+    expect(w[0].fixAction.type).toBe('patch')
     expect(checkLayout([building(), pb({ parentId: 'fp' })], { gridSize: GS, profile: MHE_PROFILES.reach }).warnings.filter(x => x.kind === 'pb-fit')).toEqual([])
   })
 })

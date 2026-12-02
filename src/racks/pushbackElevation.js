@@ -18,6 +18,7 @@
 // rounded to the nearest hole; a typed cell (`installIn` { "<level>:<column>": in }) wins until reset. The side view draws
 // the rails from exactly these heights; the top of load is the highest (the rear) beam + the pallet.
 import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN } from './laneEngine'
+import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX } from '../utils/elevationDrawing'
 import { unitsNow } from '../utils/units'
 
@@ -51,41 +52,51 @@ export function pbBeams(s, levels) {
   for (let k = 1; k < V; k++) out.push(out[k - 1] + (g[k - 1] ?? g[g.length - 1] ?? s.spacingIn))
   return out
 }
-/** The frames front to rear, as built: [{ pallets, depthIn, x (from the front, in) }] and the joints [{ x, w }]. */
+/** (pb-round4) The chain as built, front to rear (racks/depthChain.js): frames [{ depthIn, x (from the front, in), part }],
+ *  the spacers as joints [{ x, w, part }], the mono-posts [{ x, part }], the depth. */
 export function pbFrames(s) {
-  const out = [], joints = []
-  let x = 0
-  ;[...s.frames].reverse().forEach((k, i, all) => {
-    const d = k * s.stationIn
-    out.push({ pallets: k, depthIn: d, x })
-    x += d
-    if (i < all.length - 1) { joints.push({ x, w: s.spacerIn }); x += s.spacerIn }
-  })
-  return { frames: out, joints, depthIn: x }
+  const frames = [], joints = [], monos = []
+  for (const sp of chainSpans(s.chain)) {
+    if (sp.t === 'frame') frames.push({ depthIn: sp.in, x: sp.x0, part: sp.i, letters: sp.letters })
+    else if (sp.t === 'spacer') joints.push({ x: sp.x0, w: sp.in, part: sp.i, auto: sp.auto })
+    else monos.push({ x: sp.x0, part: sp.i, letters: sp.letters })
+  }
+  return { frames, joints, monos, depthIn: chainTotal(s.chain) }
 }
-/** The frame lines the install heights are given at: Front, each Joint (its middle), Rear → [{ key, label, x }]. */
+/** (pb-round4 5) Every upright line, front to back: [{ letter, x (where it stands), side, a, b (its post, in from the front),
+ *  cx (the post's centre), dx (from line A's centre — the rise's distance), beams (it carries beams) }]. */
+export function pbLines(s) {
+  const D = chainTotal(s.chain), ups = s.uprights || chainUprights(s.chain), off = new Set(s.beamsOff || [])
+  const out = ups.map(u => { const p = postSpan(u, s.postIn, D); return { ...u, a: p.a, b: p.b, cx: (p.a + p.b) / 2, beams: !off.has(u.letter) } })
+  const c0 = out.length ? out[0].cx : 0
+  return out.map(l => ({ ...l, dx: r3(l.cx - c0) }))
+}
+/** The upright lines the install heights are given at — each one carrying beams: [{ key (its letter), label, x (from A) }]. */
 export function pbColumns(s) {
-  const { joints, depthIn } = pbFrames(s)
-  return [{ key: 'front', label: 'Front', x: 0 }, ...joints.map((j, i) => ({ key: 'j' + (i + 1), label: joints.length > 1 ? `Joint ${i + 1}` : 'Joint', x: j.x + j.w / 2 })), { key: 'rear', label: 'Rear', x: depthIn }]
+  return pbLines(s).filter(l => l.beams).map(l => ({ key: l.letter, label: l.letter, x: l.dx }))
 }
 /** THE INSTALL HEIGHTS: { cols, rows: [{ k, cells: [{ key, auto, value, typed }] }] (level 1 first), pitch, rise (per ft),
- *  riseTotal (level 1, rear less front), depthIn }. Front: the level's own height; the rest rounded to the nearest hole. */
+ *  riseTotal (level 1, the last line less the first), depthIn }. Line A: the level's own height; each line behind it the
+ *  front height + the rise × its distance from A, rounded to the nearest hole. A cell typed before the upright lines
+ *  ("front", "rear") reads as the first and the last line. */
 export function pbInstall(s, levels) {
   const cols = pbColumns(s), beams = pbBeams(s, levels), pitch = s.holePitchIn ?? HOLE_PITCH_IN, rise = s.risePerFtIn ?? RISE_PER_FT_IN, typed = s.installIn || {}
+  const lines = pbLines(s), first = lines[0]?.letter, last = lines[lines.length - 1]?.letter
   const rows = beams.map((h, k) => ({
     k, cells: cols.map(c => {
-      const auto = c.key === 'front' ? h : snapHole(h + rise * (c.x / 12), pitch)
-      const t = typed[`${k}:${c.key}`], ok = Number.isFinite(Number(t)) && Number(t) >= 0
+      const auto = c.key === first ? h : snapHole(h + rise * (c.x / 12), pitch)
+      const t = typed[`${k}:${c.key}`] ?? (c.key === first ? typed[`${k}:front`] : c.key === last ? typed[`${k}:rear`] : undefined)
+      const ok = t != null && Number.isFinite(Number(t)) && Number(t) >= 0
       return { key: c.key, auto: r3(auto), value: r3(ok ? Number(t) : auto), typed: ok }
     }),
   }))
-  const d = pbFrames(s).depthIn, riseTotal = rows.length ? r3(rows[0].cells[cols.length - 1].value - rows[0].cells[0].value) : 0
-  return { cols, rows, pitch, rise, riseTotal, depthIn: d }
+  const d = pbFrames(s).depthIn, riseTotal = rows.length && cols.length ? r3(rows[0].cells[cols.length - 1].value - rows[0].cells[0].value) : 0
+  return { cols, rows, pitch, rise, riseTotal, depthIn: d, spanIn: cols.length ? cols[cols.length - 1].x : 0 }
 }
 /** The install note: "rounded to the 2″ hole pitch · rise 7″ over 17′-10″ (about 1/2″ per ft)". */
 export function pbInstallNote(ins) {
-  const rate = ins.depthIn > 0 ? ins.riseTotal / (ins.depthIn / 12) : 0
-  return `Rounded to the ${fracIn(ins.pitch)} hole pitch · rise ${fracIn(ins.riseTotal)} over ${L(ins.depthIn)} (about ${fracIn(rate, 8)} per ft)`   // (the mockup's words; the rate to the 1/8)
+  const span = ins.spanIn ?? ins.depthIn, rate = span > 0 ? ins.riseTotal / (span / 12) : 0
+  return `Rounded to the ${fracIn(ins.pitch)} hole pitch · rise ${fracIn(ins.riseTotal)} over ${L(span)} (about ${fracIn(rate, 8)} per ft)`   // (the mockup's words; the rate to the 1/8)
 }
 /** The top of load (in): the highest beam of the top level (the rear, the rails rising) + the pallet height. */
 export function pbTopPallet(s, levels) {
@@ -99,7 +110,13 @@ export function pbFitIssues(s, levels) {
   for (let k = 0; k + 1 < ins.rows.length; k++) {
     let worst = null
     ins.cols.forEach((c, i) => { const open = r3(ins.rows[k + 1].cells[i].value - ins.rows[k].cells[i].value - s.beamHIn); if (open < need - 1e-6 && (!worst || open < worst.open)) worst = { k, col: c.label, open, need } })
-    if (worst) out.push(worst)
+    if (worst) {
+      // (pb-round4 1) the fix: level k + 2 (and the levels above, keeping their gaps) raised to the next hole that fits
+      const pitch = s.holePitchIn ?? HOLE_PITCH_IN, front = ins.rows[k + 1].cells[0]?.value ?? 0, more = need - worst.open
+      worst.gap = r3(worst.open + s.beamHIn)
+      worst.raiseTo = r3(pitch > 0 ? Math.ceil((front + more - 1e-6) / pitch) * pitch : front + more)
+      out.push(worst)
+    }
   }
   return out
 }
@@ -137,13 +154,14 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const overMax = (z) => !building?.assumed && maxLoadS != null && z + s.palletHIn > maxLoadS + 1e-6
   const badLevel = (k) => fit.some(f => f.k === k) || (k === V - 1 && !!topIssue) || overMax(Math.max(...ins.rows[k].cells.map(c => c.value)))
   // a problem said ONCE above the drawing, in short (Check gives the numbers): one line, or one line each when it won't fit across
-  const msgParts = [topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null,
-    ...fit.map(f => `Level ${f.k + 1} pallets don't fit`)].filter(Boolean)
+  // (pb-round4 1) one line, never on the pallets: 'Above the ceiling · Level 1 to 2 doesn't fit' (Check gives the numbers)
+  const fitWords = fit.length === 1 ? `Level ${fit[0].k + 1} to ${fit[0].k + 2} doesn't fit` : fit.length ? `Levels ${fit.map(f => `${f.k + 1} to ${f.k + 2}`).join(', ')} don't fit` : null
+  const msgParts = [topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null, fitWords].filter(Boolean)
   const message = msgParts.join(' · ')
   const H = Math.max(s.heightIn, topIn + PB_CART_IN, ceilS || 0, maxLoadS || 0)
   const showF = view !== 'side', showS = view !== 'front'
   // the margins (px, in label units): the labels' room round each view, a gap from the rack
-  const fL = 52 * u, fR = 34 * u, sLm = 34 * u, sRm = 12 * u, G = 30 * u, mT = (34 + 13 * Math.max(0, msgParts.length - 1)) * u, mB = 100 * u
+  const fL = 52 * u, fR = 34 * u, sLm = 34 * u, sRm = 12 * u, G = 30 * u, mT = 34 * u, mB = 100 * u
   const bands = [showF && { kind: 'front', wIn: W, l: fL, r: fR }, showS && { kind: 'side', wIn: D, l: sLm, r: sRm }].filter(Boolean)
   const fixedW = bands.reduce((a, b) => a + b.l + b.r, 0) + (bands.length - 1) * G, inW = bands.reduce((a, b) => a + b.wIn, 0)
   const fit0 = Math.min((box.w - fixedW) / inW, (box.h - mT - mB) / H)
@@ -154,7 +172,7 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   let cx = ox
   const at = {}
   for (const b of bands) { at[b.kind] = { x0: cx + b.l, floor: floorY }; cx += b.l + b.wIn * sc + b.r + G }
-  const items = []
+  const items = [], late = []
   const push = (i) => { items.push(i); return i }
   const rect = (x, y, w, h, o2) => push({ t: 'rect', x, y, w, h, ...o2 })
   const line = (x1, y1, x2, y2, o2 = {}) => push({ t: 'line', x1, y1, x2, y2, stroke: o2.stroke || P.blue, sw: o2.sw || 1, ...o2 })
@@ -165,12 +183,12 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const inch = (v) => (unitsNow().metric ? L(v) : `${r3(v)}`)   // a size in the caption: plain inches, or the project's units
   // a horizontal dimension at y under the floor: its line and ticks, its label UNDER it (centred, or from its start); the
   // short form when the full one would run into a neighbour (`taken`)
-  const dimH = (x1, x2, y, label, { tag, short = null, anchor = 'middle', taken = [] } = {}) => {
+  const dimH = (x1, x2, y, label, { tag, short = null, anchor = 'middle', taken = [], edit = null } = {}) => {
     line(x1, y, x2, y); for (const x of [x1, x2]) line(x, y - 5 * u, x, y + 5 * u)
     const place = (str) => {
       const w = tw(str), xa = anchor === 'start' ? x1 : (x1 + x2) / 2, a = anchor === 'start' ? xa : xa - w / 2, b = { a, z: a + w }
       if (taken.some(t => b.a < t.z + 6 * u && t.a < b.z + 6 * u)) return false
-      taken.push(b); text(xa, y + 13 * u, str, { anchor, tag }); return true
+      taken.push(b); text(xa, y + 13 * u, str, { anchor, tag, edit }); return true
     }
     if (!place(label) && short) place(short)
   }
@@ -184,8 +202,9 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     if (!ceilS) return
     const yC = V2.Y(ceilS), yM = V2.Y(maxLoadS)
     rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: P.band, opacity: 0.35, tag: 'band' })
-    line(x0, yC, x1, yC, { stroke: P.ceil, sw: 1.1, dash: '5 4', tag: 'clear' })
-    line(x0, yM, x1, yM, { stroke: P.maxLine, sw: 0.8, dash: '3 3', opacity: 0.6, tag: 'max-load' })
+    // (pb-round4 1) the lines over the rack, the band under it: the ceiling reads where it cuts the frame, in both views
+    late.push({ t: 'line', x1: x0, y1: yC, x2: x1, y2: yC, stroke: P.ceil, sw: 1.1, dash: '5 4', tag: 'clear' })
+    late.push({ t: 'line', x1: x0, y1: yM, x2: x1, y2: yM, stroke: P.maxLine, sw: 0.8, dash: '3 3', opacity: 0.6, tag: 'max-load' })
   }
   const ceilWords = ceilS ? `- - - ceiling ${building?.assumed ? Math.round(ceilS / 12) + ' ft (assumed)' : L(ceilS)}` : null
   const ground = (x0, x1, y) => line(x0, y, x1, y, { stroke: P.up, sw: 2.5, tag: 'ground' })
@@ -195,8 +214,8 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   }
   const topY = floorY - Math.max(s.heightIn, topIn) * sc   // the rack's top (its frame or its top load)
   const sayMessage = (mid, room, y0) => {
-    const lines = tw(message) <= room ? [message] : msgParts
-    lines.forEach((m, i) => text(mid, y0 - (lines.length - 1 - i) * 13 * u, m, { fill: P.red, weight: 700, tag: 'pb-message' }))
+    const size = Math.max(7 * u, Math.min(fs, room / Math.max(1, String(message).length * 0.56)))   // one line: smaller when it won't fit across
+    text(mid, y0, message, { fill: P.red, weight: 700, tag: 'pb-message', size })
   }
 
   /* ── FRONT VIEW (x from the left post's outside) ── */
@@ -230,53 +249,68 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     if (message) sayMessage(mid, x1 - x0 + fL + fR, topY - 7 * u)
   }
 
-  /* ── SIDE VIEW (x from the LOAD · PICK face, toward the back) ── */
+  /* ── SIDE VIEW (x from the LOAD · PICK face, toward the back) — (pb-round4 5, design/pb-depth-layout.png) the depth
+     chain as built: frames with light bracing, spacers as ties between them, mono-posts as single posts, each upright
+     lettered A, B, C … under the floor line; a beam end-on at every level of every line that carries beams, at its
+     install height there, and one rail per level through those heights; the pallets on the rails, a cart under each but
+     the front one. Each part's depth under the letters (a click types it), the overall depth under them. ── */
   if (showS) {
     const Sd = view0(at.side), x0 = Sd.X(0), x1 = Sd.X(D)
     shell(Sd, x0 - 4 * u, x1 + 4 * u)
     ground(x0 - 4 * u, x1 + 4 * u, floorY)
-    const colX = ins.cols.map(c => c.x)
-    const railAt = (k, x) => {
+    const lines = pbLines(s), colX = ins.cols.map(c => c.x), c0 = lines.length ? lines[0].cx : 0
+    const railAt = (k, x) => {   // x from A's centre
       const v = ins.rows[k].cells.map(c => c.value)
+      if (!v.length) return beams[k]
+      if (x <= colX[0]) return v[0]
       for (let i = 0; i + 1 < colX.length; i++) if (x <= colX[i + 1] + 1e-9) { const t = colX[i + 1] > colX[i] ? (x - colX[i]) / (colX[i + 1] - colX[i]) : 0; return v[i] + (v[i + 1] - v[i]) * Math.max(0, Math.min(1, t)) }
       return v[v.length - 1]
     }
-    // frames: a post at each end and light bracing; the row spacer gap at each joint
-    const posts = []
+    // the uprights: a post at each line, its letter under the floor
+    for (const l of lines) {
+      rect(Sd.X(l.a), Sd.Y(s.heightIn), Math.max(postPx, (l.b - l.a) * sc), s.heightIn * sc, { fill: P.up, tag: l.side === 'mono' ? 'pb-side-mono' : 'pb-side-upright' })
+      text(Sd.X(l.cx), floorY + 14 * u, l.letter, { fill: P.blue, weight: 700, tag: 'pb-letter' })
+    }
+    // a frame's light bracing (a zig-zag between its two posts); a spacer's ties (spacers per joint, in the family's amber)
     for (const f of frames) {
-      for (const px of [f.x, f.x + f.depthIn - s.postIn]) { rect(Sd.X(px), Sd.Y(s.heightIn), postPx, s.heightIn * sc, { fill: P.up, tag: 'pb-side-upright' }); posts.push(px) }
-      const a = Sd.X(f.x + s.postIn), b = Sd.X(f.x + f.depthIn - s.postIn)
-      line(a, Sd.Y(4), b, Sd.Y(Math.min(s.heightIn * 0.33, f.depthIn * 0.5)), { stroke: '#C9CCC5', sw: 0.8, tag: 'pb-brace' })
+      const a = Sd.X(f.x + s.postIn), b = Sd.X(f.x + f.depthIn - s.postIn), n = Math.max(2, Math.round(s.heightIn / Math.max(24, f.depthIn)))
+      for (let k = 0; k < n; k++) { const z0 = (s.heightIn * k) / n + 4, z1 = (s.heightIn * (k + 1)) / n; line(k % 2 ? b : a, Sd.Y(z0), k % 2 ? a : b, Sd.Y(Math.min(z1, s.heightIn - 2)), { stroke: '#C9CCC5', sw: 0.8, tag: 'pb-brace' }) }
     }
     for (const j of joints) {
-      const n = Math.max(1, s.spacersPerJoint)
-      for (let k = 1; k <= n; k++) { const z = (s.heightIn * k) / (n + 1); rect(Sd.X(j.x), Sd.Y(z + 1), j.w * sc, Math.max(1.5, 2 * sc), { fill: P.up, tag: 'pb-spacer' }) }
+      const m = Math.max(1, s.spacersPerJoint)
+      const mids = [...beams, s.heightIn].slice(0, -1).map((z, k, all) => (z + (k + 1 < all.length ? all[k + 1] : s.heightIn)) / 2)   // between the levels, off the rails
+      for (let k = 1; k <= m; k++) { const z = mids[Math.round(((k - 1) * (mids.length - 1)) / Math.max(1, m - 1))] ?? (s.heightIn * k) / (m + 1); rect(Sd.X(j.x), Sd.Y(z) - 0.75, Math.max(1, j.w * sc), 1.5, { fill: '#B8721D', tag: 'pb-spacer' }) }
     }
     beams.forEach((_, k) => {
       // one rail per level through its install heights, rising to the back
-      push({ t: 'poly', points: ins.cols.map((c, i) => [Sd.X(c.x), Sd.Y(ins.rows[k].cells[i].value)]), stroke: P.up, sw: 2, tag: 'pb-rail' })
-      // the beams seen end-on: a small dark square at each post, at the beam's height there
-      for (const px of posts) { const z = railAt(k, px + s.postIn / 2); rect(Sd.X(px) - 1, Sd.Y(z) - 1, postPx + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) }
-      // the pallets on the rail: the front one on it, each one behind on its cart (a thin grey plate)
-      let i = 0
-      for (const f of frames) for (let q = 0; q < f.pallets; q++, i++) {
-        const px = f.x + q * s.stationIn + (s.stationIn - s.palletDIn) / 2, base = railAt(k, px + s.palletDIn / 2)
-        if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), (s.palletDIn - 4) * sc, Math.max(1.5, PB_CART_IN * sc), { fill: '#9AA29C', tag: 'pb-cart' })
-        pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), s.palletDIn * sc, badLevel(k), 'pb-side-pallet')
+      if (ins.cols.length) push({ t: 'poly', points: ins.cols.map((c, i) => [Sd.X(c.x + c0), Sd.Y(ins.rows[k].cells[i].value)]), stroke: P.up, sw: 2, tag: 'pb-rail' })
+      // the beams seen end-on: a small dark square at each line that carries beams, at its install height
+      ins.cols.forEach((c, i) => { const l = lines.find(q => q.letter === c.key), z = ins.rows[k].cells[i].value; rect(Sd.X(l.a) - 1, Sd.Y(z) - 1, Math.max(postPx, (l.b - l.a) * sc) + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) })
+      // the pallets on the rail, spread over the depth: the front one on it, each one behind on its cart (a thin grey plate)
+      const pitch = D / Math.max(1, s.deep)
+      for (let i = 0; i < s.deep; i++) {
+        const px = i * pitch + Math.max(0, (pitch - s.palletDIn) / 2), pw = Math.min(s.palletDIn, pitch), base = railAt(k, px + pw / 2 - c0)
+        if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), Math.max(1, (pw - 4) * sc), Math.max(1.5, PB_CART_IN * sc), { fill: '#9AA29C', tag: 'pb-cart' })
+        pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), pw * sc, badLevel(k), 'pb-side-pallet')
       }
     })
     // LOAD · PICK → over the front, off the drawing
     text(x0, topY - 7 * u, 'LOAD · PICK →', { anchor: 'start', fill: P.ink, weight: 700, tag: 'pb-face-word' })
     if (message && !showF) sayMessage((x0 + x1) / 2, x1 - x0 + sLm + sRm, topY - 21 * u)
-    // left: the frame height (typed by a click); below: each frame's depth with its pallets deep, the overall depth
+    // left: the frame height (typed by a click); below the letters: each part's depth (typed by a click), the overall depth
     dimV(Sd, x0 - 14 * u, 0, s.heightIn, `Frame ${L(s.heightIn)}`, { tag: 'pb-frame-height-side', edit: { kind: 'frame' } })
     const taken = []
-    frames.forEach(f => dimH(Sd.X(f.x), Sd.X(f.x + f.depthIn), floorY + 16 * u, `${L(f.depthIn)} · ${f.pallets} deep`, { tag: 'pb-dim-frame', short: `${f.pallets} deep`, taken }))
-    dimH(x0, x1, floorY + 42 * u, `${L(D)} overall`, { tag: 'pb-dim-depth', short: L(D) })
+    for (const sp of chainSpans(s.chain)) {
+      if (sp.t === 'mono' || !(sp.in > 0)) continue   // a 0 in spacer (a rack saved with its frames back to back): no dimension
+      dimH(Sd.X(sp.x0), Sd.X(sp.x1), floorY + 26 * u, pbInch(sp.in), { tag: sp.t === 'frame' ? 'pb-dim-frame' : 'pb-dim-spacer', taken, edit: { kind: 'part', i: sp.i } })
+    }
+    dimH(x0, x1, floorY + 52 * u, `${L(D)} overall`, { tag: 'pb-dim-depth', short: L(D) })
     const mid = (x0 + x1) / 2
     text(mid, floorY + 76 * u, 'SIDE VIEW · along a lane', { fill: P.ink, weight: 700, tag: 'pb-title-side' })
-    text(mid, floorY + 90 * u, `${joints.length ? `Spacer ${L(s.spacerIn)} between frames` : 'One frame'} · carts under back pallets`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-side' })
+    const sp = s.chain.filter(p => p.t === 'spacer').map(p => p.in), same = sp.length && sp.every(v => v === sp[0])
+    text(mid, floorY + 90 * u, `${sp.length ? (same ? `Spacer ${pbInch(sp[0])} between ${s.chain.some(p => p.t === 'mono') ? 'uprights' : 'frames'}` : `Spacers ${sp.map(pbInch).join(', ')}`) : 'One frame'} · carts under back pallets`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-side' })
   }
+  items.push(...late)
   return { items, w: box.w, h: box.h, s: sc, u, beams, install: ins, topIn, topIssue, fit, frames, joints, widthIn: W, depthIn: D, heightIn: s.heightIn, spec: s, message, bottom: oy + ch }
 }
 
@@ -288,6 +322,13 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
 export function pbEditPatch(o, edit, v, gridSize = 40) {
   const s = laneSpec(o, gridSize), pitch = s.holePitchIn ?? HOLE_PITCH_IN
   if (edit.kind === 'frame') return v > 0 ? { heightIn: v } : null
+  // (pb-round4 2) a part of the depth chain typed in the side view (a frame's depth, a spacer's length — the auto spacer
+  // typed turns its auto off and keeps the number); the auto spacer refills (laneChange)
+  if (edit.kind === 'part') {
+    const p = s.chain[edit.i]
+    if (!p || p.t === 'mono' || !(v >= 0) || (p.t === 'frame' && !(v > 0))) return null
+    return { depthChain: chainEdit.size(s.chain, edit.i, v), chainEdited: true }
+  }
   if (edit.kind === 'cell') {
     const key = `${edit.k}:${edit.col}`, next = { ...(s.installIn || {}) }
     if (v == null) delete next[key]; else if (v >= 0) next[key] = snapHole(v, pitch); else return null

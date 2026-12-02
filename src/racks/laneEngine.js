@@ -19,6 +19,7 @@
 // corner held where it is drawn — utils/bayAnchor.js) and `laneResize` (a drag on a lane-side or depth-side handle →
 // whole lanes / whole stations). Pure.
 import { anchoredResize } from '../utils/bayAnchor'
+import { cleanChain, chainFromFrames, chainFromPattern, chainDefault, chainSolve, chainTotal, chainUprights, CHAIN_DEFAULTS } from './depthChain'   // (pb-round4 2)
 
 export const LANE_ENGINE_TYPES = new Set(['rack_drive_in', 'rack_drive_through', 'rack_pushback', 'rack_pallet_flow'])
 export const isLaneEngine = (o) => !!o && LANE_ENGINE_TYPES.has(o.type)
@@ -112,13 +113,34 @@ export function laneSpec(o, gridSize = 40) {
     floorGuides: o.floorGuides ?? !!d.floorGuides, pitchInPerFt: o.pitchInPerFt ?? d.pitchInPerFt ?? null,
     spacerIn, spacersPerJoint, maxPerFrame, longerAt, frames: laneFrames(o?.type, deep, maxPerFrame, longerAt),
     ...(pb ? { gapsIn, heightAuto, holePitchIn: pos(o.holePitchIn, HOLE_PITCH_IN), risePerFtIn: nonneg(o.risePerFtIn, RISE_PER_FT_IN), installIn: o.installIn && typeof o.installIn === 'object' ? o.installIn : {} } : {}),   // (pb-round3)
+    ...(pb ? pbChainSpec(o, { deep, palletDIn, stationIn, spacerIn, frames: laneFrames(o?.type, deep, maxPerFrame, longerAt) }) : {}),   // (pb-round4 2)
+  }
+}
+
+/** (pb-round4 2) A push-back's DEPTH CHAIN (racks/depthChain.js): its own (`depthChain`), or — a rack saved before — the
+ *  chain it has today (its frames, each pallets × the depth station, joined by its row spacer length: the same depth and
+ *  footprint). → { chain, chainOwn, chainEdited, targetIn (deep × pallet depth), depthIn, frameDIn, maxSpacerIn, uprights
+ *  ([{ letter, x, part, side }]), beamsOff ([letter]), beamLines ([letter] — the upright lines carrying beams) }. */
+function pbChainSpec(o, { deep, palletDIn, stationIn, spacerIn, frames }) {
+  const own = cleanChain(o.depthChain)
+  const chain = own || chainFromFrames(frames, stationIn, spacerIn)
+  const uprights = chainUprights(chain), letters = new Set(uprights.map(u => u.letter))
+  const beamsOff = Array.isArray(o.beamsOff) ? o.beamsOff.filter(l => letters.has(l)) : []
+  return {
+    chain, chainOwn: !!own, chainEdited: !!o.chainEdited, targetIn: Math.round(deep * palletDIn * 100) / 100, depthIn: chainTotal(chain),
+    frameDIn: pos(o.frameDIn, CHAIN_DEFAULTS.frameIn), maxSpacerIn: pos(o.maxSpacerIn, CHAIN_DEFAULTS.maxSpacerIn),
+    uprights, beamsOff, beamLines: uprights.map(u => u.letter).filter(l => !beamsOff.includes(l)),
   }
 }
 /** The footprint of spec `s` (inches). */
-export const laneSizeIn = (s) => ({ w: s.lanes * (s.palletWIn + 2 * s.clearIn) + (s.lanes + 1) * s.postIn, h: s.deep * s.stationIn + laneJoints(s.type, s.deep, s.maxPerFrame ?? PUSHBACK_PER_FRAME) * (s.spacerIn || 0) })
+export const laneSizeIn = (s) => ({ w: s.lanes * (s.palletWIn + 2 * s.clearIn) + (s.lanes + 1) * s.postIn, h: s.chainOwn && s.chain ? chainTotal(s.chain) : s.deep * s.stationIn + laneJoints(s.type, s.deep, s.maxPerFrame ?? PUSHBACK_PER_FRAME) * (s.spacerIn || 0) })   // (pb-round4) a push-back's own chain: its depth
 
-/** A new rack's fields (the library's placement): the type's defaults, its size. */
-export function laneNew(type, gridSize = 40) {
+/** A new rack's fields (the library's placement): the type's defaults, its size. (pb-round4 3) A push-back: 3 lanes × 3
+ *  deep × 3 levels, the project pallet (`opts.pallet` { faceIn, depthIn, heightIn }: 48 × 40 unless set), the dealer's
+ *  chain (`opts.pb` { frameIn, maxSpacerIn, pattern } — racks/pbDefaults.js; else 48 in frames, 48 in max spacer), hole
+ *  pitch 2 in, rise 1/2 in per ft. */
+export function laneNew(type, gridSize = 40, opts = {}) {
+  if (type === 'rack_pushback') return pbNew(gridSize, opts)
   const d = LANE_DEFAULTS[type]
   const s = { type, lanes: d.lanes, deep: d.deep, palletWIn: d.palletWIn, palletDIn: d.palletDIn, clearIn: d.clearIn, stationIn: d.palletDIn + d.stationAddIn, postIn: d.postIn, spacerIn: d.spacerIn, maxPerFrame: d.maxPerFrame }
   const { w, h } = laneSizeIn(s)
@@ -127,6 +149,24 @@ export function laneNew(type, gridSize = 40) {
     clearIn: d.clearIn, stationIn: s.stationIn, uprightWidth: d.postIn, firstIn: d.newFirstIn ?? d.firstIn, spacingIn: d.spacingIn,
     ...(d.floorGuides ? { floorGuides: true } : {}), ...(d.pitchInPerFt ? { pitchInPerFt: d.pitchInPerFt } : {}),
     ...(d.spacerIn != null ? { spacerIn: d.spacerIn, spacersPerJoint: d.spacersPerJoint, maxPerFrame: d.maxPerFrame, longerAt: d.longerAt } : {}),
+    width: (w / 12) * gridSize, height: (h / 12) * gridSize,
+  }
+}
+
+export const PB_NEW = { lanes: 3, deep: 3, levels: 3 }
+function pbNew(gridSize, { pallet = null, pb = null } = {}) {
+  const d = LANE_DEFAULTS.rack_pushback
+  const palletWIn = pos(pallet?.faceIn, d.palletWIn), palletDIn = pos(pallet?.depthIn, d.palletDIn), palletHIn = pos(pallet?.heightIn, PALLET_H_IN)
+  const frameDIn = pos(pb?.frameIn, CHAIN_DEFAULTS.frameIn), maxSpacerIn = pos(pb?.maxSpacerIn, CHAIN_DEFAULTS.maxSpacerIn)
+  const targetIn = PB_NEW.deep * palletDIn
+  let chain
+  try { chain = pb?.pattern ? chainFromPattern(pb.pattern, targetIn, { frameIn: frameDIn, maxSpacerIn }) : chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }) } catch { chain = chainDefault(targetIn) }
+  const w = PB_NEW.lanes * (palletWIn + 2 * d.clearIn) + (PB_NEW.lanes + 1) * d.postIn, h = chainTotal(chain)
+  return {
+    lanes: PB_NEW.lanes, palletDeep: PB_NEW.deep, levels: PB_NEW.levels, levelsOwn: true, palletWIn, palletDIn, palletHIn,
+    clearIn: d.clearIn, stationIn: palletDIn + d.stationAddIn, uprightWidth: d.postIn, firstIn: d.newFirstIn ?? d.firstIn, spacingIn: d.spacingIn,
+    spacerIn: d.spacerIn, spacersPerJoint: d.spacersPerJoint, maxPerFrame: d.maxPerFrame, longerAt: d.longerAt,
+    depthChain: chain, frameDIn, maxSpacerIn, holePitchIn: HOLE_PITCH_IN, risePerFtIn: RISE_PER_FT_IN,
     width: (w / 12) * gridSize, height: (h / 12) * gridSize,
   }
 }
@@ -149,13 +189,30 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
   const postIn = p.postIn != null ? pos(p.postIn, s.postIn) : s.postIn
   const spacerIn = p.spacerIn != null ? nonneg(p.spacerIn, s.spacerIn) : s.spacerIn
   const maxPerFrame = p.maxPerFrame != null ? perFrameOf(p.maxPerFrame, s.maxPerFrame) : s.maxPerFrame   // (pushback-config)
-  const { w, h } = laneSizeIn({ type, lanes, deep, palletWIn, clearIn, postIn, stationIn, spacerIn, maxPerFrame })
+  // (pb-round4 2) a push-back's depth chain: a chain typed on the card (`depthChain`, its auto spacer refilled to the target;
+  // `chainEdited` with it, true by default); Rebuild chain (`rebuildChain`); Deep or the pallet depth changed — rebuilt only
+  // while the dealer has not edited it, else kept as it is (the card says it does not add up, with Rebuild chain)
+  let chainOut = null
+  if (type === 'rack_pushback' && o.type === 'rack_pushback') {
+    const targetIn = Math.round(deep * palletDIn * 100) / 100
+    const frameDIn = p.frameDIn != null ? pos(p.frameDIn, s.frameDIn) : s.frameDIn, maxSpacerIn = p.maxSpacerIn != null ? pos(p.maxSpacerIn, s.maxSpacerIn) : s.maxSpacerIn
+    const sized = deep !== s.deep || Math.abs(palletDIn - s.palletDIn) > 1e-9
+    if (p.depthChain) { const c = cleanChain(p.depthChain); if (c) chainOut = { depthChain: chainSolve(c, targetIn), chainEdited: p.chainEdited ?? true } }
+    // a rack saved before the chain keeps deriving it from its frames (its footprint rule as before) until Rebuild chain
+    else if (p.rebuildChain || (sized && s.chainOwn && !s.chainEdited)) chainOut = { depthChain: chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }), chainEdited: false }
+    if (p.frameDIn != null) (chainOut = chainOut || {}).frameDIn = frameDIn
+    if (p.maxSpacerIn != null) (chainOut = chainOut || {}).maxSpacerIn = maxSpacerIn
+  }
+  const chainNow = chainOut?.depthChain || (s.chainOwn ? s.chain : null)
+  const { w, h } = laneSizeIn({ type, lanes, deep, palletWIn, clearIn, postIn, stationIn, spacerIn, maxPerFrame, chainOwn: !!chainNow, chain: chainNow })
   // a size that has not changed is kept exactly as saved (no float drift on a rack saved before)
   const w0 = (w / 12) * gridSize, h0 = (h / 12) * gridSize
   const width = Math.abs(w0 - o.width) < 1e-6 ? o.width : w0, height = Math.abs(h0 - o.height) < 1e-6 ? o.height : h0
   const out = { lanes, palletDeep: deep, palletWIn, palletDIn, clearIn, stationIn, uprightWidth: postIn, width, height }
   if (type === 'rack_pushback') { out.spacerIn = spacerIn; out.spacersPerJoint = p.spacersPerJoint != null ? int(p.spacersPerJoint, s.spacersPerJoint) : s.spacersPerJoint; out.maxPerFrame = maxPerFrame; out.longerAt = p.longerAt != null ? longerOf(p.longerAt, s.longerAt) : s.longerAt }   // (pushback-frames)
   if (p.type && p.type !== o.type) out.type = p.type
+  if (chainOut) Object.assign(out, chainOut)
+  if ('beamsOff' in p) out.beamsOff = Array.isArray(p.beamsOff) && p.beamsOff.length ? p.beamsOff : undefined   // (pb-round4 5) upright lines without beams
   if (p.levels != null) { out.levels = int(p.levels, s.levels); out.levelsOwn = true }
   // (pb-round3) a push-back's gaps (one per level above the first) follow its levels: a level more takes the last gap
   if (type === 'rack_pushback' && (p.gapsIn != null || (p.levels != null && out.levels !== s.levels))) out.gapsIn = gapsOf({ gapsIn: p.gapsIn ?? s.gapsIn }, out.levels ?? s.levels, s.spacingIn)
@@ -191,12 +248,14 @@ export function laneResize(o, handle, dx, dy, gridSize = 40) {
   if (d?.minDeep) deep = Math.max(d.minDeep, deep)
   if (d?.maxDeep) deep = Math.min(d.maxDeep, deep)
   if (lanes === s.lanes && deep === s.deep) return { lanes: s.lanes, palletDeep: s.deep, width: o.width, height: o.height, x: o.x, y: o.y }
-  const { w, h } = laneSizeIn({ ...s, lanes, deep })
+  // (pb-round4) a push-back: its chain rebuilt for the new deep (or kept, when the dealer edited it) — laneChange's
+  const pbc = o.type === 'rack_pushback' ? laneChange(o, { lanes, deep }, gridSize) : null
+  const { w, h } = pbc ? { w: (pbc.width / gridSize) * 12, h: (pbc.height / gridSize) * 12 } : laneSizeIn({ ...s, lanes, deep })
   const width = px(w), height = px(h)
   // unturned: the caller (useCanvasInteraction) turns the held corner back for a rotated rack
   const x = handle.includes('l') ? o.x + o.width - width : o.x
   const y = handle[0] === 't' ? o.y + o.height - height : o.y
-  return { lanes, palletDeep: deep, width, height, x, y }
+  return { lanes, palletDeep: deep, width, height, x, y, ...(pbc?.depthChain ? { depthChain: pbc.depthChain, chainEdited: pbc.chainEdited } : {}) }
 }
 
 /** The types the engine runs today — its card, resize handles, placement defaults and BOM section (R3: drive-in and

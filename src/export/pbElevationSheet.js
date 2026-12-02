@@ -46,7 +46,7 @@ export function pbGroups(objects, { gridSize = 40, elevations = null } = {}) {
   const N = checkNames(objects, elevations, gridSize), out = new Map()
   for (const o of objects.filter(x => x?.type === 'rack_pushback' && x.width > 0 && x.height > 0)) {
     const s = laneSpec(o, gridSize), setup = setupFor(o)
-    const key = JSON.stringify([s.lanes, s.deep, pbLevels(o, elevations), s.palletWIn, s.palletDIn, s.palletHIn, s.clearIn, s.postIn, s.firstIn, s.gapsIn, s.heightIn, s.spacerIn, s.spacersPerJoint, s.frames, s.stationIn, s.beamHIn, s.holePitchIn, s.risePerFtIn, s.installIn, setup?.id || ''])   // (pb-round3) + the heights, the install
+    const key = JSON.stringify([s.lanes, s.deep, pbLevels(o, elevations), s.palletWIn, s.palletDIn, s.palletHIn, s.clearIn, s.postIn, s.firstIn, s.gapsIn, s.heightIn, s.spacerIn, s.spacersPerJoint, s.chain, s.beamsOff, s.stationIn, s.beamHIn, s.holePitchIn, s.risePerFtIn, s.installIn, setup?.id || ''])   // (pb-round3) + the heights, the install
     if (!out.has(key)) out.set(key, { key, racks: [], tags: [], setup })
     const g = out.get(key); g.racks.push(o); g.tags.push(N.rack(o.id))
   }
@@ -68,6 +68,8 @@ export function installTableSVG(ins, { x = 0, y = 0, w = 200, fs = 3.6 } = {}) {
     r.cells.forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
   }
   yy += rh * 0.9
+  out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">A = front post. Each column is one upright line; the installer hangs that level&apos;s beam in that hole.</text>`)
+  yy += rh * 0.8
   out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">${esc(pbInstallNote(ins))}</text>`)
   return { svg: `<g data-pb-install-table>${out.join('')}</g>`, h: yy - y + fs }
 }
@@ -79,7 +81,7 @@ export function buildPbElevationSheets(objects, { title = 'Untitled Layout', ele
   const margin = 16, head = 16
   return groups.map((g, p) => {
     const o = g.racks[0], fs = 4.2
-    const ins = pbInstall(laneSpec(o, gridSize), pbLevels(o, elevations)), tableH = fs * (5.5 + 1.9 * ins.rows.length)
+    const ins = pbInstall(laneSpec(o, gridSize), pbLevels(o, elevations)), tableH = fs * (7 + 1.9 * ins.rows.length)
     const boxMm = { w: paperW - 2 * margin - 8, h: paperH - 2 * margin - head - fs * 9 - tableH }
     // the panel's composition (px), scaled onto the paper: k mm per px, at an architectural scale
     const base = { w: 1000, h: (1000 * boxMm.h) / boxMm.w }

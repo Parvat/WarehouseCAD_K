@@ -43,7 +43,7 @@ export const COUNT_WORDS = {
   postLine: 'per post line', joint: 'per joint', bay: 'per bay', column: 'per column', base: 'per base', arm: 'per arm',
   unit: 'per unit', shelf: 'per shelf', position: 'per pallet position', cartonLane: 'per carton lane', stair: 'per stair',
   gate: 'per gate', sqft: 'per sq ft', openEdgeFt: 'per ft of open edge',
-  spacer: 'per row spacer', beamLine: 'per lane per level per beam line', laneStation: 'per lane per post station',
+  spacer: 'per row spacer', beamLine: 'per lane per level per beam line', mono: 'per mono-post', laneStation: 'per lane per post station',
   laneLevelStation: 'per lane per level per post station', cart: 'per cart', laneGuide: 'per lane with floor guides',
   brake: 'per lane per level per 2 pallets deep', postLineShelf: 'per post line per shelf', bayLevel: 'per bay per level',
   fixed: 'fixed total',
@@ -52,7 +52,7 @@ export const COUNT_WORDS = {
 export const COUNTS = {
   rack_drive_in: ['rack', 'lane', 'level', 'laneLevel', 'post', 'postLine', 'position', 'laneStation', 'laneLevelStation', 'laneGuide', 'fixed'],
   rack_drive_through: ['rack', 'lane', 'level', 'laneLevel', 'post', 'postLine', 'position', 'laneStation', 'laneLevelStation', 'laneGuide', 'fixed'],
-  rack_pushback: ['rack', 'lane', 'level', 'laneLevel', 'frame', 'post', 'postLine', 'joint', 'position', 'spacer', 'beamLine', 'cart', 'fixed'],
+  rack_pushback: ['rack', 'lane', 'level', 'laneLevel', 'frame', 'mono', 'post', 'postLine', 'joint', 'position', 'spacer', 'beamLine', 'cart', 'fixed'],
   rack_pallet_flow: ['rack', 'lane', 'level', 'laneLevel', 'frame', 'post', 'postLine', 'position', 'beamLine', 'brake', 'fixed'],
   rack_carton_flow: ['rack', 'level', 'frame', 'bay', 'cartonLane', 'bayLevel', 'fixed'],
   rack_cantilever: ['rack', 'level', 'bay', 'column', 'base', 'arm', 'fixed'],
@@ -91,11 +91,15 @@ export function rackGeometry(o, { gridSize = 40, levels } = {}) {
     const c = { rack: 1, lane: L, level: V, laneLevel: L * V, postLine: P, position: L * D * V, fixed: 1 }
     const m = { height: h, depth: ftInLane(run), laneWidth: inch(s.laneWIn) }
     let frames = null
+    const g0 = {}
     if (t === 'rack_pushback') {
-      const N = s.frames.length
-      frames = s.frames
-      Object.assign(c, { frame: P * N, post: P * 2 * N, joint: P * (N - 1), spacer: P * (N - 1) * s.spacersPerJoint, beamLine: L * V * (N + 1), cart: (D - 1) * L * V })
-      Object.assign(m, { frameDepth: s.frames.map(k => `${h} × ${ftInLane(k * s.stationIn)}`), length: inch(s.spacerIn), deep: `${D} deep` })
+      // (pb-round4 6) from the depth chain: F frames, M mono-posts, S spacers, U = 2F + M uprights, B upright lines with beams
+      const fr = s.chain.filter(p => p.t === 'frame'), sp = s.chain.filter(p => p.t === 'spacer'), M = s.chain.filter(p => p.t === 'mono').length
+      const F = fr.length, S = sp.length, U = 2 * F + M, B = s.beamLines.length
+      frames = fr
+      Object.assign(c, { frame: P * F, mono: P * M, post: P * U, joint: P * S, spacer: P * S * s.spacersPerJoint, beamLine: L * V * B, cart: (D - 1) * L * V })
+      Object.assign(m, { frameDepth: fr.map(p => `${h} × ${ftInLane(p.in)}`), length: sp.map(p => inch(p.in)), deep: `${D} deep` })
+      g0.lists = { frame: m.frameDepth, spacer: m.length }
     } else if (t === 'rack_pallet_flow') {
       const F = Math.ceil(D / 2) + 1
       Object.assign(c, { frame: P * F, post: P * F, beamLine: L * V * F, brake: L * V * Math.ceil(D / 2) })
@@ -104,7 +108,7 @@ export function rackGeometry(o, { gridSize = 40, levels } = {}) {
       Object.assign(c, { post: P * (D + 1), laneStation: L * (D + 1), laneLevelStation: L * (D + 1) * V, laneGuide: s.floorGuides ? L : 0 })
       m.frameDepth = `${h} × ${ftInLane(run)}`
     }
-    return { height: s.heightIn, counts: c, measures: m, frames, positions: L * D * V }
+    return { height: s.heightIn, counts: c, measures: m, frames, positions: L * D * V, ...(g0.lists ? { lists: g0.lists } : {}) }
   }
   if (t === 'rack_cantilever') {
     const s = cantSpec(o, gridSize), C = s.columns
@@ -174,9 +178,9 @@ export function setupLines(setup, rack, ctx = {}) {
     const count = fixed ? 1 : (g.counts[per] ?? 0)
     const sz = sizeOf(line, g)
     if (Array.isArray(sz)) {
-      if (per === 'frame' && g.frames) {
-        // one row per frame size, a frame on each post line (push-back: frames listed by depth)
-        const each = count / g.frames.length
+      if (g.lists?.[per] === sz || (per === 'frame' && g.frames && sz.length === g.frames.length)) {
+        // one row per frame (spacer) size, one on each post line (push-back: frames listed by depth, spacers by length)
+        const each = sz.length ? count / sz.length : 0
         for (const s of sz) out.push({ part: line.part || '', size: s, qty: r2(num * each), price, fixed })
       } else out.push({ part: line.part || '', size: [...new Set(sz)].join(' / '), qty: r2(num * count), price, fixed })
     } else out.push({ part: line.part || '', size: sz, qty: r2(num * count), price, fixed })
@@ -194,7 +198,7 @@ const STD_LINES = {
   rack_drive_in: DRIVE(true),
   rack_drive_through: DRIVE(false),
   rack_pushback: [
-    L('Upright frame', 'frameDepth', 1, 'frame'), L('Row spacer', 'length', 1, 'spacer'), L('Beam', 'laneWidth', 1, 'beamLine'),
+    L('Upright frame', 'frameDepth', 1, 'frame'), L('Mono-post', 'height', 1, 'mono'), L('Row spacer', 'length', 1, 'spacer'), L('Beam', 'laneWidth', 1, 'beamLine'),   // (pb-round4 6) + Mono-post
     L('Rail set', 'deep', 1, 'laneLevel'), L('Cart', 'none', 1, 'cart'), L('Entry guide', 'none', 2, 'lane'), L('Anchor', 'none', 2, 'post'),
   ],
   rack_pallet_flow: [

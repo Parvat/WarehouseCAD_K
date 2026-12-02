@@ -10,15 +10,16 @@
 //     Top tie           L × (D + 1)            across each lane at every post, at the top;          size: lane width
 //     Back tie          L × V                  drive-in only: across each lane at the back, a level each; size: lane width
 //     Floor guide       2 × L                  when Floor guides is on;                              length D × S
-//   Push-back (pushback-frames, PP's option B: N frames per post line, N = ceil(deep / Max pallets per frame) — laneEngine
-//   laneFrames — each frame 2 posts, joined at each of the N − 1 joints by row spacers; spacers per joint J, default 2)
-//     Upright frame     P × N                  listed by frame depth: overall height × (the frame's pallets × S)
-//     Row spacer        P × (N − 1) × J        listed by length (the card's Row spacer length, 6 in on a new rack)
-//     Beam              L × V × (N + 1)        front, each joint, rear — under each lane, a level each; size: lane width
+//   Push-back (pb-round4: its DEPTH CHAIN, racks/depthChain.js — F frames, M mono-posts, the spacers between them; spacers
+//   per joint J, default 2; U = 2F + M upright lines, B of them carrying beams — every one unless switched off on the card)
+//     Upright frame     P per frame            listed by frame depth: overall height × the frame's depth
+//     Mono-post         P × M                  listed by height
+//     Row spacer        P × J per spacer       listed by length
+//     Beam              L × V × B              at each upright line with beams, under each lane, a level each; lane width
 //     Rail set          L × V
 //     Cart              (D − 1) × L × V        the front pallet sits on the rails
 //     Entry guide       2 × L                  at the LOAD · PICK face, floor level
-//     Anchor            2 × P × 2N             2 per post, 2 posts a frame
+//     Anchor            2 × P × U              2 per upright foot
 //   (lane-fixes) Every level counts, the bottom one too: a new push-back's first beam is at 8 in with rails on it.
 //   Pallet flow (frame lines F = ceil(D / 2) + 1)
 //     Upright frame     P × F                  size: overall height × D × S
@@ -52,16 +53,27 @@ const ftIn = (v) => { const t = Math.round(v), f = Math.floor(t / 12), i = t - f
 /** (pushback-frames) A push-back's parts from its spec `s` (laneSpec: lanes, deep, frames, stationIn, spacerIn,
  *  spacersPerJoint, laneWIn, heightIn) and its levels V — N = s.frames.length short frames per post line. */
 export function pushbackParts(s, V) {
-  const L = s.lanes, D = s.deep, P = L + 1, N = s.frames.length, h = ftIn(s.heightIn), frames = new Map()
-  for (const k of s.frames) { const size = `${h} × ${ftIn(k * s.stationIn)}`; frames.set(size, (frames.get(size) || 0) + P) }
+  // (pb-round4 6) FROM THE DEPTH CHAIN (racks/depthChain.js; P = L + 1 post lines across):
+  //   Upright frame   P per frame, listed by frame depth (overall height × the frame's depth)
+  //   Mono-post       P per mono-post, listed by height
+  //   Row spacer      P × spacers per joint per spacer, listed by length
+  //   Beam            L × V × B — B the upright lines carrying beams (every one unless switched off)
+  //   Rail set, Cart, Entry guide as before; Anchor 2 per upright foot: 2 × P × (2 × frames + mono-posts)
+  const L = s.lanes, D = s.deep, P = L + 1, h = ftIn(s.heightIn), frames = new Map(), spacers = new Map()
+  const chain = s.chain || [], M = chain.filter(p => p.t === 'mono').length, F = chain.filter(p => p.t === 'frame').length
+  for (const p of chain) {
+    if (p.t === 'frame') { const size = `${h} × ${ftIn(p.in)}`; frames.set(size, (frames.get(size) || 0) + P) }
+    if (p.t === 'spacer') { const size = inch(p.in); spacers.set(size, (spacers.get(size) || 0) + P * s.spacersPerJoint) }
+  }
   return [
-    ...[...frames].map(([size, qty]) => ({ part: 'Upright frame', size, qty })),   // P × N, by frame depth
-    ...(N > 1 ? [{ part: 'Row spacer', size: inch(s.spacerIn), qty: P * (N - 1) * s.spacersPerJoint }] : []),
-    { part: 'Beam', size: inch(s.laneWIn), qty: L * V * (N + 1) },   // front, each joint, rear
+    ...[...frames].map(([size, qty]) => ({ part: 'Upright frame', size, qty })),
+    ...(M ? [{ part: 'Mono-post', size: h, qty: P * M }] : []),
+    ...[...spacers].map(([size, qty]) => ({ part: 'Row spacer', size, qty })),
+    { part: 'Beam', size: inch(s.laneWIn), qty: L * V * (s.beamLines ? s.beamLines.length : 2 * F + M) },
     { part: 'Rail set', size: `${D} deep`, qty: L * V },
     { part: 'Cart', size: '', qty: (D - 1) * L * V },
     { part: 'Entry guide', size: '', qty: 2 * L },
-    { part: 'Anchor', size: '', qty: ANCHORS_PER_POST * P * 2 * N },   // 2 per post, 2 posts a frame
+    { part: 'Anchor', size: '', qty: ANCHORS_PER_POST * P * (2 * F + M) },   // 2 per upright foot
   ]
 }
 

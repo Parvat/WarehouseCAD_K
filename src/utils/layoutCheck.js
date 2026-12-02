@@ -64,8 +64,10 @@ import { fmtLen, fmtLenDown, sectionLabel, failingCrossAisles } from './copyChan
 import { getColumnCheckView } from '../generate/columnCheckView'
 import { elevationIssues, ceilingOf, sprinklerClearance, levelsResolver } from './elevations'
 import { getRackCapacity } from './capacity'
-import { laneSpec } from '../racks/laneEngine'
-import { pbTopPallet, pbFitIssues, pbInstall, PB_LIFT_IN } from '../racks/pushbackElevation'   // (pb-round 4) a push-back's top pallet; (pb-round2 4) its opening
+import { laneSpec, laneChange } from '../racks/laneEngine'
+import { chainIssues } from '../racks/depthChain'   // (pb-round4 2)
+import { unitsNow } from './units'
+import { pbTopPallet, pbFitIssues, pbInstall, pbEditPatch, PB_LIFT_IN } from '../racks/pushbackElevation'   // (pb-round 4) a push-back's top pallet; (pb-round2 4) its opening
 import { projectReminders } from './project'
 import { useDragPreview } from '../canvas2/dragPreview'
 import { closedZones, walkwayInNow } from './zoneCheck'
@@ -565,11 +567,19 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   for (const r of racks.filter(q => q.type === 'rack_pushback')) {
     const s = laneSpec(r, gridSize), V = Math.max(1, getRackCapacity(r, undefined, levelsResolver(elevations))?.levels ?? s.levels)
     const inch = (v) => len((v / 12) * gridSize), tag = N.rack(r.id), b = boxOf(foot.get(r.id))
+    // (pb-round4 1) per level pair, in plain inches: "P1 level 1 to 2: 56 in clear (60 in gap minus 4 in beam), needs 58 in
+    // (54 in pallet + 4 in lift)" — Fix: "raise level 2 to 70 in" (the button: that level and the ones above, keeping their
+    // gaps, to the next hole that fits; one undo)
+    const pin = (v) => (unitsNow().metric ? inch(v) : `${Math.round(v * 1000) / 1000} in`)
     for (const f of pbFitIssues(s, V)) {
-      const gap = f.open + s.beamHIn, more = f.need - f.open
+      const patch = pbEditPatch(r, { kind: 'level', k: f.k + 1 }, f.raiseTo, gridSize)
       warnings.push({ severity: 'warning', kind: 'pb-fit', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id },
-        ...say(tag, `${tag} level ${f.k + 1} pallets don't fit at the ${f.col.toLowerCase()}: ${inch(f.open)} open (${inch(gap)} gap less the ${inch(s.beamHIn)} beam), needs ${inch(f.need)} (the ${inch(s.palletHIn)} pallet + ${inch(PB_LIFT_IN)} lift)`,
-          `raise the gap to level ${f.k + 2} by ${inch(more)}, or lower the pallet height to ${inch(s.palletHIn - more)}`) })
+        ...say(tag, `${tag} level ${f.k + 1} to ${f.k + 2}: ${pin(f.open)} clear (${pin(f.gap)} gap minus ${pin(s.beamHIn)} beam), needs ${pin(f.need)} (${pin(s.palletHIn)} pallet + ${pin(PB_LIFT_IN)} lift)`,
+          `raise level ${f.k + 2} to ${pin(f.raiseTo)}`, { fixAction: patch ? { type: 'patch', id: r.id, patch: laneChange(r, patch, gridSize) } : null }) })
+    }
+    // (pb-round4 2) its depth chain: a spacer over the max; a chain SHORTER than its pallets (a longer one is said on the card)
+    for (const c of chainIssues(s.chain, { targetIn: s.targetIn, deep: s.deep, maxSpacerIn: s.maxSpacerIn, fmt: pin }).filter(c => c.code === 'spacer-max' || c.short)) {
+      warnings.push({ severity: 'warning', kind: 'pb-chain', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id }, ...say(tag, `${tag} ${c.text.replace(/\.$/, '')}`, c.fix) })
     }
   }
   { const ceil = ceilingOf(elevations, null)
@@ -657,7 +667,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   return { errors: errors.sort(byKind), warnings: warnings.sort(byKind), ...(reminders.length ? { reminders } : {}) }
 }
 
-const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'pb-height', 'pb-fit', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate']
+const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'pb-height', 'pb-fit', 'pb-chain', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate']
 function byKind(a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) }
 
 /** (small-bugs) Do polygons A and B overlap — an edge of one crossing an edge of the other, or a point of one strictly

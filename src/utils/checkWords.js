@@ -109,6 +109,8 @@ export function doFix(store, action) {
   const st = store.getState()
   if (!action) return false
   if (action.type === 'move') { st.moveObjects(action.ids, action.dx, action.dy); return true }
+  // (pb-round4 1) a rack's fields changed (a push-back's level raised to the next hole that fits): one undo
+  if (action.type === 'patch') { if (!st.objects.some(q => q.id === action.id)) return false; st.commitObjectUpdate(action.id, action.patch); return true }
   if (action.type === 'flip') {
     const o = st.objects.find(q => q.id === action.id)
     if (!o) return false
