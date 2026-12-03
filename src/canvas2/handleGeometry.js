@@ -20,6 +20,7 @@ import { getObjectBounds, getHandlePositions, HANDLES } from '../utils/canvas'
 import { endHandlePts } from '../render/drawnShapes'
 import { faceWordsReach } from '../render/rackOps'   // (rack-followup 7)
 import { textLz, useTextSizes } from '../utils/textSizes'
+import { withOverhang } from '../racks/pbOverhang'   // (pb-round6 2)
 
 /* Handle sizes, in SCREEN px at every zoom (divided by the zoom for world
    units). Drawn small — the handles are chrome, not content — but hit in a
@@ -172,12 +173,13 @@ export function computeHandleLayout(obj, zoom) {
   const bounds = getObjectBounds(obj)
   const enabled = enabledHandlesFor(obj.type)
   const canRotate = rotateEnabledFor(obj.type)
-  const positions = handlePositions(obj, bounds, handlePad(zoom))
+  const box = withOverhang(obj, bounds)   // (pb-round6 2) round a push-back's overhanging pallets too
+  const positions = handlePositions(obj, box, handlePad(zoom))
   const hs = HANDLE_PX / 2 / zoom
   let rotateHandle = null
   if (canRotate) {
-    const { x: rx, y: ry } = rotateHandlePos(bounds, zoom, obj)
-    rotateHandle = { rx, ry, lineY: bounds.y - topLift(obj) - topPill(obj) - 6 / zoom, r: GRIP_PX / 2 / zoom }
+    const { x: rx, y: ry } = rotateHandlePos(box, zoom, obj)
+    rotateHandle = { rx, ry, lineY: box.y - topLift(obj) - topPill(obj) - 6 / zoom, r: GRIP_PX / 2 / zoom }
   }
   return { bounds, enabled, positions, hs, canRotate, rotateHandle }
 }
@@ -188,18 +190,18 @@ export function computeHandleLayout(obj, zoom) {
  *  needs a WORLD size that shrinks as the view zooms in). */
 export function handleHitTest(obj, worldX, worldY, zoom) {
   const bounds = getObjectBounds(obj)
-  const local = toLocal(bounds, obj.rotation, worldX, worldY)
+  const local = toLocal(bounds, obj.rotation, worldX, worldY), box = withOverhang(obj, bounds)
   const hs = HANDLE_HIT_PX / 2 / zoom
 
   if (rotateEnabledFor(obj.type)) {
-    const { x: rx, y: ry } = rotateHandlePos(bounds, zoom, obj)
+    const { x: rx, y: ry } = rotateHandlePos(box, zoom, obj)
     const r = GRIP_HIT_PX / 2 / zoom
     if (Math.hypot(local.x - rx, local.y - ry) <= r) return 'rotate'
   }
 
   const enabled = enabledHandlesFor(obj.type)
   if (!enabled.length) return null
-  const positions = handlePositions(obj, bounds, handlePad(zoom))
+  const positions = handlePositions(obj, box, handlePad(zoom))
   for (const h of enabled) {
     const hp = positions[h]
     if (!hp) continue

@@ -22,6 +22,7 @@ import { useFlueHover } from '../utils/baySides'
 import { bandRects, ELEV_FILL_OPACITY } from '../utils/elevationDraw'
 export { bayRectForIndex, positionRectForIndex }
 import { aisleRect } from './hitTest'
+import { withOverhang } from '../racks/pbOverhang'
 import { useFlued } from './dragPreview'   // (gen-lock)
 
 /** Min/max extent of a vertex list, in the same absolute world coords the
@@ -294,7 +295,7 @@ export function hitPadMargins(b, scale, padLong = HIT_PAD_PX, padShort = HIT_PAD
 
 function HitPad({ obj, gridSize, listening }) {
   if (!listening) return null
-  const b = outlineBounds(obj, gridSize)
+  const b = withOverhang(obj, outlineBounds(obj, gridSize), gridSize)   // (pb-round6 2)
   if (!b) return null
   return (
     <Shape
@@ -777,7 +778,7 @@ export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], das
   /* (rack-design) a selected rack keeps its own family lines: the selection is a 2 px outline 4 px outside it, and a
      square white handle edged in the selection blue at each corner (design/rack-plan-colour.png R1) */
   if (typeof obj.type === 'string' && obj.type.startsWith('rack_')) {
-    const b = outlineBounds(obj, gridSize, objects)
+    const b = withOverhang(obj, outlineBounds(obj, gridSize, objects), gridSize)   // (pb-round6 2) its overhanging pallets too
     if (!b) return null
     const g = dashed ? 0 : RACK_SELECT_GAP_PX / zoom, x0 = b.x - g, y0 = b.y - g, x1 = b.x + b.width + g, y1 = b.y + b.height + g
     const hs = RACK_HANDLE_PX / zoom

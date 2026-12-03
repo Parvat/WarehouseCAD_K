@@ -10,7 +10,9 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { Head, Sec, Field, Grid2, NumInput, ToggleRow, Seg, Btn, Hint, Caption, Fold } from './cardParts'
 import { SizeInput } from './textSizeCard'
 import { CardLock } from './CardLock'
-import { laneSpec, laneChange, LANE_NAMES, LANE_DEFAULTS, pbShortDeep } from '../racks/laneEngine'
+import { laneSpec, laneChange, LANE_NAMES, LANE_DEFAULTS } from '../racks/laneEngine'
+import { palWords } from '../utils/palWords'
+import { useRackLost } from './useRackLost'   // (pb-round6 3)
 import { getRackCapacity } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { rackNumbersNow } from '../utils/rackLines'
@@ -33,13 +35,12 @@ export function laneTag(objects, o, gridSize = 40, T = null) {
   if (!l) return ''
   try { return lineNamer(objects, T, gridSize)(l.no) || l.tag || '' } catch { return l.tag || '' }
 }
-/** "D1 · 4 lanes × 5 deep × 4 levels · 80 PAL"; (pb-round5 1) a push-back whose chain is shorter than its pallets:
- *  "P1 · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable". */
-export function laneHeadline(o, { tag = '', levels, pal }) {
+/** "D1 · 4 lanes × 5 deep × 4 levels · 80 PAL"; (pb-round6 3) a push-back with positions lost (`lost`: useRackLost — every
+ *  one the layout's usable takes off): "P1 · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable". */
+export function laneHeadline(o, { tag = '', levels, pal, lost = 0 }) {
   const s = laneSpec(o)
   const pl = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`
-  const lost = o.type === 'rack_pushback' ? Math.min(pal, s.lanes * levels * pbShortDeep(s)) : 0
-  return [tag || null, `${pl(s.lanes, 'lane')} × ${s.deep} deep × ${pl(levels, 'level')}`, lost ? `${pal - lost} of ${pal} PAL usable` : `${pal} PAL`].filter(Boolean).join(' · ')
+  return [tag || null, `${pl(s.lanes, 'lane')} × ${s.deep} deep × ${pl(levels, 'level')}`, palWords(pal, lost)].filter(Boolean).join(' · ')
 }
 
 /** An inches field in the project's units, with its standard sizes as a list (Custom: type any). */
@@ -82,21 +83,23 @@ export function PalletSize({ w, d, aria = 'Pallet size (in)', onCommit }) {
    Spacers per joint, then Setup — all on screen without scrolling (1440 × 900). Post size and the overall height (rarely
    changed) fold away under it. The head's Elevation opens its front and side views (studio/PushbackElevation.jsx). */
 function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
-  // (pb-round5 3) Deep goes 2 to 6: more than 6 typed is set to 6 and said under the field (never silently)
-  const [deepNote, setDeepNote] = useState(false)
-  useEffect(() => { setDeepNote(false) }, [obj.id])
-  const maxDeep = LANE_DEFAULTS.rack_pushback.maxDeep
+  const lost = useRackLost(obj.id)   // (pb-round6 3) as the layout total
+  // (pb-round5 3; pb-round6 4) Deep goes 2 to its Max deep: more typed is set to it and said under the field (never silently)
+  const [deepNote, setDeepNote] = useState(0)   // how many times too much was typed (0: no note); the field shows its own value again
+  useEffect(() => { setDeepNote(0) }, [obj.id])
+  const maxDeep = s.maxDeep, overDeep = s.deep > maxDeep   // (pb-round6 4) Max deep lowered under its Deep: said too
+  useEffect(() => { setDeepNote(0) }, [maxDeep])
   return (
     <div data-lane-card={obj.type} style={{ display: 'contents' }}>
-      <Head caption={laneHeadline(obj, { tag, levels, pal })} right={<>
+      <Head caption={laneHeadline(obj, { tag, levels, pal, lost })} right={<>
         <Btn kind="inset" aria-label="Elevation" title="Its front and side views" data-pb-elevation-open onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', fontSize: 12 }}>Elevation</Btn>
         <CardLock obj={obj} />
       </>} />
       <Sec aria-label="Push-back" gap={9}>
         <Grid2>
           <Field label="Lanes"><NumInput aria="Lanes" value={s.lanes} min={1} step={1} onCommit={v => { if (v >= 1) set({ lanes: Math.round(v) }) }} /></Field>
-          <Field label="Deep (pallets)" title="2 to 6 deep"><NumInput aria="Deep (pallets)" value={s.deep} min={2} step={1} onCommit={v => { if (v >= 1) { const k = Math.round(v); setDeepNote(k > maxDeep); if (Math.min(k, maxDeep) !== s.deep) set({ deep: k }) } }} />
-            {deepNote && <span data-deep-note role="status" style={{ display: 'block', marginTop: 4, fontSize: 11.5, lineHeight: 1.35, color: '#F2C77A' }}>{`Push-back goes up to ${maxDeep} deep.`}</span>}</Field>
+          <Field label="Deep (pallets)" title={`2 to ${maxDeep} deep`}><NumInput key={'deep' + deepNote} aria="Deep (pallets)" value={s.deep} min={2} step={1} onCommit={v => { if (v >= 1) { const k = Math.round(v); setDeepNote(c => (k > maxDeep ? c + 1 : 0)); if (Math.min(k, maxDeep) !== s.deep) set({ deep: k }) } }} />
+            {(deepNote > 0 || overDeep) && <span data-deep-note role="status" style={{ display: 'block', marginTop: 4, fontSize: 11.5, lineHeight: 1.35, color: '#F2C77A' }}>{`Push-back is set to max ${maxDeep} deep (change in Max deep).`}</span>}</Field>
           <Field label="Levels"><NumInput aria="Levels" value={levels} min={1} step={1} onCommit={v => { if (v >= 1) set({ levels: Math.round(v) }) }} /></Field>
           <Field label="Pallet size (in)" title="Depth × width"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
         </Grid2>

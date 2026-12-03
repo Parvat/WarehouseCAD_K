@@ -21,6 +21,7 @@ import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN, pbFitDeep } from './
 import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX } from '../utils/elevationDrawing'
 import { unitsNow } from '../utils/units'
+import { pbOverhangIn, overhangWords } from './pbOverhang'   // (pb-round6 2)
 
 /** The rails rise toward the back about this much (in per ft) on a rack without its own (`risePerFtIn`). */
 export const PB_SLOPE_IN_PER_FT = RISE_PER_FT_IN
@@ -160,9 +161,10 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const message = msgParts.join(' · ')
   const H = Math.max(s.heightIn, topIn + PB_CART_IN, ceilS || 0, maxLoadS || 0)
   const showF = view !== 'side', showS = view !== 'front'
+  const hang = pbOverhangIn(o, gridSize), hangWords = overhangWords(o, gridSize)   // (pb-round6 2) its pallets past the back
   // the margins (px, in label units): the labels' room round each view, a gap from the rack
   const fL = 52 * u, fR = 34 * u, sLm = 34 * u, sRm = 12 * u, G = 30 * u, mT = 34 * u, mB = 100 * u
-  const bands = [showF && { kind: 'front', wIn: W, l: fL, r: fR }, showS && { kind: 'side', wIn: D, l: sLm, r: sRm }].filter(Boolean)
+  const bands = [showF && { kind: 'front', wIn: W, l: fL, r: fR }, showS && { kind: 'side', wIn: D + hang, l: sLm, r: sRm + (hang ? 18 * u : 0) }].filter(Boolean)
   const fixedW = bands.reduce((a, b) => a + b.l + b.r, 0) + (bands.length - 1) * G, inW = bands.reduce((a, b) => a + b.wIn, 0)
   const fit0 = Math.min((box.w - fixedW) / inW, (box.h - mT - mB) / H)
   const sc = scale && scale > 0 ? scale : Math.max(0.01, fit0)
@@ -256,8 +258,8 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
      the front one. Each part's depth under the letters (a click types it), the overall depth under them. ── */
   if (showS) {
     const Sd = view0(at.side), x0 = Sd.X(0), x1 = Sd.X(D)
-    shell(Sd, x0 - 4 * u, x1 + 4 * u)
-    ground(x0 - 4 * u, x1 + 4 * u, floorY)
+    shell(Sd, x0 - 4 * u, Sd.X(D + hang) + 4 * u)
+    ground(x0 - 4 * u, Sd.X(D + hang) + 4 * u, floorY)
     const lines = pbLines(s), colX = ins.cols.map(c => c.x), c0 = lines.length ? lines[0].cx : 0
     const railAt = (k, x) => {   // x from A's centre
       const v = ins.rows[k].cells.map(c => c.value)
@@ -288,16 +290,17 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
       ins.cols.forEach((c, i) => { const l = lines.find(q => q.letter === c.key), z = ins.rows[k].cells[i].value; rect(Sd.X(l.a) - 1, Sd.Y(z) - 1, Math.max(postPx, (l.b - l.a) * sc) + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) })
       // the pallets on the rail, spread over the depth: the front one on it, each one behind on its cart (a thin grey plate)
       // (pb-round5 1) a rack with its own chain: each pallet at its real depth from the front, never squeezed; one past the
-      // chain's back is outlined red, only its part over the rack drawn (one wholly past it, not at all)
+      // chain's back is outlined red, (pb-round6 2) drawn whole, hanging past the back
       const own = s.chainOwn, pitch = own ? s.palletDIn : D / Math.max(1, s.deep), fit = own ? pbFitDeep(s) : s.deep
       for (let i = 0; i < s.deep; i++) {
-        const px = i * pitch + Math.max(0, (pitch - s.palletDIn) / 2), pw = own ? Math.min(s.palletDIn, D - px) : Math.min(s.palletDIn, pitch)
-        if (!(pw > 0.5)) continue
+        const px = i * pitch + Math.max(0, (pitch - s.palletDIn) / 2), pw = own ? s.palletDIn : Math.min(s.palletDIn, pitch)
         const base = railAt(k, px + pw / 2 - c0)
         if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), Math.max(1, (pw - 4) * sc), Math.max(1.5, PB_CART_IN * sc), { fill: '#9AA29C', tag: 'pb-cart' })
         pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), pw * sc, badLevel(k) || i >= fit, i >= fit ? 'pb-side-pallet-short' : 'pb-side-pallet')
       }
     })
+    // (pb-round6 2) how far the pallets hang over, turned beside them
+    if (hang) text(Sd.X(D + hang) + 16 * u, Sd.Y(Math.max(s.heightIn, topIn) / 2), hangWords, { rot: -90, fill: P.red, weight: 700, tag: 'pb-overhang' })
     // LOAD · PICK → over the front, off the drawing
     text(x0, topY - 7 * u, 'LOAD · PICK →', { anchor: 'start', fill: P.ink, weight: 700, tag: 'pb-face-word' })
     if (message && !showF) sayMessage((x0 + x1) / 2, x1 - x0 + sLm + sRm, topY - 21 * u)

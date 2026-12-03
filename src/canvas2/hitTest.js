@@ -27,6 +27,7 @@ import { onOutline, onLabel, isSection, polygonOf, pointInPolygon } from '../uti
 import { nameShown } from './sectionNameShown'
 import { equipmentResolver } from '../utils/equipment'
 import { onTop } from '../utils/stacking'   // (stacking)
+import { onOverhang } from '../racks/pbOverhang'   // (pb-round6 2)
 
 const FP_SET = new Set(['fp_rect', 'fp_l', 'fp_t', 'fp_u', 'fp_cross', 'fp_l_mirror'])
 const COL_GRID = new Set(['column_grid'])
@@ -450,6 +451,8 @@ export function pickAt(objects, layers, wx, wy, zoom, gridSize = 40, priority = 
       else if (drawnHit(obj, wx, wy, 8 / zoom)) take({ id: obj.id, kind: 'object', real: false, p })
       continue
     }
+    /* (pb-round6 2) a push-back's pallet hanging past its back: grabbed as the rack is — a rack truly standing there first */
+    if (obj.type === 'rack_pushback' && onOverhang(obj, wx, wy, gridSize)) { take({ id: obj.id, kind: 'object', real: true, p: p - 0.01 }); continue }
     if (objectContains(obj, wx, wy, zoom)) {
       // (a text's box is the one objectContains pads — worldBoundsOf measures its words)
       const b = obj.type === 'text' ? getObjectBounds(obj) : worldBoundsOf(obj, objects)

@@ -12,7 +12,7 @@ import { chainTotal } from '../../racks/depthChain'
 import { pbElevationLayout } from '../../racks/pushbackElevation'
 import { rackPushbackOps } from '../../render/rackOps'
 import { coverLost, chainShortMarks } from '../../generate/coverLost'
-import { usableCapacity } from '../../generate/usableCapacity'
+import { usableCapacity, rackPositionsLost } from '../../generate/usableCapacity'
 import { laneHeadline } from '../../studio/LaneCard'
 import { ELEV_PALETTE } from '../../utils/elevationDrawing'
 
@@ -36,8 +36,8 @@ describe('(pb-round5 1) pallets keep their real size', () => {
     // a good slot: the real pallet depth less the slot inset each side (48 − 2 × 3), from the front (the bottom)
     expect([...new Set(good.map(r => inchOf(r.h)))]).toEqual([42])
     expect([...new Set(good.map(r => inchOf(o.y + o.height - (r.y + r.h))))].sort((a, b) => a - b)).toEqual([3, 51])
-    // the short slot: only its part inside the rack (96 to 138 in from the front), never past the back
-    expect([...new Set(short.map(r => [inchOf(r.y - o.y), inchOf(r.h)].join(',')))]).toEqual(['3,36'])
+    // (pb-round6 2) the short slot whole, 96 to 144 in from the front: 6 in past the back (was: cut at it, 36 in left)
+    expect([...new Set(short.map(r => [inchOf(r.y - o.y), inchOf(r.h)].join(',')))]).toEqual(['-6,48'])
     // its red X: one per lane, inside the slot
     const marks = chainShortMarks([o], GS)
     expect(marks.length).toBe(3)
@@ -49,16 +49,16 @@ describe('(pb-round5 1) pallets keep their real size', () => {
     expect([c.total, c.byRack.get('pb1'), c.list]).toEqual([9, 9, [{ rackId: 'pb1', n: 9, reason: 'chain' }]])
     const u = usableCapacity([o], { gridSize: GS, check: null })
     expect([u.gross, u.usable]).toEqual([27, 18])
-    expect(laneHeadline(o, { tag: 'P1', levels: 3, pal: 27 })).toBe('P1 · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable')
+    expect(laneHeadline(o, { tag: 'P1', levels: 3, pal: 27, lost: rackPositionsLost('pb1', [o], { gridSize: GS, check: null }) })).toBe('P1 · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable')
     expect(laneHeadline(pb(), { tag: 'P1', levels: 3, pal: 27 })).toBe('P1 · 3 lanes × 3 deep × 3 levels · 27 PAL')   // all fit: as before
   })
-  it('6 pallets in a 138 in chain: each still 48 in (never squeezed to 23 in); 2 fit, the 3rd drawn in part, the 4th to 6th not drawn', () => {
+  it('6 pallets in a 138 in chain: each still 48 in (never squeezed to 23 in); 2 fit, (pb-round6 2) the other 4 drawn whole past the back (was: cut, or not drawn)', () => {
     const o = pb({ palletDeep: 6, depthChain: [F(42), S(48), F(48)], height: (138 / 12) * GS }), s = laneSpec(o, GS)
     expect([pbFitDeep(s), pbShortDeep(s)]).toEqual([2, 4])
     const slots = rackPushbackOps(o, GS).find(op => op.op === 'slots').rects
-    expect([slots.filter(r => !r.short).length, slots.filter(r => r.short).length]).toEqual([6, 3])
+    expect([slots.filter(r => !r.short).length, slots.filter(r => r.short).length]).toEqual([6, 12])
     expect(Math.max(...slots.filter(r => !r.short).map(r => inchOf(r.h)))).toBe(42)
-    expect(Math.min(...slots.map(r => r.y))).toBeGreaterThanOrEqual(o.y)   // nothing past the rack's back
+    expect(inchOf(o.y - Math.min(...slots.map(r => r.y)))).toBe(6 * 48 - 138)   // the last one's real place
     expect(coverLost([o], { gridSize: GS }).total).toBe(3 * 3 * 4)
   })
   it('a chain that holds its pallets, and a rack saved before the chain: no X, nothing off usable (as before)', () => {
@@ -68,14 +68,14 @@ describe('(pb-round5 1) pallets keep their real size', () => {
       expect([chainShortMarks([o], GS).length, coverLost([o], { gridSize: GS }).total]).toEqual([0, 0])
     }
   })
-  it('the side view: the pallets keep their size from the front; the one past the chain outlined red, cut at the back', () => {
+  it('the side view: the pallets keep their size from the front; the one past the chain outlined red, (pb-round6 2) whole, hanging past the back (was: cut at it)', () => {
     const d = pbElevationLayout(short138(), { gridSize: GS, levels: 3, box: { w: 1000, h: 500 }, view: 'side', building: { clearHeightIn: 400, sprinklerIn: null } })
     const good = d.items.filter(i => i.tag === 'pb-side-pallet'), bad = d.items.filter(i => i.tag === 'pb-side-pallet-short')
     expect([good.length, bad.length]).toEqual([3 * 2, 3])
     expect(good.every(i => i.stroke !== ELEV_PALETTE.red)).toBe(true)
     expect(bad.every(i => i.stroke === ELEV_PALETTE.red)).toBe(true)
     const w = (i) => Math.round(i.w * 100) / 100
-    expect(w(bad[0]) / w(good[0])).toBeCloseTo(42 / 48, 2)   // 96 to 138 in: 42 of its 48 in drawn
+    expect(w(bad[0]) / w(good[0])).toBeCloseTo(1, 2)
   })
 })
 
@@ -91,11 +91,16 @@ describe('(pb-round5 2) changing Deep rebuilds the chain', () => {
     const next = ch(t, { levels: 4 })
     expect('chainRebuilt' in next && next.chainRebuilt === undefined).toBe(true)
   })
-  it('a rack saved before the chain keeps deriving its frames on a Deep change, as before (its pallets always fit) — Rebuild chain gives it one', () => {
+  it('(pb-round6 1) a rack saved before the chain rebuilds it too on a Deep or pallet depth change, with the note (was: it kept deriving its frames)', () => {
     const old = pb({ depthChain: undefined, palletDeep: 4, stationIn: 52, spacerIn: 6, maxPerFrame: 3, height: (214 / 12) * GS })
     const t = ch(old, { deep: 5 }), s = laneSpec(t, GS)
-    expect([t.depthChain, s.chainOwn, inchOf(t.height), t.chainRebuilt, pbShortDeep(s)]).toEqual([undefined, false, 5 * 52 + 6, undefined, 0])
-    expect(chainTotal(laneSpec(ch(t, { rebuildChain: true }), GS).chain)).toBe(240)
+    expect([t.depthChain, s.chainOwn, inchOf(t.height), t.chainRebuilt, pbShortDeep(s)]).toEqual([t.depthChain, true, 240, 5, 0])
+    expect(show(t.depthChain)).toBe('F48 S48 F48 S48* F48')
+    const p = ch(old, { palletDIn: 40 })
+    expect([inchOf(p.height), p.chainRebuilt]).toEqual([160, 4])
+    // any other edit keeps its frames and its size
+    const l = ch(old, { lanes: 4 })
+    expect([l.depthChain, inchOf(l.height), l.chainRebuilt]).toEqual([undefined, 214, undefined])
   })
   it('Rebuild chain stays for a chain that does not add up for another reason (no note)', () => {
     const t = ch(short138(), { rebuildChain: true })

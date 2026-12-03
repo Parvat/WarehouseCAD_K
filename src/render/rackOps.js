@@ -277,11 +277,12 @@ function laneOps(obj, gridSize, { faces, arrows, posts }) {
   const slots = []
   if (fs && fs.chainOwn && fs.chain) {
     /* (pb-round5 1) a push-back with its own chain: each pallet at its REAL depth, placed from the front (the bottom, LOAD ·
-       PICK) — never squeezed to the chain. A slot past the chain's back is `short` (a red X, off usable — coverLost): only
-       its part inside the rack is drawn, and one wholly past it not at all. */
+       PICK) — never squeezed to the chain, never cut. A slot past the chain's back is `short` (a red X, off usable —
+       coverLost): (pb-round6 2) drawn whole, its pallet's exact depth (no gap off it), hanging past the back line
+       (racks/pbOverhang.js). */
     const pd = inch(fs.palletDIn, gridSize), fit = pbFitDeep(fs)
     if (laneW > inset * 2) for (const px of postXs.slice(0, -1)) for (let k = 0; k < fs.deep; k++) {
-      const y0 = Math.max(y, y + h - (k + 1) * pd) + inset, y1 = y + h - k * pd - inset
+      const e = k >= fit ? 0 : inset, y0 = y + h - (k + 1) * pd + e, y1 = y + h - k * pd - e
       if (y1 - y0 > 0.5) slots.push({ x: px + upW + inset, y: y0, w: laneW - inset * 2, h: y1 - y0, ...(k >= fit ? { short: true } : {}) })
     }
   } else if (laneW > inset * 2 && sd > inset * 2) for (const px of postXs.slice(0, -1)) for (let k = 0; k < deep; k++) slots.push({ x: px + upW + inset, y: y + k * sd + frameOf(k) * gap + inset, w: laneW - inset * 2, h: sd - inset * 2 })

@@ -15,7 +15,9 @@ const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad
 // 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
 const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
 const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...pre4(), ...over })
-const ch = (o, p) => ({ ...o, ...laneChange(o, p, GS) })
+// (pb-round6 1) a Deep change rebuilds a saved rack's chain now, so a rack SAVED at another Deep is built here as it was saved
+const at = (o, D) => { const q = { ...o, palletDeep: D }; return { ...q, height: px(laneSizeIn(laneSpec(q, GS)).h) } }
+const ch = (o, p) => ('deep' in p ? at(o, p.deep) : { ...o, ...laneChange(o, p, GS) })
 // (bom-setups A1) a rack set to max 2 (the pushback-config default before PP's answer) — the max-2 cases kept
 const mk2 = (over = {}) => ch(mk(over), { maxPerFrame: 2 })
 // the frames front first, as the card's line reads them (laneSpec lists them rear → front)

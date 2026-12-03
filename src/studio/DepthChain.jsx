@@ -13,7 +13,7 @@
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
-import { C, Sec, Caption, Hint, Note, Btn, Seg, ToggleRow, Field, Grid2 } from './cardParts'
+import { C, Sec, Caption, Hint, Note, Btn, Seg, ToggleRow, Field, NumInput } from './cardParts'
 import { Popover } from './Popover'
 import { Inches } from './LaneCard'
 import { useUnits, showLengthAs } from '../utils/units'
@@ -157,11 +157,13 @@ export function DepthChainSec({ obj, s, set }) {
           {it.code === 'target' && <span><Btn kind="ghost" aria-label="Rebuild chain" data-chain-rebuild onClick={() => set({ rebuildChain: true })} style={{ height: 26, fontSize: 12, padding: '0 10px', color: '#F2C77A' }}>Rebuild chain</Btn></span>}
         </Note>
       ))}
-      <Grid2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'end', gap: 10 }}>
         <Field label="Frame depth (in)" title="The frames a rebuilt chain is made of"><Inches aria="Default frame depth (in)" value={s.frameDIn} options={[36, 42, 44, 48]} onCommit={v => v > 0 && set({ frameDIn: v })} /></Field>
         <Field label="Max spacer (in)" title="A longer spacer is warned about"><Inches aria="Max spacer (in)" value={s.maxSpacerIn} options={[36, 42, 48, 60]} onCommit={v => v > 0 && set({ maxSpacerIn: v })} /></Field>
-      </Grid2>
-      <button type="button" data-chain-default aria-label="Use as default for new push-backs" onClick={() => { savePbDefaults({ frameIn: s.frameDIn, maxSpacerIn: s.maxSpacerIn, pattern: s.chain }); setSaved(true) }}
+        {/* (pb-round6 4) how deep Deep may go — a dealer setting, saved with Use as default */}
+        <Field label="Max deep" title="The most pallets deep a push-back may be (2 to 20)"><NumInput aria="Max deep" value={s.maxDeep} min={2} step={1} onCommit={v => { if (v >= 2) set({ maxDeep: v }) }} /></Field>
+      </div>
+      <button type="button" data-chain-default aria-label="Use as default for new push-backs" onClick={() => { savePbDefaults({ frameIn: s.frameDIn, maxSpacerIn: s.maxSpacerIn, maxDeep: s.maxDeep, pattern: s.chain }); setSaved(true) }}
         style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', color: BLUE, fontSize: 13, cursor: 'pointer' }}>
         {saved ? 'Saved — new push-backs use this chain' : 'Use as default for new push-backs'}</button>
       {showHint && <span data-chain-hint style={{ display: "contents" }}><Hint>{`Using ${r2(s.frameDIn)} in frames and ${r2(s.maxSpacerIn)} in max spacer. Change and click Use as default.`}</Hint></span>}

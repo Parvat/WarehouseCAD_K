@@ -4,6 +4,7 @@
 // screen ever changes, and the key changes only when a pan or a zoom crosses into a new cell — not on every frame.
 // Scene.jsx draws only the objects that meet this window (and every selected one).
 import { useLiveView } from './live'
+import { pbOverhangPx } from '../racks/pbOverhang'
 
 const screen = () => (typeof window !== 'undefined' ? { w: window.innerWidth || 1440, h: window.innerHeight || 900 } : { w: 1440, h: 900 })
 /** The window's key for a view: "x0,y0,x1,y1" in world px (the padded cells), or '' before the view is ready. */
@@ -30,6 +31,7 @@ export function culled(o, win) {
   if (!win || !o || !Number.isFinite(o.x) || !Number.isFinite(o.y) || !(o.width >= 0) || !(o.height >= 0)) return false
   const r = (o.rotation || 0) % 360 ? Math.hypot(o.width, o.height) / 2 : null
   const cx = o.x + o.width / 2, cy = o.y + o.height / 2
-  const hw = r ?? o.width / 2, hh = r ?? o.height / 2
+  const v = o.type === 'rack_pushback' ? pbOverhangPx(o) : 0   // (pb-round6 2) its pallets past the back
+  const hw = (r ?? o.width / 2) + v, hh = (r ?? o.height / 2) + v
   return cx + hw < win.x0 || cx - hw > win.x1 || cy + hh < win.y0 || cy - hh > win.y1
 }

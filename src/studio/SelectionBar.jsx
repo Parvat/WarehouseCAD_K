@@ -12,6 +12,7 @@ import { hasBoundary } from '../utils/sectionAreas'
 import { startSectionDoors } from '../utils/doorTool'
 import { TOOLS } from '../constants'
 import { worldBoundsOf, hitTest, fpWallHitTest } from '../canvas2/hitTest'
+import { worldWithOverhang } from '../racks/pbOverhang'
 import { screenToWorld } from '../canvas2/viewport'
 import { useDragPreview } from '../canvas2/dragPreview'
 import { useView, useLiveView } from '../canvas2/live'
@@ -123,7 +124,7 @@ export function labelReach(o, lz) {
 export function screenBox(objs, objects, view, lz = null) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const o of objs) {
-    const b = worldBoundsOf(o, objects)
+    const b = worldWithOverhang(o, worldBoundsOf(o, objects))   // (pb-round6 2)
     if (!b) continue
     const m = lz ? labelReach(o, lz) : { top: 0, side: 0, bottom: 0 }
     x0 = Math.min(x0, b.x - m.side); y0 = Math.min(y0, b.y - m.top); x1 = Math.max(x1, b.x + b.width + m.side); y1 = Math.max(y1, b.y + b.height + m.bottom)

@@ -11554,7 +11554,7 @@ describe('REG — the hand check by real clicks', () => {
       let h0 = await lnHist()
       await lnType('Deep (pallets)', 9)
       let o = await lnObj('lane-1')
-      expect([o.palletDeep, Math.round(o.height / 40 * 12), Math.round(o.y), (await lnHist()) - h0]).toEqual([6, 6 * 52, Math.round(p1.y), 1])
+      expect([o.palletDeep, Math.round(o.height / 40 * 12), Math.round(o.y), (await lnHist()) - h0]).toEqual([6, 6 * 48, Math.round(p1.y), 1])   // (pb-round6 1) a saved rack too: its chain rebuilt, 48 in a pallet (was 52)
       await lnBlurUndo(); expect((await lnObj('lane-1')).palletDeep).toBe(4)
       // the depth handle dragged up past 2: stops at 2
       await lnSelect(p1)
@@ -12425,13 +12425,12 @@ describe('REG — the hand check by real clicks', () => {
       // live: Levels 4
       await lnType('Levels', 4)
       expect(await pbLoads()).toBe(3 * 4 + 4 * 4)
-      // (pb-round4 — was: the frame split, Longer frame at) a saved rack, 5 deep: the chain it has (3 + 2 front to back), each
-      // frame's depth under it in order; Rebuild chain: the default chain, frames of 48″, A–F
-      await lnType('Deep (pallets)', 5)
+      // (pb-round4 — was: the frame split, Longer frame at) a saved rack: the chain it has (its two frames front to back), each
+      // frame's depth under it in order; (pb-round6 1 — was: kept until Rebuild chain) 5 deep typed: the default chain, 48″, A–F
       const order = async () => pbPanel().locator('svg text').evaluateAll(ts => ts.filter(t => /^\d+″$/.test(t.textContent) && t.getBBox().y > 0).sort((a, b) => a.getBBox().x - b.getBBox().x).map(t => t.textContent))
       const frames = await L.S("return import('/src/racks/laneEngine.js').then(E => E.laneSpec(S.getState().objects.find(o => o.id === 'lane-1'), 40).chain.filter(p => p.t === 'frame').map(p => p.in + '″'))")
       expect([(await order()).filter(t => frames.includes(t)), frames.length]).toEqual([frames, 2])
-      await lnCard().getByRole('button', { name: 'Rebuild chain' }).click(); await L.page.waitForTimeout(300)
+      await lnType('Deep (pallets)', 5)
       expect([await letters(), (await order()).filter(t => t === '48″').length]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], 5])
       // (pb-round2 2 — was: the Text panel's Elevation labels size) the beam elevation's label sizes: the labels 10 label units
       const sizes = await pbPanel().locator('svg text').evaluateAll(ts => [...new Set(ts.map(t => Math.round(Number(t.getAttribute('font-size')) * 100) / 100))])
@@ -12810,9 +12809,104 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lnCard().locator('[data-chain-rebuilt]').count()).toBe(0)
       // Deep 7: said under the field, never silently — the rack goes to 6
       await lnType('Deep (pallets)', 7)
-      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep]).toEqual(['Push-back goes up to 6 deep.', 6])
+      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep]).toEqual(['Push-back is set to max 6 deep (change in Max deep).', 6])   // (pb-round6 4) the note's new words
       await lnType('Deep (pallets)', 4)
       expect(await lnCard().locator('[data-deep-note]').count()).toBe(0)
+    }, 3 * T)
+
+    /* ── (pb-round6) old push-backs rebuild; a pallet that does not fit drawn whole; one usable number; Max deep ── */
+    const pb6Short = async (o) => {   // the spacer's Auto off, the first frame 42: a 138 in chain with 3 pallets of 48 in
+      await lnView(o, 0.6); await lnSelect(o)
+      await lnCard().locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
+      await chipBox(1).getByRole('switch', { name: 'Auto spacer' }).click(); await L.page.waitForTimeout(250)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await chipType(0, 'Frame depth (in)', 42)
+    }
+    const pb6Texts = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find('Text').map(t => t.text()) })
+    onceIt('REG-pb6-old (click): (pb-round6 1) a push-back saved before the depth chain: Deep 5 typed rebuilds its chain (5 × its pallet depth) with "Chain rebuilt for 5 deep.", one undo step; Ctrl+Z puts the saved rack back as it was', async () => {
+      await lnOpen('lane-push')
+      const o = await lnObj('lane-1')
+      expect(o.depthChain).toBeUndefined()
+      await lnView(o); await lnSelect(o)
+      const h = await lnHist()
+      await lnType('Deep (pallets)', 5)
+      const t = await lnObj('lane-1')
+      expect([t.palletDeep, Math.round((t.height / 40) * 12), (await lnHist()) - h]).toEqual([5, 5 * (o.palletDIn || 48), 1])
+      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
+      await lnBlurUndo()
+      const u = await lnObj('lane-1')
+      expect([u.palletDeep, u.height, u.depthChain ?? null]).toEqual([o.palletDeep, o.height, null])
+    }, 3 * T)
+
+    onceIt('REG-pb6-overhang (click): (pb-round6 2) a 138 in chain with 3 pallets of 48 in: the back slots drawn whole, 6 in past the back, each with its full X; "overhangs 6"" beside them on no other label; the selection box reaches round them; a click on the part past the back selects the rack; the side view draws them whole with the same note', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await pb6Short(o)
+      const t = await lnObj(o.id), in6 = 20
+      const d = await L.page.evaluate((id) => {
+        const st = window.Konva.stages[0]; st.draw()
+        const X = st.findOne('.pb-chain-short').find('Line').map(l => l.points()), sel = st.findOne('.sel:' + id) || st.find(n => n.name() === 'sel:' + id)[0]
+        const r = sel.findOne('Rect'), box = (n) => n.getClientRect({ skipStroke: true, skipShadow: true })
+        const pills = st.find('.label-pill').filter(n => n.isVisible()).map(n => ({ b: box(n), t: n.getParent().findOne('Text')?.text() || '' }))
+        return { X, selY: r.y(), selB: r.y() + r.height(), pills }
+      }, o.id)
+      expect(d.X.length).toBe(6)
+      for (const p of d.X) expect(Math.abs(Math.min(p[1], p[3]) - (t.y - in6))).toBeLessThan(4)
+      expect(d.selY).toBeLessThan(t.y - in6)
+      const note = d.pills.filter(p => p.t === 'overhangs 6"')
+      expect(note.length).toBe(1)
+      const a = note[0].b
+      expect(d.pills.filter(p => p !== note[0] && Math.min(a.x + a.width, p.b.x + p.b.width) - Math.max(a.x, p.b.x) > 0.5 && Math.min(a.y + a.height, p.b.y + p.b.height) - Math.max(a.y, p.b.y) > 0.5).map(p => p.t)).toEqual([])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([])
+      await L.click({ x: t.x + t.width * 0.5, y: t.y - 12 }); await L.page.waitForTimeout(300)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([o.id])
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      expect((await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()).filter(x => /^overhangs/.test(x))).toEqual(['overhangs 6"'])
+      await L.page.getByRole('tab', { name: 'Properties' }).click()
+    }, 3 * T)
+
+    onceIt('REG-pb6-usable (click): (pb-round6 3) a push-back with a short chain and a zone over it kept with Keep: the card head and the plan badge show the same usable count, the one the layout total takes off', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await pb6Short(o)
+      const t = await lnObj(o.id), say = async () => [(await lnText()).match(/(\d+ of \d+) PAL usable/)?.[1], (await pb6Texts()).map(x => x.match(/^3L × 3D × 3 · (\d+ of \d+) PAL usable$/)?.[1]).find(Boolean)]
+      expect(await say()).toEqual(['18 of 27', '18 of 27'])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await lnView(t, 0.3)
+      await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Zones', exact: true }).click(); await L.page.waitForTimeout(250)
+      await L.page.getByRole('menuitem', { name: 'Staging', exact: true }).first().click(); await L.page.waitForTimeout(250)
+      // dropped with its edge over the rack's front left slots
+      const p = await L.toScreen({ x: t.x - 120, y: t.y + t.height - 60 })
+      await L.page.mouse.move(p.x - 20, p.y - 20); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.waitForTimeout(150); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
+      const keep = L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Keep' })
+      expect(await keep.count()).toBe(1)
+      await keep.click(); await L.page.waitForTimeout(300)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await L.click({ x: t.x + t.width - 30, y: t.y + t.height * 0.3 }); await L.page.waitForTimeout(400)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([o.id])
+      const lost = await L.S('return import("/src/generate/usableCapacity.js").then(M => M.lostPositions(S.getState().objects, { elevations: S.getState().elevations }).filter(c => c.rackId === arg).reduce((a, c) => a + c.n, 0))', o.id)
+      expect(lost).toBeGreaterThan(9)
+      expect(await say()).toEqual([`${27 - lost} of 27`, `${27 - lost} of 27`])
+    }, 3 * T)
+
+    onceIt('REG-pb6-maxdeep (click): (pb-round6 4) Max deep beside Frame depth and Max spacer: 8 typed lets Deep go to 8; 9 says "Push-back is set to max 8 deep (change in Max deep)." and the field shows 8 again; Use as default: the next push-back placed has Max deep 8', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await lnView(o, 0.3); await lnSelect(o)
+      const boxes = await Promise.all(['Default frame depth (in)', 'Max spacer (in)', 'Max deep'].map(n => lnCard().locator(`input[aria-label="${n}"]`).boundingBox()))
+      expect(Math.max(...boxes.map(b => b.y + b.height / 2)) - Math.min(...boxes.map(b => b.y + b.height / 2))).toBeLessThan(3)   // side by side
+      await lnType('Max deep', 8); await lnType('Deep (pallets)', 8)
+      expect([(await lnObj(o.id)).palletDeep, Math.round((await lnObj(o.id)).height / 40 * 12), await lnCard().locator('[data-deep-note]').count()]).toEqual([8, 384, 0])
+      await lnType('Deep (pallets)', 9)
+      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep, await lnCard().getByRole('spinbutton', { name: 'Deep (pallets)', exact: true }).inputValue()]).toEqual(['Push-back is set to max 8 deep (change in Max deep).', 8, '8'])
+      await lnType('Deep (pallets)', 3)
+      await lnCard().getByRole('button', { name: 'Use as default for new push-backs' }).click(); await L.page.waitForTimeout(200)
+      await L.page.keyboard.press('Escape')
+      const n = await pb4Place(1200)
+      expect([n.id !== o.id, n.maxDeep, n.palletDeep]).toEqual([true, 8, 3])
+      await L.page.evaluate(() => { localStorage.removeItem('trace.pbDefaults.v1') })
     }, 3 * T)
   })
 })

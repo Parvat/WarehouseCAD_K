@@ -5,6 +5,7 @@ import { useHoverTarget } from './hoverTarget'
 import { outlineBounds, spin } from './shapes'
 import { bayRectForIndex } from '../render/bayGeom'
 import { useLiveObjects } from './live'
+import { withOverhang } from '../racks/pbOverhang'
 
 /* Hover highlights exactly what a click would select (STUDIO.md §7a; hoverTarget.js decides what): a thin dashed
    outline round the building, the row (its section), the bay (one half, or both in a pair's flue), the one column or
@@ -34,7 +35,7 @@ export function HoverHighlight() {
       const o = byId.get(id)
       if (!o) continue
       if (Array.isArray(o.fpVerts) && o.fpVerts.length >= 3) { parts.push(<Line key={id} points={o.fpVerts.flatMap(v => [v.x, v.y])} closed {...line} />); continue }
-      const b = outlineBounds(o, gridSize, objects)
+      const b = withOverhang(o, outlineBounds(o, gridSize, objects), gridSize)   // (pb-round6 2)
       if (!b) continue
       parts.push(<Group key={id} {...spin(o, gridSize)}><Rect x={b.x} y={b.y} width={b.width} height={b.height} {...line} /></Group>)
     }

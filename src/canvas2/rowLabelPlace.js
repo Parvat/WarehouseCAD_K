@@ -13,6 +13,7 @@ import { textLz } from '../utils/textSizes'
 import { buildingOutline, innerOutline } from '../utils/floorGeom'
 import { pointInPolygon } from '../utils/sectionAreas'
 import { faceWordsReach } from '../render/rackOps'
+import { overhangBox } from '../racks/pbOverhang'
 import { beamOffWalls } from './beamOffWalls'   // (lane-fixes 6)
 export { beamOffWalls }
 const floorUnit = (lz) => 1 / lz   // (minText.js's, without Konva)
@@ -59,7 +60,7 @@ export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n) {
    first, exactly as before (so nothing moves on a layout of beam racks), then these keep clear of them, of the aisle width
    labels, of the rack-to-wall / rack-to-rack face widths (FaceAisleLabels) and of every rack — sliding along their end,
    else left out (Rule 8: labels never overlap). */
-function otherAvoid(objects, gs) {
+export function otherAvoid(objects, gs) {   // (pb-round6 2) an overhang's note keeps off the same
   const out = []
   let profile = null
   try { profile = getColumnCheckView().profile || MHE_PROFILES.reach } catch { profile = MHE_PROFILES.reach }
@@ -72,6 +73,7 @@ function otherAvoid(objects, gs) {
   for (const o of objects) if (typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0) {
     const f = rackFootprint(o)
     out.push({ x: f.x, y: f.y, w: f.w, h: f.h })
+    const hang = overhangBox(o, gs); if (hang) out.push(hang)   // (pb-round6 2) a push-back's pallets past its back
     /* (rack-round3 5) its face words (ENTRY, LOAD, PICK) drawn past its top and bottom faces: a number never on them */
     const rot = ((((o.rotation || 0) % 360) + 360) % 360) / 90 | 0
     for (const side of ['top', 'bottom']) {

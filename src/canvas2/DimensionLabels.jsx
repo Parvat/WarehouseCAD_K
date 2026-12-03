@@ -25,7 +25,10 @@ import { useFlued } from './dragPreview'   // (gen-lock)
 import { faceWordsReach } from '../render/rackOps'   // (rack-design)
 import { shelvingLabel, shelvingTag } from '../utils/shelving'   // (rack-round3 6)
 import { cantSpec } from '../racks/cantilever'   // (r6-cantilever)
-import { laneEngineOn, laneSpec, pbShortDeep } from '../racks/laneEngine'   // (r3-drive-in); (pb-round5 1) a push-back's usable
+import { laneEngineOn } from '../racks/laneEngine'   // (r3-drive-in)
+import { pbOverhangPx } from '../racks/pbOverhang'   // (pb-round6 2)
+import { useRackLost } from '../studio/useRackLost'   // (pb-round6 3)
+import { palWords } from '../utils/palWords'
 
 /* ── Dimension labels — ported from the SVG engine, render-only ──────────────
    CanvasUI.jsx's RackLabels/FpSegmentDimLabels and CanvasOverlays.jsx's live
@@ -92,6 +95,11 @@ export function LabelPill({ cx, cy, text, fontSize, zoom, color = '#4a9eff', bg 
         listening={false} />
     </Group>
   )
+}
+
+/** (pb-round6 3) A push-back's size label: with lost positions "3L × 3D × 3 · 18 of 27 PAL usable" — the card head's number. */
+function PushbackBadge({ id, words, cap, ...pill }) {
+  return <LabelPill text={words + palWords(cap, useRackLost(id))} {...pill} />
 }
 
 /* ── Rack dimension labels — beam/bay lengths, total length, depth, arm/lane
@@ -226,10 +234,10 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
     endPill('depth', lx, by + bh / 2, dTxt, mirror(lx, bx + derivedW / 2))
     // (lane-positions) lanes × deep × levels (utils/capacity.js), its levels from its elevation type
     const capR = getRackCapacity(obj, undefined, levelsResolver(useCanvasStore.getState().elevations)), cap = capR?.total ?? lanes * palletDeep
-    // (pb-round5 1) a push-back whose chain is shorter than its pallets: "· 18 of 27 PAL usable"
-    const short = obj.type === 'rack_pushback' ? Math.min(cap, lanes * (capR?.levels ?? 1) * pbShortDeep(laneSpec(obj, gridSize))) : 0
-    const lTxt = `${lanes}L × ${palletDeep}D × ${capR?.levels ?? 1} · ${short ? `${cap - short} of ${cap} PAL usable` : `${cap} PAL`}`
-    nodes.push(<LabelPill key="lanes" cx={bx + derivedW / 2} cy={by - faceWordsReach(obj, 'top', gridSize) - 14 / zoom} text={lTxt} fontSize={fs} zoom={zoom} color={clr} />)
+    const lTxt = `${lanes}L × ${palletDeep}D × ${capR?.levels ?? 1} · `
+    // (pb-round6 2) past a push-back's overhanging pallets
+    const pill = { cx: bx + derivedW / 2, cy: by - pbOverhangPx(obj, gridSize) - faceWordsReach(obj, 'top', gridSize) - 14 / zoom, fontSize: fs, zoom, color: clr }
+    nodes.push(obj.type === 'rack_pushback' ? <PushbackBadge key="lanes" id={obj.id} words={lTxt} cap={cap} {...pill} /> : <LabelPill key="lanes" text={`${lTxt}${cap} PAL`} {...pill} />)
   }
 
   if (!nodes.length) return null

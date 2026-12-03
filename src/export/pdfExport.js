@@ -62,7 +62,7 @@ import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
 import { overlapMarks, overlapOps } from '../render/overlapOps'   // (rack-fixes 1)
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
-import { problemMarkers, problemMarkOps } from '../render/problemMarks'   // (bom-setups B1)
+import { problemMarkers, problemMarksOps } from '../render/problemMarks'   // (bom-setups B1)
 import { checkMarks } from '../utils/layoutCheck'
 import { shelvingLabel, shelvingTag } from '../utils/shelving'   // (rack-round3 6)
 import { rackFootprint as shelfFoot } from '../generate/rackFootprint'
@@ -78,6 +78,7 @@ import { withFaceBlocks } from '../canvas2/clearanceSource'
 import { isShown, layerShown } from '../utils/layers'
 import { isDrawn, drawnGeom, drawnSVG, textSVG } from '../render/drawnShapes'
 import { getObjectBounds } from '../utils/canvas'
+import { pbOverhangPx } from '../racks/pbOverhang'
 import { onTop } from '../utils/stacking'   // (stacking)
 import { placeRowLabels, rowLabelFs, rowReach } from '../canvas2/rowLabelPlace'   // (lane-fixes 8) the rack numbers, as the plan places them
 import { rackNumbersNow } from '../utils/rackLines'
@@ -156,7 +157,8 @@ function computeBounds(objects, gridSize) {
       const cx = o.x + o.width / 2, cy = o.y + o.height / 2
       const rot = ((o.rotation || 0) * Math.PI) / 180
       // Rotated corners, so a turned rack can't clip off the sheet edge.
-      for (const [cxo, cyo] of [[0, 0], [o.width, 0], [o.width, o.height], [0, o.height]]) {
+      const hang = pbOverhangPx(o, gridSize)   // (pb-round6 2) its pallets past the back
+      for (const [cxo, cyo] of [[0, -hang], [o.width, -hang], [o.width, o.height], [0, o.height]]) {
         const dx = cxo - o.width / 2, dy = cyo - o.height / 2
         eat(cx + dx * Math.cos(rot) - dy * Math.sin(rot), cy + dx * Math.sin(rot) + dy * Math.cos(rot))
       }
@@ -450,7 +452,7 @@ export function labelsSVG(objects, gridSize, opts) {
         // (bom-setups B1) a chip keeps off the row numbers too
         const pms = problemMarkers(objects, { gridSize, profile: opts.profile || undefined, uprightHits: res?.uprightHits || [], marks, T: opts.elevations || null })
         if (pms.length) { try { for (const p of rowNumberPlaces(objects, gridSize, opts.elevations || null)) solids.push({ x: p.x, y: p.y, w: p.w, h: p.h }) } catch { /* none */ } }
-        for (const m of pms) ops.push(...problemMarkOps(m, textLz('aisle', gridSize), solids, textLz('clearance', gridSize))) }
+        for (const m of problemMarksOps(pms, { objects, gridSize, profile: opts.profile || undefined, marks, lz: textLz('aisle', gridSize), chipLz: textLz('clearance', gridSize), solids })) ops.push(...m.ops) }
     }
   }
   /* (rack-round3 6) each shelving unit's size label — "S1 · 4 units · 48×24 · 5 shelves" — under it, at the row numbers'

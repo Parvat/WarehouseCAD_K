@@ -45,12 +45,12 @@ describe('(pb-round2 2) the building on the push-back elevation, as on the beam 
     expect([b.topIssue, texts(b).includes('Within 18″ of sprinklers')]).toEqual(['sprinkler', true])
     expect(pbTopIssue(laneSpec(o, GS), 3, { clearHeightIn: 300, sprinklerIn: 210 })).toBe(null)
   })
-  it('a pallet change redraws it: 42 × 42 × 60 — the drawn pallets that wide and tall, the top of load 16′-4″ (the rear beam)', () => {
+  it('a pallet change redraws it: 42 × 42 × 60 — the drawn pallets that wide and tall, the top of load 16′-2″ (the rear beam)', () => {
     const o = pb(), o2 = { ...o, ...laneChange(o, { palletWIn: 42, palletDIn: 42, palletHIn: 60 }, GS) }
     const d0 = draw(o), d = draw(o2)
     const fp = tagged(d, 'pb-front-pallet')[0], sp = tagged(d, 'pb-side-pallet')[0]
     expect([Math.round(fp.w / d.s), Math.round(fp.h / d.s), Math.round(sp.w / d.s)]).toEqual([42, 60, 42])
-    expect([texts(d0).includes('Top of load 15′-4″'), texts(d).includes('Top of load 16′-4″')]).toEqual([true, true])
+    expect([texts(d0).includes('Top of load 15′-4″'), texts(d).includes('Top of load 16′-2″')]).toEqual([true, true])   // (pb-round6 1) the pallet depth rebuilds the chain: 168 in deep, the rear beam a hole lower (was 16′-4″)
     expect(texts(d).some(t => /^Pallet 42 × 42 × 60 in · beam 4 in/.test(t))).toBe(true)
   })
   it('the same drawing wherever it is shown: the tab\'s Front and Side views together draw what the wide panel draws (pb-round3)', () => {

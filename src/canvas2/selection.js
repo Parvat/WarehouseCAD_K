@@ -16,6 +16,7 @@
 import { BEAM_TYPES } from '../utils/rackTypes'
 import { getObjectBounds } from '../utils/canvas'
 import { worldBoundsOf } from './hitTest'
+import { worldWithOverhang } from '../racks/pbOverhang'
 
 /** The selection a press on `id` should produce.
  *
@@ -109,7 +110,7 @@ export function objectsInMarquee(objects = [], rect, { isVisible } = {}) {
     if (!o) continue
     if (isMarqueeExcluded(o)) continue
     if (isVisible && !isVisible(o)) continue
-    const b = worldBoundsOf(o, objects)   // rotation-aware: a 90° rack is tested as drawn, not by its stored box
+    const b = worldWithOverhang(o, worldBoundsOf(o, objects))   // (pb-round6 2) a push-back's overhanging pallets too; rotation-aware: a 90° rack is tested as drawn, not by its stored box
     if (!b || !(b.width >= 0) || !(b.height >= 0)) continue
     /* A zero-thickness object — a horizontal line — would never overlap on that
        axis. Give it a hair of width so it can still be caught. */

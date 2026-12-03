@@ -9,15 +9,16 @@
 // spacer. Change and click Use as default." — once, never a popup (localStorage `trace.pbChainHint.v1`).
 import { create } from 'zustand'
 import { cleanChain, CHAIN_DEFAULTS } from './depthChain'
+import { maxDeepOf, PB_MAX_DEEP } from './laneEngine'
 
 export const LS_KEY = 'trace.pbDefaults.v1'
 export const HINT_KEY = 'trace.pbChainHint.v1'
 
-/** A defaults record made clean: { frameIn, maxSpacerIn, pattern (a chain, or null) }, or null. */
+/** A defaults record made clean: { frameIn, maxSpacerIn, maxDeep (pb-round6 4), pattern (a chain, or null) }, or null. */
 export function cleanPbDefaults(d) {
   if (!d || typeof d !== 'object') return null
   const f = Number(d.frameIn), m = Number(d.maxSpacerIn)
-  return { frameIn: f > 0 ? f : CHAIN_DEFAULTS.frameIn, maxSpacerIn: m > 0 ? m : CHAIN_DEFAULTS.maxSpacerIn, pattern: cleanChain(d.pattern) }
+  return { frameIn: f > 0 ? f : CHAIN_DEFAULTS.frameIn, maxSpacerIn: m > 0 ? m : CHAIN_DEFAULTS.maxSpacerIn, maxDeep: maxDeepOf(d.maxDeep), pattern: cleanChain(d.pattern) }
 }
 function readLs() {
   try { const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(LS_KEY) : null; return cleanPbDefaults(raw ? JSON.parse(raw) : null) } catch { return null }
@@ -32,7 +33,7 @@ export const reloadPbDefaults = () => usePbDefaults.setState({ mine: readLs(), l
 
 /** The defaults a new push-back is built with: the file's, else this browser's, else the built-in ones. */
 export function pbDefaultsNow(st = usePbDefaults.getState()) {
-  return st.layout || st.mine || { frameIn: CHAIN_DEFAULTS.frameIn, maxSpacerIn: CHAIN_DEFAULTS.maxSpacerIn, pattern: null }
+  return st.layout || st.mine || { frameIn: CHAIN_DEFAULTS.frameIn, maxSpacerIn: CHAIN_DEFAULTS.maxSpacerIn, maxDeep: PB_MAX_DEEP.def, pattern: null }
 }
 /** Use as default for new push-backs: this browser's and the open file's. */
 export function savePbDefaults(d) {

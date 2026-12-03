@@ -30,7 +30,7 @@ import { ClearanceNumbers } from './ClearanceNumbers'
 import { useColumnPick } from './columnPick'
 import { useSettledObjects } from './settled'   // (drag-perf-bar)
 import { checkMarks } from '../utils/layoutCheck'   // (bom-setups B1) an item marked as OK: its marker hidden
-import { problemMarkers, problemMarkOps } from '../render/problemMarks'
+import { problemMarkers, problemMarksOps } from '../render/problemMarks'
 import { MezzPartOutline } from './MezzPartOutline'
 import { useRowPlaces } from './RackLineLabels'
 
@@ -122,7 +122,7 @@ const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprigh
   const list = useMemo(() => problemMarkers(src, { gridSize, profile: profile || undefined, uprightHits, marks, T }), [src, gridSize, profile, uprightHits, marks, T])
   const rows = useRowPlaces(list.length > 0)   // a chip keeps off the row numbers as drawn
   const solids = useMemo(() => (list.length ? [...chipSolids(src, gridSize), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))] : null), [list.length, src, gridSize, rows])
-  const ops = useMemo(() => { const s = solids ? solids.slice() : null; return list.map(m => ({ key: m.key, ops: problemMarkOps(m, lz, s, chipLz) })) }, [list, lz, solids, chipLz])
+  const ops = useMemo(() => problemMarksOps(list, { objects: src, gridSize, profile: profile || undefined, marks, lz, chipLz, solids }), [list, lz, solids, chipLz, src, gridSize, profile, marks])
   return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key + '#' + i} fit={false} />)}</>
 })
 

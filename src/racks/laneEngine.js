@@ -60,6 +60,10 @@ export const PUSHBACK_PER_FRAME = 3
 export const PUSHBACK_MAX_PER_FRAME = { min: 2, max: 6, saved: PUSHBACK_PER_FRAME }
 const perFrameOf = (v, d = PUSHBACK_PER_FRAME) => { const n = Math.round(Number(v)); return v != null && Number.isFinite(n) ? Math.min(PUSHBACK_MAX_PER_FRAME.max, Math.max(PUSHBACK_MAX_PER_FRAME.min, n)) : d }
 const longerOf = (v, d = 'front') => (v === 'rear' || v === 'front' ? v : d)
+/** (pb-round6 4) MAX DEEP — a dealer setting on the push-back's card, beside Frame depth and Max spacer: how deep Deep may go
+ *  (a new one the dealer's default, else 6; a rack saved without it 6). Itself 2 to 20. */
+export const PB_MAX_DEEP = Object.freeze({ def: 6, min: 2, max: 20 })
+export const maxDeepOf = (v, d = PB_MAX_DEEP.def) => { const n = Math.round(Number(v)); return v != null && v !== '' && Number.isFinite(n) && n > 0 ? Math.min(PB_MAX_DEEP.max, Math.max(PB_MAX_DEEP.min, n)) : d }
 /** Each frame's pallets, rear (top) to front (bottom), split as evenly as they go, the longer frames at `longerAt` —
  *  [4] → [2, 2]; 5 deep at 3: front [2, 3], rear [3, 2]; another type: one frame. */
 export function laneFrames(type, deep, perFrame = PUSHBACK_PER_FRAME, longerAt = 'front') {
@@ -129,6 +133,7 @@ function pbChainSpec(o, { deep, palletDIn, stationIn, spacerIn, frames }) {
   return {
     chain, chainOwn: !!own, chainEdited: !!o.chainEdited, targetIn: Math.round(deep * palletDIn * 100) / 100, depthIn: chainTotal(chain),
     frameDIn: pos(o.frameDIn, CHAIN_DEFAULTS.frameIn), maxSpacerIn: pos(o.maxSpacerIn, CHAIN_DEFAULTS.maxSpacerIn),
+    maxDeep: maxDeepOf(o.maxDeep),   // (pb-round6 4)
     uprights, beamsOff, beamLines: uprights.map(u => u.letter).filter(l => !beamsOff.includes(l)),
   }
 }
@@ -172,7 +177,7 @@ function pbNew(gridSize, { pallet = null, pb = null } = {}) {
     lanes: PB_NEW.lanes, palletDeep: PB_NEW.deep, levels: PB_NEW.levels, levelsOwn: true, palletWIn, palletDIn, palletHIn,
     clearIn: d.clearIn, stationIn: palletDIn + d.stationAddIn, uprightWidth: d.postIn, firstIn: d.newFirstIn ?? d.firstIn, spacingIn: d.spacingIn,
     spacerIn: d.spacerIn, spacersPerJoint: d.spacersPerJoint, maxPerFrame: d.maxPerFrame, longerAt: d.longerAt,
-    depthChain: chain, frameDIn, maxSpacerIn, holePitchIn: HOLE_PITCH_IN, risePerFtIn: RISE_PER_FT_IN,
+    depthChain: chain, frameDIn, maxSpacerIn, maxDeep: maxDeepOf(pb?.maxDeep), holePitchIn: HOLE_PITCH_IN, risePerFtIn: RISE_PER_FT_IN,
     width: (w / 12) * gridSize, height: (h / 12) * gridSize,
   }
 }
@@ -187,7 +192,9 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
   const lanes = p.lanes != null ? int(p.lanes, s.lanes) : s.lanes
   let deep = p.deep != null ? int(p.deep, s.deep) : s.deep
   if (d.minDeep) deep = Math.max(d.minDeep, deep)
-  if (d.maxDeep) deep = Math.min(d.maxDeep, deep)
+  // (pb-round6 4) a push-back's own Max deep; lowered under a rack's Deep, the rack keeps it until Deep is changed
+  const maxDeep = p.maxDeep != null ? maxDeepOf(p.maxDeep, s.maxDeep) : (s.maxDeep ?? d.maxDeep)
+  if (d.maxDeep && deep > maxDeep && (deep !== s.deep || type !== o.type)) deep = maxDeep
   const palletWIn = p.palletWIn != null ? pos(p.palletWIn, s.palletWIn) : s.palletWIn
   const palletDIn = p.palletDIn != null ? pos(p.palletDIn, s.palletDIn) : s.palletDIn
   const stationIn = p.palletDIn != null ? palletDIn + d.stationAddIn : s.stationIn
@@ -205,12 +212,13 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
     const sized = deep !== s.deep || Math.abs(palletDIn - s.palletDIn) > 1e-9
     if (p.depthChain) { const c = cleanChain(p.depthChain); if (c) chainOut = { depthChain: chainSolve(c, targetIn), chainEdited: p.chainEdited ?? true } }
     // (pb-round5 2) Deep or the pallet depth changed: a rack's own chain is rebuilt at once from the frame depth and max spacer,
-    // an edited one too (was: kept while edited); "Chain rebuilt for 6 deep." on the card until the next edit. A rack saved
-    // before the chain keeps deriving it from its frames (its footprint rule as before) until Rebuild chain
-    else if (p.rebuildChain || (sized && s.chainOwn)) chainOut = { depthChain: chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }), chainEdited: false, ...(sized && !p.rebuildChain ? { chainRebuilt: deep } : {}) }
+    // an edited one too (was: kept while edited); "Chain rebuilt for 6 deep." on the card until the next edit. (pb-round6 1) a
+    // rack saved before the chain too (was: it kept deriving its frames until Rebuild chain)
+    else if (p.rebuildChain || sized) chainOut = { depthChain: chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }), chainEdited: false, ...(sized && !p.rebuildChain ? { chainRebuilt: deep } : {}) }
     if (!chainOut?.chainRebuilt && o.chainRebuilt != null) (chainOut = chainOut || {}).chainRebuilt = undefined   // the note clears on the next edit
     if (p.frameDIn != null) (chainOut = chainOut || {}).frameDIn = frameDIn
     if (p.maxSpacerIn != null) (chainOut = chainOut || {}).maxSpacerIn = maxSpacerIn
+    if (p.maxDeep != null) (chainOut = chainOut || {}).maxDeep = maxDeep   // (pb-round6 4)
   }
   const chainNow = chainOut?.depthChain || (s.chainOwn ? s.chain : null)
   const { w, h } = laneSizeIn({ type, lanes, deep, palletWIn, clearIn, postIn, stationIn, spacerIn, maxPerFrame, chainOwn: !!chainNow, chain: chainNow })
@@ -255,10 +263,10 @@ export function laneResize(o, handle, dx, dy, gridSize = 40) {
   }
   const d = LANE_DEFAULTS[o.type]
   if (d?.minDeep) deep = Math.max(d.minDeep, deep)
-  if (d?.maxDeep) deep = Math.min(d.maxDeep, deep)
+  if (d?.maxDeep) deep = Math.min(Math.max(s.maxDeep ?? d.maxDeep, s.deep), deep)   // (pb-round6 4) its own Max deep
   if (lanes === s.lanes && deep === s.deep) return { lanes: s.lanes, palletDeep: s.deep, width: o.width, height: o.height, x: o.x, y: o.y }
   // (pb-round4) a push-back: its chain rebuilt for the new deep (or kept, when the dealer edited it) — laneChange's
-  const pbc = o.type === 'rack_pushback' ? laneChange(o, { lanes, deep }, gridSize) : null
+  const pbc = o.type === 'rack_pushback' ? laneChange(o, { lanes, ...(deep !== s.deep ? { deep } : {}) }, gridSize) : null
   const { w, h } = pbc ? { w: (pbc.width / gridSize) * 12, h: (pbc.height / gridSize) * 12 } : laneSizeIn({ ...s, lanes, deep })
   const width = px(w), height = px(h)
   // unturned: the caller (useCanvasInteraction) turns the held corner back for a rotated rack

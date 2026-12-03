@@ -17,7 +17,8 @@ const load = (name) => JSON.parse(readFileSync(new URL(`./handCheck/${name}.wcad
 // 2 × the 52 in station joined by a 6 in spacer — 214 in deep), its chain read from its frames
 const pre4 = () => { const { depthChain, frameDIn, maxSpacerIn, holePitchIn, risePerFtIn, palletHIn, ...o } = laneNew('rack_pushback', GS); return { ...o, palletDeep: 4, height: ((4 * 52 + 6) / 12) * GS } }
 const mk = (over = {}) => ({ id: 'p', type: 'rack_pushback', x: 1000, y: 1000, rotation: 0, ...pre4(), ...over })
-const deepTo = (D, o = mk()) => ({ ...o, ...laneChange(o, { deep: D }, GS) })
+// (pb-round6 1) a Deep change rebuilds a saved rack's chain now, so a rack SAVED at another Deep is built here as it was saved
+const deepTo = (D, o = mk()) => { const q = { ...o, palletDeep: D }; return { ...q, height: px(laneSizeIn(laneSpec(q, GS)).h) } }
 const parts = (o, V = 3) => Object.fromEntries(laneParts(o, V, GS).map(p => [p.part + (p.part === 'Upright frame' ? ' ' + p.size : ''), p.qty]))
 
 describe('(pushback-frames) the frames a post line', () => {
@@ -101,9 +102,9 @@ describe('(pushback-frames) the size: frames + spacers', () => {
     expect([a.spacersPerJoint, a.height]).toEqual([4, o.height])
     expect(laneChange(o, { spacersPerJoint: 0 }, GS).spacersPerJoint).toBe(2)
   })
-  it('the depth handle: whole stations, the joint kept', () => {
+  it('the depth handle: a pallet deeper — (pb-round6 1) the chain rebuilt at 48 in a pallet (was: whole stations, the joint kept)', () => {
     const o = deepTo(3), r = laneResize(o, 'bc', 0, px(52), GS)
-    expect([r.palletDeep, inch(r.height)]).toEqual([4, 4 * 52 + 6])
+    expect([r.palletDeep, inch(r.height), r.chainRebuilt]).toEqual([4, 4 * 48, 4])
   })
   it('the drawing: a row spacer\'s gap between the frames\' slots; the arrows in the front pallet', () => {
     const o = mk(), slots = rackPushbackOps(o, GS).find(op => op.name === 'slots' || op.op === 'slots' || op.rects?.length === 12)

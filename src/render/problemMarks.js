@@ -23,7 +23,11 @@ import { checkNames } from '../utils/checkWords'
 import { doorClearSide } from '../utils/checkWords'
 import { fmtLen, fmtLenDown } from '../utils/copyChange'
 import { zoneName } from '../generate/faceAisles'
-import { aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR } from './labelOps'
+import { overhangBox, overhangWords } from '../racks/pbOverhang'
+import { laneFaceGaps } from '../generate/laneFaces'
+import { walkwayInNow } from '../utils/zoneCheck'
+import { otherAvoid } from '../canvas2/rowLabelPlace'
+import { chipSolids, aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR } from './labelOps'
 import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX } from '../canvas2/hitTest'
 
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0
@@ -80,6 +84,11 @@ export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.
       out.push({ key: key('door', [r.id, c.doorId]), kind: 'dim', from: s.from, dir: s.dir, clear: s.clear, text: `${short(s.clear)} · needs ${len(s.need)}` })
     }
   }
+  // (pb-round6 2) a push-back's pallet hanging past its back: how far, beside it (Check's chain item)
+  for (const r of racks) {
+    const box = overhangBox(r, gridSize)
+    if (box) out.push({ key: key('pb-chain', [r.id]), kind: 'chip', at: mid(box), box, rotation: r.rotation || 0, text: overhangWords(r, gridSize) })
+  }
   // a column on an upright frame: one chip per rack, at its first column
   if (uprightHits.length) {
     const cols = layoutColumns(objects, gridSize), by = new Map()
@@ -94,6 +103,36 @@ export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.
   return marks ? out.filter(m => !marks.has(m.key)) : out
 }
 
+/** (pb-round6 2) Every marker's ops, in order: an overhang's note (`m.box`) last, off every other label too — the aisle, cross-
+ *  aisle and face widths, the lane racks' face chips, the column clearances, the face words, the row numbers (`solids`). */
+export function problemMarksOps(list, { objects, gridSize = 40, profile = MHE_PROFILES.reach, marks = null, lz, chipLz = lz, solids = null }) {
+  const out = [], s = solids ? solids.slice() : null
+  for (const m of list) if (!m.box) out.push({ key: m.key, ops: problemMarkOps(m, lz, s, chipLz) })
+  const notes = list.filter(m => m.box)
+  if (!notes.length) return out
+  const all = [...(s || []), ...otherAvoid(objects, gridSize)]
+  for (const g of laneFaceGaps(objects, { gridSize, profile, walkwayIn: walkwayInNow() })) if (!(marks && marks.has(g.key)))
+    for (const o of aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, lz, { solids: chipSolids(objects, gridSize) })) if (o.op === 'rect') all.push({ x: o.x, y: o.y, w: o.w, h: o.h })
+  for (const m of notes) out.push({ key: m.key, ops: problemMarkOps(m, lz, all, chipLz) })
+  return out
+}
+/** (pb-round6 2) The spots for a chip `w` × `h` BESIDE a push-back's overhang `m.box`, best first: off its left end, then its
+ *  right (as the rack is turned), its outer edge the pallets' — never past them, where the rack's own size label is — then
+ *  further out, then back along the rack's side. */
+function besideBox(m, w, h, gap) {
+  const a = (m.rotation * Math.PI) / 180, bx = Math.round(Math.sin(a)), by = -Math.round(Math.cos(a)), b = m.box, out = []   // (bx, by): its back, in world
+  const across = !by   // turned: the overhang runs up and down
+  const size = across ? w : h, deep = across ? b.w : b.h
+  const edge = across ? (bx > 0 ? b.x + b.w : b.x) : (by > 0 ? b.y + b.h : b.y), sgn = across ? bx : by
+  const mid0 = deep >= size ? edge - (sgn * deep) / 2 : edge - (sgn * size) / 2
+  const left = across ? bx < 0 ? 1 : -1 : by > 0 ? 1 : -1   // its local left, in world
+  for (const back of [0, 1, 2, 3]) for (const side of [left, -left]) for (const k of [0, 1, 2]) {
+    const d = mid0 - sgn * back * (size + gap), len = across ? h : w
+    const p = side < 0 ? (across ? b.y : b.x) - gap - len / 2 - k * (len + gap) : (across ? b.y + b.h : b.x + b.w) + gap + len / 2 + k * (len + gap)
+    out.push(across ? { x: d, y: p } : { x: p, y: d })
+  }
+  return out
+}
 /** One marker's label ops at text scale `lz` (the aisle labels') — a dimension arrow and its chip — or a chip at `chipLz`
  *  (the clearances'). `solids`: what a chip keeps off (labelOps chipSolids — it grows as chips are laid). */
 export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
@@ -107,12 +146,12 @@ export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
   const z = chipLz, fs = AISLE_LABEL_FONT_PX / z, padX = AISLE_LABEL_PADX_PX / z
   const w = m.text.length * fs * 0.62 + padX * 2, h = fs * 1.5, gap = 4 / z
   // on the spot, else the nearest of: above, below, left, right of it (one and two chip-steps out) — clear of the solids
-  const at = { ...m.at }
+  const at = { ...(m.box ? besideBox(m, w, h, 8 / z)[0] : m.at) }
   if (solids) {
     const box = (c) => ({ x: c.x - w / 2, y: c.y - h / 2, w, h })
     const free = (b) => !solids.some(q => Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x) > 0.5 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 0.5)
-    const cands = [{ x: at.x, y: at.y }]
-    for (const k of [1, 2, 3, 4]) cands.push({ x: at.x, y: at.y - k * (h + gap) }, { x: at.x, y: at.y + k * (h + gap) }, { x: at.x - k * (w + gap), y: at.y }, { x: at.x + k * (w + gap), y: at.y })
+    const cands = m.box ? besideBox(m, w, h, 8 / z) : [{ x: at.x, y: at.y }]
+    if (!m.box) for (const k of [1, 2, 3, 4]) cands.push({ x: at.x, y: at.y - k * (h + gap) }, { x: at.x, y: at.y + k * (h + gap) }, { x: at.x - k * (w + gap), y: at.y }, { x: at.x + k * (w + gap), y: at.y })
     const pick = cands.find(c => free(box(c)))
     if (pick) { at.x = pick.x; at.y = pick.y }
     solids.push(box(at))

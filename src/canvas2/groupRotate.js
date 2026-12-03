@@ -71,6 +71,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { boundsOf, worldBoundsOf } from './hitTest'
+import { overhangBox } from '../racks/pbOverhang'
 import { GRIP_PX, GRIP_HIT_PX, GRIP_STEM_PX } from './handleGeometry'
 
 /** Rotate world point `p` by `angleDeg` about `pivot`. */
@@ -129,6 +130,15 @@ export function computeGroupOutline(objs, zoom, allObjects = objs) {
       minX = Math.min(minX, lc.x); minY = Math.min(minY, lc.y); maxX = Math.max(maxX, lc.x); maxY = Math.max(maxY, lc.y)
     }
   })
+
+  // (pb-round6 2) a push-back's overhanging pallets are in the group's box too
+  for (const { obj } of centres) {
+    const q = overhangBox(obj)
+    if (q) for (const [x, y] of [[q.x, q.y], [q.x + q.w, q.y], [q.x, q.y + q.h], [q.x + q.w, q.y + q.h]]) {
+      const lc = rotateAround({ x, y }, -R, P)
+      minX = Math.min(minX, lc.x); minY = Math.min(minY, lc.y); maxX = Math.max(maxX, lc.x); maxY = Math.max(maxY, lc.y)
+    }
+  }
 
   const pad = 10
   const hx = (minX + maxX) / 2
