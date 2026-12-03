@@ -61,7 +61,7 @@ import { faceAisleLabels } from '../generate/faceAisles'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
 import { overlapMarks, overlapOps } from '../render/overlapOps'   // (rack-fixes 1)
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
-import { faceLostMarks } from '../generate/coverLost'   // (rack-round3 4)
+import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
 import { problemMarkers, problemMarkOps } from '../render/problemMarks'   // (bom-setups B1)
 import { checkMarks } from '../utils/layoutCheck'
 import { shelvingLabel, shelvingTag } from '../utils/shelving'   // (rack-round3 6)
@@ -443,6 +443,7 @@ export function labelsSVG(objects, gridSize, opts) {
       { const faces = laneFaceGaps(objects, { gridSize, profile: opts.profile || undefined, walkwayIn: walkwayInNow() }), solids = chipSolids(objects, gridSize)
         // (rack-round3 4) the lost positions' red X (no line on the face), the chip red
         ops.push(...overlapOps(faceLostMarks(objects, { gridSize, profile: opts.profile || undefined, faces }), opts.px ? 1.5 * opts.px : 1.5 / lz))
+        ops.push(...overlapOps(chainShortMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pb-round5 1) past the chain
         for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, textLz('aisle', gridSize), { solids }))   // (pb-round 6) a warning amber
         // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
         // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen

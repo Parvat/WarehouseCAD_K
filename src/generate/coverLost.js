@@ -10,12 +10,15 @@
 //     sided).
 // A slot's positions: the rack's positions (utils/capacity.js getRackCapacity, its levels) over its slots — the same
 // count the card and the BOM show. Each rack loses at most what it has. Pure.
+//   - (pb-round5 1) a push-back whose own depth chain is shorter than its pallets: each pallet past the chain's back (its
+//     slot `short` — render/rackOps.js), reason 'chain'.
 import { rackDrawOps, markBoxes } from '../render/rackOps'
 import { overlapMarks } from '../render/overlapOps'
 import { laneFaceGaps } from './laneFaces'
 import { getRackCapacity } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { MHE_PROFILES, rackFootprint } from './columnCheck'
+import { laneSpec, pbShortDeep } from '../racks/laneEngine'
 
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0 && o.type !== 'rack_mezzanine'
 const isZone = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && o.height > 0
@@ -31,8 +34,17 @@ function worldBoxes(r, rects) {
   const T = turner(r), out = []
   for (const q of rects) {
     const p = [T(q.x, q.y), T(q.x + q.w, q.y), T(q.x + q.w, q.y + q.h), T(q.x, q.y + q.h)], xs = p.map(v => v[0]), ys = p.map(v => v[1])
-    out.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) })
+    out.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), ...(q.short ? { short: true } : {}) })
   }
+  return out
+}
+/** (pb-round5 1) The pallets deep of push-back `r` past its chain's back (0 for any other rack). */
+export const chainShortDeep = (r, gridSize = 40) => (r?.type === 'rack_pushback' ? pbShortDeep(laneSpec(r, gridSize)) : 0)
+/** (pb-round5 1) The red X marks of every push-back slot past its chain's back, world boxes [{ rackId, x, y, w, h }] —
+ *  drawn with the overlap's X (render/overlapOps.js overlapOps), on the canvas and in the PDF. */
+export function chainShortMarks(objects, gridSize = 40) {
+  const out = []
+  for (const r of objects || []) if (isRack(r) && chainShortDeep(r, gridSize)) for (const q of worldBoxes(r, markBoxes(r, gridSize).filter(b => b.short))) out.push({ rackId: r.id, ...q })
   return out
 }
 /** A rack's pallet slots, world boxes (its drawing's `slots` ops, turned as it is drawn). */
@@ -40,7 +52,7 @@ export function slotBoxes(r, gridSize = 40) {
   const T = turner(r), out = []
   for (const o of rackDrawOps(r, { gridSize }) || []) if (o.op === 'slots') for (const q of o.rects) {
     const p = [T(q.x, q.y), T(q.x + q.w, q.y), T(q.x + q.w, q.y + q.h), T(q.x, q.y + q.h)], xs = p.map(v => v[0]), ys = p.map(v => v[1])
-    out.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) })
+    out.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys), ...(q.short ? { short: true } : {}) })
   }
   return out
 }
@@ -54,18 +66,22 @@ export function coverLost(objects, { gridSize = 40, profile = MHE_PROFILES.reach
   const zones = objects.filter(isZone), levelsAt = levelsResolver(elevations)
   const marks = overlapMarks(objects, gridSize)
   const faces = profile ? laneFaceGaps(objects, { gridSize, profile, walkwayIn }) : []
-  if (!zones.length && !marks.length && !faces.length) return out
-  const touched = new Set([...marks.map(m => m.rackId), ...faces.map(g => g.rackId)])
+  const shortIds = racks.filter(r => chainShortDeep(r, gridSize)).map(r => r.id)   // (pb-round5 1)
+  if (!zones.length && !marks.length && !faces.length && !shortIds.length) return out
+  const touched = new Set([...marks.map(m => m.rackId), ...faces.map(g => g.rackId), ...shortIds])
   for (const r of racks) {
     // (perf — Fill and Generate call this per candidate) only a rack something covers or blocks is drawn out
     if (!touched.has(r.id)) { const f = rackFootprint(r), fb = { x: f.x, y: f.y, w: f.w, h: f.h }; if (!zones.some(z => meets(fb, { x: z.x, y: z.y, w: z.width, h: z.height }))) continue }
-    const total = getRackCapacity(r, undefined, levelsAt)?.total || 0
+    const cap = getRackCapacity(r, undefined, levelsAt), total = cap?.total || 0
     if (!total) continue
-    const slots = slotBoxes(r, gridSize), per = slots.length ? total / slots.length : 0
+    // (pb-round5 1) a push-back's slots past its chain: each lane's pallets deep that do not fit, every level ('chain'); a
+    // slot is a lane × deep position (its levels) — counted by the rack, not by the slots drawn (one wholly past is not drawn)
+    const shortD = chainShortDeep(r, gridSize), chainN = shortD ? Math.min(total, (cap.lanes || 0) * (cap.levels || 1) * shortD) : 0
+    const slots = slotBoxes(r, gridSize), per = shortD ? (cap.levels || 1) : slots.length ? total / slots.length : 0
     const byZone = new Set(), byRack = new Set()
-    slots.forEach((q, i) => { if (zones.some(z => meets(q, { x: z.x, y: z.y, w: z.width, h: z.height }))) byZone.add(i) })
+    slots.forEach((q, i) => { if (!q.short && zones.some(z => meets(q, { x: z.x, y: z.y, w: z.width, h: z.height }))) byZone.add(i) })
     const mine = marks.filter(m => m.rackId === r.id)
-    if (mine.length) slots.forEach((q, i) => { if (!byZone.has(i) && mine.some(m => meets(q, m))) byRack.add(i) })
+    if (mine.length) slots.forEach((q, i) => { if (!q.short && !byZone.has(i) && mine.some(m => meets(q, m))) byRack.add(i) })
     // a short face
     const short = faces.filter(g => g.rackId === r.id).map(g => g.side)
     let faceShare = 0
@@ -77,14 +93,15 @@ export function coverLost(objects, { gridSize = 40, profile = MHE_PROFILES.reach
       else faceShare = 1
     }
     const zoneN = Math.round(byZone.size * per), rackN = Math.round(byRack.size * per)
-    const faceN = Math.round(Math.max(0, total * faceShare - zoneN - rackN))
-    const n = Math.min(total, zoneN + rackN + faceN)
+    const faceN = Math.round(Math.max(0, total * faceShare - zoneN - rackN - chainN))
+    const n = Math.min(total, chainN + zoneN + rackN + faceN)
     if (!n) continue
     out.total += n
     out.byRack.set(r.id, n)
-    if (zoneN) out.list.push({ rackId: r.id, n: Math.min(zoneN, n), reason: 'zone' })
-    if (rackN) out.list.push({ rackId: r.id, n: Math.min(rackN, n - Math.min(zoneN, n)), reason: 'overlap' })
-    if (faceN && n - zoneN - rackN > 0) out.list.push({ rackId: r.id, n: n - Math.min(n, zoneN + rackN), reason: 'face' })
+    if (chainN) out.list.push({ rackId: r.id, n: chainN, reason: 'chain' })   // (pb-round5 1)
+    if (zoneN) out.list.push({ rackId: r.id, n: Math.min(zoneN, n - chainN), reason: 'zone' })
+    if (rackN) out.list.push({ rackId: r.id, n: Math.min(rackN, n - chainN - Math.min(zoneN, n - chainN)), reason: 'overlap' })
+    if (faceN && n - chainN - zoneN - rackN > 0) out.list.push({ rackId: r.id, n: n - Math.min(n, chainN + zoneN + rackN), reason: 'face' })
   }
   return out
 }

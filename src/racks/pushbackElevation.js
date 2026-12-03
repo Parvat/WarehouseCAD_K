@@ -17,7 +17,7 @@
 // — the front, each joint between frames, the rear — is the front height + the rise × its distance from the front,
 // rounded to the nearest hole; a typed cell (`installIn` { "<level>:<column>": in }) wins until reset. The side view draws
 // the rails from exactly these heights; the top of load is the highest (the rear) beam + the pallet.
-import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN } from './laneEngine'
+import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN, pbFitDeep } from './laneEngine'
 import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX } from '../utils/elevationDrawing'
 import { unitsNow } from '../utils/units'
@@ -287,11 +287,15 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
       // the beams seen end-on: a small dark square at each line that carries beams, at its install height
       ins.cols.forEach((c, i) => { const l = lines.find(q => q.letter === c.key), z = ins.rows[k].cells[i].value; rect(Sd.X(l.a) - 1, Sd.Y(z) - 1, Math.max(postPx, (l.b - l.a) * sc) + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) })
       // the pallets on the rail, spread over the depth: the front one on it, each one behind on its cart (a thin grey plate)
-      const pitch = D / Math.max(1, s.deep)
+      // (pb-round5 1) a rack with its own chain: each pallet at its real depth from the front, never squeezed; one past the
+      // chain's back is outlined red, only its part over the rack drawn (one wholly past it, not at all)
+      const own = s.chainOwn, pitch = own ? s.palletDIn : D / Math.max(1, s.deep), fit = own ? pbFitDeep(s) : s.deep
       for (let i = 0; i < s.deep; i++) {
-        const px = i * pitch + Math.max(0, (pitch - s.palletDIn) / 2), pw = Math.min(s.palletDIn, pitch), base = railAt(k, px + pw / 2 - c0)
+        const px = i * pitch + Math.max(0, (pitch - s.palletDIn) / 2), pw = own ? Math.min(s.palletDIn, D - px) : Math.min(s.palletDIn, pitch)
+        if (!(pw > 0.5)) continue
+        const base = railAt(k, px + pw / 2 - c0)
         if (i > 0) rect(Sd.X(px + 2), Sd.Y(base + PB_CART_IN), Math.max(1, (pw - 4) * sc), Math.max(1.5, PB_CART_IN * sc), { fill: '#9AA29C', tag: 'pb-cart' })
-        pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), pw * sc, badLevel(k), 'pb-side-pallet')
+        pallet(Sd.X(px), Sd.Y(base + (i > 0 ? PB_CART_IN : 0)), pw * sc, badLevel(k) || i >= fit, i >= fit ? 'pb-side-pallet-short' : 'pb-side-pallet')
       }
     })
     // LOAD · PICK → over the front, off the drawing

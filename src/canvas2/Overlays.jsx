@@ -4,7 +4,7 @@ import { equipmentResolver } from '../utils/equipment'
 import { SelectionOutline } from './shapes'
 import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
-import { faceLostMarks } from '../generate/coverLost'   // (rack-round3 4)
+import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
 import { walkwayInNow } from '../utils/zoneCheck'
 import { usePlacement, placedItems } from '../utils/placement'
 import { useMemo, useRef, memo } from 'react'
@@ -100,6 +100,8 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
   const chips = useMemo(() => faces.filter(g => !(okMarks && okMarks.has(g.key))).map(g => ({ ...g, level: g.warn ? 2 : 1 })), [faces, okMarks])   // (pb-round 6) a warning amber, an error red
   const solids = useMemo(() => (faces.length ? chipSolids(src, gridSize) : null), [faces.length, src, gridSize])   // (rack-round2 8)
   const marks = useMemo(() => (dragging ? null : overlapMarks(src, gridSize)), [src, gridSize, dragging])
+  // (pb-round5 1) a push-back pallet past its chain's back: the same red X inside its slot, live while dragging too
+  const chainOps = useMemo(() => overlapOps(chainShortMarks(src, gridSize), 1.5 / z), [src, gridSize, z])
   const moving = useDragPreview(st => st.ids)
   const placeIds = useMemo(() => (placedZones && placedZones.length ? new Set(placedZones.map(o => o.id)) : null), [placedZones])
   const ops = useMemo(() => (dragging ? overlapDragOps(src, gridSize, 2 / z, placeIds || moving || null) : overlapOps(marks, 1.5 / z)), [dragging, src, gridSize, marks, z, moving, placeIds])
@@ -107,6 +109,7 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
     <>
       {ops.length > 0 && <LabelOps ops={ops} name="rack-overlap" fit={false} />}
       {faceOps.length > 0 && <LabelOps ops={faceOps} name="lane-faces" fit={false} />}
+      {chainOps.length > 0 && <LabelOps ops={chainOps} name="pb-chain-short" fit={false} />}
       {chips.map((g, i) => <AisleLabelView key={g.rackId + ':' + g.side} L={g} name={'lane-face:' + g.rackId + ':' + g.side} lz={aisleLz} solids={solids} />)}
     </>
   )

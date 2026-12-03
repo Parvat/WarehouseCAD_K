@@ -34,7 +34,7 @@ import { hasEmpty, isEmptySide } from '../utils/bayEmpty'
 import { deepOf, deepGapOf } from '../utils/deep'   // (r2-double-deep)
 import { positionsPerBeam } from '../utils/palletFit'
 import { rackColors, RACK_FAMILIES } from './rackFamily'
-import { laneSpec } from '../racks/laneEngine'   // (pushback-frames)
+import { laneSpec, pbFitDeep } from '../racks/laneEngine'   // (pushback-frames); (pb-round5 1) pbFitDeep
 import { mezzColumns, mezzStairs, mezzGates, mezzRail } from '../racks/mezzanine'   // (r9-mezzanine)
 
 /* The older names, kept for the code and tests that read them: the pallet family now (rack-design). */
@@ -275,7 +275,16 @@ function laneOps(obj, gridSize, { faces, arrows, posts }) {
 
   // the pallet slots: each lane, each pallet deep
   const slots = []
-  if (laneW > inset * 2 && sd > inset * 2) for (const px of postXs.slice(0, -1)) for (let k = 0; k < deep; k++) slots.push({ x: px + upW + inset, y: y + k * sd + frameOf(k) * gap + inset, w: laneW - inset * 2, h: sd - inset * 2 })
+  if (fs && fs.chainOwn && fs.chain) {
+    /* (pb-round5 1) a push-back with its own chain: each pallet at its REAL depth, placed from the front (the bottom, LOAD ·
+       PICK) — never squeezed to the chain. A slot past the chain's back is `short` (a red X, off usable — coverLost): only
+       its part inside the rack is drawn, and one wholly past it not at all. */
+    const pd = inch(fs.palletDIn, gridSize), fit = pbFitDeep(fs)
+    if (laneW > inset * 2) for (const px of postXs.slice(0, -1)) for (let k = 0; k < fs.deep; k++) {
+      const y0 = Math.max(y, y + h - (k + 1) * pd) + inset, y1 = y + h - k * pd - inset
+      if (y1 - y0 > 0.5) slots.push({ x: px + upW + inset, y: y0, w: laneW - inset * 2, h: y1 - y0, ...(k >= fit ? { short: true } : {}) })
+    }
+  } else if (laneW > inset * 2 && sd > inset * 2) for (const px of postXs.slice(0, -1)) for (let k = 0; k < deep; k++) slots.push({ x: px + upW + inset, y: y + k * sd + frameOf(k) * gap + inset, w: laneW - inset * 2, h: sd - inset * 2 })
   const so = slotsOp(slots, c.tint)
   if (so) ops.push(so)
 

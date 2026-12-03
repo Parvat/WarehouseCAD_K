@@ -82,16 +82,16 @@ describe('(pb-round4 2) the default chains, the auto spacer, the warnings', () =
     const [i] = chainIssues([F(42), S(48), F(48)], { targetIn: 144, deep: 3, maxSpacerIn: 48 })
     expect([i.code, i.short, i.text, i.fix]).toEqual(['target', true, 'Chain is 138 in, needs 144 in for 3 pallets.', 'lengthen the last spacer to 54 in, or rebuild the chain'])
   })
-  it('Deep changed: an unedited chain is rebuilt; an edited one is kept (Chain is 144 in, needs 192 in) until Rebuild chain', () => {
+  it('Deep changed: the chain is rebuilt — (pb-round5 2) an edited one too (was: kept until Rebuild chain); Rebuild chain still works', () => {
     const o = pb()
     const d4 = ch(o, { deep: 4 })
     expect([show(d4.depthChain), inchOf(d4.height), d4.chainEdited]).toEqual(['F48 S48 F48 S48* M0', 192, false])
     const edited = ch(o, { depthChain: chainEdit.size(laneSpec(o, GS).chain, 0, 42) })
     const kept = ch(edited, { deep: 4 }), ks = laneSpec(kept, GS)
-    expect([show(ks.chain), inchOf(kept.height), ks.chainEdited]).toEqual(['F42 S54* F48', 144, true])
-    expect(chainIssues(ks.chain, { targetIn: ks.targetIn, deep: 4, maxSpacerIn: 48 }).map(i => i.text)).toEqual(['Spacer 54 in is longer than the 48 in max.', 'Chain is 144 in, needs 192 in for 4 pallets.'])
-    const rebuilt = ch(kept, { rebuildChain: true })
-    expect([show(rebuilt.depthChain), inchOf(rebuilt.height), rebuilt.chainEdited]).toEqual(['F48 S48 F48 S48* M0', 192, false])
+    expect([show(ks.chain), inchOf(kept.height), ks.chainEdited, kept.chainRebuilt]).toEqual(['F48 S48 F48 S48* M0', 192, false, 4])
+    expect(chainIssues(ks.chain, { targetIn: ks.targetIn, deep: 4, maxSpacerIn: 48 })).toEqual([])
+    const rebuilt = ch(edited, { rebuildChain: true })
+    expect([show(rebuilt.depthChain), inchOf(rebuilt.height), rebuilt.chainEdited]).toEqual(['F48 S48* F48', 144, false])
   })
   it('the pallet depth changed rebuilds an unedited chain too (3 × 42 = 126 in)', () => {
     const t = ch(pb(), { palletDIn: 42 })

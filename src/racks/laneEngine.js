@@ -132,6 +132,12 @@ function pbChainSpec(o, { deep, palletDIn, stationIn, spacerIn, frames }) {
     uprights, beamsOff, beamLines: uprights.map(u => u.letter).filter(l => !beamsOff.includes(l)),
   }
 }
+/** (pb-round5 1) How many pallets deep fit a push-back's own chain, each at its real depth from the front (a saved rack's
+ *  derived chain always holds its pallets): spec `s` → a count, 0 to deep. */
+export const pbFitDeep = (s) => (s?.chainOwn && s.chain ? Math.max(0, Math.min(s.deep, Math.floor((s.depthIn + 0.01) / s.palletDIn))) : s?.deep ?? 0)
+/** The pallets deep that do not fit the chain (0 when all fit). */
+export const pbShortDeep = (s) => (s ? Math.max(0, s.deep - pbFitDeep(s)) : 0)
+
 /** The footprint of spec `s` (inches). */
 export const laneSizeIn = (s) => ({ w: s.lanes * (s.palletWIn + 2 * s.clearIn) + (s.lanes + 1) * s.postIn, h: s.chainOwn && s.chain ? chainTotal(s.chain) : s.deep * s.stationIn + laneJoints(s.type, s.deep, s.maxPerFrame ?? PUSHBACK_PER_FRAME) * (s.spacerIn || 0) })   // (pb-round4) a push-back's own chain: its depth
 
@@ -198,8 +204,11 @@ export function laneChange(o, p = {}, gridSize = 40, anchor = {}) {
     const frameDIn = p.frameDIn != null ? pos(p.frameDIn, s.frameDIn) : s.frameDIn, maxSpacerIn = p.maxSpacerIn != null ? pos(p.maxSpacerIn, s.maxSpacerIn) : s.maxSpacerIn
     const sized = deep !== s.deep || Math.abs(palletDIn - s.palletDIn) > 1e-9
     if (p.depthChain) { const c = cleanChain(p.depthChain); if (c) chainOut = { depthChain: chainSolve(c, targetIn), chainEdited: p.chainEdited ?? true } }
-    // a rack saved before the chain keeps deriving it from its frames (its footprint rule as before) until Rebuild chain
-    else if (p.rebuildChain || (sized && s.chainOwn && !s.chainEdited)) chainOut = { depthChain: chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }), chainEdited: false }
+    // (pb-round5 2) Deep or the pallet depth changed: a rack's own chain is rebuilt at once from the frame depth and max spacer,
+    // an edited one too (was: kept while edited); "Chain rebuilt for 6 deep." on the card until the next edit. A rack saved
+    // before the chain keeps deriving it from its frames (its footprint rule as before) until Rebuild chain
+    else if (p.rebuildChain || (sized && s.chainOwn)) chainOut = { depthChain: chainDefault(targetIn, { frameIn: frameDIn, maxSpacerIn }), chainEdited: false, ...(sized && !p.rebuildChain ? { chainRebuilt: deep } : {}) }
+    if (!chainOut?.chainRebuilt && o.chainRebuilt != null) (chainOut = chainOut || {}).chainRebuilt = undefined   // the note clears on the next edit
     if (p.frameDIn != null) (chainOut = chainOut || {}).frameDIn = frameDIn
     if (p.maxSpacerIn != null) (chainOut = chainOut || {}).maxSpacerIn = maxSpacerIn
   }
@@ -255,7 +264,7 @@ export function laneResize(o, handle, dx, dy, gridSize = 40) {
   // unturned: the caller (useCanvasInteraction) turns the held corner back for a rotated rack
   const x = handle.includes('l') ? o.x + o.width - width : o.x
   const y = handle[0] === 't' ? o.y + o.height - height : o.y
-  return { lanes, palletDeep: deep, width, height, x, y, ...(pbc?.depthChain ? { depthChain: pbc.depthChain, chainEdited: pbc.chainEdited } : {}) }
+  return { lanes, palletDeep: deep, width, height, x, y, ...(pbc?.depthChain ? { depthChain: pbc.depthChain, chainEdited: pbc.chainEdited, chainRebuilt: pbc.chainRebuilt } : {}) }
 }
 
 /** The types the engine runs today — its card, resize handles, placement defaults and BOM section (R3: drive-in and

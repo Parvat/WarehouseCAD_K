@@ -11736,7 +11736,7 @@ describe('REG — the hand check by real clicks', () => {
       for (const id of ['lane-1', 'lane-2']) { const o = await lnObj(id); expect([in12(o.height), o.depthChain]).toEqual([4 * 52, undefined]) }
     }, 3 * T)
 
-    onceIt('REG-pushback-config (click): (pushback-config; pb-round4 2 — the depth chain replaces the frame split) the card has no Max pallets per frame, Longer frame at or Row spacer length — DEPTH LAYOUT · FRONT → BACK instead; 5 deep: Frame – Spacer – Frame – Spacer (auto) – Frame, 240 in; the first frame typed 42 in its chip box: the auto spacer 54 (one undo) and "Spacer 54 in is longer than the 48 in max"; Deep 6 after the edit keeps the chain ("Chain is 240 in, needs 288 in", Rebuild chain) until Rebuild chain is clicked; + Spacer alone is not applied (the rule said, Discard), + Mono-post is; the back frame made a mono-post; a saved push-back shows its chain (2 frames, 0 in spacer) and is unchanged', async () => {
+    onceIt('REG-pushback-config (click): (pushback-config; pb-round4 2 — the depth chain replaces the frame split) the card has no Max pallets per frame, Longer frame at or Row spacer length — DEPTH LAYOUT · FRONT → BACK instead; 5 deep: Frame – Spacer – Frame – Spacer (auto) – Frame, 240 in; the first frame typed 42 in its chip box: the auto spacer 54 (one undo) and "Spacer 54 in is longer than the 48 in max"; Deep 6 after the edit rebuilds the chain at once (pb-round5 2 — was: kept until Rebuild chain), "Chain rebuilt for 6 deep."; + Spacer alone is not applied (the rule said, Discard), + Mono-post is; the back frame made a mono-post; a saved push-back shows its chain (2 frames, 0 in spacer) and is unchanged', async () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1'), in12 = (v) => Math.round((v / 40) * 12 * 100) / 100
       await lnView(p1)
@@ -11753,12 +11753,10 @@ describe('REG — the hand check by real clicks', () => {
       await chipType(0, 'Frame depth (in)', 42)
       expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height), (await lnHist()) - h0]).toEqual(['F42 S48 F48 S54* F48', 240, 1])
       expect(await lnCard().locator('[data-chain-issue="spacer-max"]').innerText()).toMatch(/^Spacer 54 in is longer than the 48 in max\. Fix: use 48 in frames, or add a mono-post or a frame\./)
-      // Deep 6 after an edit: the chain kept, the card says so with Rebuild chain; clicked: the default chain
+      // Deep 6 after an edit: (pb-round5 2) the chain rebuilt at once, said in one line (was: kept, with Rebuild chain)
       await lnType('Deep (pallets)', 6)
-      expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height)]).toEqual(['F42 S48 F48 S54* F48', 240])
-      expect(await lnCard().locator('[data-chain-issue="target"]').innerText()).toMatch(/^Chain is 240 in, needs 288 in for 6 pallets\./)
-      await lnCard().getByRole('button', { name: 'Rebuild chain' }).click(); await L.page.waitForTimeout(300)
       expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height)]).toEqual(['F48 S48 F48 S48 F48 S48* M0', 288])
+      expect([await lnCard().locator('[data-chain-rebuilt]').innerText(), await lnCard().locator('[data-chain-issue="target"]').count()]).toEqual(['Chain rebuilt for 6 deep.', 0])
       // + Spacer alone breaks a rule: not applied, the rule said; Discard; + Mono-post is applied (one undo)
       await lnCard().locator('[data-chain-add="spacer"]').click(); await L.page.waitForTimeout(200)
       expect([await lnCard().locator('[data-chain-rule]').innerText().then(t => /must end on a frame or a mono-post/.test(t)), await chainOf(placed.id)]).toEqual([true, 'F48 S48 F48 S48 F48 S48* M0'])
@@ -12759,6 +12757,62 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.evaluate(() => window.Konva.stages[0].find('Text').some(t => /^[A-D]$/.test(t.text())))).toBe(false)
       await lnSelect(o); await lnType('Deep (pallets)', 4)
       expect(await ops(o.id)).toEqual([20, 8, 8])
+    }, 3 * T)
+
+    /* ── (pb-round5) pallets keep their real size; Deep rebuilds the chain; Deep up to 6 ── */
+    const pb5Short = (id) => L.S('return import("/src/render/rackOps.js").then(M => { const o = S.getState().objects.find(q => q.id === arg); const r = M.rackPushbackOps(o, 40).find(x => x.op === "slots").rects; return [r.filter(q => !q.short).length, r.filter(q => q.short).length, [...new Set(r.filter(q => !q.short).map(q => Math.round(q.h / 40 * 12)))]] })', id)
+    const pb5X = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne('.pb-chain-short'); return g ? g.find('Line').length : 0 })
+    onceIt('REG-pb5-short (click): (pb-round5 1) the spacer\'s Auto switched off and the first frame typed 42 in their chip boxes: a 138 in chain with 3 pallets of 48 in — the rack 138 in deep, each lane 2 slots at the real pallet depth and 1 short slot with the red X (2 lines each, 3 lanes); the head "18 of 27 PAL usable"; the side view outlines the short pallets red; one undo puts back 144 in and 27 PAL', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await lnView(o, 0.6); await lnSelect(o)
+      // the spacer's Auto off in its chip box (it keeps 48), then the first frame 42: 138 in
+      await lnCard().locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
+      await chipBox(1).getByRole('switch', { name: 'Auto spacer' }).click(); await L.page.waitForTimeout(250)
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await chipType(0, 'Frame depth (in)', 42)
+      const t = await lnObj(o.id)
+      expect([await chainOf(o.id), Math.round((t.height / 40) * 12)]).toEqual(['F42 S48 F48', 138])
+      expect(await pb5Short(o.id)).toEqual([6, 3, [42]])   // 48 in less the 3 in slot inset each side
+      expect(await pb5X()).toBe(3 * 2)
+      expect(await lnText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable/)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      const red = await L.page.locator('[data-pb-tab-sheet] svg rect').evaluateAll(rs => rs.filter(r => (r.getAttribute('stroke') || '').toUpperCase() === '#C0452A').length)   // ELEV_PALETTE.red
+      expect(red).toBeGreaterThanOrEqual(3)   // the short pallet on each of the 3 levels
+      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await lnBlurUndo()
+      expect([await chainOf(o.id), await pb5X()]).toEqual(['F48 S48 F48', 0])
+      await lnSelect(await lnObj(o.id))
+      expect(await lnText()).toMatch(/3 lanes × 3 deep × 3 levels · 27 PAL/)
+    }, 3 * T)
+
+    onceIt('REG-pb5-deep (click): (pb-round5 2, 3) an edited chain (first frame 42): Deep 6 typed rebuilds it at once to 288 in, "Chain rebuilt for 6 deep." under the chips; one Ctrl+Z brings back the old chain and Deep 3 together (the note gone); the next edit clears the note; Deep 7 typed: "Push-back goes up to 6 deep." under the field, the rack 6 deep', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await lnView(o, 0.6); await lnSelect(o)
+      await chipType(0, 'Frame depth (in)', 42)
+      expect(await chainOf(o.id)).toBe('F42 S54* F48')
+      const h = await lnHist()
+      await lnType('Deep (pallets)', 6)
+      const t = await lnObj(o.id)
+      expect([t.palletDeep, await chainOf(o.id), Math.round((t.height / 40) * 12), (await lnHist()) - h]).toEqual([6, 'F48 S48 F48 S48 F48 S48* M0', 288, 1])
+      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 6 deep.')
+      await lnBlurUndo()
+      const u = await lnObj(o.id)
+      expect([u.palletDeep, await chainOf(o.id), Math.round((u.height / 40) * 12), u.chainRebuilt ?? null]).toEqual([3, 'F42 S54* F48', 144, null])
+      await lnSelect(u)
+      expect(await lnCard().locator('[data-chain-rebuilt]').count()).toBe(0)
+      // rebuilt again, then the next edit clears the note
+      await lnType('Deep (pallets)', 5)
+      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
+      await lnType('Levels', 4)
+      expect(await lnCard().locator('[data-chain-rebuilt]').count()).toBe(0)
+      // Deep 7: said under the field, never silently — the rack goes to 6
+      await lnType('Deep (pallets)', 7)
+      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep]).toEqual(['Push-back goes up to 6 deep.', 6])
+      await lnType('Deep (pallets)', 4)
+      expect(await lnCard().locator('[data-deep-note]').count()).toBe(0)
     }, 3 * T)
   })
 })

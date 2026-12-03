@@ -7,8 +7,9 @@
 // Frame depth and Max spacer; "Use as default for new push-backs"; the one-time hint.
 // A chain that breaks a part rule is NOT applied: it stays here as a draft with the rule said under it (Discard drops it);
 // a chain that keeps the rules is applied at once — one undo — and the plan, the elevation, the install table and the BOM
-// follow. Deep or the pallet depth changed after the dealer edited the chain: the chain is kept and the card says it does
-// not add up, with Rebuild chain (never thrown away until clicked).
+// follow. (pb-round5 2) Deep or the pallet depth changed: the chain is rebuilt at once from the Frame depth and Max spacer
+// (an edited one too — one undo brings both back), "Chain rebuilt for 6 deep." under the chips until the next edit. Rebuild
+// chain stays for a chain that does not add up for any other reason.
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
@@ -124,6 +125,8 @@ export function DepthChainSec({ obj, s, set }) {
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{addBtn('frame', 'Frame')}{addBtn('spacer', 'Spacer')}{addBtn('mono', 'Mono-post')}</div>
       </div>
+      {/* (pb-round5 2) Deep or the pallet depth changed: the chain was rebuilt at once — said in one line until the next edit */}
+      {obj.chainRebuilt != null && !draft && <span data-chain-rebuilt style={{ display: 'contents' }}><Hint>{`Chain rebuilt for ${obj.chainRebuilt} deep.`}</Hint></span>}
       {box && <ChipBox anchor={box.el} parts={parts} i={box.i} frameIn={s.frameDIn} onApply={apply} onClose={() => setBox(null)} />}
       {draft && (
         <Note level="error" data-chain-rule role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
