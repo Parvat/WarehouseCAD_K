@@ -36,6 +36,9 @@ Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 9. **Zoom p95 53 ms (CPU slowed 4×):** accepted. Do not cache racks as an image.
 10. **Older customer files:** PP will add some later. Nothing to do now.
 
+**PP's answer to the pb-round6 question (2026-12-03):** a push-back pallet hanging past the rack's back does **not** count when
+measuring the aisle or the wall behind the rack. Keep as built: the rack is measured at its chain's depth.
+
 **pb-round (2026-11-30, round 1 — push-back only; branch pb-round from master, not merged):** report docs/reports/pb-round.md. The push-back card in the dealer's order with Setup on screen (Pallet size W × D, new Pallet height); a new push-back setup line counts per pallet position, Lump sum once per setup per layout; a Fix on a short LOAD · PICK face when one move does it; the top-pallet height warning (clear height, sprinkler clearance); the push-back elevation (front and side views — racks/pushbackElevation.js, the card's Elevation panel, its own PDF sheet with Print in PDF); warnings amber again, errors red.
 
 **bom-setups (2026-11-30, PP away; branch bom-setups, from two-day-run; merged to master d9e710b):** report docs/reports/bom-setups.md.

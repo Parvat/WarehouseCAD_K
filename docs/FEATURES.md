@@ -172,6 +172,7 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Check layout button: specific issues, click zooms to and highlights each, mark as OK (from TRACE_ROADMAP) | 1 | Done |
 | Column on an upright frame, unreachable rack (no pick side), angled racks flagged as unchecked (from TRACE_ROADMAP) | 1 | Done |
 | Every rack warning on the plan (red arrow + "<actual> · needs <required>", a chip on overlaps and column hits) and in Check as what / where / fix, with a Fix button for one move or a flip (bom-setups) | 1 | Done |
+| Push-back pallet hanging past the rack's back: red X, "overhangs 6"" beside it, off the usable count; not counted when measuring the aisle or wall behind the rack (PP, 2026-12-03) | 1 | Done (pb-round6) |
 
 ## 10. Output
 
