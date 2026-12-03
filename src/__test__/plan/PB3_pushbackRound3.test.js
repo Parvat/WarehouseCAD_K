@@ -32,24 +32,24 @@ describe('(pb-round3 1) the drawing', () => {
     it(`${view}: no label on a post, a beam, a pallet or another label`, () => {
       const d = pbElevationLayout(deep5(), { gridSize: GS, levels: 3, box: { w: view === 'both' ? 900 : 320, h: 560 }, view, building: { clearHeightIn: 156, sprinklerIn: null } })
       const solids = d.items.filter(i => i.t === 'rect' && SOLID.test(i.tag || '')).map(r => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }))
-      const labels = d.items.filter(i => i.t === 'text' && i.tag !== 'pb-message').map(i => ({ s: i.s, b: boxOf(i) }))
+      const labels = d.items.filter(i => i.t === 'text' && !['pb-message', 'shell', 'max-load-label', 'misfit'].includes(i.tag))   // (pb-round7 2) the ceiling's labels stand where the beam racks' do
+     .map(i => ({ s: i.s, b: boxOf(i) }))
       expect(labels.filter(l => solids.some(s => hit(l.b, s))).map(l => l.s)).toEqual([])
       const pairs = []
       labels.forEach((a, i) => labels.slice(i + 1).forEach(b => { if (hit(a.b, b.b)) pairs.push(a.s + ' / ' + b.s) }))
       expect(pairs).toEqual([])
     })
   }
-  it('the ceiling: the dashed line and the band, said in the caption ("- - - ceiling 13′-0″"), never a label on the drawing', () => {
+  it('(pb-round7 2) the ceiling: the dashed line and the band, labelled as the beam racks\' (was: said in the caption)', () => {
     const d = pbElevationLayout(pb(), { gridSize: GS, levels: 3, box: { w: 900, h: 500 }, building: { clearHeightIn: 156, sprinklerIn: null } })
     const texts = d.items.filter(i => i.t === 'text').map(i => i.s)
-    expect(texts.filter(t => /· - - - ceiling 13′-0″$/.test(t)).length).toBe(1)   // under the front view (the mockup)
-    expect(texts.some(t => /^Ceiling|^Max load/.test(t))).toBe(false)
+    expect(texts.some(t => /- - - ceiling/.test(t))).toBe(false)
+    expect([texts.filter(t => t === 'Ceiling 13′-0″').length, texts.filter(t => /^Max load( height)? 11′-6″/.test(t)).length]).toEqual([2, 2])
     expect(d.items.filter(i => i.tag === 'clear').length).toBe(2)
   })
-  it('pallets above the ceiling: a red outline, "Above the ceiling" said once above the drawing', () => {
+  it('pallets above the ceiling: a red outline, (pb-round7 2) "Above the ceiling" on them as the beam racks\' (was: above the drawing)', () => {
     const d = pbElevationLayout(pb(), { gridSize: GS, levels: 3, box: { w: 900, h: 500 }, building: { clearHeightIn: 156, sprinklerIn: null } })
-    const msg = d.items.filter(i => i.tag === 'pb-message')
-    expect([msg.length, msg[0].s, msg[0].y < Math.min(...d.items.filter(i => i.tag === 'pb-front-pallet').map(r => r.y))]).toEqual([1, 'Above the ceiling', true])
+    expect([d.items.filter(i => i.tag === 'pb-message').length, d.items.filter(i => i.tag === 'misfit').map(i => i.s)]).toEqual([0, ['Above the ceiling', 'Above the ceiling']])
     expect(d.items.filter(i => i.tag === 'pb-front-pallet' && i.stroke === '#C0452A').length).toBe(3)
   })
   it('Front | Side: one view alone across the box; the side view: frames, the spacer gap, the beams end-on at each post, one rail per level, carts under all but the front pallet, LOAD · PICK', () => {

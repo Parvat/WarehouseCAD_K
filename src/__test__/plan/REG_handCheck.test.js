@@ -12434,7 +12434,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await letters(), (await order()).filter(t => t === '48″').length]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], 5])
       // (pb-round2 2 — was: the Text panel's Elevation labels size) the beam elevation's label sizes: the labels 10 label units
       const sizes = await pbPanel().locator('svg text').evaluateAll(ts => [...new Set(ts.map(t => Math.round(Number(t.getAttribute('font-size')) * 100) / 100))])
-      expect(sizes.length).toBeLessThanOrEqual(2)
+      expect(sizes.length).toBeLessThanOrEqual(3)   // (pb-round7 2) + the free height, 9.5 label units, as the beam racks
       // the PDF: Print in PDF on → its own sheet with its scale; off → none
       const pdf = async () => {
         const pop = L.page.waitForEvent('popup', { timeout: 15000 })
@@ -12484,7 +12484,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.locator('[data-pb-tab-sheet] svg rect[fill="#E8DCC2"]').count()).toBe(3 * 3)
       let t = await tabTexts()
       expect(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, t.includes(x)])).toEqual(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, true]))   // (pb-round3: the rear beam's top of load)
-      expect(t.some(x => /· - - - ceiling 24 ft \(assumed\)$/.test(x))).toBe(true)   // (pb-round3) said in the caption, as the mockup
+      expect([t.includes('Ceiling 24 ft (assumed)'), t.some(x => /- - - ceiling/.test(x))]).toEqual([true, false])   // (pb-round7 2) the beam racks' own label (was: in the caption)
       // the card: Pallet size 48 × 42, Pallet height 60 — the tab redrawn
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
       const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
@@ -12572,7 +12572,7 @@ describe('REG — the hand check by real clicks', () => {
       const wFront = await L.page.locator('[data-pb-tab-sheet] svg').evaluate(s => s.getBBox().width)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       t = await pb3Texts()
-      expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install] [data-install-row]').count()]).toEqual([false, true, 3])
+      expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install] [data-install-line]').count()]).toEqual([false, true, 4])
       expect(wFront).toBeGreaterThan(200)                                   // the view across the panel's width
       // remembered: away and back, still Side
       await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
@@ -12622,9 +12622,10 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const tbl = L.page.locator('[data-pb-install]')
-      expect(await tbl.locator('[data-install-row]').evaluateAll(r => r.map(x => x.getAttribute('data-install-row')))).toEqual(['3', '2', '1'])
-      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Level', 'A', 'B', 'C', 'D'])   // (pb-round4 5) a column per upright line (was Front, Joint, Rear)
-      expect(await tbl.locator('[data-install-legend]').innerText()).toMatch(/^A = front post. Each column is one upright line/)
+      // (pb-round7 1) the narrow panel: a row per upright line, a column per level (was: a row per level)
+      expect(await tbl.locator('[data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')))).toEqual(['A', 'B', 'C', 'D'])
+      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Line', 'L3', 'L2', 'L1'])
+      expect(await tbl.locator('[data-install-legend]').innerText()).toMatch(/^A = front post. Each row is one upright line/)
       expect(await tbl.locator('[data-install-note]').innerText()).toMatch(/^Rounded to the 2″ hole pitch · rise \S+ over \S+ \(about \S+ per ft\)$/)
       const cell = tbl.locator('[data-install-cell="2:D"]'), was = await cell.locator('button').first().innerText()
       const h = await lnHist()
@@ -12731,8 +12732,8 @@ describe('REG — the hand check by real clicks', () => {
       const t = await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()
       expect(t.filter(x => /^[A-Z]$/.test(x))).toEqual(['A', 'B', 'C', 'D'])
       const tbl = L.page.locator('[data-pb-install]')
-      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Level', 'A', 'B', 'C', 'D'])
-      expect(await tbl.locator('[data-install-row="1"] td').allInnerTexts()).toEqual(['1', '8″', '10″', '12″', '14″'])
+      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Line', 'L3', 'L2', 'L1'])   // (pb-round7 1) a row per upright line
+      expect(await tbl.locator('[data-install-cell^="0:"]').allInnerTexts()).toEqual(['8″', '10″', '12″', '14″'])
       const h = await lnHist()
       await L.page.locator('[data-pb-edit="part:0"]').click(); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('42'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(400)
@@ -12742,7 +12743,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnCard().getByRole('button', { name: 'Beams at B' }).click(); await L.page.waitForTimeout(300)
       expect([(await lnObj(o.id)).beamsOff, (await lnHist()) - h2]).toEqual([['B'], 1])
       await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(300)
-      expect(await L.page.locator('[data-pb-install] thead th').allInnerTexts()).toEqual(['Level', 'A', 'C', 'D'])
+      expect(await L.page.locator('[data-pb-install] [data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')))).toEqual(['A', 'C', 'D'])
       const beams = await L.S('return import("/src/racks/laneBom.js").then(M => M.laneParts(arg, 3, 40).find(p => p.part === "Beam").qty)', await lnObj(o.id))
       expect(beams).toBe(3 * 3 * 3)
     }, 3 * T)
@@ -12907,6 +12908,39 @@ describe('REG — the hand check by real clicks', () => {
       const n = await pb4Place(1200)
       expect([n.id !== o.id, n.maxDeep, n.palletDeep]).toEqual([true, 8, 3])
       await L.page.evaluate(() => { localStorage.removeItem('trace.pbDefaults.v1') })
+    }, 3 * T)
+
+    /* ── (pb-round7) the install table fits the narrow panel; the ceiling drawn as the beam racks' ── */
+    onceIt('REG-pb7-table (click): (pb-round7 1) an 8 deep push-back in the Elevations tab, Side: rows A to I, columns L3 L2 L1, nothing wider than the panel; the header stays in view as the sheet scrolls; a cell typed over is bold with its reset ×, one undo step, × puts it back; Side by side: rows 3 2 1, columns A to I', async () => {
+      await lnOpen('lane-push')
+      const o = await pb4Place()
+      await lnView(o, 0.3); await lnSelect(o)
+      await lnType('Max deep', 8); await lnType('Deep (pallets)', 8)
+      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
+      const tbl = L.page.locator('[data-pb-install="narrow"]')
+      expect(await tbl.locator('[data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')).join(''))).toBe('ABCDEFGHI')
+      expect(await tbl.locator('thead th').allInnerTexts()).toEqual(['Line', 'L3', 'L2', 'L1'])
+      const fits = () => L.page.evaluate(() => { const s = document.querySelector('[data-pb-scroll]'), r = s.getBoundingClientRect(); return [s.scrollWidth <= s.clientWidth, [...s.querySelectorAll('[data-pb-install] *')].every(e => e.getBoundingClientRect().right <= r.right + 0.5)] })
+      expect(await fits()).toEqual([true, true])
+      // a short window: scrolled to the last line, the header is still in view at the top of the sheet
+      const vp = L.page.viewportSize()
+      await L.page.setViewportSize({ width: vp.width, height: 460 }); await L.page.waitForTimeout(400)
+      const b = await L.page.locator('[data-pb-scroll]').boundingBox()
+      await L.page.mouse.move(b.x + 100, b.y + 60); for (let k = 0; k < 30; k++) { await L.page.mouse.wheel(0, 60); await L.page.waitForTimeout(30); if ((await tbl.locator('[data-install-line="I"]').boundingBox()).y < b.y + b.height - 30) break }
+      const th = await tbl.locator('thead th').first().boundingBox()
+      expect([Math.abs(th.y - b.y) <= 1.5, (await tbl.locator('[data-install-line="A"]').boundingBox()).y < b.y]).toEqual([true, true])
+      await L.page.setViewportSize(vp); await L.page.waitForTimeout(400)
+      const cell = tbl.locator('[data-install-cell="2:I"]'), was = await cell.locator('button').first().innerText(), h = await lnHist()
+      await cell.locator('button').first().click(); await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('150'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(300)
+      expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), await cell.evaluate(e => getComputedStyle(e).fontWeight), (await lnHist()) - h]).toEqual(['true', '150″', '700', 1])
+      expect(await fits()).toEqual([true, true])
+      await cell.locator('[data-install-reset]').click(); await L.page.waitForTimeout(300)
+      expect([await cell.getAttribute('data-typed'), await cell.innerText()]).toEqual([null, was])
+      await L.page.getByRole('button', { name: 'Side by side' }).click(); await L.page.waitForTimeout(400)
+      const wide = L.page.locator('[data-pb-install="wide"]')
+      expect([await wide.locator('thead th').allInnerTexts(), await wide.locator('[data-install-row]').count()]).toEqual([['Level', ...'ABCDEFGHI'], 3])
+      await L.page.keyboard.press('Escape')
     }, 3 * T)
   })
 })

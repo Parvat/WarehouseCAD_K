@@ -36,8 +36,8 @@ export const pbTitle = (tags, setup) => `${[].concat(tags).filter(Boolean).join(
 /** (pb-round2) THE push-back drawing, wherever it is shown (the Elevations tab, the card's panel, the PDF): its building
  *  (the project's ceiling, as the beam racks' elevation reads it) and sprinkler clearance, its levels as counted, the beam
  *  elevation's label size for `box` (CARD_FONT_PX on the card's sheet, scaled up with it). */
-export function pbDrawing(o, { objects = [], T = null, gridSize = 40, box, view = 'both', scale = null, fontPx = null } = {}) {
-  return pbElevationLayout(o, { gridSize, levels: pbLevels(o, T), box, view, scale, fontPx: fontPx ?? CARD_FONT_PX * Math.max(1, sheetScale(box)),
+export function pbDrawing(o, { objects = [], T = null, gridSize = 40, box, view = 'both', scale = null, fontPx = null, ceilFontPx = null } = {}) {
+  return pbElevationLayout(o, { gridSize, levels: pbLevels(o, T), box, view, scale, ceilFontPx, fontPx: fontPx ?? CARD_FONT_PX * Math.max(1, sheetScale(box)),
     building: ceilingFor(T, null, objects, o.parentId), sprinklerClearanceIn: sprinklerClearance(T) })
 }
 
@@ -55,23 +55,30 @@ export function pbGroups(objects, { gridSize = 40, elevations = null } = {}) {
 
 const pr = (v) => String(ftInDash(v)).replace(/'/g, '′').replace(/"/g, '″')
 /** (pb-round3 3) THE INSTALL HEIGHTS TABLE as SVG (mm): "INSTALL HEIGHTS · top of beam from the floor", one row per level
- *  from the top down — Level | Front | Joint … | Rear — a typed cell bold, the note under it → { svg, h }. */
-export function installTableSVG(ins, { x = 0, y = 0, w = 200, fs = 3.6 } = {}) {
-  const cols = ['Level', ...ins.cols.map(c => c.label)], cw = Math.min(w / cols.length, fs * 9), rh = fs * 1.9
+ *  from the top down — Level | A | B | C … — a typed cell bold, the note under it → { svg, h, blocks }. (pb-round7 1) wider than
+ *  the sheet (`full` mm): the lines that don't fit go on in a block under the first, the Level column repeated. */
+export function installTableSVG(ins, { x = 0, y = 0, w = 200, full = w, fs = 3.6 } = {}) {
+  const rh = fs * 1.9, cw = Math.max(fs * 5, Math.min(w / (ins.cols.length + 1), fs * 9))
+  const per = Math.max(1, Math.floor(full / cw + 1e-6) - 1), blocks = Math.max(1, Math.ceil(ins.cols.length / per))   // the lines a block holds
   const out = [`<text x="${x}" y="${y + fs}" font-size="${fs * 1.1}" font-weight="700" font-family="Arial, sans-serif" fill="#111">INSTALL HEIGHTS · top of beam from floor</text>`]
   let yy = y + fs * 2.6
-  out.push(cols.map((c, i) => `<text x="${x + i * cw + (i ? cw - 2 : 0)}" y="${yy}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="${i ? 'end' : 'start'}" fill="#555">${esc(c)}</text>`).join(''))
+  for (let b = 0; b < blocks; b++) {
+  const from = b * per, cols = ['Level', ...ins.cols.slice(from, from + per).map(c => c.label)]
+  if (b) yy += rh * 1.4
+  out.push(`<g data-install-block="${b + 1}">` + cols.map((c, i) => `<text x="${x + i * cw + (i ? cw - 2 : 0)}" y="${yy}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="${i ? 'end' : 'start'}" fill="#555">${esc(c)}</text>`).join(''))
   out.push(`<line x1="${x}" y1="${yy + fs * 0.5}" x2="${x + cols.length * cw}" y2="${yy + fs * 0.5}" stroke="#999" stroke-width="0.2"/>`)
   for (const r of [...ins.rows].reverse()) {
     yy += rh
     out.push(`<text x="${x}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" fill="#111">${r.k + 1}</text>`)
-    r.cells.forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
+    r.cells.slice(from, from + per).forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
+  }
+  out.push('</g>')
   }
   yy += rh * 0.9
   out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">A = front post. Each column is one upright line; the installer hangs that level&apos;s beam in that hole.</text>`)
   yy += rh * 0.8
   out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">${esc(pbInstallNote(ins))}</text>`)
-  return { svg: `<g data-pb-install-table>${out.join('')}</g>`, h: yy - y + fs }
+  return { svg: `<g data-pb-install-table>${out.join('')}</g>`, h: yy - y + fs, blocks }
 }
 
 /** The sheets: [{ svg, paperW, paperH }] — one per group, on the plan's paper; `first`: the first sheet's number. (pb-round3)
@@ -81,8 +88,10 @@ export function buildPbElevationSheets(objects, { title = 'Untitled Layout', ele
   const margin = 16, head = 16
   return groups.map((g, p) => {
     const o = g.racks[0], fs = 4.2
-    const ins = pbInstall(laneSpec(o, gridSize), pbLevels(o, elevations)), tableH = fs * (7 + 1.9 * ins.rows.length)
-    const boxMm = { w: paperW - 2 * margin - 8, h: paperH - 2 * margin - head - fs * 9 - tableH }
+    const ins = pbInstall(laneSpec(o, gridSize), pbLevels(o, elevations)), fullW = paperW - 2 * margin - 8
+    const blocks = installTableSVG(ins, { w: fullW * 0.6, full: fullW, fs: fs * 0.85 }).blocks
+    const tableH = fs * (7 + 1.9 * ins.rows.length + (blocks - 1) * 0.85 * 1.9 * (ins.rows.length + 1.4))   // (pb-round7 1) a wrapped table's blocks
+    const boxMm = { w: fullW, h: paperH - 2 * margin - head - fs * 9 - tableH }
     // the panel's composition (px), scaled onto the paper: k mm per px, at an architectural scale
     const base = { w: 1000, h: (1000 * boxMm.h) / boxMm.w }
     const fit = pbDrawing(o, { objects, T: elevations, gridSize, box: base })
@@ -91,7 +100,7 @@ export function buildPbElevationSheets(objects, { title = 'Untitled Layout', ele
     const d = pbDrawing(o, { objects, T: elevations, gridSize, box: base, scale: sc.mmPerIn / k0 })
     const x = margin + 4, y = margin + head
     const label = `Installer sheet · ${g.tags.join(', ')}`, sub = pbTitle(g.tags, g.setup).replace(/^.*? · Push-back/, 'Push-back')
-    const table = installTableSVG(ins, { x: 0, y: fs * 2 + base.h * k0 + fs * 6, w: boxMm.w * 0.6, fs: fs * 0.85 })
+    const table = installTableSVG(ins, { x: 0, y: fs * 2 + base.h * k0 + fs * 6, w: boxMm.w * 0.6, full: boxMm.w, fs: fs * 0.85 })
     const svgParts =
       `<g transform="translate(${x} ${y})" data-pb-elevation-sheet="${esc(g.tags.join(','))}">` +
       `<text x="0" y="${fs}" font-size="${fs * 1.15}" font-weight="700" font-family="Arial, sans-serif" fill="#111">${esc(label)}</text>` +

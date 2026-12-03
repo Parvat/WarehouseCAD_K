@@ -75,6 +75,82 @@ export function misfitLevels(t) {
   return out
 }
 
+/** (pb-round7 2) THE CEILING AND SPRINKLER DRAWING, one for every rack's elevation (the beam racks', the push-back's): the
+ *  dashed ceiling and its label, the max load height's line, band and label, the free height over the top load. `items`: the
+ *  drawing's, added to in place; `u` its label unit; `ceilS` / `maxLoadS`: the ceiling shown and the max load height (in).
+ *  shell(Y, x0, x1, { left, right }) draws it over one view (left, right: that view's part of the sheet);
+ *  placeMaxLoadLabels(isSolid, more) once the rack is drawn; loadColumn: the free height and the top of load, one column. */
+export function ceilingKit({ items, box, u, sw, building, sprinklerClearanceIn, ceilS, maxLoadS }) {
+  const bg = '#FFFFFF', maxLoadLabels = []   // the max load labels, placed after the drawing (placeMaxLoadLabels)
+  const rect = (x, y, w, h, o = {}) => items.push({ t: 'rect', x, y, w, h, ...o })
+  const line = (x1, y1, x2, y2, o = {}) => items.push({ t: 'line', x1, y1, x2, y2, stroke: o.stroke || S.blue, sw: o.sw || sw, ...o })
+  /* a Studio label: `str` a string, or runs — [word, [value]] — the value 600 in `o.value` colour (the dimension blue) */
+  const sText = (x, y, str, o = {}) => items.push({ t: 'text', x, y, s: Array.isArray(str) ? str.map(r => (Array.isArray(r) ? r[0] : r)).join('') : str, runs: Array.isArray(str) ? str.map(r => (Array.isArray(r) ? { s: r[0], fill: r[1] || o.value || S.blue, weight: 600 } : { s: r })) : undefined, size: o.size || 10 * u, fill: o.fill || S.words, anchor: o.anchor || 'start', font: S_FONT, halo: Math.max(1.5, (o.size || 10 * u) * 0.45), haloColor: bg, ...o, weight: o.weight ?? 400 })
+  const sArrowHead = (x, y, dx, dy) => { const l = 5 * u, w = 2.1 * u, px = -dy, py = dx; items.push({ t: 'polygon', points: [[x, y], [x - dx * l + px * w, y - dy * l + py * w], [x - dx * l - px * w, y - dy * l - py * w]], fill: S.blue }) }
+  function shell(Yv, x0, x1, { left = 0, right = box.w } = {}) {
+    const base = ceilS
+    if (base) {
+      line(x0, Yv(base), x1, Yv(base), { stroke: S.ceil, sw: 1.2, dash: '6 4', tag: 'clear' })
+      sText(x0 + 24 * u, Yv(base) - 5 * u, building?.assumed ? `Ceiling ${Math.round(base / 12)} ft (assumed)` : ['Ceiling ', [prime(ftInDash(base)), S.words]], { pri: 2, tag: 'shell', fixed: true })   // assumed: all grey, no value in bold
+      // the band between the ceiling and the max load height (the sprinklers less the clearance, else the ceiling less it)
+      const maxLoad = maxLoadS, yM = Yv(maxLoad), yC = Yv(base)
+      rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: S.band, opacity: 0.22, tag: 'band' })
+      line(x0, yM, x1, yM, { stroke: S.maxLine, sw: 1.2, dash: '5 3', tag: 'max-load' })
+      // its label: placed once the loads and the rack are drawn (placeMaxLoadLabels — the rule is there)
+      const label = { t: 'text', x: 0, y: 0, s: '', size: 10 * u, fill: S.maxText, anchor: 'start', font: S_FONT, halo: Math.max(1.5, 4.5 * u), haloColor: bg, pri: 2, tag: 'max-load-label', fixed: true, weight: 400 }
+      items.push(label)
+      maxLoadLabels.push({ label, x0, yM, yC, left, rightEdge: right })
+    }
+  }
+  /* The max load label (STUDIO.md §7), each view's: just below the max load line; where that overlaps a pallet or the
+     rack, above the line inside the yellow band; where the full label does not fit the sheet's width, the short form
+     "Max load N". It slides along its line — the full label no further left than the Ceiling label's own left edge,
+     the two aligned — and never runs past the sheet. It never lies on a load or the rack: a place with none is taken
+     first; only when no place on either side of the line is clear does it fall back to the short form above the line. */
+  function placeMaxLoadLabels(isSolid = (i) => SOLID_TAGS.has(i.tag), more = []) {
+    const solids = [...items.filter(i => i.t === 'rect' && isSolid(i)).map(r => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h })), ...more]
+    const runsText = (runs) => runs.map(r => (Array.isArray(r) ? r[0] : r)).join('')
+    const width = (runs) => runsText(runs).length * 10 * u * 0.53, size = 10 * u
+    const clear = (x, y, w) => { const b = { x0: x, x1: x + w, y0: y - size * 0.8, y1: y + size * 0.22 }; return !solids.some(r => b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1) }
+    for (const { label, x0, yM, yC, left, rightEdge } of maxLoadLabels) {
+      const right = rightEdge - 6 * u
+      const maxLoad = maxLoadS
+      const full = ['Max load height ', [prime(ftInDash(maxLoad)), S.maxText], ' ', [`(${sprinklerClearanceIn}″ below sprinklers)`, S.maxNote]], short = ['Max load ', [prime(ftInDash(maxLoad)), S.maxText]]
+      const below = yM + 12 * u, above = Math.max(Math.min(yC, yM) + size * 0.8, yM - 3.5 * u)   // above: its baseline just over the line, its top in the band
+      const pick = () => {
+        for (const [runs, lo] of [[full, x0 + 24 * u], [short, left + 2 * u]]) {
+          const w = width(runs), hi = right - w
+          if (hi < lo) continue                                                    // doesn't fit the width: the short form
+          // its place: below the line, else above it in the band — then, only where both lie on a load, along the line
+          const pref = Math.max(lo, Math.min(x0 + 48 * u, hi))
+          for (const y of [below, above]) if (clear(pref, y, w)) return { runs, x: pref, y }
+          const xs = []; for (let k = 1; k <= 80; k++) for (const d of [-k, k]) { const x = pref + d * 4 * u; if (x >= lo && x <= hi) xs.push(x) }
+          for (const y of [below, above]) for (const x of xs) if (clear(x, y, w)) return { runs, x, y }
+        }
+        const w = width(short)
+        return { runs: short, x: Math.max(left + 2 * u, Math.min(x0 + 48 * u, right - w)), y: above }
+      }
+      const p = pick()
+      Object.assign(label, { x: p.x, y: p.y, s: runsText(p.runs), runs: p.runs.map(r => (Array.isArray(r) ? { s: r[0], fill: r[1], weight: 600 } : { s: r })) })
+    }
+  }
+  /* a Studio dimension: a thin blue line with 10 px end ticks */
+  const sDim = (x, y0, y1) => { line(x, y0, x, y1, { stroke: S.blue, sw: 1 }); for (const y of [y0, y1]) line(x - 5 * u, y, x + 5 * u, y, { stroke: S.blue, sw: 1 }) }
+  function loadColumn({ xo, Y, floor, zTop, toX }) {
+    const maxLoad = maxLoadS
+    const free = maxLoad != null ? maxLoad - zTop : null
+    // an assumed ceiling (none set) is drawn, never checked: no red "over" against it — only the free headroom, when there is some
+    if (maxLoad != null && !(building?.assumed && free < 0)) {
+      sDim(xo, Y(maxLoad), Y(zTop))
+      sText(xo - 13 * u, (Y(maxLoad) + Y(zTop)) / 2, free >= 0 ? [[prime(ftInDash(free))], ' free'] : [[prime(ftInDash(-free)), S.red], ' over'], { anchor: 'middle', rot: -90, size: 9.5 * u, fill: free >= 0 ? S.words : S.red, pri: 2, tag: 'free' })
+    }
+    sDim(xo, Y(zTop), floor)
+    line(xo + 5 * u, Y(zTop), toX, Y(zTop), { stroke: S.blue, sw: 0.6, dash: '2 2' })
+    sText(xo - 13 * u, (Y(zTop) + floor) / 2, ['Top of load ', [prime(ftInDash(zTop))]], { anchor: 'middle', rot: -90, pri: 2, tag: 'top-load' })
+  }
+  return { sText, sArrowHead, sDim, shell, placeMaxLoadLabels, loadColumn }
+}
+
 /** The drawing of type `t` with `bayIn` beams, fitted into `box` ({ w, h } px), centred across and anchored at its top:
  *  { w, h (the box), scale (px per inch), items, floor, floorS, bottom, Y, Xf, … }. The label set of STUDIO.md §7 and
  *  nothing else, in the §2 paper palette whoever draws it (the card, full screen, the PDF — a print window has no theme
@@ -145,7 +221,6 @@ export function elevationLayout(t, bayIn = 96, box = { w: 800, h: 500 }, opts = 
   const sw = Math.max(0.8, fontPx / 11)
   const colPx = Math.max(3.5, upW * s), beamPx = Math.max(4, face * s), deckPx = Math.max(3, 4 * s)
   const items = []
-  const maxLoadLabels = []   // the max load labels, placed after the drawing (placeMaxLoadLabels)
   const rect = (x, y, w, h, o = {}) => items.push({ t: 'rect', x, y, w, h, ...o })
   const line = (x1, y1, x2, y2, o = {}) => items.push({ t: 'line', x1, y1, x2, y2, stroke: o.stroke || blue, sw: o.sw || sw, ...o })
   const text = (x, y, str, o = {}) => items.push({ t: 'text', x, y, s: str, size: o.size || fO, fill: o.fill || blue, anchor: o.anchor || 'middle', font: FONT, halo: Math.max(1.5, (o.size || fO) * 0.45), haloColor: bg, ...o, weight: o.weight ?? 500 })   // (500: a touch bolder than book, to read at small sizes)
@@ -189,62 +264,13 @@ export function elevationLayout(t, bayIn = 96, box = { w: 800, h: 500 }, opts = 
   }
   /* ── the building over a view — the dashed ceiling line, the max load height (the sprinkler heads less their
      clearance) with the band up to the ceiling, both labelled at the left */
-  /* a Studio label: `str` a string, or runs — [word, [value]] — the value 600 in `o.value` colour (the dimension blue) */
-  const sText = (x, y, str, o = {}) => items.push({ t: 'text', x, y, s: Array.isArray(str) ? str.map(r => (Array.isArray(r) ? r[0] : r)).join('') : str, runs: Array.isArray(str) ? str.map(r => (Array.isArray(r) ? { s: r[0], fill: r[1] || o.value || S.blue, weight: 600 } : { s: r })) : undefined, size: o.size || 10 * u, fill: o.fill || S.words, anchor: o.anchor || 'start', font: S_FONT, halo: Math.max(1.5, (o.size || 10 * u) * 0.45), haloColor: bg, ...o, weight: o.weight ?? 400 })
-  const sArrowHead = (x, y, dx, dy) => { const l = 5 * u, w = 2.1 * u, px = -dy, py = dx; items.push({ t: 'polygon', points: [[x, y], [x - dx * l + px * w, y - dy * l + py * w], [x - dx * l - px * w, y - dy * l - py * w]], fill: S.blue }) }
-  function studioShell(Yv, x0, x1) {
-    const base = ceilS
-    if (base) {
-      line(x0, Yv(base), x1, Yv(base), { stroke: S.ceil, sw: 1.2, dash: '6 4', tag: 'clear' })
-      sText(x0 + 24 * u, Yv(base) - 5 * u, building?.assumed ? `Ceiling ${Math.round(base / 12)} ft (assumed)` : ['Ceiling ', [prime(ftInDash(base)), S.words]], { pri: 2, tag: 'shell', fixed: true })   // assumed: all grey, no value in bold
-      // the band between the ceiling and the max load height (the sprinklers less the clearance, else the ceiling less it)
-      const maxLoad = maxLoadS, yM = Yv(maxLoad), yC = Yv(base)
-      rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: S.band, opacity: 0.22, tag: 'band' })
-      line(x0, yM, x1, yM, { stroke: S.maxLine, sw: 1.2, dash: '5 3', tag: 'max-load' })
-      // its label: placed once the loads and the rack are drawn (placeMaxLoadLabels — the rule is there)
-      const label = { t: 'text', x: 0, y: 0, s: '', size: 10 * u, fill: S.maxText, anchor: 'start', font: S_FONT, halo: Math.max(1.5, 4.5 * u), haloColor: bg, pri: 2, tag: 'max-load-label', fixed: true, weight: 400 }
-      items.push(label)
-      maxLoadLabels.push({ label, x0, yM, yC })
-    }
-  }
-  /* The max load label (STUDIO.md §7), each view's: just below the max load line; where that overlaps a pallet or the
-     rack, above the line inside the yellow band; where the full label does not fit the sheet's width, the short form
-     "Max load N". It slides along its line — the full label no further left than the Ceiling label's own left edge,
-     the two aligned — and never runs past the sheet. It never lies on a load or the rack: a place with none is taken
-     first; only when no place on either side of the line is clear does it fall back to the short form above the line. */
-  function placeMaxLoadLabels() {
-    const solids = items.filter(i => i.t === 'rect' && SOLID_TAGS.has(i.tag)).map(r => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }))
-    const runsText = (runs) => runs.map(r => (Array.isArray(r) ? r[0] : r)).join('')
-    const width = (runs) => runsText(runs).length * 10 * u * 0.53, right = box.w - 6 * u, size = 10 * u
-    const clear = (x, y, w) => { const b = { x0: x, x1: x + w, y0: y - size * 0.8, y1: y + size * 0.22 }; return !solids.some(r => b.x0 < r.x1 && r.x0 < b.x1 && b.y0 < r.y1 && r.y0 < b.y1) }
-    for (const { label, x0, yM, yC } of maxLoadLabels) {
-      const maxLoad = maxLoadS
-      const full = ['Max load height ', [prime(ftInDash(maxLoad)), S.maxText], ' ', [`(${sprinklerClearanceIn}″ below sprinklers)`, S.maxNote]], short = ['Max load ', [prime(ftInDash(maxLoad)), S.maxText]]
-      const below = yM + 12 * u, above = Math.max(Math.min(yC, yM) + size * 0.8, yM - 3.5 * u)   // above: its baseline just over the line, its top in the band
-      const pick = () => {
-        for (const [runs, lo] of [[full, x0 + 24 * u], [short, 2 * u]]) {
-          const w = width(runs), hi = right - w
-          if (hi < lo) continue                                                    // doesn't fit the width: the short form
-          // its place: below the line, else above it in the band — then, only where both lie on a load, along the line
-          const pref = Math.max(lo, Math.min(x0 + 48 * u, hi))
-          for (const y of [below, above]) if (clear(pref, y, w)) return { runs, x: pref, y }
-          const xs = []; for (let k = 1; k <= 80; k++) for (const d of [-k, k]) { const x = pref + d * 4 * u; if (x >= lo && x <= hi) xs.push(x) }
-          for (const y of [below, above]) for (const x of xs) if (clear(x, y, w)) return { runs, x, y }
-        }
-        const w = width(short)
-        return { runs: short, x: Math.max(2 * u, Math.min(x0 + 48 * u, right - w)), y: above }
-      }
-      const p = pick()
-      Object.assign(label, { x: p.x, y: p.y, s: runsText(p.runs), runs: p.runs.map(r => (Array.isArray(r) ? { s: r[0], fill: r[1], weight: 600 } : { s: r })) })
-    }
-  }
+  // (pb-round7 2) the ceiling, the max load height and the free height: one drawing, the push-back's too (ceilingKit)
+  const { sText, sArrowHead, sDim, shell: studioShell, placeMaxLoadLabels, loadColumn } = ceilingKit({ items, box, u, sw, building, sprinklerClearanceIn, ceilS, maxLoadS })
   /* the ground: a 2.5 ink line, 1px hatching every 16 below it */
   function studioGround(x0, x1, y) {
     line(x0, y, x1, y, { stroke: S.ink, sw: 2.5 })
     for (let x = x0 + 20 * u; x <= x1; x += 16 * u) line(x, y, x - 8 * u, y + 8 * u, { stroke: S.hatch, sw: 1 })
   }
-  /* a Studio dimension: a thin blue line with 10 px end ticks */
-  const sDim = (x, y0, y1) => { line(x, y0, x, y1, { stroke: S.blue, sw: 1 }); for (const y of [y0, y1]) line(x - 5 * u, y, x + 5 * u, y, { stroke: S.blue, sw: 1 }) }
   function studioFront() {
     const fx0 = X0 - 88 * u, fx1 = Xf(frontW) + 88 * u
     studioShell(Y, fx0, fx1)
@@ -308,17 +334,7 @@ export function elevationLayout(t, bayIn = 96, box = { w: 800, h: 500 }, opts = 
       }
     }
     // far left, one column: the free headroom over the top load (to the max load height), then the top of the load
-    const xo = X0 - 52 * u, zTop = topLoad
-    const maxLoad = maxLoadS
-    const free = maxLoad != null ? maxLoad - zTop : null
-    // an assumed ceiling (none set) is drawn, never checked: no red "over" against it — only the free headroom, when there is some
-    if (maxLoad != null && !(building?.assumed && free < 0)) {
-      sDim(xo, Y(maxLoad), Y(zTop))
-      sText(xo - 13 * u, (Y(maxLoad) + Y(zTop)) / 2, free >= 0 ? [[prime(ftInDash(free))], ' free'] : [[prime(ftInDash(-free)), S.red], ' over'], { anchor: 'middle', rot: -90, size: 9.5 * u, fill: free >= 0 ? S.words : S.red, pri: 2, tag: 'free' })
-    }
-    sDim(xo, Y(zTop), floor)
-    line(xo + 5 * u, Y(zTop), Xf(upW + gapIn) - 2 * u, Y(zTop), { stroke: S.blue, sw: 0.6, dash: '2 2' })
-    sText(xo - 13 * u, (Y(zTop) + floor) / 2, ['Top of load ', [prime(ftInDash(zTop))]], { anchor: 'middle', rot: -90, pri: 2, tag: 'top-load' })
+    loadColumn({ xo: X0 - 52 * u, Y, floor, zTop: topLoad, toX: Xf(upW + gapIn) - 2 * u })
     // the frame, the column inside it
     const xf = X0 - 26 * u
     sDim(xf, Y(hTop), floor)

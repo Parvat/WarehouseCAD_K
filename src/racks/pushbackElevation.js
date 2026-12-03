@@ -7,8 +7,9 @@
 //
 // LABELS NEVER SIT ON THE DRAWING: heights on the left (each beam's height from the floor, the frame height), the top of
 // load on the right, widths and depths below, every one a gap from the rack; one level's labels kept apart from the next.
-// The building is drawn (the dashed ceiling, the max load line and its yellow band) and SAID in the caption under the view,
-// never as a label on it; a problem is said ONCE above the drawing ("Above the ceiling" …) and its pallets are outlined red.
+// (pb-round7 2) The building is drawn exactly as the beam racks' is (utils/elevationDrawing.js ceilingKit): the Ceiling label and
+// dashed line, the max load height's band and label, the free height over the top of load; a top load over it: its pallets red,
+// said on them. A level that doesn't fit is said once above the drawing.
 //
 // HEIGHTS (pb-round3 2): level 1's beam at the first beam height, then each level its own gap (`gapsIn`, the card's "Gap to
 // level 2" …); a rack saved with one level spacing reads equal gaps (the same beam heights). Every height typed snaps to
@@ -19,7 +20,7 @@
 // the rails from exactly these heights; the top of load is the highest (the rear) beam + the pallet.
 import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN, pbFitDeep } from './laneEngine'
 import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
-import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX } from '../utils/elevationDrawing'
+import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX, ceilingKit, labelBox } from '../utils/elevationDrawing'
 import { unitsNow } from '../utils/units'
 import { pbOverhangIn, overhangWords } from './pbOverhang'   // (pb-round6 2)
 
@@ -132,6 +133,33 @@ export function pbTopIssue(s, levels, building, clearanceIn = SPRINKLER_CLEARANC
   return null
 }
 
+/** (pb-round7 2) Each label of `items` that may move (`moves`) put at the nearest spot clear of the rack (`solid`) and of every other
+ *  label — along its own line first — inside its view's part of the sheet (`viewOf` → { left, right }). No clear spot: the one
+ *  that covers least. In place. */
+function settleLabels(items, solid, moves, box, viewOf) {
+  const texts = items.filter(i => i.t === 'text' && i.s), solids = items.filter(solid).map(r => ({ x0: r.x, x1: r.x + r.w, y0: r.y, y1: r.y + r.h }))
+  const placed = texts.filter(i => !moves(i)).map(labelBox)
+  const over = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) - 0.5) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) - 0.5)
+  for (const l of texts.filter(moves)) {
+    const b0 = labelBox(l), v = viewOf(l), step = l.size * 0.5, cands = [{ dx: 0, dy: 0, c: 0 }]
+    for (let a = -40; a <= 40; a++) for (let k = -6; k <= 6; k++) if (a || k) cands.push({ dx: k * step * 2, dy: a * step, c: Math.abs(a) + 8 * Math.abs(k) })
+    cands.sort((p, q) => p.c - q.c)
+    let best = null
+    for (const p of cands) {
+      const b = { x0: b0.x0 + p.dx, x1: b0.x1 + p.dx, y0: b0.y0 + p.dy, y1: b0.y1 + p.dy }
+      if (p.c && (b.x0 < v.left || b.x1 > v.right || b.y0 < 0 || b.y1 > box.h)) continue
+      if (!p.c && (b.x0 < v.left - 1 || b.x1 > v.right + 1 || b.y0 < -1 || b.y1 > box.h + 1)) continue
+      let n = 0
+      for (const q of placed) n += over(b, q)
+      for (const q of solids) n += over(b, q)
+      if (!best || n < best.n - 1e-6) best = { ...p, n }
+      if (n === 0) break
+    }
+    if (best) { l.x += best.dx; l.y += best.dy }
+    placed.push(labelBox(l))
+  }
+}
+
 /** The drawing of push-back `o` (pb-round3 — design/pb-elevation-install.png): { items (px), w, h (the box), s (px per in), u,
  *  beams, install, topIn, topIssue, fit, frames, joints, widthIn, depthIn, heightIn, message, bottom }. opts: gridSize, levels
  *  (as counted), box ({ w, h } px), fontPx (the label size — the beam elevation's), building, sprinklerClearanceIn, view
@@ -142,7 +170,7 @@ export function pbTopIssue(s, levels, building, clearanceIn = SPRINKLER_CLEARANC
  *  "FRONT VIEW · LOAD · PICK face" and "Pallet 48 × 40 × 54 in · beam 4 in · - - - ceiling 13′-0″" under it.
  *  SIDE VIEW: "LOAD · PICK →" over its front; the frame height on the left; each frame's depth with its pallets deep and the
  *  overall depth below; "SIDE VIEW · along a lane" and "Spacer 6″ between frames · carts under back pallets" under it. */
-export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h: 420 }, fontPx = CARD_FONT_PX, building = null, sprinklerClearanceIn = SPRINKLER_CLEARANCE_IN, view = 'both', scale = null } = {}) {
+export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h: 420 }, fontPx = CARD_FONT_PX, building = null, sprinklerClearanceIn = SPRINKLER_CLEARANCE_IN, view = 'both', scale = null, ceilFontPx = null } = {}) {
   const s = laneSpec(o, gridSize), u = fontPx / 9.4, fs = 10 * u
   const beams = pbBeams(s, levels), V = beams.length, ins = pbInstall(s, levels), topIn = pbTopPallet(s, levels)
   const W = s.lanes * s.laneWIn + (s.lanes + 1) * s.postIn
@@ -154,16 +182,15 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const fit = pbFitIssues(s, levels)
   const overMax = (z) => !building?.assumed && maxLoadS != null && z + s.palletHIn > maxLoadS + 1e-6
   const badLevel = (k) => fit.some(f => f.k === k) || (k === V - 1 && !!topIssue) || overMax(Math.max(...ins.rows[k].cells.map(c => c.value)))
-  // a problem said ONCE above the drawing, in short (Check gives the numbers): one line, or one line each when it won't fit across
-  // (pb-round4 1) one line, never on the pallets: 'Above the ceiling · Level 1 to 2 doesn't fit' (Check gives the numbers)
+  // (pb-round4 1) a level that doesn't fit: said in one line above the drawing (Check gives the numbers); (pb-round7 2) a top
+  // load too high is said on its pallets, as the beam racks' is
   const fitWords = fit.length === 1 ? `Level ${fit[0].k + 1} to ${fit[0].k + 2} doesn't fit` : fit.length ? `Levels ${fit.map(f => `${f.k + 1} to ${f.k + 2}`).join(', ')} don't fit` : null
-  const msgParts = [topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null, fitWords].filter(Boolean)
-  const message = msgParts.join(' · ')
+  const message = fitWords || '', topWords = topIssue === 'clear' ? 'Above the ceiling' : topIssue === 'sprinkler' ? `Within ${sprinklerClearanceIn}″ of sprinklers` : null
   const H = Math.max(s.heightIn, topIn + PB_CART_IN, ceilS || 0, maxLoadS || 0)
   const showF = view !== 'side', showS = view !== 'front'
   const hang = pbOverhangIn(o, gridSize), hangWords = overhangWords(o, gridSize)   // (pb-round6 2) its pallets past the back
   // the margins (px, in label units): the labels' room round each view, a gap from the rack
-  const fL = 52 * u, fR = 34 * u, sLm = 34 * u, sRm = 12 * u, G = 30 * u, mT = 34 * u, mB = 100 * u
+  const fL = 92 * u, fR = 10 * u, sLm = 70 * u, sRm = 12 * u, G = 30 * u, mT = 34 * u, mB = 100 * u
   const bands = [showF && { kind: 'front', wIn: W, l: fL, r: fR }, showS && { kind: 'side', wIn: D + hang, l: sLm, r: sRm + (hang ? 18 * u : 0) }].filter(Boolean)
   const fixedW = bands.reduce((a, b) => a + b.l + b.r, 0) + (bands.length - 1) * G, inW = bands.reduce((a, b) => a + b.wIn, 0)
   const fit0 = Math.min((box.w - fixedW) / inW, (box.h - mT - mB) / H)
@@ -173,8 +200,9 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   const floorY = oy + mT + H * sc
   let cx = ox
   const at = {}
-  for (const b of bands) { at[b.kind] = { x0: cx + b.l, floor: floorY }; cx += b.l + b.wIn * sc + b.r + G }
-  const items = [], late = []
+  // each view's part of the sheet (its ceiling lines, its labels): the sheet's halves meet midway between the views
+  for (const [i, b] of bands.entries()) { const w = b.l + b.wIn * sc + b.r; at[b.kind] = { x0: cx + b.l, floor: floorY, left: i ? cx - G / 2 : 0, right: i + 1 < bands.length ? cx + w + G / 2 : box.w }; cx += w + G }
+  const items = []
   const push = (i) => { items.push(i); return i }
   const rect = (x, y, w, h, o2) => push({ t: 'rect', x, y, w, h, ...o2 })
   const line = (x1, y1, x2, y2, o2 = {}) => push({ t: 'line', x1, y1, x2, y2, stroke: o2.stroke || P.blue, sw: o2.sw || 1, ...o2 })
@@ -199,16 +227,14 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     line(x, V2.Y(z0), x, V2.Y(z1), { stroke: color }); for (const z of [z0, z1]) line(x - 5 * u, V2.Y(z), x + 5 * u, V2.Y(z), { stroke: color })
     text(x + (side === 'left' ? -4 * u : 11 * u), (V2.Y(z0) + V2.Y(z1)) / 2, label, { rot: -90, tag, edit, fill: color })
   }
-  // the building: the band, the dashed ceiling, the max load line — no labels (the caption says the ceiling)
-  const shell = (V2, x0, x1) => {
-    if (!ceilS) return
-    const yC = V2.Y(ceilS), yM = V2.Y(maxLoadS)
-    rect(x0, Math.min(yC, yM), x1 - x0, Math.abs(yM - yC), { fill: P.band, opacity: 0.35, tag: 'band' })
-    // (pb-round4 1) the lines over the rack, the band under it: the ceiling reads where it cuts the frame, in both views
-    late.push({ t: 'line', x1: x0, y1: yC, x2: x1, y2: yC, stroke: P.ceil, sw: 1.1, dash: '5 4', tag: 'clear' })
-    late.push({ t: 'line', x1: x0, y1: yM, x2: x1, y2: yM, stroke: P.maxLine, sw: 0.8, dash: '3 3', opacity: 0.6, tag: 'max-load' })
-  }
-  const ceilWords = ceilS ? `- - - ceiling ${building?.assumed ? Math.round(ceilS / 12) + ' ft (assumed)' : L(ceilS)}` : null
+  // (pb-round7 2) the building: the beam racks' own drawing (ceilingKit), at their label size
+  const uC = (ceilFontPx ?? fontPx) / 9.4
+  const kit = ceilingKit({ items, box, u: uC, sw: Math.max(0.8, (ceilFontPx ?? fontPx) / 11), building, sprinklerClearanceIn, ceilS, maxLoadS })
+  const shell = (V2, v) => kit.shell(V2.Y, v.left ? v.left + 8 * uC : -8 * uC, v.right < box.w ? v.right - 8 * uC : box.w + 8 * uC, { left: v.left, right: v.right })
+  // the words on the top level's pallets when its load is too high (as the beam racks')
+  const sayTop = (x, yMid) => { if (topWords) kit.sText(x, yMid + 3.5 * uC, topWords, { anchor: 'middle', size: 9 * uC, fill: P.red, weight: 600, tag: 'misfit', pri: 1.5, fixed: true }) }
+  // a line centred under (or over) the rack, kept inside its view's part of the sheet
+  const inView = (v, x, str, size) => { const w = tw(str, size) / 2 + 2 * u; return v.right - v.left < 2 * w ? (v.left + v.right) / 2 : Math.max(v.left + w, Math.min(x, v.right - w)) }
   const ground = (x0, x1, y) => line(x0, y, x1, y, { stroke: P.up, sw: 2.5, tag: 'ground' })
   const pallet = (x, yBottom, w, bad, tag) => {
     const h = s.palletHIn * sc
@@ -223,7 +249,7 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
   /* ── FRONT VIEW (x from the left post's outside) ── */
   if (showF) {
     const F = view0(at.front), x0 = F.X(0), x1 = F.X(W)
-    shell(F, x0 - 4 * u, x1 + 8 * u)
+    shell(F, at.front)
     ground(x0 - 4 * u, x1 + 4 * u, floorY)
     for (let i = 0; i <= s.lanes; i++) rect(F.X(i * (s.laneWIn + s.postIn)), F.Y(s.heightIn), postPx, s.heightIn * sc, { fill: P.up, tag: 'pb-front-upright' })
     beams.forEach((z, k) => {
@@ -234,20 +260,22 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
       }
     })
     // left: the frame height; beside the posts the chain — level 1's height, then each gap (each typed by a click)
+    const capF = [`Pallet ${inch(s.palletDIn)} × ${inch(s.palletWIn)} × ${inch(s.palletHIn)}${unitsNow().metric ? '' : ' in'}`, `beam ${unitsNow().metric ? L(s.beamHIn) : s.beamHIn + ' in'}`].join(' · ')
     dimV(F, x0 - 36 * u, 0, s.heightIn, `Frame ${L(s.heightIn)}`, { tag: 'pb-frame-height', edit: { kind: 'frame' } })
     const cxh = x0 - 12 * u
     beams.forEach((z, k) => {
       const z0 = k ? beams[k - 1] : 0
       dimV(F, cxh, z0, z, L(z - z0), { tag: k ? 'pb-gap' : 'pb-level1', edit: k ? { kind: 'gap', k } : { kind: 'level', k: 0 } })
     })
-    // right: the top of load — red when it tops the ceiling or the sprinkler line
-    dimV(F, x1 + 16 * u, 0, topIn, `Top of load ${L(topIn)}`, { tag: 'pb-top-load', side: 'right', color: topIssue ? P.red : P.blue })
+    // far left, as the beam racks': the free height over the top load, the top of load
+    kit.loadColumn({ xo: x0 - 62 * u, Y: F.Y, floor: floorY, zTop: topIn, toX: F.X(s.postIn + s.clearIn) })
+    { const z = ins.rows[V - 1].cells[0]?.value ?? beams[V - 1]; sayTop((x0 + x1) / 2, F.Y(z + s.palletHIn / 2)) }
     const taken = []
     dimH(F.X(s.postIn), F.X(s.postIn + s.laneWIn), floorY + 16 * u, `Lane ${L(s.laneWIn)}`, { tag: 'pb-dim-lane', anchor: 'start', taken })
     dimH(x0, x1, floorY + 42 * u, L(W), { tag: 'pb-dim-width' })
     const mid = (x0 + x1) / 2
-    text(mid, floorY + 76 * u, 'FRONT VIEW · LOAD · PICK face', { fill: P.ink, weight: 700, tag: 'pb-title-front' })
-    text(mid, floorY + 90 * u, [`Pallet ${inch(s.palletDIn)} × ${inch(s.palletWIn)} × ${inch(s.palletHIn)}${unitsNow().metric ? '' : ' in'}`, `beam ${unitsNow().metric ? L(s.beamHIn) : s.beamHIn + ' in'}`, ceilWords].filter(Boolean).join(' · '), { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-front' })
+    text(inView(at.front, mid, 'FRONT VIEW · LOAD · PICK face', fs), floorY + 76 * u, 'FRONT VIEW · LOAD · PICK face', { fill: P.ink, weight: 700, tag: 'pb-title-front' })
+    text(inView(at.front, mid, capF, 9 * u), floorY + 90 * u, capF, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-front' })
     if (message) sayMessage(mid, x1 - x0 + fL + fR, topY - 7 * u)
   }
 
@@ -258,7 +286,7 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
      the front one. Each part's depth under the letters (a click types it), the overall depth under them. ── */
   if (showS) {
     const Sd = view0(at.side), x0 = Sd.X(0), x1 = Sd.X(D)
-    shell(Sd, x0 - 4 * u, Sd.X(D + hang) + 4 * u)
+    shell(Sd, at.side)
     ground(x0 - 4 * u, Sd.X(D + hang) + 4 * u, floorY)
     const lines = pbLines(s), colX = ins.cols.map(c => c.x), c0 = lines.length ? lines[0].cx : 0
     const railAt = (k, x) => {   // x from A's centre
@@ -305,6 +333,8 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     text(x0, topY - 7 * u, 'LOAD · PICK →', { anchor: 'start', fill: P.ink, weight: 700, tag: 'pb-face-word' })
     if (message && !showF) sayMessage((x0 + x1) / 2, x1 - x0 + sLm + sRm, topY - 21 * u)
     // left: the frame height (typed by a click); below the letters: each part's depth (typed by a click), the overall depth
+    kit.loadColumn({ xo: x0 - 40 * u, Y: Sd.Y, floor: floorY, zTop: topIn, toX: x0 - 2 * u })
+    { const c = ins.rows[V - 1].cells, z = c.length ? (c[0].value + c[c.length - 1].value) / 2 : beams[V - 1]; sayTop((x0 + x1) / 2, Sd.Y(z + s.palletHIn / 2)) }
     dimV(Sd, x0 - 14 * u, 0, s.heightIn, `Frame ${L(s.heightIn)}`, { tag: 'pb-frame-height-side', edit: { kind: 'frame' } })
     const taken = []
     for (const sp of chainSpans(s.chain)) {
@@ -313,11 +343,18 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     }
     dimH(x0, x1, floorY + 52 * u, `${L(D)} overall`, { tag: 'pb-dim-depth', short: L(D) })
     const mid = (x0 + x1) / 2
-    text(mid, floorY + 76 * u, 'SIDE VIEW · along a lane', { fill: P.ink, weight: 700, tag: 'pb-title-side' })
+    text(inView(at.side, mid, 'SIDE VIEW · along a lane', fs), floorY + 76 * u, 'SIDE VIEW · along a lane', { fill: P.ink, weight: 700, tag: 'pb-title-side' })
     const sp = s.chain.filter(p => p.t === 'spacer').map(p => p.in), same = sp.length && sp.every(v => v === sp[0])
-    text(mid, floorY + 90 * u, `${sp.length ? (same ? `Spacer ${pbInch(sp[0])} between ${s.chain.some(p => p.t === 'mono') ? 'uprights' : 'frames'}` : `Spacers ${sp.map(pbInch).join(', ')}`) : 'One frame'} · carts under back pallets`, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-side' })
+    const capS = `${sp.length ? (same ? `Spacer ${pbInch(sp[0])} between ${s.chain.some(p => p.t === 'mono') ? 'uprights' : 'frames'}` : `Spacers ${sp.map(pbInch).join(', ')}`) : 'One frame'} · carts under back pallets`
+    text(inView(at.side, mid, capS, 9 * u), floorY + 90 * u, capS, { fill: P.words, weight: 400, size: 9 * u, tag: 'pb-caption-side' })
   }
-  items.push(...late)
+  // (pb-round7 2) the max load label off the rack and its labels; a label in the way of the ceiling's steps along or aside
+  // (settleLabels); then every label over the linework
+  const solid = (i) => i.t === 'rect' && /^pb-(front|side)-(upright|beam|pallet|pallet-short|mono)$|^pb-cart$/.test(i.tag || '')
+  const shellTag = (i) => ['shell', 'max-load-label', 'misfit'].includes(i.tag), moves = (i) => ['free', 'top-load', 'pb-frame-height', 'pb-frame-height-side', 'pb-face-word', 'pb-message'].includes(i.tag)
+  kit.placeMaxLoadLabels(solid, items.filter(i => i.t === 'text' && !shellTag(i) && !moves(i) && i.s).map(labelBox))
+  if (ceilS) settleLabels(items, solid, moves, box, (i) => (at.side && (!at.front || i.x > at.side.left) ? at.side : at.front))
+  { const drawn = [...items.filter(i => i.t !== 'text'), ...items.filter(i => i.t === 'text')]; items.length = 0; items.push(...drawn) }
   return { items, w: box.w, h: box.h, s: sc, u, beams, install: ins, topIn, topIssue, fit, frames, joints, widthIn: W, depthIn: D, heightIn: s.heightIn, spec: s, message, bottom: oy + ch }
 }
 

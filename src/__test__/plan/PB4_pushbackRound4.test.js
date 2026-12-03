@@ -176,8 +176,8 @@ describe('(pb-round4 1) fit, the ceiling, the message', () => {
     const sideOnly = pbElevationLayout(pb(), { gridSize: GS, levels: 3, box: { w: 400, h: 500 }, view: 'side', building: { clearHeightIn: 156, sprinklerIn: null } })
     const f2 = sideOnly.items.find(i => i.tag === 'ground').y1, c2 = sideOnly.items.find(i => i.tag === 'clear')
     expect(Math.round((f2 - c2.y1) / sideOnly.s)).toBe(156)
-    // drawn over the rack (after it), so it reads where it cuts the frame
-    expect(d.items.indexOf(lines[0])).toBeGreaterThan(d.items.findIndex(i => i.tag === 'pb-side-pallet'))
+    // (pb-round7 2) drawn behind the rack, exactly as the beam racks' (was: over it)
+    expect(d.items.indexOf(lines[0])).toBeLessThan(d.items.findIndex(i => /pallet/.test(i.tag || '')))
   })
   it('pallets above the ceiling: red outlines in the side view too; a level that does not fit: red on that level only', () => {
     const d = pbElevationLayout(pb({ palletHIn: 54 }), { gridSize: GS, levels: 3, box: { w: 1000, h: 500 }, view: 'both', building: { clearHeightIn: 400, sprinklerIn: null } })
@@ -189,7 +189,7 @@ describe('(pb-round4 1) fit, the ceiling, the message', () => {
   it('the problem in ONE line above the drawing, never on the pallets', () => {
     const d = pbElevationLayout(pb({ palletHIn: 54 }), { gridSize: GS, levels: 3, box: { w: 320, h: 500 }, view: 'front', building: { clearHeightIn: 156, sprinklerIn: null } })
     const m = d.items.filter(i => i.tag === 'pb-message')
-    expect(m.map(i => i.s)).toEqual(['Above the ceiling · Levels 1 to 2, 2 to 3 don\'t fit'])
+    expect(m.map(i => i.s)).toEqual(['Levels 1 to 2, 2 to 3 don\'t fit'])   // (pb-round7 2) the ceiling's words are on the top pallets, as the beam racks'
     const topPallet = Math.min(...d.items.filter(i => i.tag === 'pb-front-pallet').map(i => i.y))
     expect(m[0].y).toBeLessThan(topPallet)
   })

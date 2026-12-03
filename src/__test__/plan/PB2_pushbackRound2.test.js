@@ -30,15 +30,15 @@ describe('(pb-round2 2) the building on the push-back elevation, as on the beam 
   it('an assumed ceiling: the dashed ceiling "(assumed)", the max load line and band — no red against it', () => {
     const d = draw(pb(), { clearHeightIn: 288, sprinklerIn: null, assumed: true })
     expect([tagged(d, 'clear').length, tagged(d, 'max-load').length, tagged(d, 'band').length]).toEqual([2, 2, 2])   // both views
-    // (pb-round3) said in the caption under the view, not on the drawing
-    expect(texts(d).some(t => /· - - - ceiling 24 ft \(assumed\)$/.test(t))).toBe(true)   // (the mockup's caption)
+    // (pb-round7 2) the beam racks' own label in both views (was: in the caption)
+    expect([texts(d).filter(t => t === 'Ceiling 24 ft (assumed)').length, texts(d).some(t => /- - - ceiling/.test(t))]).toEqual([2, false])
     expect(d.topIssue).toBe(null)
   })
   it('the top load above the clear height: its pallets red, "Above the ceiling"; within the sprinkler clearance: "Within 18″ of sprinklers"', () => {
     const o = pb()   // 3 levels: top beam 128 in at the front, 136 at the rear (pb-round3): top of load 184 in
     const a = draw(o, { clearHeightIn: 168, sprinklerIn: null })
-    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).some(t => /- - - ceiling 14′-0″$/.test(t))]).toEqual(['clear', true, true])
-    expect(texts(a).filter(t => t === 'Above the ceiling').length).toBe(1)   // (pb-round3) said once, above the drawing
+    expect([a.topIssue, texts(a).includes('Above the ceiling'), texts(a).includes('Ceiling 14′-0″')]).toEqual(['clear', true, true])
+    expect(texts(a).filter(t => t === 'Above the ceiling').length).toBe(2)   // (pb-round7 2) on the top pallets of each view, as the beam racks' (was: once above the drawing)
     const red = tagged(a, 'pb-front-pallet').filter(r => r.stroke === ELEV_PALETTE.red && r.fill === ELEV_PALETTE.misfit)   // (pb-round3) a red outline on pink, as the mockup
     expect(red.length).toBe(3)                                            // the top level's three lanes
     const b = draw(o, { clearHeightIn: 300, sprinklerIn: 190 })
