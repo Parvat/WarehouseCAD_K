@@ -17,7 +17,7 @@ import { sectionIds } from '../canvas2/sections'
 import { notify } from '../utils/notice'
 import { usePlacement } from '../utils/placement'
 import { pickableIn } from '../utils/layers'
-import { pickedColumn } from '../canvas2/columnPick'
+import { pickedColumn, deleteColumns } from '../canvas2/columnPick'
 
 const store = useCanvasStore
 
@@ -70,9 +70,14 @@ export function deleteSelection() {
     if (owners.length && !owners.some(id => ok(s0.objects.find(o => o.id === id)))) { notify('Locked', 'unlock it to delete'); return } }
   if (deleteBaySelection(store, nanoid)) return
   const s = store.getState()
-  /* a column picked out of its grid (canvas2/columnPick.js): one column is not deleted on its own — Esc, then Delete,
-     deletes the grid; a locked layer's (or locked) objects are never deleted, only clicked */
-  if (pickedColumn(s)) { notify('A column stays with its grid', 'Esc, then Delete, deletes the column grid'); return }
+  /* (dealer-fixes-a 3) columns picked out of their grid (canvas2/columnPick.js): those columns only — one undo step; the whole
+     grid goes from its card's Delete column grid, or Esc, then Delete (was: a column could not be deleted on its own) */
+  if (pickedColumn(s)) {
+    const k = deleteColumns(store)
+    if (k) notify(k === 1 ? 'Column deleted' : `${k} columns deleted`, null, { undo: true })
+    else notify('Locked', 'unlock the columns to delete')
+    return
+  }
   const ok = deletableIn(s)                                    // clear all (Ctrl+A) takes what Generate locked too
   if (s.selectedIds.length && !s.selectedIds.some(id => ok(s.objects.find(o => o.id === id)))) { notify('Locked', 'unlock it to delete'); return }
   // a locked object clicked into the selection stays: only the rest is deleted
@@ -82,6 +87,7 @@ export function deleteSelection() {
     const obj = s.objects.find(o => o.id === s.selectedIds[0])
     if (obj && (obj.type === 'rack_row' || obj.type === 'rack_double_row') && obj.beams?.length > 1 && obj.activeBayIdx != null) { s.deleteSingleBay(obj.id, obj.activeBayIdx); return }
   }
+  if (!s.selectedIds.length && selectionLevel(s) !== 'bays') return   // (dealer-fixes-a 3) nothing selected: no empty undo step
   if (selectionLevel(s) === 'bays') {
     /* The only bay of a rack: that rack goes. A piece of a longer section (a pair's other side, left by a one-side
        delete): the section stays, split where both facing bays are now gone (canvas2/sections.js). A whole row (its

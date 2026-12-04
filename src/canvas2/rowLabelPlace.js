@@ -42,8 +42,10 @@ export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n) {
     const steps = [0]
     for (let d = h; d <= half + h / 2; d += h) steps.push(d, -d)
     let at = null
-    for (const d of steps) {
-      const b = l0.vert ? { x: c + d - w / 2, y: l0.r0 - gap - h, w, h } : { x: l0.r0 - gap - w, y: c + d - h / 2, w, h }
+    /* (dealer-fixes-a 5) no room beside its end (a big text height: the next row's number is there): a step further out, level
+       with its row — it used to be left out, so every second number went at a bigger size */
+    for (let k = 0; k < 4 && !at; k++) for (const d of k ? [0] : steps) {
+      const b = l0.vert ? { x: c + d - w / 2, y: l0.r0 - gap - h - k * (h + gap), w, h } : { x: l0.r0 - gap - w - k * (w + gap), y: c + d - h / 2, w, h }
       if (!placed.some(p => meets(p, b)) && !avoid.some(p => meets(p, b))) { at = b; break }
     }
     // (labels-final, Rule 8) no room beside its end: left out until the zoom gives it room — never grouped into a range

@@ -243,15 +243,15 @@ function OverlaysView({
   const activeBaySelection = useCanvasStore(s => s.activeBaySelection)
   const bayLevel = !!(activeBaySelection && activeBaySelection.length) || selectedObjects.some(o => o.activeBayIdx != null && isPiece(o))
   /* a column picked out of its grid (columnPick.js): that column is outlined, not the grid */
-  const colPick = useColumnPick(s => s.pick), colShow = useColumnPick(s => s.show)
+  const colPick = useColumnPick(s => s.pick), colShow = useColumnPick(s => s.show), colExtra = useColumnPick(s => s.extra)
   const onlyCol = colPick && selectedObjects.length === 1 && selectedObjects[0].id === colPick.gridId ? colPick : null
   const outlined = useMemo(() => {
-    if (onlyCol) return [{ id: onlyCol.gridId, type: 'column', x: onlyCol.x, y: onlyCol.y, width: onlyCol.w, height: onlyCol.h }]
+    if (onlyCol) return [onlyCol, ...colExtra].map((c, i) => ({ id: c.gridId + (i ? ':' + i : ''), type: 'column', x: c.x, y: c.y, width: c.w, height: c.h }))
     // a section draws its own selected look (SectionShape.jsx)
     if (!bayLevel) return selectedObjects.filter(o => o.type !== 'section_area')
     const ids = withSections(objects, selectedObjects.map(o => o.id), gridSize)
     return objects.filter(o => ids.includes(o.id))
-  }, [bayLevel, selectedObjects, objects, gridSize, onlyCol])
+  }, [bayLevel, selectedObjects, objects, gridSize, onlyCol, colExtra])
   const equipR = useMemo(() => equipmentResolver(objects, warnProfile), [objects, warnProfile])
   const rackSel = selectedObjects.filter(o => rackLabelsEligible(o.type))
   const labelled = useMemo(() => {

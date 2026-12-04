@@ -32,6 +32,7 @@ import { wallClearOf } from './wallClear'
 import { giveWayIn } from './aisleAccess'
 import { innerOutline } from '../utils/floorGeom'
 import { clearGroup, skipNextAction } from '../utils/rowGroupTool'
+import { buildingsOf } from '../utils/buildings'
 import { regenBuilding, planRegenerateSteps, genPlacedOf } from './regenerate'
 import { runSteps, drainSteps } from '../utils/busyJob'
 
@@ -384,8 +385,10 @@ function* buildQueueSteps(brief, generateLayout, rules = DEFAULT_RULES) {
 
 /* Gross and usable capacity of everything now on the canvas, read the same
    way the headline and Column Check read it. */
-function placedCapacity(brief, rules) {
-  const { gross, usable } = usableCapacity(useCanvasStore.getState().objects,
+function placedCapacity(brief, rules, fpId = null) {
+  const all = useCanvasStore.getState().objects, own = fpId && buildingsOf(all).find(b => b.id === fpId)
+  // (dealer-fixes-a 4) with several buildings: that building's own
+  const { gross, usable } = usableCapacity(own ? all.filter(o => !/^rack_/.test(o.type || '') || own.rackIds.has(o.id)) : all,
     { profile: mheProfile(brief.mhe, rules), gridSize: GS, rules })
   return { total: gross, usable }
 }
@@ -453,7 +456,7 @@ function* regenerateSteps(brief, { rules = DEFAULT_RULES, beamIn = 96, before = 
     if (start.length) start[start.length - 1] = snapOf(s0); else start.push(snapOf(s0))
     before()
   }
-  const st = useCanvasStore.getState(), fp = regenBuilding(st.objects)
+  const st = useCanvasStore.getState(), fp = regenBuilding(st.objects, st.selectedIds)
   const settings = {
     orientation: brief.orientation || 'auto', beamIn, palletWIn: brief.palletWIn ?? 40, palletDIn: brief.palletDIn ?? 48,
     mhe: brief.mhe || 'reach', aisleFt: brief.aisleFt ?? 10.5, maxRunFt: brief.maxRunFt ?? 150, wallClearIn: brief.wallClearIn ?? 0, levels: brief.levels ?? 4,
@@ -467,9 +470,10 @@ function* regenerateSteps(brief, { rules = DEFAULT_RULES, beamIn = 96, before = 
   }
   const kept = start ? (clearGroup(), start) : beginOneStep()
   skipNextAction()                                     // the Row group passes over it: its rows are being replaced
-  useCanvasStore.setState({ objects: r.objects, selectedIds: [], activeBaySelection: [] })
+  // (dealer-fixes-a 4) of several buildings the one regenerated stays selected: Regenerate again is the same building
+  useCanvasStore.setState({ objects: r.objects, selectedIds: buildingsOf(r.objects).length ? [fp.id] : [], activeBaySelection: [] })
   endOneStep(kept)
-  return { ...placedCapacity(brief, rules), ...r.summary, orientation: r.orientation, areaId: r.area.id }
+  return { ...placedCapacity(brief, rules, fp.id), ...r.summary, orientation: r.orientation, areaId: r.area.id }
 }
 
 // ═══ PHASE-1 STUB ════════════════════════════════════════════════════════════

@@ -583,7 +583,7 @@ export function openFloorMenu(e, host) {
   const hit = hitTest(st.objects, st.layers, w.x, w.y, st.zoom, gs)
   let obj = hit && st.objects.find(o => o.id === hit)
   // (what holds it is the one hit rule's — hitTest.js pickAt; a wall gives its building)
-  if (!obj || FP.has(obj.type)) { const wall = fpWallHitTest(st.objects, st.layers, w.x, w.y, st.zoom, gs); obj = wall ? st.objects.find(o => o.id === wall.objId) : null }
+  if (!obj || FP.has(obj.type)) { const wall = fpWallHitTest(st.objects, st.layers, w.x, w.y, st.zoom, gs, null, st.selectedIds); obj = wall ? st.objects.find(o => o.id === wall.objId) : null }
   const at = { x: e.clientX, y: e.clientY }
   if (!obj) { useFloorMenu.setState({ at, objId: null }); return 'floor' }
   if (!st.selectedIds.includes(obj.id)) {

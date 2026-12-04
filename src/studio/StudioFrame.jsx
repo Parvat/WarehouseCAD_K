@@ -86,7 +86,7 @@ function CheckChip() {
 function TopRight() {
   const { undo, redo, exportAsPDF, hasRacks } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo, exportAsPDF: s.exportAsPDF, hasRacks: s.objects.some(o => RACK.test(o.type || '')) })))
   // 2 or more sections in the building: Generate is off — each section is filled with Fill racking (STUDIO.md §7a Sections)
-  const blocked = useCanvasStore(s => generateBlocked(s.objects, regenBuilding(s.objects)))
+  const blocked = useCanvasStore(s => generateBlocked(s.objects, regenBuilding(s.objects, s.selectedIds)))
   const T = useCanvasStore(s => s.elevations)
   const result = shownCheck(useLayoutCheck(s => s.result), T)
   const card = useViewPrefs(s => s.card)

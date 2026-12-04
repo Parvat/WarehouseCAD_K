@@ -40,6 +40,12 @@ export function bomXlsxSheet(bom, title = '') {
     for (const p of lp) rows.push([partShort(p.part), sizeWords(p.size), ...cols.map(c => p.cells[c]), p.total, ...(t.priced ? [p.price ?? '', p.amount ?? ''] : [])])
     if (t.priced) { bold.add(rows.length); rows.push(['Section total', '', ...cols.map(() => ''), '', '', t.total]) }
   }
+  // (dealer-fixes-a 4) two buildings or more: each one's pallet positions, and the total
+  if (bom.buildingPositions?.length) {
+    rows.push([]); bold.add(rows.length); rows.push(['Pallet positions'])
+    for (const b of bom.buildingPositions) rows.push([b.title, b.positions])
+    bold.add(rows.length); rows.push(['Total', bom.buildingPositions.reduce((t, b) => t + b.positions, 0)])
+  }
   if (bom.setupTotal != null) { rows.push([]); bold.add(rows.length); rows.push(['Layout total', bom.setupTotal]) }
   // the beam table's widths as they were; a lane section wider than it: 7 more each
   const widths = [18, 20, ...head3.slice(2).map(h => Math.max(7, String(h).length + 2))]

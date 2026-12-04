@@ -111,7 +111,9 @@ const columnsNear = (columns, box) => {
  * fixing it here also fixes what's actually drawn on screen. */
 /* (col-grid round: with `objects`, a column whose centre is outside its building's outline — an L's open corner — is
    skipped; its gridline stays. One on the wall line is inside.) */
-export function expandColumnGrid(cg, gridSize = GS, objects = null) {
+/* (dealer-fixes-a 3) a column deleted on its own (`removedCols`: 'i,j' — its gridlines' numbers, across and down) is not there:
+   not drawn, not checked, not printed; its gridlines stay. `keyed`: each square with its own key. */
+export function expandColumnGrid(cg, gridSize = GS, objects = null, keyed = false) {
   if (!cg || !cg.spacingX || !cg.spacingY) return []
   const fp = objects ? gridBuilding(objects, cg) : null, poly = fp ? buildingOutline(fp) : null
   const w = cg.columnW || gridSize   // 12" default
@@ -119,7 +121,11 @@ export function expandColumnGrid(cg, gridSize = GS, objects = null) {
   const xs = [cg.x]; let ax = cg.x; for (const s of cg.spacingX) { ax += s; xs.push(ax) }
   const ys = [cg.y]; let ay = cg.y; for (const s of cg.spacingY) { ay += s; ys.push(ay) }
   const cols = []
-  for (const cx of xs) for (const cy of ys) if (!poly || inOutline(poly, cx, cy, 1)) cols.push({ x: cx - w / 2, y: cy - h / 2, w, h })
+  const gone = cg.removedCols && cg.removedCols.length ? new Set(cg.removedCols) : null
+  xs.forEach((cx, i) => ys.forEach((cy, j) => {
+    if ((gone && gone.has(i + ',' + j)) || (poly && !inOutline(poly, cx, cy, 1))) return
+    cols.push(keyed ? { x: cx - w / 2, y: cy - h / 2, w, h, key: i + ',' + j } : { x: cx - w / 2, y: cy - h / 2, w, h })
+  }))
   /* (wall-columns round) A column whose gridline lies on a wall stands fully inside the building: its outer face against
      the wall's inner face, moved in by the wall's thickness and half its own size — a corner column on both walls. The
      gridline stays on the wall. Marked `wall` (Check's message, Fill's and Generate's column face). */

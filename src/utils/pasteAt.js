@@ -23,6 +23,7 @@
 import { startPlacement } from './placement'
 import { isSection, nextName } from './sectionAreas'
 import { isRow } from './copyChange'
+import { recordsMoved } from '../generate/rackingArea'   // (dealer-fixes-a 2)
 
 const STAMPS = ['rowIndex', 'genSection', 'genRunFt', 'genCrossFt', 'pieceOf', 'splitOf']
 const FP = new Set(['fp_rect', 'fp_l', 'fp_t', 'fp_u', 'fp_cross', 'fp_l_mirror'])
@@ -77,7 +78,7 @@ export function planPaste(state, mode, at, newId) {
   for (const o of clip) idMap[o.id] = newId()
   const clipIds = new Set(clip.map(o => o.id))
   const buildings = state.objects.filter(o => FP.has(o.type))
-  const pasted = clip.map(o => {
+  const pasted = recordsMoved(clip, clip.map(o => {
     const c = { ...o, id: idMap[o.id] }
     const parent = o.parentId ? (idMap[o.parentId] ?? o.parentId) : undefined
     if (parent) c.parentId = parent; else delete c.parentId
@@ -88,9 +89,19 @@ export function planPaste(state, mode, at, newId) {
       if ('y' in c) c.y += dy
       if (c.tailX !== undefined) { c.tailX += dx; c.tailY += dy }
     }
+    /* (dealer-fixes-a 2) a racking area copied with its racks: the copies are the copied area's, not the original's */
+    if (c.areaId && idMap[c.areaId]) c.areaId = idMap[c.areaId]
+    // ... "generated" stays the original building's (Generate starts over on that one)
+    if (FP.has(c.type)) delete c.generated
+    if (c.sectionId && idMap[c.sectionId]) c.sectionId = idMap[c.sectionId]
+    // (dealer-fixes-a 2) an aisle copied with its two rows is between the copies (it pointed at the originals, and went)
+    if (c.type === 'aisle' && idMap[o.row1Id] && idMap[o.row2Id]) { c.row1Id = idMap[o.row1Id]; c.row2Id = idMap[o.row2Id] }
     if (c.fpVerts) c.fpVerts = c.fpVerts.map(v => ({ x: v.x + dx, y: v.y + dy }))
     if (typeof c.type === 'string' && c.type.startsWith('rack_')) {
-      for (const k of STAMPS) delete c[k]
+      /* (dealer-fixes-a 2) its building copied with it: the copy is that building's own row — its stamps stay (they are read
+         per building), a split piece belongs to the copy of its rack */
+      if (o.parentId && clipIds.has(o.parentId)) { for (const k of ['pieceOf', 'splitOf']) if (typeof c[k] === 'string') { if (idMap[c[k]]) c[k] = idMap[c[k]]; else delete c[k] } }
+      else for (const k of STAMPS) delete c[k]
       c.activeBayIdx = null
       if (c.activeTowerIdx != null) c.activeTowerIdx = null
       // parented to the building it lands in (unless its building was pasted with it)
@@ -101,7 +112,7 @@ export function planPaste(state, mode, at, newId) {
       }
     }
     return c
-  })
+  }), idMap)
   /* a pasted section takes the next name (Section N), as Duplicate gives (row-numbering fixes — root cause of two BOM cards
      named Section 1: a paste kept its source's name) */
   let named = state.objects

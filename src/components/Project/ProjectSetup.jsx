@@ -401,7 +401,7 @@ function SettingsCard() {
   const save = () => {
     if (hasError) return                        // a field error is never saved
     const st = store.getState(), old = projectOf(st.elevations)
-    const fp = regenBuilding(st.objects), gen = fp ? regenSummary(st.objects, fp).racks.length : 0
+    const fp = regenBuilding(st.objects, st.selectedIds), gen = fp ? regenSummary(st.objects, fp).racks.length : 0
     if (old && gen && layoutAffecting(old, pr)) { setAsk({ project: pr }); return }
     write(pr); closeSetup()
   }
@@ -513,7 +513,7 @@ function SettingsCard() {
             <span style={{ fontSize: 13, fontWeight: 600 }}>This changes how racks are laid out.</span>
             <span style={S.note}>The default pallet's face or depth, the forklift or the wall clearance changed. Regenerate the racking with it (the building, zones, hand-placed racks and elevations kept), or keep the layout as it is.</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              {(() => { const b = generateBlocked(store.getState().objects, regenBuilding(store.getState().objects)); return <button type="button" onClick={regenerate} disabled={!!b} title={b || undefined} style={{ ...S.btn, ...S.solid, ...(b ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Regenerate racking</button> })()}
+              {(() => { const b = generateBlocked(store.getState().objects, regenBuilding(store.getState().objects, store.getState().selectedIds)); return <button type="button" onClick={regenerate} disabled={!!b} title={b || undefined} style={{ ...S.btn, ...S.solid, ...(b ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Regenerate racking</button> })()}
               <button type="button" onClick={() => { write(ask.project); setAsk(null); closeSetup() }} style={S.btn}>Keep layout</button>
               <button type="button" onClick={() => setAsk(null)} style={{ ...S.btn, color: 'var(--text3)' }}>Back</button>
             </div>

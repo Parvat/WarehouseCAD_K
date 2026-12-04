@@ -29,6 +29,7 @@ import { isDeep, deepOf, deepGapOf, acrossIn as deepAcrossIn } from '../utils/de
 import { slideOffColumn } from '../utils/slideOffColumn'   // (fill-columns-e)
 import { doFix } from '../utils/checkWords'   // (bom-setups B2) Check's Fix button
 import { useRowGroup } from '../utils/rowGroupTool'
+import { setGroupBays, rowBays } from '../utils/groupBays'   // (dealer-fixes-a 1)
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* The right card's blocks for the states drawn in the mockups (design/studio/Studio.dc.html): nothing selected (C7),
@@ -90,7 +91,7 @@ function ElevationChip() {
 
 /** The rack's four fields — Bays · Beam · Depth · Flue (or Upright) — one undo step each; `group`: the C8 order (Bays ·
  *  Depth · Beam · Flue). The card's own writes, shared by C1 and the Row group's C8. */
-export function RackFields({ obj, newBeam, setNewBeam, group = false }) {
+export function RackFields({ obj, newBeam, setNewBeam, group = false, rows = null }) {
   const locked = useLocked(obj)
   const { commitObjectUpdate, gridSize } = useCanvasStore(useShallow(s => ({ commitObjectUpdate: s.commitObjectUpdate, gridSize: s.gridSize || 40 })))
   const beams = obj.beams || [96], upIn = obj.uprightWidth || 3
@@ -98,12 +99,16 @@ export function RackFields({ obj, newBeam, setNewBeam, group = false }) {
   const beamShown = activeBay !== null ? beams[activeBay] : newBeam
   /* Bays: a count — bays added (the next new bay's beam) or taken off the far end, one undo step, the start held */
   const setBays = (count) => {
+    // (dealer-fixes-a 1) a Row group's: exactly that many bays in every row of it, one undo step
+    if (rows) { setGroupBays(useCanvasStore, rows, obj, count, newBeam); return }
     const c = Math.max(1, Math.min(200, Math.round(count)))
     if (c === beams.length) return
     const nb = c > beams.length ? [...beams, ...Array(c - beams.length).fill(newBeam)] : beams.slice(0, c)
     const w = ((upIn * (nb.length + 1) + nb.reduce((s, b) => s + b, 0)) / 12) * gridSize
     commitObjectUpdate(obj.id, withAnchoredPosition(obj, { beams: nb, width: w }))
   }
+  const ownRow = rows && rows.find(r => r.ids.includes(obj.id))
+  const baysShown = ownRow && ownRow.ids.length > 1 ? rowBays(useCanvasStore.getState().objects, ownRow.ids, gridSize) : beams.length
   const flue = obj.flueSpaceIn || 9
   const setFlue = (f) => {
     const oldFlueH = (flue / 12) * gridSize, rowH = (obj.height - oldFlueH) / 2, newH = rowH * 2 + (f / 12) * gridSize
@@ -111,7 +116,7 @@ export function RackFields({ obj, newBeam, setNewBeam, group = false }) {
   }
   const f = {
     bays: (
-          <Field label="Bays"><NumInput aria="Bays" value={beams.length} min={1} onCommit={setBays} /></Field>
+          <Field label="Bays"><NumInput aria="Bays" value={baysShown} min={1} onCommit={setBays} /></Field>
     ),
     beam: (
           <Field label={activeBay !== null ? `Bay ${activeBay + 1} beam` : 'Beam'}>
@@ -222,7 +227,7 @@ export function RowGroupMain({ obj, newBeam, setNewBeam, rows }) {
         <span style={{ color: C.muted, fontSize: 12 }}>Editing {name} · changes go to all {rows.length}</span>
         <BigFigure value={n(total)} unit="positions in group" />
       </div>
-      <RackFields obj={obj} newBeam={newBeam} setNewBeam={setNewBeam} group />
+      <RackFields obj={obj} newBeam={newBeam} setNewBeam={setNewBeam} group rows={rows} />
       <RowGroupNote />
     </>
   )

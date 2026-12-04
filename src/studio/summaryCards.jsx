@@ -17,6 +17,8 @@ import { labelScale } from '../render/labelSize'
 import { useLabelPrefs } from '../canvas2/labelPrefs'
 import { pxToFtInCard as pxToFtIn, isDefaultUnits, unitsNow } from '../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { SectionsList } from './sectionCards'
+import { buildingsOf, buildingTitle, isBuilding } from '../utils/buildings'   // (dealer-fixes-a 4)
+import { BuildingRows } from './buildingRows'
 import { ftIn } from './cards'
 import { Caption, CountChip, Btn, C, MONO } from './cardParts'
 import { Icon } from './Icon'
@@ -93,7 +95,7 @@ export function StorageBlock({ f, objects, last }) {
   const lostOn = useLayoutCheck(s => s.highlight?.kind === 'lost')
   const tot = f.usable + f.lost
   return (
-    <Block label="Storage" last={last}>
+    <Block label={f.title || 'Storage'} aria="Storage" last={last}>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
         <Figure label="positions" sum="positions" value={n(f.positions)} />
         <Figure label="usable" sum="usable" value={n(f.usable)} color={C.accent} />
@@ -115,12 +117,14 @@ export function StorageBlock({ f, objects, last }) {
 /* ── Building ── */
 export function BuildingBlock({ objects, T, gs }) {
   const fp = objects.find(o => typeof o?.type === 'string' && o.type.startsWith('fp_'))
+  const fps = objects.filter(isBuilding)
+  const sizeOf = (b) => (isDefaultUnits() ? `${Math.round(b.width / gs)}′ × ${Math.round(b.height / gs)}′` : `${pxToFtIn(b.width, gs)} × ${pxToFtIn(b.height, gs)}`)
   const ceil = defaultCeiling(projectOf(T))
   const area = objects.filter(o => typeof o?.type === 'string' && o.type.startsWith('fp_')).reduce((t, f) => t + floorArea(f), 0) / (gs * gs)
   const notSet = (v, sum) => (v > 0 ? <Line label={sum === 'clear' ? 'Clear height' : 'Sprinklers'} sum={sum} value={ftIn(v)} /> : <Line label={sum === 'clear' ? 'Clear height' : 'Sprinklers'} sum={sum} muted value="Not set" />)
   return (
     <Block label="Building">
-      <Line label="Size" sum="size" value={fp ? (isDefaultUnits() ? `${Math.round(fp.width / gs)}′ × ${Math.round(fp.height / gs)}′` : `${pxToFtIn(fp.width, gs)} × ${pxToFtIn(fp.height, gs)}`) : '—'} />
+      {fps.length > 1 ? fps.map((b, i) => <Line key={b.id} label={`Building ${i + 1}`} sum={'size-' + (i + 1)} value={sizeOf(b)} />) : <Line label="Size" sum="size" value={fp ? (isDefaultUnits() ? `${Math.round(fp.width / gs)}′ × ${Math.round(fp.height / gs)}′` : `${pxToFtIn(fp.width, gs)} × ${pxToFtIn(fp.height, gs)}`) : '—'} />}
       <Line label="Area" sum="area" value={unitsNow().metric ? `${n(Math.round(area * 0.09290304))} m²` : `${n(Math.round(area))} sq ft`} />
       {notSet(ceil?.clearHeightIn, 'clear')}
       {notSet(ceil?.sprinklerIn, 'sprinkler')}
@@ -237,15 +241,42 @@ export function SummaryFold({ children }) {
 /** Nothing selected (and a building, under its fields): the whole layout. */
 export function LayoutSummary() {
   const { D, objects, T, gs, profile, pickBothSides } = useSummaryBase()
-  const f = useMemo(() => scopeFigures(D, layoutScope(D)), [D])
+  const f = useMemo(() => ({ ...scopeFigures(D, layoutScope(D)), title: buildingsOf(objects).length ? 'Storage · all buildings' : null }), [D, objects])
+  // (dealer-fixes-a 4) two buildings or more: each one's positions and usable, side by side, over the layout's total
+  const each = useMemo(() => buildingsOf(objects).map(b => { const s = scopeFigures(D, { rackIds: b.rackIds }); return { id: b.id, title: buildingTitle(b), positions: s.positions, usable: s.usable } }), [D, objects])
   return (
     <div aria-label="Layout summary" style={{ display: 'contents' }}>
+      {each.length > 0 && <div data-summary-block="Buildings" style={{ padding: '12px 16px', borderBottom: `1px solid ${C.divider}` }}><BuildingRows list={each} caption="Buildings" /></div>}
       <StorageBlock f={f} objects={objects} />
       <BuildingBlock objects={objects} T={T} gs={gs} />
       <RackingBlock f={f} T={T} show={['lines', 'bays', 'frames', 'elevations']} />
       <AislesBlock objects={objects} gs={gs} profile={profile} />
       <SectionsList />
       <ChecksBlock objects={objects} T={T} gs={gs} profile={profile} pickBothSides={pickBothSides} />
+    </div>
+  )
+}
+
+/** (dealer-fixes-a 4) A building selected, with another on the plan: its own positions, usable and lost. */
+export function BuildingStorage({ obj }) {
+  const { D, objects } = useSummaryBase()
+  const b = useMemo(() => buildingsOf(objects).find(x => x.id === obj.id), [objects, obj.id])
+  const f = useMemo(() => (b ? { ...scopeFigures(D, { rackIds: b.rackIds, area: floorArea(obj) }), title: `Storage · ${buildingTitle(b)}` } : null), [D, b, obj])
+  return f ? <StorageBlock f={f} objects={objects} /> : null
+}
+/** ... and the rest of its summary: its racking, aisles and checks. */
+export function BuildingSummary({ obj }) {
+  const { D, objects, T, gs, profile, pickBothSides } = useSummaryBase()
+  const b = useMemo(() => buildingsOf(objects).find(x => x.id === obj.id), [objects, obj.id])
+  const f = useMemo(() => scopeFigures(D, { rackIds: b?.rackIds || new Set() }), [D, b])
+  const ids = useMemo(() => new Set([...(b?.rackIds || []), obj.id]), [b, obj.id])
+  if (!b) return <LayoutSummary />
+  return (
+    <div aria-label="Building summary" style={{ display: 'contents' }}>
+      <BuildingBlock objects={[obj]} T={T} gs={gs} />
+      <RackingBlock f={f} T={T} show={['lines', 'bays', 'frames', 'elevations']} />
+      <AislesBlock objects={objects} gs={gs} profile={profile} rackIds={b.rackIds} />
+      <ChecksBlock objects={objects} T={T} gs={gs} profile={profile} pickBothSides={pickBothSides} ids={ids} />
     </div>
   )
 }

@@ -64,7 +64,7 @@ function followPick(g, patch, axis) {
   const k = axis === 'x' ? 'x' : 'y', size = axis === 'x' ? 'w' : 'h', at = p[k] + p[size] / 2
   const was = axis === 'x' ? linesOf(g).xs : linesOf(g).ys, now = axis === 'x' ? linesOf({ ...g, ...patch }).xs : linesOf({ ...g, ...patch }).ys
   const j = was.findIndex(v => Math.abs(v - at) < 1e-6)
-  if (j >= 0 && now[j] != null && now[j] !== was[j]) useColumnPick.setState({ pick: { ...p, [k]: p[k] + (now[j] - was[j]) } })
+  if (j >= 0 && now[j] != null && now[j] !== was[j]) useColumnPick.setState({ pick: { ...p, [k]: p[k] + (now[j] - was[j]) }, extra: [] })
 }
 
 /** A drag frame: line `i` of grid `g0` (the grid as the drag found it) moved by `d` world px, the lines beyond with it

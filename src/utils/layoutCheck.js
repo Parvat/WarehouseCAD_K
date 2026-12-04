@@ -256,11 +256,11 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     }
     // pallet positions lost to columns (in the rack and in its pick zones): one item per
     // section (generated) or per building (placed by hand), with every row it touches
-    const lostBy = new Map()
+    const lostBy = new Map(), fps2 = objects.filter(o => /^fp_/.test(o.type || '')).length > 1   // (dealer-fixes-a 4) per building
     for (const c of [...res.rackConflicts, ...res.pickBlocks]) {
       const r = byId.get(c.rackId)
       if (!r || !c.positionsLost) continue
-      const key = r.genSection != null ? 's' + r.genSection : 'b' + (r.parentId || '')
+      const key = r.genSection != null ? 's' + r.genSection + (fps2 ? '|' + (r.parentId || '') : '') : 'b' + (r.parentId || '')
       if (!lostBy.has(key)) lostBy.set(key, { section: r.genSection, n: 0, ids: new Set(), spots: [], wall: false })
       const g = lostBy.get(key)
       if (anyWall(c.columnIndices || (c.columnIndex != null ? [c.columnIndex] : []))) g.wall = true

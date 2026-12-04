@@ -5,6 +5,7 @@
 // many pages as the lines need.
 
 import { bomGroups, qtyText, rowsText } from '../utils/bom'
+import { buildingsLine } from '../utils/buildings'
 import { money, QUOTE_WORDS } from '../racks/setups'   // (bom-setups)
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -33,7 +34,8 @@ export function buildBomSheets(bom, { title = '', paperW = 841, paperH = 594 } =
     if (t.priced) items.push({ sum: 'Section total', v: t.total })
   }
   if (bom.setupTotal != null) items.push({ sum: 'Layout total', v: bom.setupTotal, grand: true })
-  const rowsPerPage = Math.max(5, Math.floor((paperH - M * 2 - HEAD - (bom.flags.length * 8)) / ROW) - 2)
+  const rowsPerPage = Math.max(5, Math.floor((paperH - M * 2 - HEAD - (bom.flags.length + (bom.buildingPositions?.length ? 1 : 0)) * 8) / ROW) - 2)
+  const where = buildingsLine(bom.buildingPositions || [])   // (dealer-fixes-a 4) each building's pallet positions
   const pages = []
   for (let at = 0, n = 0; at < items.length; at += rowsPerPage, n++) {
     const part = items.slice(at, at + rowsPerPage)
@@ -43,6 +45,7 @@ export function buildBomSheets(bom, { title = '', paperW = 841, paperH = 594 } =
     out.push(`<text x="${paperW - M}" y="${y + 10}" text-anchor="end" font-family="${FONT}" font-size="8" fill="${WORDS}">${esc(title)} · ${types.length ? 'all racking' + (bom.setupTotal != null ? ' · with prices' : ' · quantities only') : 'selective and back-to-back racking · quantities only'}${pages.length || at + rowsPerPage < items.length ? ` · page ${n + 1}` : ''}</text>`)
     y += 20
     if (n === 0) for (const f of bom.flags) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="7.5" fill="${WARN}">⚠ ${esc(f.text)}</text>`); y += 8 }
+    if (n === 0 && where) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="8" font-weight="600" fill="${INK}" data-bom-buildings>Pallet positions: ${esc(where)}</text>`); y += 8 }
     y += 4
     out.push(`<text x="${colPart}" y="${y + 6}" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">PART</text>`)
     out.push(`<text x="${colSize}" y="${y + 6}" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">SIZE</text>`)

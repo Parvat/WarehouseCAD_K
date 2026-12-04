@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { setSmartGuides } from './SmartGuideLines'   // (gen-lock)
 const NO_GUIDES = []
 import Konva from 'konva'
-import { hitTest, hitTestBay, fpWallHitTest, boundsOf, stackAt } from './hitTest'
+import { hitTest, hitTestBay, fpWallHitTest, boundsOf, stackAt, heldBuilding } from './hitTest'
 import { handleHitTest, cursorForHandle, hasResizeHandles, objHasResizeHandles } from './handleGeometry'
+import { recordsMoved } from '../generate/rackingArea'   // (dealer-fixes-a 2)
 import { finishAreaResize } from '../utils/rackingAreaTool'
 import { bayHalfAt, setFlueHover } from '../utils/baySides'
 import { useZoneEdit } from './ZoneEdit'
@@ -50,7 +51,7 @@ import { isPlainTool } from '../utils/homeTool'
 import { innerOutline } from '../utils/floorGeom'
 import { sectionIds, withSections } from './sections'
 import { setAreaHover } from './areaHover'
-import { columnAt, clickColumn, pickedColumn } from './columnPick'
+import { columnAt, clickColumn, pickedColumn, toggleColumn, columnsInBox, pickColumns, pickedColumns } from './columnPick'
 import { lineIndexOf, dragLine, endLineDrag } from './columnLines'
 import { onLabel, polygonOf, movePoint, sectionAt } from '../utils/sectionAreas'
 import { membersOf, clampSectionMove, clampSectionBox, clampSectionPoint } from '../utils/sectionEdit'
@@ -170,6 +171,11 @@ export function useCanvasInteraction({
     const hit = st.objects.find(o => o.id === hitId)
     /* never mixed (STUDIO.md §7a Levels): rows with bays, or the building or a column with anything — other kinds
        (racks, zones, doors, text) mix */
+    /* (dealer-fixes-a 3) Shift+click on a column: one more column, or one less */
+    if (hit && hit.type === 'column_grid' && (!st.selectedIds.length || pickedColumn(st))) {
+      const col = columnAt(st.objects, st.layers, from.x, from.y, view.current.zoom, st.gridSize || 40)
+      if (col) { pickedOnPlan(); toggleColumn(useCanvasStore, col); return }
+    }
     const cur = selectionKind(st), k = kindOf(hit), alone = (x) => x === 'building' || x === 'column'
     if (cur && cur !== 'bays' && cur !== k && (alone(cur) || alone(k))) { /* never mixed */ }
     else if (cur === 'column' && k === 'column') { /* one column, never with others */ }
@@ -881,22 +887,22 @@ export function useCanvasInteraction({
           marqueeRef.current = { from: world, sx: evt.clientX, sy: evt.clientY, moved: false, clickHitId: null, shift: false, floor: true, column: col }
           return
         }
-        if (col && locked) clickTarget = { column: col }   // Pan: a drag pans, a click picks it
+        // Pan: a drag pans, a click picks it ((dealer-fixes-a 3) the press went on to the grid itself: the whole grid was selected)
+        if (col && locked) { clickTarget = { column: col }; hitObj = null; hitId = null }
         /* unlocked: a drag moves that column's line (canvas2/columnLines.js) — sideways its vertical line, up or down
            its horizontal line, the axis decided by the first 6 px; the press picks the column (the column already
            picked: a click without a drag steps up to the grid, on the release) */
         if (col && !locked) {
           setStickyBayMode(false); pickedOnPlan()
-          const p = pickedColumn(), again = !!p && p.gridId === col.gridId && Math.abs(p.x - col.x) < 1e-6 && Math.abs(p.y - col.y) < 1e-6
-          if (!again) clickColumn(useCanvasStore, col)
-          colLine.current = { g0: st.objects.find(o => o.id === col.gridId), col, from: world, sx: evt.clientX, sy: evt.clientY, axis: null, i: null, again }
+          clickColumn(useCanvasStore, col)
+          colLine.current = { g0: st.objects.find(o => o.id === col.gridId), col, from: world, sx: evt.clientX, sy: evt.clientY, axis: null, i: null }
           return
         }
       }
       if (evt.button === 0 && (!hitObj || FP_SET_INPUT.has(hitObj.type))) {
         // (a press inside a cross-aisle's gap — an end aisle a few feet off a wall — is the aisle's, not the wall's hit band:
         // tunnel fixes)
-        const wallHit = crossAisleAt(st.objects, world) ? null : fpWallHitTest(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize)
+        const wallHit = crossAisleAt(st.objects, world) ? null : fpWallHitTest(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize, null, st.selectedIds)
         if (wallHit) {
           const fpObj = st.objects.find(o => o.id === wallHit.objId)
           if (fpObj) {
@@ -920,8 +926,15 @@ export function useCanvasInteraction({
       if (onFloor && evt.button === 0 && !evt.shiftKey) {
         const ca = crossAisleAt(st.objects, world)
         if (ca) {
-          pickedOnPlan(); st.clearSelection(); st.setActiveWall(null)
-          useCrossAislePick.setState({ pick: { fpId: ca.fpId, rot: ca.rot, at: (ca.lo + ca.hi) / 2 }, drag: null })
+          const pickIt = () => {
+            const s = useCanvasStore.getState()
+            pickedOnPlan(); s.clearSelection(); s.setActiveWall(null)
+            useCrossAislePick.setState({ pick: { fpId: ca.fpId, rot: ca.rot, at: (ca.lo + ca.hi) / 2 }, drag: null })
+          }
+          // (dealer-fixes-a 2) in the selected building, with another on the plan: a drag is the building's, a click picks the cross-aisle
+          const own = heldBuilding(st, world.x, world.y)
+          if (own) { beginDrag(own.id, world, evt); if (objDrag.current) { objDrag.current.click = pickIt; return } }
+          pickIt()
           crossDrag.current = { c: ca, from: world, d: 0 }
           return
         }
@@ -935,6 +948,16 @@ export function useCanvasInteraction({
         if (sec) {
           if (st.selectedIds.length === 1 && st.selectedIds[0] === sec.id && isPickable(st.layers, sec)) { pickedOnPlan(); beginDrag(sec.id, world, evt); return }
           if (!clickTarget || clickTarget.fp) clickTarget = { section: sec.id }
+        }
+      }
+      /* (dealer-fixes-a 2) ... of the selected building, with another one on the plan: a drag moves the building (with Pan too —
+         a press on an object moves it), never the canvas; a click is the click as ever */
+      if (onFloor && evt.button === 0 && !evt.shiftKey) {
+        const own = heldBuilding(st, world.x, world.y)
+        if (own) {
+          const click = clickTarget
+          beginDrag(own.id, world, evt)
+          if (objDrag.current) { objDrag.current.click = () => clickOn(click); return }
         }
       }
 
@@ -1110,6 +1133,8 @@ export function useCanvasInteraction({
     setChainHover(chainHover)
     if (next === 'default') {
       const wallHit = fpWallHitTest(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize)
+        // (dealer-fixes-a 2) the selected building's floor, with another building on the plan: a drag there moves it
+        || (heldBuilding(st, world.x, world.y) && FP_SET_INPUT.has(st.objects.find(o => o.id === hitTest(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize))?.type))
       if (wallHit) {
         /* a wall selects or moves the building — it never resizes it (its handles do: fpHandles.js) */
         next = 'move'
@@ -1794,7 +1819,7 @@ export function useCanvasInteraction({
       colLine.current = null
       if (cl) {
         // a press that never moved: the click — on the column already picked, back up to the grid
-        if (!cl.axis) { if (cl.again) clickColumn(useCanvasStore, cl.col); return }
+        if (!cl.axis) return                              // (dealer-fixes-a 3) a second click keeps the column (was: the whole grid)
         if (cl.bubble && !cl.started) return   // a click on a bubble: nothing moved
         // settled by the bay box (its own undo step, or cancelled): nothing to write; else the drag's one undo step, the
         // box kept 3 s for a number still typed
@@ -1967,6 +1992,12 @@ export function useCanvasInteraction({
           } else {
             // the whole Row group moved: its own move, not an edit of one group row to apply to the others
             if (d.groupMove) skipNextAction()
+            // (dealer-fixes-a 2) a building moved: the records of what was placed in it move with it — in the same undo step
+            if (d.ids.some(id => isFloorPlan(st.objects.find(o => o.id === id)))) {
+              const on = movedIdsFor(st.objects, d.ids), was = st.objects.filter(o => on.has(o.id))
+              const now = new Map(recordsMoved(was, was.map(o => (Number.isFinite(o.x) ? { ...o, x: o.x + plan.dx, y: o.y + plan.dy } : o))).map(o => [o.id, o]))
+              useCanvasStore.setState({ objects: st.objects.map(o => (o.placed || o.genPlaced) && now.has(o.id) ? { ...o, ...(o.placed ? { placed: now.get(o.id).placed } : {}), ...(o.genPlaced ? { genPlaced: now.get(o.id).genPlaced } : {}) } : o) })
+            }
             st.moveObjects(d.ids, plan.dx, plan.dy)
             reparentMoved(d.ids)
           }
@@ -2008,8 +2039,12 @@ export function useCanvasInteraction({
            selection first steps up to its rows); a plain drag replaces the selection. */
         // ... and with the racks, every other kind it catches — zones, doors, text (STUDIO.md §7a Levels: kinds mix)
         const caught = ids
+        /* (dealer-fixes-a 3) ... or the columns it touches: when it touches nothing else, and Shift+drag with columns picked */
+        const have = m.shift ? pickedColumns(st) : []
+        const cols = have.length || (!caught.length && !m.shift) ? columnsInBox(st.objects, st.layers, { x: rect.x, y: rect.y, w: rect.width, h: rect.height }, st.gridSize || 40).filter(c => !have.length || c.gridId === have[0].gridId) : []
         const base = !m.shift ? [] : (selectionLevel(st) === 'bays' ? bayOwners(st) : st.selectedIds.filter(id => !isMarqueeExcluded(st.objects.find(o => o.id === id))))
-        selectRows(useCanvasStore, [...base, ...caught.filter(id => !base.includes(id))])
+        if (cols.length) { pickedOnPlan(); pickColumns(useCanvasStore, [...have, ...cols.filter(c => !have.some(p => Math.abs(p.x - c.x) < 0.5 && Math.abs(p.y - c.y) < 0.5))]) }
+        else if (!have.length) selectRows(useCanvasStore, [...base, ...caught.filter(id => !base.includes(id))])
         setStickyBayMode(false)
         if (!m.shift) st.setActiveWall(null)
       } else if (m && !m.moved && m.column) {

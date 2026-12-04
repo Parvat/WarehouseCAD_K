@@ -27,6 +27,7 @@
 import { create } from 'zustand'
 import { rackFootprint, MHE_PROFILES } from '../generate/columnCheck'
 import { layoutColumns } from '../generate/usableCapacity'
+import { recordsMoved } from '../generate/rackingArea'
 import { isRow, generatedCrossAisleGaps, hardProblem, softProblems, sectionLabel } from './copyChange'
 import { useRowGroup } from './rowGroupTool'
 import { getColumnCheckView } from '../generate/columnCheckView'
@@ -234,6 +235,7 @@ export function commitPlacement(store) {
   const st = store.getState()
   if (a.abandonIf && a.abandonIf(st)) { usePlacement.setState({ active: null }); return false }
   let placed = placedItems(a.items, st.objects, a.dx, a.dy)
+  placed = recordsMoved(a.items, placed)                // (dealer-fixes-a 2) a building or an area placed with its racks
   if (a.finish) placed = a.finish(placed, a)
   // only the new objects look selected: no other rack keeps a clicked bay
   const others = st.objects.map(o => (o.activeBayIdx != null || o.activeTowerIdx != null ? { ...o, activeBayIdx: null, ...(o.activeTowerIdx != null ? { activeTowerIdx: null } : {}) } : o))

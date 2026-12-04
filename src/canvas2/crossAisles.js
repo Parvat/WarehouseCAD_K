@@ -3,7 +3,7 @@ import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { failingCrossAisles, fmtLenDown, fmtLen, sectionCrossAisles, isRow } from '../utils/copyChange'
 import { textLz } from '../utils/textSizes'
 import { equipmentResolver } from '../utils/equipment'
-import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX, labelBlockersOf as columnRectsOf, aisleLabelStation, gapShown, gapBase } from './hitTest'   // (d2-labels) columns + drawn objects
+import { aisleChip, AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX, labelBlockersOf as columnRectsOf, aisleLabelStation, gapShown, gapBase } from './hitTest'   // (d2-labels) columns + drawn objects
 
 /* ── Cross-aisle width labels ─────────────────────────────────────────────────
    A cross-aisle is not an object: it is a gap along the run between sections
@@ -121,7 +121,9 @@ function lineLabels(k, { parentId, rot, feet }, objects, gridSize, profile, lz, 
       const w = narrow.hi - narrow.lo, red = st.lines.some(listed), mid = (narrow.lo + narrow.hi) / 2
       // (bom-setups B1) a failing one: "<actual> · needs <the travel width>" (its two racks' stricter equipment)
       const text = red ? `${fmtLenDown(w, gridSize)} · needs ${fmtLen(((R.pair(narrow.a?.id, narrow.b?.id) || profile).travelFt ?? 8) * gridSize, gridSize)}` : pxToFtIn(w, gridSize)
-      const pw = text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2, ph = fs * 1.5
+      const chip = aisleChip({ isHoriz: rot, gapLo: narrow.lo, gapHi: narrow.hi, text, inAisle: true, gridSize }, lz)
+      const tw = chip.text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2, th = fs * 1.5
+      const pw = chip.turned ? th : tw, ph = chip.turned ? tw : th
       // the label at a position across: its pill (centred on the gap) and its arrow across the gap
       const rects = (p) => (rot
         ? [{ x: p - pw / 2, y: mid - ph / 2, w: pw, h: ph }, { x: p - aw / 2, y: narrow.lo, w: aw, h: w }]
@@ -143,7 +145,7 @@ function lineLabels(k, { parentId, rot, feet }, objects, gridSize, profile, lz, 
         gapLo: narrow.lo, gapHi: narrow.hi, labelMid: mid,
         positions: [pos],
         level: red ? 1 : 3,
-        text,
+        text, inAisle: true, gridSize,
         ids: [narrow.a?.id, narrow.b?.id].filter(Boolean),      // its two racks (the gap rules read their equipment)
       })
     })
@@ -180,7 +182,7 @@ function envelopeLabels(k, { rot, feet }, gridSize, columns = [], lz = textLz('a
       // mid-way across, or slid off a column standing in the cross-aisle (hitTest.js aisleLabelStation)
       positions: [aisleLabelStation({ isHoriz: rot, gapLo, gapHi, labelMid, runLo: c0, runLen: c1 - c0, text }, columns, lz)],
       level: 3,                             // no sections: Check layout lists no cross-aisle here
-      text,
+      text, inAisle: true, gridSize,
     })
   }
   return out

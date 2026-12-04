@@ -17,6 +17,24 @@ export function gridLines(cg) {
   const line = (o, sp) => { const v = [o]; for (const s of sp || []) v.push(v[v.length - 1] + s); return v }
   return { xs: line(cg.x, cg.spacingX), ys: line(cg.y, cg.spacingY) }
 }
+/** (dealer-fixes-a 3) `patch` for grid `cg` with its deleted columns (removedCols) on the gridlines they were on: the same number
+ *  of lines — the same lines, wherever they moved to; lines added or taken away — the line nearest where each was (none
+ *  within half a bay: the column's line is gone, and the deletion with it). */
+export function keepRemoved(cg, patch) {
+  if (!patch || !cg?.removedCols?.length) return patch
+  const a = gridLines(cg), b = gridLines({ ...cg, ...patch })
+  const at = (was, now) => (i) => {
+    if (was.length === now.length) return i
+    let k = -1
+    now.forEach((v, n) => { if (k < 0 || Math.abs(v - was[i]) < Math.abs(now[k] - was[i])) k = n })
+    if (k < 0) return null
+    const bay = Math.min(...[now[k] - now[k - 1], now[k + 1] - now[k]].filter(v => v > 0), Infinity)
+    return Math.abs(now[k] - was[i]) < bay / 2 ? k : null
+  }
+  const ix = at(a.xs, b.xs), iy = at(a.ys, b.ys), out = new Set()
+  for (const k of cg.removedCols) { const [i, j] = k.split(',').map(Number), p = ix(i), q = iy(j); if (p != null && q != null) out.add(p + ',' + q) }
+  return { ...patch, removedCols: [...out] }
+}
 /** Per wall of building `fp` (buildingOutline's edges, in order): the depth (px, across that wall) of the columns standing
  *  on it — a gridline on the wall with a gridline across it within the wall's length — 0 for a wall without columns
  *  (wall-columns round: Generate and Fill lay out from the columns' face there). Null when no wall carries columns. */
@@ -92,7 +110,8 @@ function centredLines(lo, hi, step) {
 /** The update that lays grid `cg` from spacing and Columns on the walls (col-bubbles round — the dialog and the card):
  *  `p` { spX, spY (ft), walls (Yes: lines from the near walls at the spacing, out to the far walls; No: centred, equal
  *  end bays, no line on a wall), wIn, dIn }. */
-export function layGrid(cg, fp, p, gs = 40) {
+export function layGrid(cg, fp, p, gs = 40) { return keepRemoved(cg, layGridOf(cg, fp, p, gs)) }
+function layGridOf(cg, fp, p, gs) {
   if (p.walls && fp) {
     // Yes: a line on all four walls — from the near walls at the spacing, the far walls' own line added, the last bay
     // before it the remainder (col-bubbles fix: was the near walls only), never under half a spacing (rule 1)
@@ -194,7 +213,7 @@ export function setWallLines(cg, fp, on, gs = 40) {
     return on ? [a, ...inside, b] : (inside.length ? inside : ls)
   }
   const nx = fix(xs, ex.x0, ex.x1), ny = fix(ys, ex.y0, ex.y1)
-  return fromLines(nx, ny, ((cg.columnW || gs) / gs) * 12, ((cg.columnH || gs) / gs) * 12, gs)
+  return keepRemoved(cg, fromLines(nx, ny, ((cg.columnW || gs) / gs) * 12, ((cg.columnH || gs) / gs) * 12, gs))
 }
 /** (col-bubbles fix) A spacing typed in the card: that axis laid again at it — Yes: from the near wall to the far wall,
  *  a line on both; No: from the grid's first line, every line short of the far wall (none on a wall) — no centring. */
@@ -205,7 +224,7 @@ export function respaceAxis(cg, fp, axis, spPx, walls, gs = 40) {
   if (walls) ls = wallLines(lo, spPx, hi)                                          // rule 1: no end sliver
   else { const start = cur.find(v => v > lo + 0.5) ?? cur[0]; ls = axisLines(start, spPx, hi).filter(v => v < hi - 0.5); if (!ls.length) ls = [start] }
   const sp = ls.slice(1).map((v, i) => v - ls[i]), size = X ? (cg.columnW || gs) : (cg.columnH || gs)
-  return X ? { x: ls[0], spacingX: sp, width: sp.reduce((t, s) => t + s, 0) + size } : { y: ls[0], spacingY: sp, height: sp.reduce((t, s) => t + s, 0) + size }
+  return keepRemoved(cg, X ? { x: ls[0], spacingX: sp, width: sp.reduce((t, s) => t + s, 0) + size } : { y: ls[0], spacingY: sp, height: sp.reduce((t, s) => t + s, 0) + size })
 }
 /** A column size change only (the card's Width / Depth): the lines stay exactly where they are. */
 export function sizeGrid(cg, wIn, dIn, gs = 40) {
@@ -260,5 +279,5 @@ export function growGrid(cg, before, after, gs = 40) {
   if (nx.length === xs.length && ny.length === ys.length) return null
   const spacingX = nx.slice(1).map((v, i) => v - nx[i]), spacingY = ny.slice(1).map((v, i) => v - ny[i])
   const w = cg.columnW || gs, d = cg.columnH || gs
-  return { x: nx[0], y: ny[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + w, height: spacingY.reduce((t, s) => t + s, 0) + d }
+  return keepRemoved(cg, { x: nx[0], y: ny[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + w, height: spacingY.reduce((t, s) => t + s, 0) + d })
 }

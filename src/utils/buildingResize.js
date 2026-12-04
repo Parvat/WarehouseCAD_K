@@ -27,7 +27,7 @@ import { rackFootprint } from '../generate/rackFootprint'
 import { faceObstacleGaps, faceIndex } from '../generate/faceAisles'
 import { MHE_PROFILES } from '../generate/columnCheck'
 import { getColumnCheckView } from '../generate/columnCheckView'
-import { growGrid } from './columnGrid'
+import { growGrid, keepRemoved } from './columnGrid'
 import { notify } from './notice'
 
 const BEAM = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
@@ -129,7 +129,7 @@ export function trimColumnGrid(cg, was, now, gridSize = 40) {
   const gaps = (v) => v.slice(1).map((p, i) => p - v[i])
   const spacingX = gaps(keepX), spacingY = gaps(keepY)
   const cw = cg.columnW || gridSize, ch = cg.columnH || gridSize
-  return { grid: { ...cg, x: keepX[0], y: keepY[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + cw, height: spacingY.reduce((t, s) => t + s, 0) + ch }, removed }
+  return { grid: { ...cg, ...keepRemoved(cg, { x: keepX[0], y: keepY[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + cw, height: spacingY.reduce((t, s) => t + s, 0) + ch }) }, removed }
 }
 
 /** `objects` after building `before` became `after` (same id): the bays that fit before and no longer fit are taken

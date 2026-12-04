@@ -6,6 +6,7 @@ import { useRackingSettings } from '../../utils/fillTool'
 import { Icon } from '../../studio/Icon'   // the Studio icon set (STUDIO.md §9)
 import { C, MONO, fieldBox, Field, Seg, Btn, Note } from '../../studio/cardParts'
 import { regenerateRackingLocked } from '../../generate/traceGenerate'
+import { buildingsOf } from '../../utils/buildings'
 import { regenBuilding, regenSummary } from '../../generate/regenerate'
 import { layoutSpec } from '../../generate/sizingLayout'
 import { useCanvasStore } from '../../store/useCanvasStore'
@@ -92,8 +93,11 @@ export function GeneratePanel({ onClose } = {}) {
   /* On a layout (a building with racks or zones): what a regenerate keeps, replaces and loses, said before the click */
   const { objects, hasRacks } = useCanvasStore(useShallow(s => ({ objects: s.objects, hasRacks: s.objects.some(o => /^rack_/.test(o.type || '')) })))
   // 2 or more sections in the building: off — each section is filled with Fill racking (STUDIO.md §7a Sections)
-  const blocked = generateBlocked(objects, regenBuilding(objects))
-  const fp = useMemo(() => regenBuilding(objects), [objects])
+  const selectedIds = useCanvasStore(s => s.selectedIds)
+  const fp = useMemo(() => regenBuilding(objects, selectedIds), [objects, selectedIds])
+  const blocked = generateBlocked(objects, fp)
+  // (dealer-fixes-a 4) of several buildings: which one
+  const which = fp && buildingsOf(objects).find(b => b.id === fp.id)
   const onLayout = !!fp && objects.some(o => o.parentId === fp.id)
   const ask = useMemo(() => (onLayout ? regenSummary(objects, fp) : null), [onLayout, objects, fp])
   const label = hasRacks ? 'Regenerate' : 'Generate'
@@ -177,7 +181,7 @@ export function GeneratePanel({ onClose } = {}) {
 
         {ask && (
           <Note level="warning" data-testid="regen-edits" style={{ margin: '0 16px 8px' }}>
-            Keeps zones, doors and columns. Replaces racking.
+            {which ? `${which.name} only — select another building to regenerate it. ` : ''}Keeps zones, doors and columns. Replaces racking.
             {!ask.editsKnown ? " Hand edits to these racks can't be detected — any will be lost."
               : ask.handEdits ? ` ${ask.handEdits} hand edit${ask.handEdits === 1 ? '' : 's'} to generated racks will be lost.` : ''}
           </Note>

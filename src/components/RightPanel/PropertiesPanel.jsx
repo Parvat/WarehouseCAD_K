@@ -194,6 +194,7 @@ import { TextBody } from './TextPanel'
 import { LabelsBody } from './LabelsPanel'
 import { ColumnCheckBody } from './ColumnCheckPanel'
 import { ColumnGridHead } from './panels/ColumnGridPanel'
+import { deleteColumns, useColumnPick } from '../../canvas2/columnPick'   // (dealer-fixes-a 3) a column picked: only it
 import { SectionMain } from '../../studio/sectionCards'
 import { CrossAisleCard } from '../../studio/crossAisleCard'
 import { useCrossAislePick } from '../../utils/crossAisleTool'
@@ -203,6 +204,8 @@ import { RackMain, RowGroupMain, ZoneMain, NothingSelected } from '../../studio/
 import { DoorMain } from '../../studio/doorCard'
 import { CardLock } from '../../studio/CardLock'
 import { isDoor } from '../../utils/doorTool'
+import { buildingsOf } from '../../utils/buildings'
+import { BuildingStorage, BuildingSummary } from '../../studio/summaryCards'
 import { LayoutSummary, SectionSummary, LineSummary, BaySummary, SelectionSummary, SummaryFold } from '../../studio/summaryCards'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { sizeUpdate, setBuildingSize } from '../../utils/buildingSize'
@@ -333,6 +336,7 @@ function ObjectActions({ obj }) {
   const locked = useLocked(obj)
   const { deleteSelected, bringForward, sendBackward, bringToFront, sendToBack } = useCanvasStore(useShallow(s => ({ deleteSelected: s.deleteSelected, bringForward: s.bringForward, sendBackward: s.sendBackward, bringToFront: s.bringToFront, sendToBack: s.sendToBack })))
   const small = { height: 28, padding: '0 8px', fontSize: 12 }
+  const column = useColumnPick(s => s.pick?.gridId === obj.id)
   return (
     <>
       <SecLabel>Object</SecLabel>
@@ -342,7 +346,9 @@ function ObjectActions({ obj }) {
         <Btn kind="inset" style={small} title="Send backward" onClick={sendBackward}>Back</Btn>
         <Btn kind="inset" style={small} title="Bring forward" onClick={bringForward}>Forward</Btn>
         <Btn kind="inset" style={small} title="Bring to front" onClick={bringToFront}>To front</Btn>
-        <span style={{ marginLeft: 'auto' }}><IconBtn name="Delete" label="Delete" title="Delete (Del)" danger onClick={() => deleteSelectionWithAreas(useCanvasStore)} /></span>
+        <span style={{ marginLeft: 'auto' }}>{column
+          ? <IconBtn name="Delete" label="Delete column" title="Delete the selected columns (Del)" danger onClick={() => deleteColumns(useCanvasStore)} />
+          : <IconBtn name="Delete" label="Delete" title="Delete (Del)" danger onClick={() => deleteSelectionWithAreas(useCanvasStore)} />}</span>
       </div>
       {divider}
     </>
@@ -604,7 +610,9 @@ export function PropertiesPanel() {
         </LockedFields>
       </Sec>
       {/* a building: its fields, then the whole layout's summary */}
-      {obj.type?.startsWith('fp_') && <SummaryFold><LayoutSummary /></SummaryFold>}
+      {/* (dealer-fixes-a 4) with another building on the plan: this one's positions, usable and lost — and its own summary */}
+      {obj.type?.startsWith('fp_') && buildingsOf(objects).length > 0 && <BuildingStorage obj={obj} />}
+      {obj.type?.startsWith('fp_') && <SummaryFold>{buildingsOf(objects).length > 0 ? <BuildingSummary obj={obj} /> : <LayoutSummary />}</SummaryFold>}
       <More locked={locked}>
         <ObjectActions obj={obj} />
         <LockedFields locked={locked}><Appearance obj={obj} up={up} commit={commit} /></LockedFields>

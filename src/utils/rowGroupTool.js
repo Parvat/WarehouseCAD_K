@@ -22,7 +22,7 @@ import { innerOutline } from './floorGeom'
 import { rebuildAisles } from './aisleRebuild'
 import { autoSave, serializeScene } from './saveLoad'
 import { takeOverCarriedBays } from './pairCarryOn'
-import { reconcileElevations, snapshotOf } from './elevations'
+import { reconcileElevations, snapshotOf, syncAllLevels } from './elevations'
 
 /** The Row group tool's id (the store's activeTool), beside Fill racking's. */
 export const ROW_GROUP_TOOL = 'row_group'
@@ -206,7 +206,11 @@ function settle(before) {
   const keys = st.keys
   sync()
   if (skip || !keys.length || !before) { if (keys.length) useRowGroup.setState({ keys: keys.filter(k => resolveKey(rowsAfter, k)), pending: null }); return }
-  const edit = classifyEdit(before, after, keys, gs(), watch.store.getState().elevations)
+  const T = watch.store.getState().elevations
+  let edit = classifyEdit(before, after, keys, gs(), T)
+  /* (dealer-fixes-a 1) the first edit after Generate also brings every rack's level count up to its elevation's (the
+     elevations keeper): not the user's edit, so every row read as changed and the edit went to no other row */
+  if (edit.kind === 'multi' && T) edit = classifyEdit(syncAllLevels(before, T).objects, after, keys, gs(), T)
   const keep = keys.filter(k => resolveKey(rowsAfter, k))
   if (edit.kind === 'none') { useRowGroup.setState({ keys: keep, pending: null, message: null }); return }
   if (edit.kind === 'multi') { useRowGroup.setState({ keys: keep, pending: null, message: `These ${edit.count} rows were changed in different ways, so the change isn't applied to the others.` }); return }

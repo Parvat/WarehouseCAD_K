@@ -62,6 +62,23 @@ export function sigMatch(stored, o) {
 /** rackSig without the levels: the key a refit reuses a clean rack by (it keeps its id and its elevation type). */
 const shapeKey = (o) => { const a = JSON.parse(rackSig(o)); a[7] = null; return JSON.stringify(a) }
 export const rackSig = (o) => JSON.stringify([o.type, r4(o.x), r4(o.y), r4(o.width), r4(o.height), o.rotation || 0, o.beams || null, o.levels ?? null, o.uprightWidth ?? null, o.flueSpaceIn ?? null])
+/** (dealer-fixes-a 2) `after` — racks with their area or building, moved or copied together from `before` — with the records of
+ *  what was placed (an area's `placed`, a building's `genPlaced`) following them: a rack that was as placed still is. The record
+ *  holds its place on the plan, so a building moved or copied read as edited by hand all over. `idMap`: old id → new (a copy). */
+export function recordsMoved(before, after, idMap = null) {
+  const B = new Map(before.map(o => [o.id, o])), A = new Map(after.map(o => [o.id, o]))
+  return after.map(o => {
+    const key = o.placed ? 'placed' : o.genPlaced ? 'genPlaced' : null
+    if (!key) return o
+    const rec = {}
+    for (const [id, sig] of Object.entries(o[key])) {
+      const to = idMap ? idMap[id] : id
+      if (!to) continue
+      rec[to] = A.has(to) && sigMatch(sig, B.get(id)) ? rackSig(A.get(to)) : sig
+    }
+    return { ...o, [key]: rec }
+  })
+}
 export const boxOf = (o) => ({ x: o.x, y: o.y, w: o.width, h: o.height })
 /** The area's Racking settings (the Fill racking defaults under them). */
 export const areaSettings = (area) => {

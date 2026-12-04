@@ -69,6 +69,25 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
   const guides = []
   let snapX = null, snapY = null
 
+  /* (dealer-fixes-a 2) a building dragged beside another: its outer walls snap onto the other building's outer walls — wall to
+     wall, or in line with it — and to nothing inside it */
+  const held = selObjs.filter(o => FP_SET_SNAP.has(o.type))
+  if (held.length && fpWalls.length) {
+    const near = Math.min(12 / zoom, 10 * (gridSize || 40))
+    const boxes = fpWalls.map(getObjectBounds).filter(b => b && b.width && b.height)
+    let sx = null, sy = null
+    for (const h of held) {
+      const b = getObjectBounds(h), x0 = b.x + dx, x1 = x0 + b.width, y0 = b.y + dy, y1 = y0 + b.height
+      for (const o of boxes) {
+        for (const [v, t] of [[x0, o.x + o.width], [x1, o.x], [x0, o.x], [x1, o.x + o.width]])
+          if (Math.abs(v - t) < near && (!sx || Math.abs(v - t) < Math.abs(sx.diff) - 1e-6)) sx = { diff: v - t, g: { axis: 'x', val: t, from: Math.min(y0, o.y) - 40, to: Math.max(y1, o.y + o.height) + 40, isWall: true } }
+        for (const [v, t] of [[y0, o.y], [y1, o.y + o.height], [y0, o.y + o.height], [y1, o.y]])
+          if (Math.abs(v - t) < near && (!sy || Math.abs(v - t) < Math.abs(sy.diff) - 1e-6)) sy = { diff: v - t, g: { axis: 'y', val: t, from: Math.min(x0, o.x) - 40, to: Math.max(x1, o.x + o.width) + 40, isWall: true } }
+      }
+    }
+    return { guides: [sx, sy].filter(Boolean).map(s => s.g), snapDx: sx ? dx - sx.diff : null, snapDy: sy ? dy - sy.diff : null }
+  }
+
   selBounds.forEach(sb => {
     // ── Snap to FP inner wall edges (purple guides) ─────────────────────
     fpWalls.forEach(fp => {

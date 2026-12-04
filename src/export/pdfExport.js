@@ -381,7 +381,7 @@ export function labelOpToSVG(o) {
   if (o.op === 'poly') return `<polygon points="${pts(o.points)}" fill="${o.fill || 'none'}" stroke="${o.stroke || 'none'}" stroke-width="${o.strokeWidth ?? 0}"${op}/>`
   if (o.op === 'circle') return `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${o.fill || 'none'}" stroke="${o.stroke || 'none'}" stroke-width="${o.strokeWidth ?? 0}"${op}/>`
   if (o.op === 'rect') return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="${o.cornerRadius ?? 0}" fill="${o.fill || 'none'}" stroke="${o.stroke || 'none'}" stroke-width="${o.strokeWidth ?? 0}"${dashAttr(o.dash)}${op}/>`
-  if (o.op === 'text') return `<text x="${o.x + o.w / 2}" y="${o.y + o.h / 2}" font-size="${o.fontSize}" font-family="${o.fontFamily}"${o.fontStyle ? ` font-weight="${o.fontStyle}"` : ''} fill="${o.fill}" text-anchor="middle" dominant-baseline="central">${esc(o.text)}</text>`
+  if (o.op === 'text') return `<text x="${o.x + o.w / 2}" y="${o.y + o.h / 2}" font-size="${o.fontSize}" font-family="${o.fontFamily}"${o.fontStyle ? ` font-weight="${o.fontStyle}"` : ''} fill="${o.fill}" text-anchor="middle" dominant-baseline="central"${o.turned ? ` transform="rotate(-90 ${o.x + o.w / 2} ${o.y + o.h / 2})"` : ''}>${esc(o.text)}</text>`
   return ''
 }
 

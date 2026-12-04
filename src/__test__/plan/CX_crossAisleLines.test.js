@@ -131,7 +131,8 @@ describe('CX-generate', () => {
     const moved = ls.filter(l => !C.some(c => Math.abs(l.positions[0] / GS - c) < 1e-6))
     // the stretches are 70.583 ft wide; a slid label stays inside its own
     for (const l of moved) expect(Math.min(...C.map(c => Math.abs(l.positions[0] / GS - c)))).toBeLessThanOrEqual(70.25 / 2 + 1e-6)
-    expect(moved.length).toBe(vert ? 0 : 3)                  // before BUG 70: 0 / 6
+    // (dealer-fixes-a 5) a label too long for its gap turns along the cross-aisle and stays at its centre (was: 3 slid, horizontal)
+    expect(moved.length).toBe(0)                             // before BUG 70: 0 / 6
     // at the default size nothing needed to move
     expect(onObstacle(gen, crossAisleLabels(gen, GS, { profile: REACH }), 'medium')).toEqual([])
   })
@@ -164,7 +165,8 @@ describe.each([['vertical', true], ['horizontal', false]])('CX — %s', (_, vert
     // widths' 1 ft 6 in the 7' 11" pill fits its gap along the run — it no longer slides into a row aisle)
     // (bom-setups B1) the problem chip reads "7' 11" · needs 8'" — longer than its gap along the run, it slides to the nearest
     // clear spot (was 35.393 ft with the 7' 11" pill alone)
-    expect(l.positions[0] / GS).toBeCloseTo(level === 1 && !vert ? 31.55 : 35.393, 2)
+    // (dealer-fixes-a 5) at its centre again: across a gap too narrow for the whole chip the width alone is drawn, and it fits (was 31.55)
+    expect(l.positions[0] / GS).toBeCloseTo(35.393, 2)
     expect(ls.filter(x => x !== l).every(x => x.level === 3 && x.text === `16' 8"`)).toBe(true)
     const items = checkLayout(out, { gridSize: GS, profile: REACH }).errors.filter(e => e.kind === 'cross-aisle' && e.ids.includes(mover.id))
     expect(items.length > 0).toBe(listed)

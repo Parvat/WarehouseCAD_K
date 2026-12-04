@@ -35,6 +35,7 @@ import { numberLines, worldSide } from './rackLines'
 import { isSection, polygonOf, pointInPolygon } from './sectionAreas'
 import { lineNamer, namedRows, lineSections } from './lineNames'
 import { isDefaultUnits, fmtLength, unitsNow } from '../utils/units'   // (units) the project's units
+import { buildingsOf, buildingTitle, buildingPositions, buildingsLine } from './buildings'   // (dealer-fixes-a 4)
 import { deepOf, deepGapOf } from './deep'   // (r2-double-deep)
 import { setupSections } from '../racks/laneBom'   // (r3-drive-in) the lane racks' own sections; (bom-setups) every setup type, through its setup
 
@@ -216,9 +217,15 @@ export function computeBom(objects, T, { gridSize = 40, settings = null, setups 
     return { no: l.no, label: nameOf(l.no), sectionId: i >= 0 ? secs[i].id : UNASSIGNED, ids: l.ids, ws: l.ws, bays: baysOn.get(l.no) || 0 }
   })
   const secOf = new Map(rows.map(r => [r.no, r.sectionId]))
-  const sections = [...secs.map(s => ({ id: s.id, name: s.label || 'Section' })), { id: UNASSIGNED, name: 'Unassigned' }]
+  const drawn = [...secs.map(s => ({ id: s.id, name: s.label || 'Section' })), { id: UNASSIGNED, name: 'Unassigned' }]
     .map(s => ({ ...s, rows: rows.filter(r => r.sectionId === s.id).map(r => r.no), lines: linesOf(entries.filter(e => (secOf.get(e.no) || UNASSIGNED) === s.id)) }))
     .filter(s => s.id !== UNASSIGNED || s.lines.length)
+  /* (dealer-fixes-a 4) two buildings or more: each one's parts — its own group, as a drawn section's; with sections drawn too, the
+     buildings come first */
+  const homes = buildingsOf(objects || [])
+  const perBuilding = homes.map(b => ({ id: b.id, name: buildingTitle(b), building: true, rows: rows.filter(r => r.ids.some(id => b.rackIds.has(id))).map(r => r.no), lines: linesOf(entries.filter(e => b.rackIds.has(e.id))) }))
+    .filter(b => b.lines.length)
+  const sections = secs.length || !perBuilding.length ? drawn : perBuilding
   return {
     lines: linesOf(entries),
     sections,
@@ -226,7 +233,9 @@ export function computeBom(objects, T, { gridSize = 40, settings = null, setups 
     names: Object.fromEntries(rows.map(r => [r.no, r.label])),
     // Per section: each line's section name ("Section 2" — lists say "Section 2 > R3"); null in Continuous
     sec: lineSec ? Object.fromEntries(rows.map(r => [r.no, lineSec.get(r.no)?.name || 'Unassigned'])) : null,
-    hasSections: secs.length > 0,
+    hasSections: secs.length > 0 || perBuilding.length > 0,
+    buildings: secs.length ? perBuilding : [],
+    buildingPositions: buildingPositions(objects || [], T, { gridSize, ledger }),   // each building's pallet positions ([] with one)
     flags: [...flags.values()].map(({ key, text, ids }) => ({ key, text, ids: [...ids] })),
     counted: { racks: racks.filter(r => ledger.racks.get(r.id)?.bays > 0).length, bays: racks.reduce((t, r) => t + (ledger.racks.get(r.id)?.bays || 0), 0) },
     // (r3-drive-in) one section per lane rack type, under its letter lines (D1, T1 …): racks/laneBom.js
@@ -311,7 +320,7 @@ export function rowEnds(objects, racks, ledger, gridSize = 40) {
  *  then the grand Total — with no drawn section, the Total alone. → [{ id, name, rows: [no], lines, total }] */
 export function bomGroups(bom) {
   const total = { id: 'total', name: 'Total', rows: bom.rows.map(r => r.no), lines: bom.lines, total: true }
-  return bom.hasSections ? [...bom.sections.map(s => ({ ...s, total: false })), total] : [total]
+  return bom.hasSections ? [...[...(bom.buildings || []), ...bom.sections].map(s => ({ ...s, total: false })), total] : [total]
 }
 /** The parts of rack lines `nos` alone (fixes-x: the BOM tab's Selected card) → { id: 'selected', name ("Selected: R2–R3"),
  *  rows, lines } — each line's quantity and pairs on those rows, its racks those of those rows; null when none. */
@@ -352,5 +361,6 @@ export function bomCsv(bom) {
     if (t.priced) rows.push([t.name, tag, 'Section total', '', '', '', '', cash(t.total)])
   }
   if (priced) rows.push(['Layout total', '', '', '', '', '', '', cash(bom.setupTotal)])
-  return [...bom.flags.map(f => '# ' + f.text), ...rows.map(r => r.map(esc).join(','))].join('\r\n') + '\r\n'
+  const where = buildingsLine(bom.buildingPositions || [])
+  return [...bom.flags.map(f => '# ' + f.text), ...(where ? ['# Pallet positions: ' + where] : []), ...rows.map(r => r.map(esc).join(','))].join('\r\n') + '\r\n'
 }

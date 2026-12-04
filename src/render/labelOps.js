@@ -15,7 +15,7 @@
 //   { op: 'poly',  points, fill?, stroke?, strokeWidth? , opacity? }   (closed)
 //   { op: 'rect',  x, y, w, h, fill?, stroke?, strokeWidth?, dash?, cornerRadius?, opacity?, name? }
 //   { op: 'text',  x, y, w, h, text, fontSize, fill, fontFamily }      (centred in the box)
-import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX, aisleLabelLayout, aisleGapShown, gapBase } from '../canvas2/hitTest'
+import { aisleChip, AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX, aisleLabelLayout, aisleGapShown, gapBase } from '../canvas2/hitTest'
 import { equipmentResolver } from '../utils/equipment'
 import { crossAisleLabels } from '../canvas2/crossAisles'
 import { labelScale, aisleLabelScale } from './labelSize'
@@ -32,9 +32,14 @@ const ORANGE = '#E67E22'
 const MIN_MARK_PX = 6
 
 /** A text pill: rounded box + centred text (the old LabelPill). */
-export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#0a0d16', padX = 4 / lz, heightScale = 1.5, rx = 2 / lz, stroke, strokeWidth, opacity = 0.85 } = {}) {
+export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#0a0d16', padX = 4 / lz, heightScale = 1.5, rx = 2 / lz, stroke, strokeWidth, opacity = 0.85, turned = false } = {}) {
   const w = text.length * fontSize * 0.62 + padX * 2
   const h = fontSize * heightScale
+  /* (dealer-fixes-a 5) `turned`: read from the bottom up (along an aisle running up the page) — its box as drawn */
+  if (turned) return [
+    { op: 'rect', x: cx - h / 2, y: cy - w / 2, w: h, h: w, fill: bg, stroke, strokeWidth, cornerRadius: rx, opacity },
+    { op: 'text', x: cx - h / 2, y: cy - w / 2, w: h, h: w, text, fontSize, fill: color, fontFamily: LABEL_FONT, turned: true },
+  ]
   return [
     { op: 'rect', x: cx - w / 2, y: cy - h / 2, w, h, fill: bg, stroke, strokeWidth, cornerRadius: rx, opacity },
     { op: 'text', x: cx - w / 2, y: cy - h / 2, w, h, text, fontSize, fill: color, fontFamily: LABEL_FONT },
@@ -62,14 +67,8 @@ export function aisleLabelOps(L, lz, { solids = null } = {}) {
   const { isHoriz, gapLo, gapHi, labelMid, positions } = L
   const look = (L.warn && L.level < 3 ? AISLE_LOOK[2] : AISLE_LOOK[L.level]) || AISLE_LOOK[3]
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
-  /* (bom-setups B1) a problem chip reads "<actual> · needs <required>"; across a gap too narrow for it that still holds the
-     width alone (an aisle running up the page, its chip laid across it), the width alone, red — Check says what it needs */
-  let text = L.text
-  if (/ · needs /.test(text)) {
-    const room = (gapHi - gapLo) - 6 / lz, len = (t) => (isHoriz ? fs * 1.5 : t.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2)
-    const short = text.split(' · needs ')[0]
-    if (len(text) > room + 1e-6 && len(short) <= room + 1e-6) text = short
-  }
+  // its words, and whether it sits centred in its aisle — turned along it when it is too long to lie across (hitTest.js aisleChip)
+  const { text, turned, centred } = aisleChip(L, lz)
   const out = []
   for (const pos of positions) {
     const lx = isHoriz ? pos : labelMid, ly = isHoriz ? labelMid : pos
@@ -88,8 +87,12 @@ export function aisleLabelOps(L, lz, { solids = null } = {}) {
     // short leader — laid out once in drawing units, the same at every zoom
     const padX = AISLE_LABEL_PADX_PX / lz, along = isHoriz ? fs * 1.5 : text.length * fs * 0.62 + padX * 2, off = 4 / lz
     let px = lx, py = ly
-    const fits = !(along > a2 - a1 + 1e-6)
-    if (solids) {
+    const fits = centred || !(along > a2 - a1 + 1e-6)
+    if (centred && turned) {
+      out.push(...pillOps(lx, ly, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95, turned }))
+      continue
+    }
+    if (solids && !centred) {
       /* (rack-round2 8) where the chip goes: centred between the arrow ends when it fits; else just past one end of the
          aisle on the side with free space — past either arrow end on a short leader, else beyond either end of the
          aisle along its run — the arrows always spanning the whole aisle. A spot on a rack, a column, a wall, a zone (or

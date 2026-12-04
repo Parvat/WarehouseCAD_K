@@ -75,15 +75,14 @@ export function predictClick(st, w, zoom) {
   if (!hit || hit.type === 'column_grid' || FP.has(hit.type)) {
     const col = columnAt(st.objects, st.layers, w.x, w.y, zoom, gs)
     if (col) {
-      const p = pickedColumn(st), again = p && p.gridId === col.gridId && Math.abs(p.x - col.x) < 1e-6 && Math.abs(p.y - col.y) < 1e-6
-      return again ? { key: 'grid:' + col.gridId, kind: 'grid', ids: [col.gridId] } : { key: 'column:' + col.gridId + ':' + round(col.x) + ':' + round(col.y), kind: 'column', ids: [col.gridId], column: col }
+      return { key: 'column:' + col.gridId + ':' + round(col.x) + ':' + round(col.y), kind: 'column', ids: [col.gridId], column: col }
     }
   }
   // a cross-aisle (utils/crossAisleTool.js): it, not the floor under it
   if ((!hit || FP.has(hit.type)) && crossAisleAt(st.objects, w)) { const c = crossAisleAt(st.objects, w); return { key: 'cross:' + c.key, kind: 'cross', ids: [] } }
   // a wall: the building
   if (!hit || FP.has(hit.type)) {
-    const wall = fpWallHitTest(st.objects, st.layers, w.x, w.y, zoom, gs)
+    const wall = fpWallHitTest(st.objects, st.layers, w.x, w.y, zoom, gs, null, st.selectedIds)
     if (wall) return { key: 'building:' + wall.objId, kind: 'building', ids: [wall.objId] }
   }
   // a section's empty area: the section (selected already: it stays) — STUDIO.md §7a Sections

@@ -22,12 +22,24 @@ import { rackFootprint, rowAisleLevel, MHE_PROFILES, expandColumnGrid } from '..
 import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { getColumnCheckView } from '../generate/columnCheckView'
 import { textLz } from '../utils/textSizes'
-import { isSelectable, layerShown } from '../utils/layers'
+import { isSelectable, isPickable, layerShown } from '../utils/layers'
 import { onOutline, onLabel, isSection, polygonOf, pointInPolygon } from '../utils/sectionAreas'
 import { nameShown } from './sectionNameShown'
 import { equipmentResolver } from '../utils/equipment'
 import { onTop } from '../utils/stacking'   // (stacking)
 import { onOverhang } from '../racks/pbOverhang'   // (pb-round6 2)
+
+/** (dealer-fixes-a 2) The selected building a press on the floor at (wx, wy) takes hold of, or null: with two buildings or
+ *  more, a selected, unlocked one is dragged by its floor as by its walls. With one building its floor is as ever (Select:
+ *  a box of rows, Pan: pans). */
+export function heldBuilding(st, wx, wy) {
+  const sel = new Set(st.selectedIds || [])
+  if (!sel.size) return null
+  const fps = (st.objects || []).filter(o => FP_SET.has(o.type))
+  if (fps.length < 2) return null
+  const layerMap = new Map((st.layers || []).map(l => [l.id, l]))
+  return [...fps].reverse().find(o => sel.has(o.id) && !o.locked && isPickable(layerMap, o) && objectContains(o, wx, wy, st.zoom || 1)) || null
+}
 
 const FP_SET = new Set(['fp_rect', 'fp_l', 'fp_t', 'fp_u', 'fp_cross', 'fp_l_mirror'])
 const COL_GRID = new Set(['column_grid'])
@@ -187,8 +199,9 @@ export function aisleLabelLayout(aisle, objects, gridSize = 40, { profile = null
      `lz`: the size it is drawn at (left out: the aisle's own Label size, as the canvas draws it). */
   const cols = columns === undefined ? labelBlockersOf(objects, gridSize) : (columns || [])   // (d2-labels: + drawn objects)
   const scale = lz || textLz('aisle', gridSize, aisle && aisle.labelSizeIn)
-  const pos = aisleLabelStation({ isHoriz, gapLo, gapHi, labelMid, runLo, runLen, text }, cols, scale)
-  return { isHoriz, gapLo, gapHi, labelMid, positions: [pos], level, text, runLo, runLen }   // (rack-round2 8) its run: a chip that does not fit goes past its end
+  const G = { isHoriz, gapLo, gapHi, labelMid, runLo, runLen, text, inAisle: true, gridSize }
+  const pos = aisleLabelStation({ ...G, turned: aisleChip(G, scale).turned }, cols, scale)
+  return { ...G, positions: [pos], level }   // (rack-round2 8) its run: a chip that does not fit goes past its end
 }
 
 /* ── which gaps get a width label (labels-sections, STUDIO.md §7a) ──
@@ -265,6 +278,31 @@ export function labelBlockersOf(objects, gridSize = 40) {
   return out
 }
 
+/** (dealer-fixes-a 5) How an aisle's (or a cross-aisle's, `L.inAisle`) width chip sits in its gap at label scale `lz`: { text, turned,
+ *  centred }. It is laid across the gap when that fits; a chip too long for its gap is turned along the aisle. At any text
+ *  size it stays centred in its aisle — only a gap that could not hold one even at the default text height (racks a foot or
+ *  two apart) sends it past an end (labelOps.js). It used to go past the aisle's end whenever it did not fit: the edge of the
+ *  building, for an aisle as long as the building. */
+export function aisleChip(L, lz) {
+  const at = (z) => {
+    const fs = AISLE_LABEL_FONT_PX / z, pad = (AISLE_LABEL_PADX_PX / z) * 2, gap = L.gapHi - L.gapLo, room = gap - 6 / z
+    const len = (t) => (L.isHoriz ? fs * 1.5 : t.length * fs * 0.62 + pad)
+    /* (bom-setups B1) a problem chip reads "<actual> · needs <required>"; across a gap too narrow for it that still holds the
+       width alone, the width alone, red — Check says what it needs */
+    const short = L.text.split(' · needs ')[0]
+    const text = short !== L.text && len(L.text) > room + 1e-6 && len(short) <= room + 1e-6 ? short : L.text
+    if (!L.inAisle) return { text, turned: false, centred: false }
+    if (len(text) <= room + 1e-6 || (text === short && len(text) <= gap)) return { text, turned: false, centred: true }
+    if (!L.isHoriz && fs * 1.5 <= gap) return { text: L.text, turned: true, centred: true }
+    return null
+  }
+  const own = at(lz)
+  if (own) return own
+  // too big for the gap either way: centred all the same when a label of the default height fits it
+  const base = textLz('aisle', L.gridSize || 40, null, {})
+  return lz < base && at(base) ? { text: L.text.split(' · needs ')[0], turned: !L.isHoriz, centred: true } : { text: L.text, turned: false, centred: false }
+}
+
 /** Where along its run an aisle label is drawn: mid-run, or — when a column is under its pill or its
  *  arrow (the arrow spans the whole gap) — the nearest station clear of every column, kept inside the
  *  run. A column in the aisle blocks the arrow over its own length, and the pill over that length plus
@@ -274,7 +312,8 @@ export function aisleLabelStation(L, columns, lz) {
   if (!columns || !columns.length) return mid
   const fs = AISLE_LABEL_FONT_PX / lz
   const pw = L.text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2, ph = fs * 1.5
-  const pillRun = L.isHoriz ? pw : ph, pillGap = L.isHoriz ? ph : pw   // text is always horizontal
+  const flat = L.isHoriz || L.turned                                   // the text runs along the aisle (turned up a vertical one)
+  const pillRun = flat ? pw : ph, pillGap = flat ? ph : pw
   const half = pillRun / 2, m = 2 / lz
   const blocks = []
   for (const c of columns) {
@@ -321,12 +360,13 @@ export function aisleLabelHit(aisle, objects, wx, wy, zoom = 1, gridSize = 40, p
      only the click tolerance is in screen px. */
   const lz = textLz('aisle', gridSize, aisle && aisle.labelSizeIn)
   const fs = AISLE_LABEL_FONT_PX / lz
-  const w = L.text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2
+  const chip = aisleChip(L, lz)
+  const w = chip.text.length * fs * 0.62 + (AISLE_LABEL_PADX_PX / lz) * 2
   const h = fs * 1.5
   const tol = 3 / zoom, lineTol = 5 / zoom
   // (along the run, across the gap) for the point
   const run = L.isHoriz ? wx : wy, gap = L.isHoriz ? wy : wx
-  const pillRun = L.isHoriz ? w : h, pillGap = L.isHoriz ? h : w   // text is always horizontal
+  const flat = L.isHoriz || chip.turned, pillRun = flat ? w : h, pillGap = flat ? h : w
   return L.positions.some(pos =>
     (Math.abs(run - pos) <= pillRun / 2 + tol && Math.abs(gap - L.labelMid) <= pillGap / 2 + tol) ||
     (Math.abs(run - pos) <= lineTol && gap >= L.gapLo - tol && gap <= L.gapHi + tol))
@@ -468,8 +508,8 @@ export function pickAt(objects, layers, wx, wy, zoom, gridSize = 40, priority = 
   }
   if (real) return { id: real.id, kind: real.kind, real: true }
   if (pad) return { id: pad.id, kind: pad.kind, real: false }
-  // the building's blank floor, last
-  for (const obj of sorted) {
+  // the building's blank floor, last (dealer-fixes-a 2: of two buildings over each other, the one drawn on top)
+  for (const obj of [...sorted].reverse()) {
     if (!isLayerUsable(layerMap, obj) || !FP_SET.has(obj.type)) continue
     if (objectContains(obj, wx, wy, zoom)) return { id: obj.id, kind: 'floor', real: false }
   }
@@ -504,20 +544,26 @@ export function stackAt(objects, layers, wx, wy, zoom, gridSize = 40) {
  *  hitTest() pass — a rack standing on top of a wall must still win, which
  *  the caller does by checking hitTest() first and only falling back to this
  *  when that pass found nothing or found the floor plan itself. */
-export function fpWallHitTest(objects, layers, wx, wy, zoom, gridSize = 40, band = null) {
+/* (dealer-fixes-a 2) two buildings side by side: both walls can be within the band — the selected building's (`prefer`: ids)
+   first, else the nearest wall, else the one drawn on top. One building: its first wall within the band, as ever. */
+export function fpWallHitTest(objects, layers, wx, wy, zoom, gridSize = 40, band = null, prefer = null) {
   const layerMap = new Map((layers || []).map(l => [l.id, l]))
+  let best = null
   for (const obj of objects) {
     if (!FP_SET.has(obj.type)) continue
     if (!isLayerUsable(layerMap, obj)) continue
     const hitW = band ? band(obj) : Math.max(18, 24 / zoom)
     const walls = getFpWallSegments(obj, gridSize)
     for (const seg of walls) {
-      if (distToSegment({ x: wx, y: wy }, seg.a, seg.b) < hitW) {
-        return { objId: obj.id, wallIdx: seg.index }
+      const d = distToSegment({ x: wx, y: wy }, seg.a, seg.b)
+      if (d < hitW) {
+        const own = !!(prefer && prefer.includes(obj.id))
+        if (!best || (own !== best.own ? own : d <= best.d + 1e-6)) best = { objId: obj.id, wallIdx: seg.index, d, own }
+        break
       }
     }
   }
-  return null
+  return best ? { objId: best.objId, wallIdx: best.wallIdx } : null
 }
 
 /** (Before the one hit rule — pickAt — the press, the hover and the right-click asked this after the pick. Kept for the

@@ -25,10 +25,13 @@ const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_')
 const isFp = (o) => typeof o?.type === 'string' && o.type.startsWith('fp_')
 export const isGeneratedRack = (o) => isRack(o) && (o.areaId != null || (o.rowIndex != null && o.genSection != null))
 
-/** The building a regenerate works on: the one Generate drew, else the one with the most racks, else the first. */
-export function regenBuilding(objects) {
+/** The building a regenerate works on: (dealer-fixes-a 4) the one selected, of several; else the one Generate drew, else the one
+ *  with the most racks, else the first. */
+export function regenBuilding(objects, selectedIds = []) {
   const fps = objects.filter(isFp)
   if (!fps.length) return null
+  const picked = fps.length > 1 && fps.filter(o => selectedIds.includes(o.id))
+  if (picked && picked.length === 1) return picked[0]
   const gen = fps.find(o => o.generated)
   if (gen) return gen
   const n = (fp) => objects.filter(o => isRack(o) && o.parentId === fp.id).length

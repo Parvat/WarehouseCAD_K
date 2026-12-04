@@ -55,7 +55,7 @@ export function LabelOps({ ops, name, fit: useFit = true, cover = false }) {
             dash={o.dash} cornerRadius={o.cornerRadius} opacity={o.opacity ?? 1}
             perfectDrawEnabled={false} shadowForStrokeEnabled={false} listening={false} />
         )}
-        <Text x={txt.x} y={txt.y} width={txt.w} height={txt.h} text={txt.text} align="center" verticalAlign="middle"
+        <Text x={txt.x} y={txt.turned ? txt.y + txt.h : txt.y} width={txt.turned ? txt.h : txt.w} height={txt.turned ? txt.w : txt.h} rotation={txt.turned ? -90 : 0} text={txt.text} align="center" verticalAlign="middle"
           fontSize={txt.fontSize} fontFamily={txt.fontFamily} fontStyle={txt.fontStyle} fill={txt.fill} listening={false} />
       </Group>,
     )

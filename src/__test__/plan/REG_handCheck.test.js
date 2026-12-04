@@ -798,7 +798,7 @@ describe('REG — the hand check by real clicks', () => {
     }, T)
 
     /* ── one column: a click picks it, the Columns layer locked or not ── */
-    it('REG-column-pick (click): a click on a column on the LOCKED Columns layer picks that one column — outlined alone, no bar — its card\'s Show clearances that column\'s only; it cannot be moved (drag, arrows) or deleted; Esc steps up to the grid; Ctrl+A takes it under Generate\'s lock (Fix 5) and skips it under a padlock set by hand', async () => {
+    it('REG-column-pick (click): a click on a column on the LOCKED Columns layer picks that one column — outlined alone, no bar — its card\'s Show clearances that column\'s only; it cannot be moved (drag, arrows); (dealer-fixes-a 3) Delete deletes only it, the grid staying where it was (was: nothing deleted); Esc steps up to the grid; Ctrl+A takes it under Generate\'s lock (Fix 5) and skips it under a padlock set by hand', async () => {
       await open()
       await zoomOutTill(7)
       // the layout as Generate leaves it: the Columns layer locked
@@ -828,6 +828,11 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('ArrowRight'); await L.page.keyboard.press('Shift+ArrowDown'); await L.page.waitForTimeout(100)
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(150)
       expect(await L.S('const g = S.getState().objects.find(o => o.id === arg.id); return g ? { id: g.id, x: g.x, y: g.y } : null', g0)).toEqual(g0)
+      // (dealer-fixes-a 3) only that column went; one undo brings it back, and it is picked again
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).removedCols.length', g0.id)).toBe(1)
+      await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
+      expect(await L.S('return (S.getState().objects.find(o => o.id === arg).removedCols || []).length', g0.id)).toBe(0)
+      await L.page.keyboard.press('Escape'); await L.click(c)
       // Esc: the whole grid — no pick, the grid still selected, no bar; Delete still deletes nothing; Esc again: nothing
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       expect([await L.S('return CP.useColumnPick.getState().pick'), await L.selected(), await L.bar()]).toEqual([null, ['column_grid'], null])
@@ -1551,7 +1556,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await obj7(sid)).toBe(null)
     }, T)
 
-    it('REG-7a-column (click): a click selects that one column, even locked, and shows its clearances; a click again or Esc goes up to the grid; a drag moves its line only with the layer unlocked (Fix 6 round 6); Delete on one column: a notice, it stays with its grid', async () => {
+    it('REG-7a-column (click): a click selects that one column, even locked, and shows its clearances; Esc goes up to the grid ((dealer-fixes-a 3) a click again keeps the column — was: the grid); a drag moves its line only with the layer unlocked (Fix 6 round 6); Delete on one column deletes only it (was: a notice, it stays with its grid)', async () => {
       await open()
       await zoomOutTill(7)
       await L.S('const st = S.getState(), l = st.layers.find(x => x.id === "columns"); if (l && !l.locked) st.updateLayer("columns", { locked: true })')
@@ -1561,8 +1566,8 @@ describe('REG — the hand check by real clicks', () => {
       // (col-bubbles round: picked, no clearance numbers — View > Column clearances alone draws them)
       expect([!!(await pick()), (await numbers()).length]).toEqual([true, 0])
       await L.click(c)
-      expect([await pick(), await L.selected()]).toEqual([null, ['column_grid']])
-      await L.click(c); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
+      expect([!!(await pick()), await L.selected()]).toEqual([true, ['column_grid']])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       expect([await pick(), await L.selected()]).toEqual([null, ['column_grid']])
       await L.page.keyboard.press('Escape')
       const gs = await gs7()
@@ -1570,7 +1575,8 @@ describe('REG — the hand check by real clicks', () => {
       await L.drag(c, { x: c.x + 2 * gs, y: c.y + 2 * gs })
       expect(await gNow()).toEqual(g0)
       await L.click(c); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(200)
-      expect([await L.S('return !!S.getState().objects.find(o => o.id === arg)', g0.id), await L.page.locator('[aria-label="Notice"]').textContent()]).toEqual([true, expect.stringMatching(/stays with its grid/)])
+      expect([await L.S('return S.getState().objects.find(o => o.id === arg).removedCols.length', g0.id), await L.page.locator('[aria-label="Notice"]').textContent()]).toEqual([1, expect.stringMatching(/Column deleted/)])
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
       // unlocked (the Layers card's padlock — Fix 6 round 6): a drag on a column moves its line
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await L.page.getByRole('button', { name: 'Layers', exact: true }).click()
@@ -12942,5 +12948,150 @@ describe('REG — the hand check by real clicks', () => {
       expect([await wide.locator('thead th').allInnerTexts(), await wide.locator('[data-install-row]').count()]).toEqual([['Level', ...'ABCDEFGHI'], 3])
       await L.page.keyboard.press('Escape')
     }, 3 * T)
+
+    /* ── (dealer-fixes-a) what a dealer hit on selective racking ── */
+    const dfUndo = async () => { await L.page.evaluate(() => document.activeElement?.blur?.()); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400) }
+    const dfFps = () => L.S('return S.getState().objects.filter(o => /^fp_/.test(o.type)).map(o => ({ id: o.id, x: o.x, y: o.y, w: o.width, h: o.height }))')
+    /** The whole plan small, with room for a second building beside the first. */
+    const dfFar = async () => { const fp = (await dfFps())[0]; await L.S('const z = 420 / arg.w; S.setState({ zoom: z, panX: 100 - arg.x * z, panY: 260 - arg.y * z })', fp); await L.page.waitForTimeout(400); return fp }
+    /** The building copied beside itself with Ctrl+C / Ctrl+V and a click, as a user does. */
+    const dfCopy = async () => {
+      const fp = await dfFar()
+      await L.click(await dfWall(fp))
+      expect(await L.selected()).toEqual(['fp_rect'])
+      await L.page.keyboard.press('Control+c')
+      const p = await L.toScreen({ x: fp.x + fp.w * 1.62, y: fp.y + fp.h * 0.5 })
+      await L.page.mouse.move(p.x - 4, p.y); await L.page.keyboard.press('Control+v'); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.waitForTimeout(400)
+      if ((await dfFps()).length < 2) { await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(800) }
+      const [a, b] = await dfFps()
+      expect(!!a && !!b).toBe(true)
+      return [a, b]
+    }
+    /** A spot of building b's wall with nothing else on it. */
+    const dfWall = (b) => L.S(`const st = S.getState()
+      for (let i = 3; i < 98; i++) for (const p of [{ x: arg.x + arg.w * i / 100, y: arg.y }, { x: arg.x + arg.w * i / 100, y: arg.y + arg.h }]) { const h = H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, st.gridSize || 40); if (h.kind === "wall" && h.id === arg.id) return p }
+      return null`, b)
+    /** A spot of building b's floor with nothing on it. */
+    const dfFloor = (b) => L.S(`const st = S.getState(), z = st.zoom
+      for (let j = 1; j < 60; j++) for (let i = 1; i < 60; i++) { const x = arg.x + arg.w * i / 60, y = arg.y + arg.h * j / 60
+        const h = H.pickAt(st.objects, st.layers, x, y, z, st.gridSize || 40)
+        if (h.kind === 'floor' && h.id === arg.id && !H.fpWallHitTest(st.objects, st.layers, x, y, z, st.gridSize || 40)) return { x, y } }
+      return null`, b)
+    onceIt('REG-df-bays (click): (dealer-fixes-a 1) 3 rows selected, Row group, Bays 1: every one of the 3 rows has exactly 1 bay and the positions drop — one undo brings all back (was: only the edited row changed, "changed in different ways")', async () => {
+      await open()
+      const ids = (await openRacks('rack_double_row', 4)).slice(0, 3), rs = []
+      for (const id of ids) rs.push(await obj7(id))
+      await L.page.keyboard.press('Escape')
+      await L.click(rackAt(rs[0], 1 / 7, -0.25)); for (const r of rs.slice(1)) await L.shiftClick(rackAt(r, 1 / 7, -0.25))
+      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Row group' }).click(); await L.page.waitForTimeout(250)
+      await L.click(rackAt(rs[0], 1 / 7, -0.25))
+      const rows = () => L.S('const st = S.getState(); return RG.groupRowsNow(st.objects).map(r => r.ids.reduce((t, id) => t + st.objects.find(o => o.id === id).beams.length, 0))')
+      const pos = () => L.S('return import("/src/utils/capacity.js").then(C => C.getLayoutCapacity(S.getState().objects).total)')
+      const was = await rows(), p0 = await pos(), h0 = await hist7()
+      expect(was.length >= 1 && was.every(n => n >= 4)).toBe(true)
+      const f = lnCard().getByRole('spinbutton', { name: 'Bays' })
+      await f.click(); await f.fill('1'); await f.press('Enter'); await L.page.waitForTimeout(400)
+      expect([await rows(), (await hist7()) - h0, (await pos()) < p0]).toEqual([was.map(() => 1), 1, true])
+      await dfUndo()
+      expect([await rows(), await pos()]).toEqual([was, p0])
+    }, T)
+
+    onceIt('REG-df-building (click): (dealer-fixes-a 2) a building copied with Ctrl+C / Ctrl+V beside the first, selected and dragged by its floor: it moves with its racks, the canvas does not — Pan and Select; one undo; dragged near the first its wall snaps onto that one\'s, with Alt it does not', async () => {
+      await open()
+      const [, b] = await dfCopy()
+      for (const tool of ['h', 'v']) {
+        await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.keyboard.press(tool); await L.page.waitForTimeout(150)
+        await L.click(await dfWall(b))
+        expect(await L.S('return S.getState().selectedIds')).toEqual([b.id])
+        const w = await dfFloor(b), v0 = await L.S('const s = S.getState(); return [s.panX, s.panY]'), h0 = await hist7()
+        const r0 = await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type) && o.parentId === arg).map(o => Math.round(o.x))', b.id)
+        await L.drag(w, { x: w.x + b.w * 0.2, y: w.y + b.h * 0.6 })
+        const now = (await dfFps())[1], d = Math.round(now.x - b.x)
+        expect([d > b.w * 0.1, await L.S('const s = S.getState(); return [s.panX, s.panY]'), (await hist7()) - h0]).toEqual([true, v0, 1])
+        const r1 = await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type) && o.parentId === arg).map(o => Math.round(o.x))', b.id)
+        expect(r1.every((x, i) => Math.abs(x - r0[i] - d) <= 1)).toBe(true)
+        await dfUndo()
+        expect((await dfFps())[1]).toEqual(b)
+      }
+      // beside the first: its wall on that one's wall; with Alt: where it was let go
+      const [a] = await dfFps(), z = await L.S('return S.getState().zoom'), off = 5 / z
+      await L.page.keyboard.press('Escape'); await L.click(await dfWall(b))
+      const w = await dfFloor(b), to = { x: w.x - (b.x - (a.x + a.w)) + off, y: w.y }
+      await L.drag(w, to)
+      expect(Math.abs((await dfFps())[1].x - (a.x + a.w)) < 0.5).toBe(true)
+      await dfUndo()
+      await L.click(await dfWall(b))
+      await L.page.keyboard.down('Alt'); await L.drag(w, to); await L.page.keyboard.up('Alt')
+      expect(Math.abs((await dfFps())[1].x - (a.x + a.w)) > off / 2).toBe(true)
+      await dfUndo()
+    }, 2 * T)
+
+    onceIt('REG-df-column (click): (dealer-fixes-a 3) a column clicked (twice too), Delete: only it goes — one undo; Delete again deletes nothing; Shift+click takes two; the whole grid from its card, the layer unlocked (was: a second click took the grid, and Delete every column)', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: true, lockedByHand: false })')
+      const cols = () => L.S('const st = S.getState(); return H.columnRectsOf(st.objects, st.gridSize || 40).length')
+      const n0 = await cols(), h0 = await hist7(), c = await L.S(colAt)
+      // with Pan (the tool a layout opens with) and with Select: the click is the column's, never the whole grid's
+      await L.S('S.getState().setActiveTool("pan")'); await L.click(c)
+      expect([await L.S('return !!CP.pickedColumn()'), await L.S('return S.getState().activeTool')]).toEqual([true, 'pan'])
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.mouse.move(5, 890); await L.page.keyboard.press('v'); await L.page.waitForTimeout(100)
+      await L.click(c); await L.click(c)
+      expect(await L.S('return !!CP.pickedColumn()')).toBe(true)
+      await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
+      expect([await cols(), (await hist7()) - h0, await L.S('return S.getState().selectedIds.length')]).toEqual([n0 - 1, 1, 0])
+      await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(200)
+      expect([await cols(), (await hist7()) - h0]).toEqual([n0 - 1, 1])
+      const c2 = await L.S(colAt), c3 = await L.S('const st = S.getState(), z = st.zoom; return H.columnRectsOf(st.objects, st.gridSize || 40).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(p => Math.hypot(p.x - arg.x, p.y - arg.y) > 1).find(p => { const q = { x: p.x * z + st.panX, y: p.y * z + st.panY }; return q.x > 140 && q.x < 1000 && q.y > 140 && q.y < 780 && H.pickAt(st.objects, st.layers, p.x, p.y, z, 40).kind === "column" }) || null', c2)
+      expect(!!c3).toBe(true)
+      await L.click(c2); await L.shiftClick(c3); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
+      expect([await cols(), (await hist7()) - h0]).toEqual([n0 - 3, 2])
+      await dfUndo(); await dfUndo()
+      expect(await cols()).toBe(n0)
+      await L.click(c); await L.page.waitForTimeout(200)
+      await lnCard().getByRole('button', { name: 'Unlock', exact: true }).first().click(); await L.page.waitForTimeout(200)
+      await lnCard().getByRole('button', { name: 'Delete column grid' }).click(); await L.page.waitForTimeout(300)
+      expect(await cols()).toBe(0)
+      await dfUndo()
+      expect(await cols()).toBe(n0)
+    }, T)
+
+    onceIt('REG-df-positions (click): (dealer-fixes-a 4) two buildings: nothing selected, the card lists each one\'s positions and the total; a click on one shows its own; its rows taken away leave the other\'s count as it was; the BOM says the same', async () => {
+      await open()
+      const n = (s) => Number(String(s).replace(/,/g, ''))
+      const [a, b] = await dfCopy()
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(400)
+      const list = () => lnCard().locator('[data-building]').evaluateAll(r => r.map(x => [x.getAttribute('data-building'), [...x.querySelectorAll('span')].map(q => q.textContent)[1]]))
+      const l0 = await list()
+      expect([l0.length, l0[0][0].startsWith('Building 1'), l0[1][0].startsWith('Building 2'), l0[0][1] === l0[1][1], n(l0[2][1]) === 2 * n(l0[0][1])]).toEqual([3, true, true, true, true])
+      await L.S('const st = S.getState(); const r = st.objects.find(o => o.parentId === arg && /^rack_/.test(o.type)); st.selectGroup([r.id]); return 1', b.id)
+      await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(400); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      const l1 = await list()
+      expect([l1[0][1], n(l1[1][1]) < n(l0[1][1]), n(l1[2][1])]).toEqual([l0[0][1], true, n(l1[0][1]) + n(l1[1][1])])
+      await lnCard().locator('[data-building]').nth(1).click(); await L.page.waitForTimeout(400)
+      expect([await L.S('return S.getState().selectedIds'), await lnCard().locator('[data-sum="positions"]').first().innerText()]).toEqual([[b.id], l1[1][1]])
+      await L.click(await dfWall(a)); await L.page.waitForTimeout(300)
+      expect(await lnCard().locator('[data-sum="positions"]').first().innerText()).toBe(l1[0][1])
+      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      expect((await list()).map(r => r[1])).toEqual(l1.map(r => r[1]))
+      await L.page.getByRole('tab', { name: 'Properties' }).click()
+    }, T)
+
+    onceIt('REG-df-labels (click): (dealer-fixes-a 5) Aisle widths 48 then 72 typed in the Text panel: every aisle width stays inside the building, in its aisle; Row numbers 48: every row\'s number is drawn at 48 in (was: the widths at the building\'s edge, every second number gone)', async () => {
+      await open()
+      const size = async (what, v) => {
+        await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'Text' }).click(); await L.page.waitForTimeout(250)
+        const f = L.page.locator(`input[aria-label*="${what}"]`).first(); await f.click(); await L.page.keyboard.press('Control+a'); await L.page.keyboard.type(String(v)); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(350)
+        await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      }
+      const fp = (await dfFps())[0]
+      const at = () => L.page.evaluate((b) => { const st = window.Konva.stages[0], k = window.__hc.S.getState(); return st.find(n => /^aisle:/.test(n.name() || '')).map(g => { const r = g.findOne('.label-pill'); if (!r) return null; const x = r.x() + r.width() / 2, y = r.y() + r.height() / 2; void k; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h }) }, fp)
+      const n0 = (await at()).length
+      for (const s of [48, 72]) { await size('Aisle widths', s); const a = await at(); expect([a.length, a.every(v => v === true)]).toEqual([n0, true]) }
+      const nums = () => L.page.evaluate(() => window.Konva.stages[0].find('.rack-line-label').length)
+      await size('Aisle widths', 18); const m = await nums()
+      await size('Row numbers', 48)
+      expect(await nums()).toBe(m)
+      await size('Row numbers', 18)
+    }, T)
   })
 })

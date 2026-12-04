@@ -13,6 +13,7 @@ import { rackFootprint } from '../generate/rackFootprint'
 import { colorOf } from '../utils/sectionAreas'
 import { C, MONO, Note, Btn, Sec } from './cardParts'
 import { Icon } from './Icon'
+import { BuildingRows } from './buildingRows'   // (dealer-fixes-a 4)
 import { openTally, useBomCards, cardOpen, selectedLineNos } from './tally'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
@@ -263,7 +264,8 @@ export function BomTab() {
   const cards = useBomCards(s => s.cards), layout = filename || ''
   const pick = (l) => highlightLine(l, objects)
   const total = bomGroups(bom).find(g => g.total)
-  const sections = bom.hasSections ? bom.sections : []
+  const sections = bom.hasSections ? [...(bom.buildings || []), ...bom.sections] : []
+  const where = bom.buildingPositions || []   // (dealer-fixes-a 4) each building's pallet positions
   const csv = () => downloadCsv(bom, baseName(filename) + '-bom.csv')
   const xlsx = () => downloadXlsx(bom, baseName(filename) + '-bom.xlsx', baseName(filename))
   const small = { height: 28, padding: '0 10px', fontSize: 12 }
@@ -282,6 +284,7 @@ export function BomTab() {
             {bom.flags.map(f => <Note key={f.key} level="warning" role="alert" data-bom-flag={f.key}>{f.text}</Note>)}
           </div>
         )}
+        {where.length > 0 && <BuildingRows list={where} caption="Pallet positions" />}
         {bom.lines.length
           ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {/* the Total: every part of the layout */}

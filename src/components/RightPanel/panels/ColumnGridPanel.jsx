@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { parseLength } from '../../../utils/units'   // (units)
 import { useCanvasStore } from '../../../store/useCanvasStore'
 import { useShallow } from 'zustand/react/shallow'
-import { C, fieldBox, Grid2, Note, Sec, Caption, LockedFields, IconBtn, Seg } from '../../../studio/cardParts'
+import { C, fieldBox, Grid2, Note, Sec, Caption, LockedFields, IconBtn, Seg, Btn } from '../../../studio/cardParts'
+import { useColumnPick, clearColumnPick } from '../../../canvas2/columnPick'   // (dealer-fixes-a 3)
+import { notify } from '../../../utils/notice'
 import { toggleLock } from '../../../utils/layers'
 import { gridBuilding, gridParams, gridResult, sizeGrid, onWalls, unevenAxis, setWallLines, respaceAxis } from '../../../utils/columnGrid'
 import { expandColumnGrid } from '../../../generate/columnCheck'
@@ -104,6 +106,9 @@ export function ColumnGridPanel({ obj, locked = false }) {
   const cancel = () => { if (start) useCanvasStore.getState().updateObject(obj.id, start); setStart(null) }
   const ft = (k, label, aria, min, uneven) => <GridField key={k} aria={aria} label={label} show={uneven ? 'Varies' : words(p[k])} parse={feetOf} min={min} onLive={live(k)} onDone={done} onCancel={cancel} />
   const inch = (k, label, aria) => <GridField key={k} aria={aria} label={label} show={`${Math.round(p[k] * 100) / 100}″`} parse={inchesOf} min={1} onLive={live(k)} onDone={done} onCancel={cancel} />
+  const removed = obj.removedCols?.length || 0
+  const pick = useColumnPick(s => s.pick), extra = useColumnPick(s => s.extra), picked = pick && pick.gridId === obj.id ? 1 + extra.length : 0
+  const deleteGrid = () => { clearColumnPick(); const st = useCanvasStore.getState(); st.selectObject(obj.id, false); st.deleteSelected(); notify('Column grid deleted', null, { undo: true }) }
   const pair = (a, b) => <LockedFields locked={locked}><Grid2>{a}{b}</Grid2></LockedFields>
   const row = (label, value, data) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
@@ -132,7 +137,21 @@ export function ColumnGridPanel({ obj, locked = false }) {
         {/* the last bay each way, its own row (col-card round: one row overflowed) */}
         {res.lastX != null && row('Last bay X', words(res.lastX), 'data-column-last-x')}
         {res.lastY != null && row('Last bay Y', words(res.lastY), 'data-column-last-y')}
+        {removed > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{ flex: 1, color: C.icon, fontSize: 12 }}>Deleted columns</span>
+            <span data-column-removed style={{ color: C.strong, fontSize: 12, fontWeight: 600 }}>{removed}</span>
+            <LockedFields locked={locked}><button type="button" className="st-hov" aria-label="Restore deleted columns" title="Put the deleted columns back"
+              onClick={() => useCanvasStore.getState().commitObjectUpdate(obj.id, { removedCols: [] })}
+              style={{ height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: C.accent, fontSize: 11, cursor: 'pointer' }}>Restore</button></LockedFields>
+          </div>
+        )}
         {res.none && <Note level="warning" role="alert" data-column-warning>No column inside the building at this spacing — check the values.</Note>}
+      </Sec>
+      {/* (dealer-fixes-a 3) a column picked: Delete takes only it; the whole grid goes from here */}
+      <Sec gap={8}>
+        {picked > 0 && <span data-columns-picked style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>{picked === 1 ? '1 column selected' : `${picked} columns selected`} · the Delete key deletes only {picked === 1 ? 'it' : 'them'}.</span>}
+        <LockedFields locked={locked}><Btn kind="danger" aria-label="Delete column grid" onClick={deleteGrid} style={{ width: '100%' }}>Delete column grid</Btn></LockedFields>
       </Sec>
     </>
   )
