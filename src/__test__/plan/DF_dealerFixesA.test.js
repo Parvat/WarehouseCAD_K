@@ -13,9 +13,12 @@ import { planPaste } from '../../utils/pasteAt'
 import { computeSmartGuides } from '../../canvas2/smartGuides'
 import { fpWallHitTest, heldBuilding, aisleLabelLayout } from '../../canvas2/hitTest'
 import { expandColumnGrid } from '../../generate/columnCheck'
-import { chainEdit, setWallLines, respaceAxis, growGrid, gridBuilding } from '../../utils/columnGrid'
+import { rowValues, planBeams } from '../../utils/rowFields'
+import { oneColumn, snapOneColumn } from '../../utils/oneColumn'
+import { isPickable } from '../../utils/layers'
+import { dragChain, chainEdit, setWallLines, respaceAxis, growGrid, gridBuilding } from '../../utils/columnGrid'
 import { trimColumnGrid } from '../../utils/buildingResize'
-import { buildingsOf, buildingPositions, buildingsLine } from '../../utils/buildings'
+import { buildingsOf, buildingPositions, buildingsLine, buildingNames, copyName, nextSelectAll } from '../../utils/buildings'
 import { computeBom, bomGroups, bomCsv } from '../../utils/bom'
 import { bomXlsxSheet } from '../../export/bomXlsx'
 import { buildBomSheets } from '../../export/bomSheet'
@@ -192,4 +195,49 @@ describe('(dealer-fixes-a 5) labels at a bigger size', () => {
     }
   })
   void rackFootprint
+})
+
+/* ── round 2 (PP's second list; the clicks: REG-df2-*) ── */
+describe('(dealer-fixes-a, round 2)', () => {
+  const fp = { id: 'A', type: 'fp_rect', x: 0, y: 0, width: 8000, height: 6000, fpVerts: [{ x: 0, y: 0 }, { x: 8000, y: 0 }, { x: 8000, y: 6000 }, { x: 0, y: 6000 }], wallThicknessFt: 0.25 }
+  const g = { id: 'g', type: 'column_grid', parentId: 'A', x: 1000, y: 1000, spacingX: [2000, 2000, 2000], spacingY: [2000], columnW: 40, columnH: 40 }
+  const xs = (p) => { const c = { ...g, ...p }, v = [c.x]; for (const s of c.spacingX) v.push(v[v.length - 1] + s); return v }
+  it('item 1: the rows\' shared values, null where they differ; Beam length on rows of one and several pieces', () => {
+    const { objects, T } = load('older-horizontal'), ids = objects.filter(o => o.type === 'rack_double_row').slice(0, 3).map(o => o.id)
+    const v = rowValues(objects, T, ids, GS)
+    expect([v.beamIn, v.depthIn, v.rows.length]).toEqual([96, objects.find(o => o.id === ids[0]).depthIn ?? 42, 3])
+    const out = planBeams(objects, v.rows, 120, GS)
+    for (const id of ids) { const a = geom(objects.find(o => o.id === id)), b = geom(out.find(o => o.id === id)); expect([b.beams.every(x => x === 120), b.beams.length, Math.round(b.r0)]).toEqual([true, a.beams.length, Math.round(a.r0)]) }
+    const mixed = planBeams(objects, v.rows.slice(0, 1), 120, GS)
+    expect(rowValues(mixed, T, ids, GS).beamIn).toBe(null)
+  })
+  it('item 4: This line — only that line moves, dragged or typed; All after — every line past it too', () => {
+    expect(xs(dragChain(g, fp, 'x', 1, 3400, GS, 'line'))).toEqual([1000, 3400, 5000, 7000])
+    expect(xs(dragChain(g, fp, 'x', 1, 3400, GS, 'after'))).toEqual([1000, 3400, 5400, 7400])
+    expect(xs(dragChain(g, fp, 'x', 1, 9000, GS, 'line'))).toEqual([1000, 4960, 5000, 7000])     // stopped a column short of the next
+    expect(xs(chainEdit(g, fp, 'x', 1000, 3000, 2400, GS, 'line').patch)).toEqual([1000, 3400, 5000, 7000])
+    expect(xs(chainEdit(g, fp, 'x', 7000, 8000, 600, GS, 'line').patch)).toEqual([1000, 3000, 5000, 7400])   // the last bay: the line at its near end
+    expect(chainEdit(g, fp, 'x', 1000, 3000, 4200, GS, 'line').error).toBeTruthy()
+  })
+  it('item 4: a single column is a column like any other to the checks; it is not touched by the building\'s resize, and snaps to gridlines and walls', () => {
+    const c = { id: 'c', ...oneColumn(2500, 2500, 40, 40), parentId: 'A' }
+    expect(expandColumnGrid(c, GS, [fp, g, c])).toEqual([{ x: 2480, y: 2480, w: 40, h: 40 }])
+    expect(snapOneColumn(c, [fp, g], { x: 3030, y: 2200 }, GS, 0.1)).toMatchObject({ x: 3000, y: 2200 })
+    expect(snapOneColumn(c, [fp, g], { x: 3030, y: 2200 }, GS, 0.1, true)).toMatchObject({ x: 3030, y: 2200 })
+    expect(snapOneColumn(c, [fp], { x: 60, y: 2200 }, GS, 0.1).x).toBeCloseTo(0.25 * GS + 20, 6)   // its face on the wall's inner face
+    expect(isPickable([{ id: 'columns', visible: true, locked: true }], { ...c, layerId: 'columns' })).toBe(true)
+    expect(isPickable([{ id: 'columns', visible: true, locked: true, lockedByHand: true }], { ...c, layerId: 'columns' })).toBe(false)
+  })
+  it('items 5, 6: Ctrl+A in one building, then the layout; names', () => {
+    const { objects } = load('older-horizontal'), t = twice(objects), st = (selectedIds) => ({ objects: t.objects, layers: [], selectedIds })
+    const b = t.objects.filter(isFp)[1], rack = t.objects.find(o => o.parentId === b.id && /^rack_/.test(o.type))
+    const one = nextSelectAll(st([rack.id]))
+    expect([one.name, one.ids.includes(b.id), one.ids.every(id => t.ids.has(id))]).toEqual(['Building 2', true, true])
+    expect(nextSelectAll(st(one.ids)).name).toBe(null)
+    expect(nextSelectAll(st(one.ids)).ids.length).toBeGreaterThan(one.ids.length)
+    expect([nextSelectAll(st([])).name, nextSelectAll({ objects, layers: [], selectedIds: [objects.find(o => /^rack_/.test(o.type)).id] }).name]).toEqual([null, null])
+    const F = (id, label) => ({ id, type: 'fp_rect', label })
+    expect([...buildingNames([F('a', ''), F('b', 'Building 1'), F('c', 'Dock')]).values()]).toEqual(['Building 2', 'Building 1', 'Dock'])
+    expect([copyName([F('a', '')], F('a', '')), copyName([F('a', ''), F('c', 'Dock')], F('c', 'Dock')), copyName([F('c', 'Dock'), F('d', 'Dock (copy)')], F('d', 'Dock (copy)'))]).toEqual(['Building 2', 'Dock (copy)', 'Dock (copy 2)'])
+  })
 })

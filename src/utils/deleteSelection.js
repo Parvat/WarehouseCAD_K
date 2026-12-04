@@ -1,5 +1,6 @@
 import { notify } from './notice'
 import { pickableIn, selectAllIds } from './layers'
+import { isBuilding, inBuilding } from './buildings'
 
 // deleteSelection.js — Delete (the key and the card's Delete buttons): the selection, plus each racking area the delete
 // empties, so a delete of its racks never leaves its box on an empty floor. An area that still owns a rack after the delete stays: it keeps its
@@ -48,7 +49,10 @@ function deleteBuildingOnly(store) {
 export function deletableIn(s) {
   const ok = pickableIn(s.layers), sel = new Set(s.selectedIds), all = selectAllIds(s.objects, s.layers)
   const clearAll = all.length > 0 && all.every(id => sel.has(id)), taken = new Set(all)
-  return (o) => !!o && (ok(o) || (clearAll && taken.has(o.id)))
+  // (dealer-fixes-a, round 2) ... or everything in one building of several (its columns under Generate's lock included)
+  const own = clearAll ? null : s.objects.filter(isBuilding).filter(f => sel.has(f.id)).map(f => inBuilding(s.objects, s.layers, f)).filter(l => l.length > 1 && l.every(id => sel.has(id))).flat()
+  const mine = new Set(own || [])
+  return (o) => !!o && (ok(o) || (clearAll && taken.has(o.id)) || mine.has(o.id))
 }
 
 export function deleteSelectionWithAreas(store) {

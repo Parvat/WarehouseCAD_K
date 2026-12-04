@@ -11,6 +11,7 @@
 import { create } from 'zustand'
 import { useColumnPick } from './columnPick'
 import { dragChain, gridBuilding } from '../utils/columnGrid'
+import { columnMoveMode } from '../utils/columnMove'   // (dealer-fixes-a, round 2) This line | All after
 
 const sum = (a) => a.reduce((t, v) => t + v, 0)
 
@@ -71,7 +72,7 @@ function followPick(g, patch, axis) {
  *  (column grid rule 3) — written live, no history. */
 export function dragLine(store, g0, axis, i, d) {
   const ls = axis === 'x' ? linesOf(g0).xs : linesOf(g0).ys, st = store.getState()
-  const patch = dragChain(g0, gridBuilding(st.objects, g0), axis, i, ls[i] + d, st.gridSize || 40)
+  const patch = dragChain(g0, gridBuilding(st.objects, g0), axis, i, ls[i] + d, st.gridSize || 40, columnMoveMode())
   const now = st.objects.find(o => o.id === g0.id)
   if (now) followPick(now, patch, axis)
   store.getState().updateObject(g0.id, patch)

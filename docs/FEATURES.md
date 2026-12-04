@@ -122,9 +122,11 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Equipment per area (forklift, reach, VNA, pallet jack, custom) | 1 | Done |
 | Fill keeps door clear spaces open | 1 | Todo |
 | Dock doors and P&D stations, auto-numbered (CLASS: 01–34) | 1 | Partial — Add door places dock doors; no numbering, no P&D stations |
-| Column grid: spacing, walls Yes/No, chain typing, drag | 1 | Done |
+| Column grid: spacing, walls Yes/No, chain typing, drag — a line moves alone (This line) or with every line past it (All after) | 1 | Done |
+| Column tool: place, copy, paste and drag a single column; it stays put when the grid is edited (dealer-fixes-a) | 1 | Done |
+| Several rows selected: Bays, Levels, Beam length, Frame depth and Elevation set on all of them at once (dealer-fixes-a) | 1 | Done |
 | Delete single columns out of a grid (click, Shift+click or a box, then Delete); they stay deleted when the gridlines are edited (dealer-fixes-a) | 1 | Done |
-| Several buildings on one plan: each copied, moved (snaps to the other's walls) and regenerated on its own; pallet positions per building and in total, on the card, the BOM and the PDF (dealer-fixes-a) | 1 | Done |
+| Several buildings on one plan: each copied, moved (snaps to the other's walls) and regenerated on its own; pallet positions per building and in total, on the card, the BOM and the PDF; each with its own name; Ctrl+A takes one building, then the layout (dealer-fixes-a) | 1 | Done |
 | Elevations: auto best fit from clear height, front/side view | 1 | Done |
 | Elevation view settings: show column, roof, aisle dimensions, shelf heights, load clearance (CLASS) | 2 | Partial — ceiling, sprinkler, max-load line, beam heights drawn; no show/hide settings, no column/roof/aisle dims |
 | Row numbering continuous / per section | 1 | Done |

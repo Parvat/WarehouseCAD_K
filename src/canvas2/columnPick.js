@@ -19,7 +19,7 @@ export const useColumnPick = create(() => ({ pick: null, extra: [], show: true }
 export function columnAt(objects, layers, wx, wy, zoom = 1, gridSize = 40) {
   const pad = 4 / zoom
   for (const g of objects || []) {
-    if (!g || g.type !== 'column_grid' || g.showGrid === false || !isShown(layers, g)) continue
+    if (!g || g.type !== 'column_grid' || g.single || g.showGrid === false || !isShown(layers, g)) continue   // (a single column is an object of its own)
     for (const c of expandColumnGrid(g, gridSize, objects, true)) {
       if (wx >= c.x - pad && wx <= c.x + c.w + pad && wy >= c.y - pad && wy <= c.y + c.h + pad) return { gridId: g.id, x: c.x, y: c.y, w: c.w, h: c.h, key: c.key }
     }
@@ -55,7 +55,7 @@ export function toggleColumn(store, col) {
 export function columnsInBox(objects, layers, b, gridSize = 40) {
   let best = []
   for (const g of objects || []) {
-    if (!g || g.type !== 'column_grid' || g.showGrid === false || !isShown(layers, g)) continue
+    if (!g || g.type !== 'column_grid' || g.single || g.showGrid === false || !isShown(layers, g)) continue
     const cols = expandColumnGrid(g, gridSize, objects, true).filter(c => c.x < b.x + b.w && c.x + c.w > b.x && c.y < b.y + b.h && c.y + c.h > b.y)
     if (cols.length > best.length) best = cols.map(c => ({ gridId: g.id, ...c }))
   }

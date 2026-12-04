@@ -16,7 +16,7 @@ export function kindOf(o) {
   if (!t) return null
   if (FP_TYPES.has(t)) return 'building'
   if (t.startsWith('rack_')) return 'rows'
-  if (t === 'column_grid') return 'column'
+  if (t === 'column_grid') return o.single ? 'single-column' : 'column'
   if (t.startsWith('zone_')) return 'zones'
   if (isDoor(o)) return 'doors'
   return t

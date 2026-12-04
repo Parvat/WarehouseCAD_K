@@ -172,7 +172,7 @@ export function useCanvasInteraction({
     /* never mixed (STUDIO.md §7a Levels): rows with bays, or the building or a column with anything — other kinds
        (racks, zones, doors, text) mix */
     /* (dealer-fixes-a 3) Shift+click on a column: one more column, or one less */
-    if (hit && hit.type === 'column_grid' && (!st.selectedIds.length || pickedColumn(st))) {
+    if (hit && hit.type === 'column_grid' && !hit.single && (!st.selectedIds.length || pickedColumn(st))) {
       const col = columnAt(st.objects, st.layers, from.x, from.y, view.current.zoom, st.gridSize || 40)
       if (col) { pickedOnPlan(); toggleColumn(useCanvasStore, col); return }
     }
@@ -878,7 +878,7 @@ export function useCanvasInteraction({
          Columns layer (locked: it cannot be moved, not clicked). Only an unlocked grid then drags. */
       /* (what holds the press is decided once, by the one hit rule — hitTest.js pickAt: a column square, a wall or a
          section's shown name that truly holds it beats a rack reached only by its padding) */
-      if (evt.button === 0 && !evt.shiftKey && (!hitObj || hitObj.type === 'column_grid' || FP_SET_INPUT.has(hitObj.type))) {
+      if (evt.button === 0 && !evt.shiftKey && (!hitObj || (hitObj.type === 'column_grid' && !hitObj.single) || FP_SET_INPUT.has(hitObj.type))) {
         const col = columnAt(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize || 40)
         const locked = col && !pickableIn(st.layers)(st.objects.find(o => o.id === col.gridId))
         /* locked: nothing to drag — a drag from it is the floor's (a box of rows), a click picks it (on the release);

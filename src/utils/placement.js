@@ -28,6 +28,9 @@ import { create } from 'zustand'
 import { rackFootprint, MHE_PROFILES } from '../generate/columnCheck'
 import { layoutColumns } from '../generate/usableCapacity'
 import { recordsMoved } from '../generate/rackingArea'
+import { TOOLS } from '../constants'
+import { isOneColumn, oneColumnBox, snapOneColumn } from './oneColumn'
+import { computeSmartGuides } from '../canvas2/smartGuides'
 import { isRow, generatedCrossAisleGaps, hardProblem, softProblems, sectionLabel } from './copyChange'
 import { useRowGroup } from './rowGroupTool'
 import { getColumnCheckView } from '../generate/columnCheckView'
@@ -45,12 +48,16 @@ export const usePlacement = create(() => ({ active: null }))
 export const isPlacing = () => !!usePlacement.getState().active
 
 const boxOf = (o) => {
+  if (isOneColumn(o)) { const b = oneColumnBox(o); return { x: b.x, y: b.y, r: b.x + b.width, b: b.y + b.height } }
   if (typeof o.type === 'string' && o.type.startsWith('rack_')) { const f = rackFootprint(o); return { x: f.x, y: f.y, r: f.x + f.w, b: f.y + f.h } }
   const x = o.cx ?? o.x1 ?? o.x ?? 0, y = o.cy ?? o.y1 ?? o.y ?? 0
   return { x, y, r: o.x2 ?? x + (o.width ?? 0), b: o.y2 ?? y + (o.height ?? 0) }
 }
-const centreOf = (items) => {
+const centreOf = (all) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  /* (dealer-fixes-a, round 2) a building copied with what is in it: centred on the building; an aisle has no place of its own (it
+     pulled the centre to the drawing's origin) */
+  const fps = all.filter(o => FP.has(o.type)), items = fps.length ? fps : all.filter(o => Number.isFinite(o.cx ?? o.x1 ?? o.x))
   for (const o of items) { const b = boxOf(o); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.r); y1 = Math.max(y1, b.b) }
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }
 }
@@ -79,8 +86,18 @@ export function snapPlacement(items, objects, world, gridSize = 40, zoom = 1, pr
     const o = items[0], fp = buildingAt(objects, world.x, world.y)
     return { dx: world.x - (o.x + o.width / 2), dy: world.y - (o.y + o.height / 2), snapped: { run: null, cross: null }, fpId: fp ? fp.id : null }
   }
+  /* (dealer-fixes-a, round 2) one column: onto a gridline or a wall; a building: its outer walls onto another building's */
+  if (items.length === 1 && isOneColumn(items[0])) {
+    const s = snapOneColumn(items[0], objects, world, gridSize, zoom, noSnap), home = buildingAt(objects, s.x, s.y)
+    return { dx: s.x - items[0].x, dy: s.y - items[0].y, snapped: s.snapped, fpId: home ? home.id : null }
+  }
   const c = centreOf(items)
   let dx = world.x - c.x, dy = world.y - c.y
+  const fps = items.filter(o => FP.has(o.type))
+  if (fps.length) {
+    const s = noSnap ? null : computeSmartGuides(fps.map(o => o.id), [...objects.filter(o => FP.has(o.type)), ...fps], gridSize, zoom || 1, dx, dy)
+    return { dx: s?.snapDx ?? dx, dy: s?.snapDy ?? dy, snapped: { run: s?.snapDx != null ? 'a building' : null, cross: s?.snapDy != null ? 'a building' : null }, fpId: null }
+  }
   const ref = items.find(isRow)
   if (!ref) return { dx, dy, snapped: { run: null, cross: null }, fpId: null }
   const f0 = rackFootprint(ref), rot = f0.rotated
@@ -154,7 +171,7 @@ export function placedItems(items, objects, dx, dy) {
   const ids = new Set(items.map(o => o.id))
   return items.map(o => {
     const c = shifted(o, dx, dy)
-    if (typeof c.type === 'string' && (c.type.startsWith('rack_') || isZone(c)) && !(o.parentId && ids.has(o.parentId))) {
+    if (typeof c.type === 'string' && (c.type.startsWith('rack_') || isZone(c) || isOneColumn(c)) && !(o.parentId && ids.has(o.parentId))) {
       const b = boxOf(c), home = buildingAt(objects, (b.x + b.r) / 2, (b.y + b.b) / 2)
       if (home) c.parentId = home.id; else delete c.parentId
     }
@@ -166,6 +183,8 @@ export function placedItems(items, objects, dx, dy) {
  *  overlapping a rack, outside the building — or null), warnings: [text],
  *  crossAisle (standing in a generated cross-aisle: a warning, not a block) }. */
 export function checkPlacement(placed, objects, gridSize = 40, profile = MHE_PROFILES.reach) {
+  // (dealer-fixes-a, round 2) a whole building: one click places it, wherever it is — nothing in it stops the click
+  if (placed.some(o => FP.has(o.type))) return { blocked: null, warnings: [], crossAisle: false }
   const world = [...objects, ...placed]
   const warnings = new Set()
   let blocked = null, crossAisle = false
@@ -198,7 +217,7 @@ export function checkPlacement(placed, objects, gridSize = 40, profile = MHE_PRO
  *  `snapTo(items, objects, dx, dy, zoom, gridSize)` → an extra { ddx, ddy } nudge, or null (the Split tool:
  *  onto its rack's shared upright); `settle(objects, placed)` → the layout the click commits (the Split tool:
  *  a piece back on its rack's shared upright joins it). */
-export function startPlacement(store, items, { groups = [], at = null, grab = false, finish = null, onCancel = null, abandonIf = null, escHint = null, measure = null, select = true, snapTo = null, settle = null } = {}) {
+export function startPlacement(store, items, { groups = [], at = null, grab = false, finish = null, onCancel = null, abandonIf = null, escHint = null, measure = null, select = true, snapTo = null, settle = null, toSelect = false } = {}) {
   if (!items || !items.length) return false
   if (usePlacement.getState().active?.onCancel) cancelPlacement()   // never drop a placement that must be put back
   useRowGroup.setState({ message: null })   // a shown result is over once the next thing starts
@@ -206,7 +225,7 @@ export function startPlacement(store, items, { groups = [], at = null, grab = fa
   const c = centreOf(items)
   const p = at || c
   const offset = grab ? { x: c.x - p.x, y: c.y - p.y } : null
-  usePlacement.setState({ active: { items, groups, dx: grab ? 0 : p.x - c.x, dy: grab ? 0 : p.y - c.y, offset, finish, onCancel, abandonIf, escHint, measure, select, snapTo, settle, blocked: null, warnings: [], crossAisle: false, fpId: null, snapped: { run: null, cross: null } } })
+  usePlacement.setState({ active: { items, groups, dx: grab ? 0 : p.x - c.x, dy: grab ? 0 : p.y - c.y, offset, finish, onCancel, abandonIf, escHint, measure, select, snapTo, settle, toSelect, blocked: null, warnings: [], crossAisle: false, fpId: null, snapped: { run: null, cross: null } } })
   movePlacement(store, p, st.zoom || 1)
   return true
 }
@@ -224,6 +243,8 @@ export function movePlacement(store, world, zoom = 1, profile, { noSnap = false 
   if (nudge) s = { ...s, dx: s.dx + nudge.ddx, dy: s.dy + nudge.ddy, snapped: { ...s.snapped, run: 'its rack' } }
   const placed = placedItems(a.items, st.objects, s.dx, s.dy)
   const chk = checkPlacement(placed, st.objects, gridSize, prof)
+  // (dealer-fixes-a, round 2) a paste with no beam row in it is placed by its click wherever it is, as a paste always was
+  if (a.toSelect && !a.items.some(isRow)) chk.blocked = null
   usePlacement.setState({ active: { ...a, dx: s.dx, dy: s.dy, snapped: s.snapped, fpId: s.fpId, blocked: chk.blocked, warnings: chk.warnings, crossAisle: chk.crossAisle } })
 }
 
@@ -242,11 +263,19 @@ export function commitPlacement(store) {
   usePlacement.setState({ active: null })
   let next = [...others, ...placed]
   if (a.settle) next = a.settle(next, placed)
-  store.setState({ objects: next, groups: [...(st.groups || []), ...a.groups], selectedIds: a.select === false ? [] : placed.filter(o => next.includes(o)).map(o => o.id), activeBaySelection: [] })
+  // (dealer-fixes-a, round 2) a building placed with what is in it: the building selected, not its every part
+  const home = new Set(placed.filter(o => FP.has(o.type)).map(o => o.id)), top = placed.filter(o => !(o.parentId && home.has(o.parentId)))
+  store.setState({ objects: next, groups: [...(st.groups || []), ...a.groups], selectedIds: a.select === false ? [] : (home.size ? top : placed).filter(o => next.includes(o)).map(o => o.id), activeBaySelection: [] })
   // the history entry: on something this click wrote that is still there (a piece that joined its rack is gone)
   const anchor = placed.find(o => next.includes(o)) || next.find(o => !st.objects.includes(o) && !others.includes(o)) || placed[0]
   store.getState().commitObjectUpdate(anchor.id, {})
+  if (a.toSelect) backToSelect(store)
   return true
+}
+/** (dealer-fixes-a, round 2 — Rule 9) One use, then back to Select: after a paste, and after the Column tool. */
+export function backToSelect(store) {
+  const st = store.getState()
+  if (st.activeTool !== TOOLS.SELECT) st.setActiveTool?.(TOOLS.SELECT)
 }
 
 /** The live distances a measuring placement draws (the Split tool's piece), so you know where to drop it:

@@ -72,7 +72,7 @@ export function predictClick(st, w, zoom) {
   let hitId = hitTest(st.objects, st.layers, w.x, w.y, zoom, gs)
   let hit = hitId ? st.objects.find(o => o.id === hitId) : null
   // a column (one column picked out of its grid: columnPick.js)
-  if (!hit || hit.type === 'column_grid' || FP.has(hit.type)) {
+  if (!hit || (hit.type === 'column_grid' && !hit.single) || FP.has(hit.type)) {
     const col = columnAt(st.objects, st.layers, w.x, w.y, zoom, gs)
     if (col) {
       return { key: 'column:' + col.gridId + ':' + round(col.x) + ':' + round(col.y), kind: 'column', ids: [col.gridId], column: col }

@@ -40,7 +40,7 @@ export function keepRemoved(cg, patch) {
  *  (wall-columns round: Generate and Fill lay out from the columns' face there). Null when no wall carries columns. */
 export function wallColumnDepths(fp, objects, gs = 40) {
   const P = buildingOutline(fp), n = P.length
-  const grids = (objects || []).filter(o => o?.type === 'column_grid' && o.showGrid !== false && gridBuilding(objects, o)?.id === fp.id)
+  const grids = (objects || []).filter(o => o?.type === 'column_grid' && !o.single && o.showGrid !== false && gridBuilding(objects, o)?.id === fp.id)
   if (!grids.length) return null
   const out = P.map((a, i) => {
     const b = P[(i + 1) % n], v = Math.abs(a.x - b.x) <= 0.5
@@ -156,7 +156,9 @@ function axisPatch(cg, axis, ls, gs = 40) {
  *  gridline at its far end and every line beyond it with it — their bays kept, the last bay (to the far wall, or to its
  *  line) taking the difference; the last bay itself moves the last inside line. → { patch } or { error } (a line past a
  *  wall, a bay zero or less). */
-export function chainEdit(cg, fp, axis, lo, hi, lenPx, gs = 40) {
+/* (dealer-fixes-a, round 2) `mode` 'line' (This line): only the line at the bay's far end moves — the last bay's, the line at its near
+   end; 'after' (All after): as above. */
+export function chainEdit(cg, fp, axis, lo, hi, lenPx, gs = 40, mode = 'after') {
   const ls = axis === 'x' ? gridLines(cg).xs : gridLines(cg).ys
   const W = wallsOf(cg, fp, axis, ls), { w0, w1 } = W.own || W
   if (!(lenPx > 0)) return { error: 'A bay must be longer than zero.' }
@@ -171,7 +173,7 @@ export function chainEdit(cg, fp, axis, lo, hi, lenPx, gs = 40) {
   } else {
     const j = at(hi)
     if (j < 0) return { error: 'That value is not a bay of this grid.' }
-    next = shiftFrom(ls, j, lenPx - (hi - lo), w1)
+    if (mode === 'line') { next = [...ls]; next[j] = lo + lenPx } else next = shiftFrom(ls, j, lenPx - (hi - lo), w1)
   }
   if (next.some(v => v < w0 - 0.5 || v > w1 + 0.5)) return { error: 'A gridline would pass the wall — not changed.' }
   if (next.some((v, i) => i > 0 && v - next[i - 1] <= 0.5)) return { error: 'A bay would be zero or less — not changed.' }
@@ -180,12 +182,13 @@ export function chainEdit(cg, fp, axis, lo, hi, lenPx, gs = 40) {
 /** (column grid rule 3) A drag: line `i` on `axis` of grid `cg` (as the drag found it) taken to `pos` (world px) — it and
  *  every line beyond it move together, their bays kept, a far-wall line held, the last bay absorbing; on whole inches from
  *  where it was, and stopped at the limit (a line at the wall, a bay a column wide) rather than refused. */
-export function dragChain(cg, fp, axis, i, pos, gs = 40) {
+/* (dealer-fixes-a, round 2) `mode` 'line' (This line): that line alone, between its two neighbours (a bay a column wide) or the wall. */
+export function dragChain(cg, fp, axis, i, pos, gs = 40, mode = 'after') {
   const ls = axis === 'x' ? gridLines(cg).xs : gridLines(cg).ys
   const { w0, w1 } = wallsOf(cg, fp, axis, ls), inch = gs / 12, room = (axis === 'x' ? cg.columnW : cg.columnH) || gs
-  const r = shiftRange(ls, i, w0, w1, room)
+  const r = mode === 'line' ? { lo: (i > 0 ? ls[i - 1] + room : w0) - ls[i], hi: (i < ls.length - 1 ? ls[i + 1] - room : w1) - ls[i] } : shiftRange(ls, i, w0, w1, room)
   const d = r.lo > r.hi ? 0 : Math.min(Math.max(Math.round((pos - ls[i]) / inch) * inch, r.lo), r.hi)
-  return axisPatch(cg, axis, shiftFrom(ls, i, d, w1), gs)
+  return axisPatch(cg, axis, mode === 'line' ? ls.map((v, k) => (k === i ? v + d : v)) : shiftFrom(ls, i, d, w1), gs)
 }
 const withFar = (ls, far) => (ls.length && Math.abs(ls[ls.length - 1] - far) > 0.5 ? [...ls, far] : ls)
 /** Column grid rule 1 (Yes): a line on both walls, the inside lines at the spacing from the near wall; an end bay that

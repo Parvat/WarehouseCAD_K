@@ -9,6 +9,7 @@ import { cancelPlacement } from '../utils/placement'
 import { useRowGroup, clearGroup, cancelGroupBox, ROW_GROUP_TOOL } from '../utils/rowGroupTool'
 import { FILL_TOOL, cancelFill } from '../utils/fillTool'
 import { SPLIT_TOOL, useSplit } from '../utils/splitTool'
+import { nextSelectAll, isBuilding } from '../utils/buildings'
 import { selectAllIds, keptBySelectAll, pickableIn, toggleLock } from '../utils/layers'
 import { pickedColumn, clearColumnPick } from '../canvas2/columnPick'
 import { deleteSelectionWithAreas } from '../utils/deleteSelection'
@@ -17,7 +18,7 @@ import { deleteBaySelection } from '../utils/baySides'
 import { toggleMeasure } from '../utils/toolSwitch'
 import { isTypingTarget, textOwnsKey } from '../utils/typing'
 import { selectionLevel, stepUp } from '../canvas2/selectionLevel'
-import { deleteSelection, cutSelection, duplicateSelection } from '../studio/selectionActions'
+import { copySelection, deleteSelection, cutSelection, duplicateSelection } from '../studio/selectionActions'
 import { HOME_TOOL, isPlainTool } from '../utils/homeTool'
 import { toggleHelp } from '../studio/HelpCard'
 import { nudgeWithSections, duplicateSections } from '../utils/sectionEdit'
@@ -166,7 +167,7 @@ export function shortcutHandler(e) {
           break
         case 'c':
           e.preventDefault()
-          useCanvasStore.getState().copySelected()
+          copySelection()
           break
         case 'x':
           e.preventDefault()
@@ -181,10 +182,13 @@ export function shortcutHandler(e) {
         case 'a':
           e.preventDefault()
           {
+            const st = useCanvasStore.getState()
+            // several buildings, the selection in one: that building first, again the whole layout (utils/buildings.js)
+            const own = nextSelectAll(st)
+            if (own.name) { st.selectGroup(own.ids); notify(`All in ${own.name} · ${own.ids.length} objects`); break }
+            const ids = selectAllIds(st.objects, st.layers)
             // everything, the building included: only layers the user locked by hand are skipped (with hidden layers and
             // objects locked one by one — utils/layers.js selectAllIds)
-            const st = useCanvasStore.getState()
-            const ids = selectAllIds(st.objects, st.layers)
             if (ids.length) st.selectGroup(ids)
             else st.clearSelection()
             // what it leaves out on purpose (a layer locked by hand), said in the bar so a
@@ -192,6 +196,7 @@ export function shortcutHandler(e) {
             const kept = keptBySelectAll(st.objects, st.layers)
             if (kept) notify(kept, 'locked layers — unlock them in Layers to select')
             else clearNotice()
+            if (!kept && st.objects.filter(isBuilding).length > 1) notify(`All in the layout · ${ids.length} objects`)
           }
           break
         case 'd': {

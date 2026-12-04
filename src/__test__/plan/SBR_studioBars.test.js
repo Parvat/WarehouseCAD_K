@@ -85,7 +85,7 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     const fp = st.objects.find(o => o.type === 'fp_rect'), grid = st.objects.find(o => o.type === 'column_grid')
     expect(SB.barFor(st.objects, [fp.id], null).kind).toBe('building')
     expect(SB.barFor(st.objects, [], { objId: fp.id, wallIdx: 0 }).kind).toBe('building')
-    if (grid) expect(SB.barFor(st.objects, [grid.id], null)).toBe(null)   // (col-grid round: no bar — its card has Show clearances and the lock)
+    if (grid) expect(SB.barFor(st.objects, [grid.id], null).kind).toBe('column')   // (dealer-fixes-a, round 2: its Move switch — was: no bar, col-grid round)
     const zone = { id: 'z', type: 'zone_office', x: fp.x + 400, y: fp.y + 400, width: 1600, height: 1200, rotation: 0, label: 'Office' }
     const aisle = st.objects.find(o => o.type === 'aisle')
     expect(SB.barFor([...st.objects, zone], ['z'], null).kind).toBe('zone')
@@ -107,7 +107,7 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     expect(z).toMatch(/value="40′"[\s\S]*×[\s\S]*value="30′"/)
     store.setState({ selectedIds: [fp.id] })
     expect((await ssr(SB.SelectionBar))).toMatch(/Thickness[\s\S]*aria-label="Wall thickness"[\s\S]*>3″<[\s\S]*>6″<[\s\S]*>9″<[\s\S]*>12″<[\s\S]*Add door[\s\S]*Wall clearance/)
-    if (grid) { store.setState({ selectedIds: [grid.id] }); expect((await ssr(SB.SelectionBar))).toBe('') }
+    if (grid) { store.setState({ selectedIds: [grid.id] }); expect((await ssr(SB.SelectionBar))).toMatch(/Move column lines[\s\S]*This line[\s\S]*All after/) }
     // hidden: another tool, a placement, a Row group's pending apply (the group's edit row has its bar — STUDIO.md §7)
     store.setState({ selectedIds: [r.id], activeTool: 'split' })
     expect((await ssr(SB.SelectionBar))).toBe('')
@@ -147,7 +147,7 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     // wired to the same calls as the keys and the card
     const src = read('studio/selectionActions.js')
     // (small-bugs) its result kept: a notice when nothing came of it
-    expect(src).toMatch(/store\.getState\(\)\.copySelected\(\)\s+(const ok = )?pasteAt\(store, 'nudge', nanoid\)/)
+    expect(src).toMatch(/copySelection\(\)\s+(const ok = )?pasteAt\(store, 'nudge', nanoid\)/)
     // a locked rack's bays are refused first (Fix 6), then the bays
     expect(src).toMatch(/export function deleteSelection\(\) \{[\s\S]{0,400}?notify\('Locked', 'unlock it to delete'\); return \} \}\s*if \(deleteBaySelection\(store, nanoid\)\) return/)
     expect(src).toMatch(/st\.commitObjectUpdate\(obj\.id, addBayUpdate\(obj, beamIn \?\? beams\[beams\.length - 1\] \?\? 96, st\.gridSize \|\| 40\)\)/)

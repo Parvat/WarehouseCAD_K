@@ -204,7 +204,8 @@ import { RackMain, RowGroupMain, ZoneMain, NothingSelected } from '../../studio/
 import { DoorMain } from '../../studio/doorCard'
 import { CardLock } from '../../studio/CardLock'
 import { isDoor } from '../../utils/doorTool'
-import { buildingsOf } from '../../utils/buildings'
+import { RowsFields } from '../../studio/rowsCard'
+import { buildingsOf, buildingName } from '../../utils/buildings'
 import { BuildingStorage, BuildingSummary } from '../../studio/summaryCards'
 import { LayoutSummary, SectionSummary, LineSummary, BaySummary, SelectionSummary, SummaryFold } from '../../studio/summaryCards'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
@@ -367,6 +368,7 @@ export function PropertiesPanel() {
   const groupKeys = useRowGroup(s => s.keys)
   /* the rack's beam for a new bay (the rack panel's own choice, shared by the Beam field and the bay list) */
   const [newBeam, setNewBeam] = useState(96)
+  const activeBaySelection = useCanvasStore(s => s.activeBaySelection)
   const crossPick = useCrossAislePick(s => s.pick)
   const tunnelPick = useTunnelPick(s => s.pick)
 
@@ -374,6 +376,17 @@ export function PropertiesPanel() {
   if (!selected.length && crossPick) return <CrossAisleCard />
   /* ── a tunnel picked (utils/tunnel.js): its card ───────────────────────── */
   if (!selected.length && tunnelPick) return <TunnelCard />
+
+  /* ── (dealer-fixes-a) a Row group of several rows, none picked to edit: the rows' shared fields ── */
+  const groupIds = !selected.length && groupKeys.length > 1 ? groupRowsNow(objects).flatMap(r => r.ids) : []
+  if (groupIds.length) {
+    return (
+      <>
+        <Head caption={`Row group · ${groupKeys.length} rows`}><Hint>A value typed here is set on every row of the group.</Hint></Head>
+        <RowsFields ids={groupIds} />
+      </>
+    )
+  }
 
   /* ── Nothing selected (C7) ─────────────────────────────────────────────── */
   if (!selected.length) {
@@ -413,6 +426,8 @@ export function PropertiesPanel() {
   if (selected.length > 1) {
     const RACKS = new Set(['rack_row', 'rack_double_row', 'rack_cantilever', 'rack_pushback', 'rack_pallet_flow'])
     const twoRacks = selected.length === 2 && selected.every(o => RACKS.has(o.type))
+    // (dealer-fixes-a, round 2) rows only, no bay picked: the row fields they share, at the top
+    const rowsOnly = selected.every(isBeamRack) && !(activeBaySelection || []).length && !selected.some(o => o.activeBayIdx != null)
     return (
       <>
         <Head caption={`Properties (${selected.length})`}>
@@ -421,8 +436,9 @@ export function PropertiesPanel() {
         {/* Bays picked across several racks (a bay marquee / Shift+click puts every rack they belong to in
             selectedIds) — the same multi-bay block a single rack shows. */}
         <MultiBayPanel />
+        {rowsOnly && <RowsFields ids={selected.map(o => o.id)} />}
         <Sec>
-          <SelectionRacks selected={selected} />
+          {!rowsOnly && <SelectionRacks selected={selected} />}
           {/* aisles among the selection: their own Text size */}
           {selected.some(o => o.type === 'aisle') && (
             <TextSizeField objs={selected.filter(o => o.type === 'aisle')} type="aisle" bare />
@@ -508,6 +524,7 @@ export function PropertiesPanel() {
   }
 
   /* a column grid (colgrid mockup): its head, its blocks, then More */
+  if (obj.single && obj.type === 'column_grid') return <OneColumnCard obj={obj} locked={locked} gridSize={gridSize} />
   if (obj.type === 'column_grid') return (
     <>
       <Head><ColumnGridHead /></Head>
@@ -622,6 +639,26 @@ export function PropertiesPanel() {
 }
 
 /* ─── a building (floor plan) ─────────────────────────────────────────────── */
+/** (dealer-fixes-a, round 2) A single column: its Width and Depth (in), about its centre — one undo step each. */
+function OneColumnCard({ obj, locked, gridSize }) {
+  const set = (k) => (v) => { if (v > 0) { const px = (v / 12) * gridSize; useCanvasStore.getState().commitObjectUpdate(obj.id, k === 'w' ? { columnW: px, width: px } : { columnH: px, height: px }) } }
+  const inch = (px) => Math.round(((px || gridSize) / gridSize) * 12 * 100) / 100
+  return (
+    <>
+      <Head caption="Column" right={<CardLock obj={obj} />}><Hint>One column on its own: it stays where it is when the column grid is edited.</Hint></Head>
+      <Sec>
+        <LockedFields locked={locked}>
+          <Grid2>
+            <Field label="Width (in)"><NumInput aria="Column width (in)" value={inch(obj.columnW)} min={1} onCommit={set('w')} /></Field>
+            <Field label="Depth (in)"><NumInput aria="Column depth (in)" value={inch(obj.columnH)} min={1} onCommit={set('h')} /></Field>
+          </Grid2>
+        </LockedFields>
+      </Sec>
+      <More locked={locked}><ObjectActions obj={obj} /></More>
+    </>
+  )
+}
+
 function BuildingFields({ obj, up, commit, gridSize, updateObject }) {
   const wFt = obj.width / gridSize, hFt = obj.height / gridSize
   const wallT = obj.wallThicknessFt ?? 0.5
@@ -635,8 +672,13 @@ function BuildingFields({ obj, up, commit, gridSize, updateObject }) {
         onCommit={v => { if (v > 0) setBuildingSize(useCanvasStore, obj.id, sizeUpdate(obj, key === 'width' ? { widthFt: v } : { lengthFt: v }, gridSize)) }} />
     </Field>
   )
+  // (dealer-fixes-a, round 2) its name: every count, the BOM and the PDF use it; emptied, it is "Building N" again
+  const name = useCanvasStore(s => buildingName(s.objects, obj.id))
   return (
     <>
+      <InlineField label="Name">
+        <TextInput words aria="Building name" value={name} onCommit={t => { if (t.trim() !== name) useCanvasStore.getState().commitObjectUpdate(obj.id, { label: t.trim() }) }} />
+      </InlineField>
       <Grid2>{ft('width', 'Width')}{ft('height', 'Length')}</Grid2>
       <Grid2>
         <NumField label="Rot" value={obj.rotation || 0} onChange={v => up('rotation', v)} onCommit={v => commit('rotation', v)} unit="°" />
@@ -645,9 +687,6 @@ function BuildingFields({ obj, up, commit, gridSize, updateObject }) {
             onCommit={v => up('labelFontSize', Math.max(1, v) * gridSize)} />
         </Field>
       </Grid2>
-      <InlineField label="Label">
-        <TextInput words aria="Floor label" placeholder="Floor label…" value={obj.label || ''} onCommit={t => up('label', t)} />
-      </InlineField>
       <Field label="Wall thickness">
         <Seg aria="Wall thickness" mono value={wallT} onChange={setWall} options={[0.25, 0.5, 0.75, 1].map(v => ({ value: v, label: `${v * 12}″` }))} />
       </Field>

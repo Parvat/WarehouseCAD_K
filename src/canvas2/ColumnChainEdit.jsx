@@ -14,6 +14,7 @@ import { chainSpot } from './ColumnGridAnnot'
 import { chainEdit, gridBuilding } from '../utils/columnGrid'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { notify } from '../utils/notice'
+import { columnMoveMode } from '../utils/columnMove'
 
 /** The value being typed: { gridId, axis, lo, hi } (world px — the segment as it was clicked) or null. */
 export const useChainEdit = create(() => ({ edit: null }))
@@ -24,7 +25,7 @@ export function applyChainEdit(store, e, ft) {
   const st = store.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.id === e.gridId)
   if (!g || ft == null) return false
   if (Math.abs(ft * gs - (e.hi - e.lo)) < 0.01) return false
-  const r = chainEdit(g, gridBuilding(st.objects, g), e.axis, e.lo, e.hi, ft * gs, gs)
+  const r = chainEdit(g, gridBuilding(st.objects, g), e.axis, e.lo, e.hi, ft * gs, gs, columnMoveMode())
   if (r.error) { notify(r.error); return false }
   st.commitObjectUpdate(g.id, r.patch)
   return true

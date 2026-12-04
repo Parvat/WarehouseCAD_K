@@ -41,6 +41,7 @@ measuring the aisle or the wall behind the rack. Keep as built: the rack is meas
 
 **dealer-fixes-a (2026-12-04, branch from master 8297656, not merged):** a dealer's five selective racking bugs (Bays on a
 Row group, a second building, one column deleted, positions per building, big labels). Report docs/reports/dealer-fixes-a.md.
+Round 2 on the same branch (PP's six items): docs/reports/dealer-fixes-a-2.md.
 
 **pb-round (2026-11-30, round 1 — push-back only; branch pb-round from master, not merged):** report docs/reports/pb-round.md. The push-back card in the dealer's order with Setup on screen (Pallet size W × D, new Pallet height); a new push-back setup line counts per pallet position, Lump sum once per setup per layout; a Fix on a short LOAD · PICK face when one move does it; the top-pallet height warning (clear height, sprinkler clearance); the push-back elevation (front and side views — racks/pushbackElevation.js, the card's Elevation panel, its own PDF sheet with Print in PDF); warnings amber again, errors red.
 

@@ -23,7 +23,7 @@ export const ANNOT = { line: '#9AA29C', ink: DIM_INK, bubble: '#2B2F2C', bubbleF
  *  bubble under 11 px on screen. */
 export function columnAnnot(cg, objects, gridSize = 40, lz = 1, clear = null) {
   const fp = gridBuilding(objects, cg)
-  if (!fp || !Array.isArray(cg?.spacingX) || !Array.isArray(cg?.spacingY)) return null
+  if (!fp || cg.single || !Array.isArray(cg?.spacingX) || !Array.isArray(cg?.spacingY)) return null
   const p = buildingOutline(fp), x0 = Math.min(...p.map(q => q.x)), x1 = Math.max(...p.map(q => q.x)), y0 = Math.min(...p.map(q => q.y)), y1 = Math.max(...p.map(q => q.y))
   const { xs, ys } = gridLines(cg)
   const u = 1 / lz

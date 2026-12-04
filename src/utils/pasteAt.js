@@ -20,9 +20,11 @@
 // (utils/placement.js) — Esc cancels. Paste in place still lands exactly
 // where the originals are.
 
-import { startPlacement } from './placement'
+import { startPlacement, backToSelect } from './placement'
+import { isOneColumn, oneColumnBox } from './oneColumn'
 import { isSection, nextName } from './sectionAreas'
 import { isRow } from './copyChange'
+import { copyName } from './buildings'
 import { recordsMoved } from '../generate/rackingArea'   // (dealer-fixes-a 2)
 
 const STAMPS = ['rowIndex', 'genSection', 'genRunFt', 'genCrossFt', 'pieceOf', 'splitOf']
@@ -52,6 +54,7 @@ export function pointerWorld(st) {
 }
 
 const boxOf = (o) => {
+  if (isOneColumn(o)) { const b = oneColumnBox(o); return { x: b.x, y: b.y, r: b.x + b.width, b: b.y + b.height } }
   const x = o.cx ?? o.x1 ?? o.x ?? 0
   const y = o.cy ?? o.y1 ?? o.y ?? 0
   const r = o.cx ? o.cx + (o.rx ?? 0) : o.x2 ?? ((o.x ?? 0) + (o.width ?? 0))
@@ -117,6 +120,9 @@ export function planPaste(state, mode, at, newId) {
      named Section 1: a paste kept its source's name) */
   let named = state.objects
   for (const c of pasted) if (isSection(c)) { c.label = nextName(named); named = [...named, c] }
+  /* (dealer-fixes-a, round 2) a copied building takes the next free name: Building 2 …, or "<its name> (copy)" */
+  { let seen = state.objects
+    for (const c of pasted) if (FP.has(c.type)) { c.label = copyName(seen, clip.find(o => idMap[o.id] === c.id)); seen = [...seen, c] } }
   const pastedGroups = (state.groups || [])
     .filter(g => g.ids.every(id => clipIds.has(id)))
     .map(g => ({ id: newId(), ids: g.ids.map(id => idMap[id]).filter(Boolean) }))
@@ -136,9 +142,12 @@ export function pasteAt(store, mode, newId) {
   if (mode !== 'inPlace') {
     const ids = new Set(r.selectedIds)
     const items = r.objects.filter(o => ids.has(o.id))
-    if (items.some(isRow)) return startPlacement(store, items, { groups: r.groups.slice((st.groups || []).length), at })
+    /* (dealer-fixes-a, round 2 — Rule 9) every paste follows the mouse, all of it drawn, until one click places it; then Select.
+       Duplicate: rows (a building with them) and a column do (the rest land beside the original, as before) */
+    if (mode === 'cursor' || items.some(o => isRow(o) || isOneColumn(o))) return startPlacement(store, items, { groups: r.groups.slice((st.groups || []).length), at, toSelect: true })
   }
   store.setState({ objects: r.objects, groups: r.groups, selectedIds: r.selectedIds, activeBaySelection: [] })
   store.getState().commitObjectUpdate(r.selectedIds[0], {})
+  backToSelect(store)
   return true
 }

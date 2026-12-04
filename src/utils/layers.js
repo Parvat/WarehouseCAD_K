@@ -87,11 +87,14 @@ export function isShown(layers, obj) {
   return !l || l.visible !== false
 }
 
+/* (dealer-fixes-a, round 2) a column placed on its own is not held by the lock Generate sets on the Columns layer (that one keeps the
+   building's grid from a drag by accident); a lock set by hand holds it too */
+const free = (l, obj) => !!(obj && obj.single && !l.lockedByHand)
 /** Can `obj` be picked, dragged or marqueed? */
 export function isPickable(layers, obj) {
   if (!obj || obj.locked) return false
   const m = asMap(layers), l = m.get(layerOf(obj, m))
-  return !l || (l.visible !== false && !l.locked)
+  return !l || (l.visible !== false && (!l.locked || free(l, obj)))
 }
 
 /** A predicate over objects for a fixed layer list — one Map for the lot. */
@@ -110,7 +113,7 @@ export function isLockedIn(layers, obj) {
   if (!obj) return false
   if (obj.locked) return true
   const m = asMap(layers), l = m.get(layerOf(obj, m))
-  return !!(l && l.locked)
+  return !!(l && l.locked && !free(l, obj))
 }
 export const selectableIn = (layers) => { const m = asMap(layers); return (o) => isSelectable(m, o) }
 
@@ -206,7 +209,7 @@ export function toggleColumnsLayer(store) {
   const l = asMap(store.getState().layers).get('columns'), on = !(l && l.locked)
   store.getState().updateLayer('columns', { locked: on, lockedByHand: on })
 }
-const isGrid = (o) => !!o && o.type === 'column_grid'
+const isGrid = (o) => !!o && o.type === 'column_grid' && !o.single
 
 /** Lock / Unlock the selection by hand (Ctrl+L, the bars, the right-click menu, the card): locked when any of it is
  *  unlocked, else unlocked — one undo step. A hand toggle drops Generate's mark, so the lock is the user's from then. */

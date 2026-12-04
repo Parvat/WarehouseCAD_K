@@ -101,7 +101,7 @@ const NON_MARQUEEABLE = new Set(['column_grid', 'aisle', 'racking_area'])
  *  too, or it "survives" a marquee that never itself selected it). One
  *  predicate so the two can never drift on what "the marquee excludes"
  *  actually means. */
-export const isMarqueeExcluded = obj => isFloorPlan(obj) || (!!obj && NON_MARQUEEABLE.has(obj.type))
+export const isMarqueeExcluded = obj => isFloorPlan(obj) || (!!obj && NON_MARQUEEABLE.has(obj.type) && !obj.single)   // (a single column is caught)
 
 export function objectsInMarquee(objects = [], rect, { isVisible } = {}) {
   if (!rect || !(rect.width > 0) || !(rect.height > 0)) return []
@@ -129,7 +129,7 @@ export function objectsInMarquee(objects = [], rect, { isVisible } = {}) {
 export const DRAG_THRESHOLD = 3
 /** A press on an object moves it only after this much travel (screen px); under it the press is a click
  *  (STUDIO.md §7a Moving). The pan and the box keep DRAG_THRESHOLD. */
-export const MOVE_THRESHOLD = 6
+export const MOVE_THRESHOLD = 5      // past 4 px it moves (dealer-fixes-a, round 2 — was 6)
 
 export function movedEnough(a, b, threshold = DRAG_THRESHOLD) {
   return Math.hypot(b.x - a.x, b.y - a.y) >= threshold
@@ -167,6 +167,7 @@ export function objectCentre(obj) {
   if (!obj) return null
   if (Number.isFinite(obj.cx) && Number.isFinite(obj.cy)) return { x: obj.cx, y: obj.cy }
   if (Number.isFinite(obj.x1)) return { x: (obj.x1 + obj.x2) / 2, y: (obj.y1 + obj.y2) / 2 }
+  if (obj.single) return { x: obj.x, y: obj.y }                     // a single column's x, y are its centre (utils/oneColumn.js)
   if (Number.isFinite(obj.x)) {
     return { x: obj.x + (obj.width || 0) / 2, y: obj.y + (obj.height || 0) / 2 }
   }

@@ -66,11 +66,14 @@ import { RackLibrary, RACK_LIBRARY_HIDDEN } from '../../studio/RackLibrary'   //
 import { setLibraryPick } from '../../studio/selectionActions'
 import { nanoid } from 'nanoid'
 import { openPlaceGrid } from '../../studio/PlaceColumnGrid'
+import { oneColumn } from '../../utils/oneColumn'
 
 /* One glyph per preset — the text badges ate the popover's width. */
 const PEN_ICONS = { pencil: Pencil, marker: PenTool, highlighter: Highlighter, technical: Ruler }
 
 const FP_TYPES_SET = new Set(['fp_rect','fp_l','fp_t','fp_u','fp_cross','fp_l_mirror'])
+/* (dealer-fixes-a, round 2) the Column tool: one column (utils/oneColumn.js), beside the Column Grid */
+const ONE_COLUMN = { id:'column_one', type:'column_grid', one:true, label:'Column', description:'One column — snaps to gridlines and walls' }
 const ROW_TYPES = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
 /* ═══════════════════════════════════════════════════════════════════════════ */
 /*  PANEL PREFERENCES — local to this component, persisted in localStorage.    */
@@ -962,6 +965,12 @@ export function FloatingToolbar({ studio = false } = {}) {
     let w, h
     /* the Columns tool (col-grid round, item 1): the Place column grid dialog first (studio/PlaceColumnGrid.jsx) — the
        building under the view centre, else the first one; nothing is placed until its Place grid. No building: as before. */
+    /* (dealer-fixes-a, round 2) the Column tool: one column follows the mouse, a click places it, then Select; snaps to gridlines
+       and walls (Alt: none); a double-click on the tool keeps it on */
+    if (item.one) {
+      startPlacement(useCanvasStore, [{ id: nanoid(), ...oneColumn(wx, wy, GS, GS) }], { at: { x: wx, y: wy }, toSelect: true, ...(placeOpts || {}) })
+      return
+    }
     if (item.type === 'column_grid') {
       const fpAt = [...objects].reverse().find(o => FP_TYPES_SET.has(o.type) && objectContains(o, wx, wy)) || objects.find(o => FP_TYPES_SET.has(o.type))
       if (fpAt) { openPlaceGrid(fpAt.id, { color: item.color }); return }
@@ -1049,7 +1058,7 @@ export function FloatingToolbar({ studio = false } = {}) {
   const getCategoryItems = catId => {
     const cat = WAREHOUSE_CATEGORIES.find(c => c.id === catId)
     if (!cat) return []
-    return cat.objects.map(obj => ({ ...obj, color:cat.color }))
+    return cat.objects.flatMap(obj => [{ ...obj, color:cat.color }, ...(obj.id === 'column_grid' ? [{ ...ONE_COLUMN, color:cat.color }] : [])])
   }
 
   /* ── geometry ───────────────────────────────────────────────────────────── */
@@ -1112,7 +1121,7 @@ export function FloatingToolbar({ studio = false } = {}) {
      at once, so a double-click places one, as before. */
   const keepRef = useRef(null)
   const keepItem = item => {
-    if (!usePlacement.getState().active || !(ROW_TYPES.has(item.type) || item.type.startsWith('rack_'))) return   // (rack-followup 6) every rack type
+    if (!usePlacement.getState().active || !(item.one || ROW_TYPES.has(item.type) || item.type.startsWith('rack_'))) return   // (rack-followup 6) every rack type
     keepRef.current = item
     // the placement the first click started ends the keep when it is cancelled (Esc, another tool, another placement)
     const a = usePlacement.getState().active
@@ -1202,7 +1211,7 @@ export function FloatingToolbar({ studio = false } = {}) {
         {sec && sec.id === 'racking' && <RackLibrary items={secItems(sec).filter(it => !RACK_LIBRARY_HIDDEN.has(it.id))} onPick={pickItem}
           onKeep={keepItem} onClose={() => setFlyout(null)} />}
         {sec && sec.id !== 'racking' && <StudioFlyout section={sec} items={secItems(sec)} onPick={pickItem} onClose={() => setFlyout(null)}
-          onKeep={sec.id === 'draw' ? (it => selectShape(it, true)) : null} />}
+          onKeep={sec.id === 'draw' ? (it => selectShape(it, true)) : sec.id === 'structural' ? keepItem : null} keeps={sec.id === 'structural' ? (it => !!it.one) : null} />}
         <StudioToolPill groups={groups} lineTools={lineTools} zones={zones} sections={sectionTools}
           penOptions={activeTool === TOOLS.FREEHAND && !measuring && (
             <PenOptions prefs={penPrefs} setPrefs={setPenPrefs} place="above"

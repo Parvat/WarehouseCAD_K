@@ -1,3 +1,4 @@
+import { copySelection } from '../../studio/selectionActions'
 import { useRef, useEffect, useState } from 'react'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { useMheOptions } from '../../rules/useMheOptions'
@@ -202,7 +203,7 @@ export function LayoutMenu({ onClose, onRules, onHub, style }) {
 
       <MenuGroup label="Edit">
         <MenuItem onClick={done(cutSelected)}>Cut</MenuItem>
-        <MenuItem onClick={done(copySelected)}>Copy</MenuItem>
+        <MenuItem onClick={done(copySelection)}>Copy</MenuItem>
         <MenuItem onClick={done(() => pasteAt(useCanvasStore, 'cursor', nanoid))} hint="Ctrl+V">Paste</MenuItem>
         <MenuItem onClick={done(() => pasteAt(useCanvasStore, 'inPlace', nanoid))} hint="Ctrl+Shift+V">Paste in place</MenuItem>
       </MenuGroup>

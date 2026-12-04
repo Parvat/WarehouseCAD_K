@@ -9,6 +9,7 @@ import { rackFootprint } from '../generate/rackFootprint'
 import { bayLedger } from './bayLedger'
 import { getRackCapacity } from './capacity'
 import { levelsResolver } from './elevations'
+import { selectAllIds } from './layers'
 
 export const isBuilding = (o) => typeof o?.type === 'string' && o.type.startsWith('fp_')
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_')
@@ -19,6 +20,55 @@ const inside = (fp, x, y) => {
   let on = false
   for (let i = 0, j = v.length - 1; i < v.length; j = i++) if ((v[i].y > y) !== (v[j].y > y) && x < ((v[j].x - v[i].x) * (y - v[i].y)) / (v[j].y - v[i].y) + v[i].x) on = !on
   return on
+}
+
+/* ── names (dealer-fixes-a, round 2, item 6) ── a building's name is its `label` (its card's Name); one without: the first free
+   "Building N". A copy never has its source's: "Building 2" → the next free number, "Dock hall" → "Dock hall (copy)", "(copy 2)" … */
+const AUTO = /^Building [0-9]+$/
+const given = (o) => String(o?.label || '').trim()
+/** Every building's name: Map(id → name). */
+export function buildingNames(objects) {
+  const fps = (objects || []).filter(isBuilding), used = new Set(fps.map(given).filter(Boolean)), out = new Map()
+  let n = 1
+  for (const f of fps) {
+    if (given(f)) { out.set(f.id, given(f)); continue }
+    while (used.has(`Building ${n}`)) n++
+    used.add(`Building ${n}`); out.set(f.id, `Building ${n}`)
+  }
+  return out
+}
+export const buildingName = (objects, id) => buildingNames(objects).get(id) || 'Building'
+/** The name a copy of building `src` takes beside the buildings of `objects`. */
+export function copyName(objects, src) {
+  const used = new Set(buildingNames(objects).values()), own = given(src)
+  if (!own || AUTO.test(own)) { let n = 1; while (used.has(`Building ${n}`)) n++; return `Building ${n}` }
+  const base = own.replace(/ \(copy(?: [0-9]+)?\)$/, '')
+  for (let n = 1; ; n++) { const t = `${base} (copy${n > 1 ? ' ' + n : ''})`; if (!used.has(t)) return t }
+}
+
+/* ── what is in one (round 2, item 5) ── */
+/** Everything in building `fp` that a select-all takes, the building itself first: what belongs to it, and what stands in it. */
+export function inBuilding(objects, layers, fp) {
+  const all = new Set(selectAllIds(objects, layers)), fps = new Set(objects.filter(isBuilding).map(o => o.id))
+  return objects.filter(o => all.has(o.id) && (o.id === fp.id || (!isBuilding(o) && homeOf(objects, o, fps) === fp.id))).map(o => o.id)
+}
+function homeOf(objects, o, fps) {
+  if (fps.has(o.parentId)) return o.parentId
+  const x = o.cx ?? (o.x1 != null ? (o.x1 + o.x2) / 2 : o.x + (o.width || 0) / 2), y = o.cy ?? (o.y1 != null ? (o.y1 + o.y2) / 2 : o.y + (o.height || 0) / 2)
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  return [...objects].reverse().find(f => fps.has(f.id) && inside(f, x, y))?.id ?? null
+}
+/** Ctrl+A's next selection: with several buildings, and the whole selection in one of them — that building and all in it; that
+ *  already selected, or nothing selected, or one building: the whole layout. → { ids, name (the building's, or null) } */
+export function nextSelectAll(st) {
+  const all = selectAllIds(st.objects, st.layers), fps = st.objects.filter(isBuilding), sel = st.objects.filter(o => (st.selectedIds || []).includes(o.id))
+  if (fps.length < 2 || !sel.length) return { ids: all, name: null }
+  const ids = new Set(fps.map(f => f.id)), homes = new Set(sel.map(o => (isBuilding(o) ? o.id : homeOf(st.objects, o, ids))))
+  const fp = homes.size === 1 && fps.find(f => homes.has(f.id))
+  if (!fp) return { ids: all, name: null }
+  const mine = inBuilding(st.objects, st.layers, fp), have = new Set(sel.map(o => o.id))
+  if (have.size === mine.length && mine.every(id => have.has(id))) return { ids: all, name: null }
+  return { ids: mine, name: buildingName(st.objects, fp.id) }
 }
 
 /** The plan's buildings — [] with fewer than two: [{ id, name ('Building 1'), fp, rackIds: Set, dir: 'horizontal' |
@@ -36,7 +86,8 @@ export function buildingsOf(objects) {
     b.racks.add(o.id)
     if (f.rotated) b.v++; else b.h++
   }
-  const out = fps.map((fp, i) => ({ id: fp.id, name: `Building ${i + 1}`, fp }))
+  const names = buildingNames(objects)
+  const out = fps.map(fp => ({ id: fp.id, name: names.get(fp.id), fp }))
   if (at.get(OUTSIDE).racks.size) out.push({ id: OUTSIDE, name: 'Outside', fp: null })
   return out.map(b => { const t = at.get(b.id); return { ...b, rackIds: t.racks, dir: t.h && t.v ? 'mixed' : t.v ? 'vertical' : t.h ? 'horizontal' : null } })
 }

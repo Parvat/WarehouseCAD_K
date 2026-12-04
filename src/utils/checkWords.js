@@ -41,7 +41,7 @@ export function checkNames(objects, T = null, gridSize = 40) {
   }
   const racks = objects.filter(isRack)
   const fallback = (id) => { const o = racks.find(r => r.id === id); const same = racks.filter(r => o && r.type === o.type); return `Rack ${same.indexOf(o) + 1}` }
-  const grids = objects.filter(o => o.type === 'column_grid').map(g => ({ g, ...gridLines(g) }))
+  const grids = objects.filter(o => o.type === 'column_grid' && !o.single).map(g => ({ g, ...gridLines(g) }))
   let doors = null
   return {
     rack: (id) => (of.get(id)?.length ? join(of.get(id).map(l => l.no)) : fallback(id)),

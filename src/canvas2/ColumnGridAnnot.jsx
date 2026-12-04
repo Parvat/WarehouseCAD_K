@@ -71,7 +71,7 @@ export function ColumnGridAnnot() {
   // own Text size if set); the row numbers it keeps clear of at theirs (utils/textSizes.js)
   const sizes = useTextSizes(s => s.sizes)
   const lzOf = (g) => textLz('column', gs, g.labelSizeIn, sizes), rowFs = rowLabelFs(textLz('row', gs, null, sizes))
-  const grids = layerShown(layers, 'columns') ? objects.filter(o => o.type === 'column_grid' && o.showGrid !== false && selectedIds.includes(o.id)) : []
+  const grids = layerShown(layers, 'columns') ? objects.filter(o => o.type === 'column_grid' && !o.single && o.showGrid !== false && selectedIds.includes(o.id)) : []
   // the row numbers where they are drawn (only worked out while a grid is selected)
   const places = useMemo(() => {
     if (!grids.length || !rowsShown || !layerShown(layers, 'racking')) return []

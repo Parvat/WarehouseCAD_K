@@ -72,6 +72,13 @@ This file holds the rules; `CODEBASE.md` holds the map.
    fixtures (older-horizontal and crowded-vertical). Before every report, also do a 10-minute dealer walkthrough of what
    changed.
 
+10. **Column grid rule 3 — moving a column line (PP's decision; replaces "the line and every line beyond it").** A column, a
+   gridline or its bubble dragged, and a bay width typed, follow the **Move** switch in the column's selection bar:
+   **This line** (the default) — only that line moves, the two bays beside it change, every other line stays;
+   **All after** — that line and every line past it move, keeping their spacing. One undo per move. The choice is remembered
+   in the browser (`utils/columnMove.js`). A single column (the Column tool, or one copied out of a grid — `utils/oneColumn.js`)
+   is an object of its own: it stays where it is when a grid is edited. The other column grid rules: STUDIO.md.
+
 ---
 
 ## Open blocker — needs approval to touch a protected file

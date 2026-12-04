@@ -44,9 +44,10 @@ import { zoneSized } from '../utils/floorClamp'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { ZONE_KINDS } from '../generate/rackingArea'
-import { B, MONO, pill, Sep, IconBtn, Chip, Menu, MenuItem, MenuLine } from './barParts'
+import { B, MONO, pill, Sep, Seg, IconBtn, Chip, Menu, MenuItem, MenuLine } from './barParts'
+import { useColumnMove } from '../utils/columnMove'
 import { Icon, hasIcon } from './Icon'
-import { addBayTo, removeBayFrom, rotateQuarter, duplicateSelection, deleteSelection, cutSelection, pasteHere, groupSelectedRows, pickLibraryItem } from './selectionActions'
+import { copySelection, addBayTo, removeBayFrom, rotateQuarter, duplicateSelection, deleteSelection, cutSelection, pasteHere, groupSelectedRows, pickLibraryItem } from './selectionActions'
 import { dimReach } from '../render/buildingDims'
 
 /* ── The selection bar (STUDIO.md §1, §6; design/studio/Studio.dc.html C1 and C6) ──────────────────────────────────
@@ -78,7 +79,8 @@ const store = useCanvasStore
 export function barFor(objects, selectedIds, activeWall, activeBaySelection = [], gridSize = 40, column = null) {
   const sel = objects.filter(o => selectedIds.includes(o.id))
   // a column grid, or one column picked out of it: no bar (col-grid round — its card has Show clearances and the lock)
-  if (column && sel.length === 1 && sel[0].id === column.gridId) return null
+  // (dealer-fixes-a, round 2 — was none: col-grid round) its bar: how a line moves (This line | All after), Lock
+  if (column && sel.length === 1 && sel[0].id === column.gridId) return { kind: 'column', objs: [{ id: sel[0].id, type: 'rect', x: column.x, y: column.y, width: column.w, height: column.h }], main: sel[0] }
   if (!sel.length && activeWall) { const fp = objects.find(o => o.id === activeWall.objId); return fp ? { kind: 'building', objs: [fp] } : null }
   const picked = pickedBays({ objects, selectedIds, activeBaySelection })
   if (picked.length) {
@@ -95,6 +97,7 @@ export function barFor(objects, selectedIds, activeWall, activeBaySelection = []
     if (isBeamRack(o)) return { kind: 'rack', objs: sel }
     if (isZone(o)) return { kind: 'zone', objs: sel }
     if (o.type === 'section_area') return { kind: 'section', objs: sel }
+    if (o.type === 'column_grid') return { kind: o.single ? 'single-column' : 'column', objs: sel }
     if (isColumn(o)) return null
     if (o.type === 'aisle') return { kind: 'aisle', objs: sel }
     if (FP.has(o.type)) return { kind: 'building', objs: sel }
@@ -234,7 +237,7 @@ export function MoreItems({ obj, close }) {
       <MenuItem icon={null} onClick={run(st.bringForward)}>Forward</MenuItem>
       <MenuItem icon={null} onClick={run(st.bringToFront)}>Bring to front</MenuItem>
       <MenuLine />
-      <MenuItem icon={null} keys="Ctrl+C" onClick={run(st.copySelected)}>Copy</MenuItem>
+      <MenuItem icon={null} keys="Ctrl+C" onClick={run(copySelection)}>Copy</MenuItem>
       <MenuItem icon={null} keys="Ctrl+X" onClick={run(cutSelection)}>Cut</MenuItem>
     </>
   )
@@ -464,6 +467,32 @@ export function barHint(kind) {
   return null
 }
 
+/** A column of a grid, or the grid: Move This line | All after (utils/columnMove.js — remembered in the browser) · the Columns
+ *  layer's padlock. */
+function ColumnBar() {
+  const mode = useColumnMove(s => s.mode), setMode = useColumnMove(s => s.setMode)
+  return (
+    <>
+      <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Move</span>
+      <Seg aria="Move column lines" options={[
+        { value: 'line', label: 'This line', title: 'A column, a line or a bay length moves only that line: every other line stays', on: mode === 'line', onClick: () => setMode('line') },
+        { value: 'after', label: 'All after', title: 'It moves that line and every line past it, keeping their spacing', on: mode === 'after', onClick: () => setMode('after') },
+      ]} />
+      <Sep />
+      <LockBtn />
+    </>
+  )
+}
+function SingleColumnBar() {
+  return (
+    <>
+      <LockBtn />
+      <IconBtn name="Duplicate" label="Duplicate" title="Duplicate (Ctrl+D)" onClick={duplicateSelection} />
+      <IconBtn name="Delete" label="Delete" title="Delete (Del)" danger onClick={deleteSelection} />
+    </>
+  )
+}
+
 function AisleBar({ obj }) {
   const locked = useLocked(obj)
   const st = store.getState()
@@ -550,6 +579,8 @@ export function SelectionBar() {
       {what.kind === 'zone' && <ZoneBar obj={obj} />}
       {what.kind === 'section' && <SectionSelBar obj={obj} />}
       {what.kind === 'aisle' && <AisleBar obj={obj} />}
+      {what.kind === 'column' && <ColumnBar />}
+      {what.kind === 'single-column' && <SingleColumnBar />}
       {what.kind === 'building' && <BuildingBar obj={obj} />}
     </>
   )

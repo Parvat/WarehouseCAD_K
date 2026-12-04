@@ -1,7 +1,7 @@
 import { Group, Rect, Line } from 'react-konva'
 import { rackFootprint } from '../generate/columnCheck'
-import { rackDrawOps, PORTED_RACK_TYPES } from '../render/rackOps'
-import { RackShape, ZoneShape } from './shapes'
+import { GhostItems } from './PasteGhost'
+import { isBuilding } from '../utils/buildings'
 import { usePlacement, placementDistances } from '../utils/placement'
 import { LabelPill } from './DimensionLabels'
 import { useCanvasStore } from '../store/useCanvasStore'
@@ -51,19 +51,16 @@ export function PlacementGhost({ gridSize }) {
   const distances = placementDistances(a, objects, gridSize)
   const color = a.blocked ? BLOCKED : a.crossAisle ? WARNED : PREVIEW
   return (
-    <Group listening={false}>
+    <Group name="paste-ghost" listening={false}>
     <Group x={a.dx} y={a.dy} listening={false}>
       <Group opacity={0.45} listening={false}>
-        {a.items.map(o => (PORTED_RACK_TYPES.has(o.type)
-          ? <RackShape key={o.id} obj={o} ops={rackDrawOps(o, { gridSize })} gridSize={gridSize} listening={false} activeBaySelection={null} />
-          : typeof o.type === 'string' && o.type.startsWith('zone_')
-            ? <ZoneShape key={o.id} obj={o} gridSize={gridSize} listening={false} />
-            : null))}
+        {/* (dealer-fixes-a, round 2) everything it will place, as the plan draws it (PasteGhost.jsx) */}
+        <GhostItems items={a.items} gridSize={gridSize} />
       </Group>
-      {a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_')).map(o => outline(rackFootprint(o), color, 'g' + o.id, a.blocked ? [] : [6, 4]))}
+      {!a.items.some(isBuilding) && a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_')).map(o => outline(rackFootprint(o), color, 'g' + o.id, a.blocked ? [] : [6, 4]))}
     </Group>
     {/* a zone being placed: its size on it (ZoneEdit.jsx) */}
-    {a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('zone_')).map(o => <ZoneSizeLabel key={'zs' + o.id} box={{ x: o.x + a.dx, y: o.y + a.dy, w: o.width, h: o.height }} gridSize={gridSize} zoom={zoom} />)}
+    {!a.items.some(isBuilding) && a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('zone_')).map(o => <ZoneSizeLabel key={'zs' + o.id} box={{ x: o.x + a.dx, y: o.y + a.dy, w: o.width, h: o.height }} gridSize={gridSize} zoom={zoom} />)}
     {/* measured where the rack is now (placementDistances already moved it), so outside the moved group */}
     {distances.map((d, i) => <Distance key={d.axis + i} d={d} zoom={zoom} gridSize={gridSize} />)}
     </Group>

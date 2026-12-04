@@ -17,7 +17,8 @@ import { sectionIds } from '../canvas2/sections'
 import { notify } from '../utils/notice'
 import { usePlacement } from '../utils/placement'
 import { pickableIn } from '../utils/layers'
-import { pickedColumn, deleteColumns } from '../canvas2/columnPick'
+import { columnsAsObjects } from '../utils/oneColumn'
+import { pickedColumn, pickedColumns, deleteColumns } from '../canvas2/columnPick'
 
 const store = useCanvasStore
 
@@ -55,7 +56,7 @@ export function duplicateSelection() {
     if (store.getState().objects.length === n0) { none(); return false }
     return true
   }
-  store.getState().copySelected()
+  copySelection()
   const ok = pasteAt(store, 'nudge', nanoid)
   // a row's copy follows the pointer first (placement): that is a duplicate on its way, not nothing
   if (!ok || (store.getState().objects.length === n0 && !usePlacement.getState().active)) { none(); return false }
@@ -102,9 +103,16 @@ export function deleteSelection() {
   }
   deleteSelectionWithAreas(store)
 }
+/** Copy (Ctrl+C, the menu's Copy): the selection; (dealer-fixes-a, round 2) columns picked out of a grid: those columns, never the grid. */
+export function copySelection() {
+  const st = store.getState(), cols = pickedColumns(st)
+  if (cols.length) store.setState({ clipboard: columnsAsObjects(cols, st.objects), pasteCount: 0 })
+  else st.copySelected()
+}
 /** Cut (Ctrl+X, the menu's Cut): a cut deletes, so never a locked object (or a locked layer's — a column clicked on
  *  the locked Columns layer): only the rest of the selection is cut; nothing else, nothing cut. */
 export function cutSelection() {
+  if (pickedColumns(store.getState()).length) { const c = store.getState(); copySelection(); if (!deleteColumns(store)) { notify('Locked', 'unlock the columns to cut'); store.setState({ clipboard: c.clipboard }) } return }
   const s = store.getState(), ok = pickableIn(s.layers)
   const ids = s.selectedIds.filter(id => ok(s.objects.find(o => o.id === id)))
   if (!ids.length) { if (s.selectedIds.length) notify('Locked', 'unlock it to cut'); return }

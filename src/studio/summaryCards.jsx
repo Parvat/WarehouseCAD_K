@@ -17,7 +17,7 @@ import { labelScale } from '../render/labelSize'
 import { useLabelPrefs } from '../canvas2/labelPrefs'
 import { pxToFtInCard as pxToFtIn, isDefaultUnits, unitsNow } from '../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { SectionsList } from './sectionCards'
-import { buildingsOf, buildingTitle, isBuilding } from '../utils/buildings'   // (dealer-fixes-a 4)
+import { buildingsOf, buildingTitle, isBuilding, buildingName } from '../utils/buildings'   // (dealer-fixes-a 4)
 import { BuildingRows } from './buildingRows'
 import { ftIn } from './cards'
 import { Caption, CountChip, Btn, C, MONO } from './cardParts'
@@ -124,7 +124,7 @@ export function BuildingBlock({ objects, T, gs }) {
   const notSet = (v, sum) => (v > 0 ? <Line label={sum === 'clear' ? 'Clear height' : 'Sprinklers'} sum={sum} value={ftIn(v)} /> : <Line label={sum === 'clear' ? 'Clear height' : 'Sprinklers'} sum={sum} muted value="Not set" />)
   return (
     <Block label="Building">
-      {fps.length > 1 ? fps.map((b, i) => <Line key={b.id} label={`Building ${i + 1}`} sum={'size-' + (i + 1)} value={sizeOf(b)} />) : <Line label="Size" sum="size" value={fp ? (isDefaultUnits() ? `${Math.round(fp.width / gs)}′ × ${Math.round(fp.height / gs)}′` : `${pxToFtIn(fp.width, gs)} × ${pxToFtIn(fp.height, gs)}`) : '—'} />}
+      {fps.length > 1 ? fps.map((b, i) => <Line key={b.id} label={buildingName(objects, b.id)} sum={'size-' + (i + 1)} value={sizeOf(b)} />) : <Line label="Size" sum="size" value={fp ? (isDefaultUnits() ? `${Math.round(fp.width / gs)}′ × ${Math.round(fp.height / gs)}′` : `${pxToFtIn(fp.width, gs)} × ${pxToFtIn(fp.height, gs)}`) : '—'} />}
       <Line label="Area" sum="area" value={unitsNow().metric ? `${n(Math.round(area * 0.09290304))} m²` : `${n(Math.round(area))} sq ft`} />
       {notSet(ceil?.clearHeightIn, 'clear')}
       {notSet(ceil?.sprinklerIn, 'sprinkler')}

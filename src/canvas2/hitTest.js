@@ -23,6 +23,7 @@ import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { getColumnCheckView } from '../generate/columnCheckView'
 import { textLz } from '../utils/textSizes'
 import { isSelectable, isPickable, layerShown } from '../utils/layers'
+import { oneColumnBox } from '../utils/oneColumn'
 import { onOutline, onLabel, isSection, polygonOf, pointInPolygon } from '../utils/sectionAreas'
 import { nameShown } from './sectionNameShown'
 import { equipmentResolver } from '../utils/equipment'
@@ -103,6 +104,7 @@ export function boundsOf(obj, objects = []) {
   }
   // (d2-arrows) an elbow or block arrow: its drawn outline's box (getObjectBounds does not know them)
   if (obj.type === 'elbow' || obj.type === 'block_arrow') return Number.isFinite(obj.x1) ? drawnBox(obj) : null
+  if (obj.single && obj.type === 'column_grid') return oneColumnBox(obj)   // (its x, y are its centre)
   return getObjectBounds(obj)
 }
 

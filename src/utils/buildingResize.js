@@ -221,7 +221,7 @@ export function planBuildingResize(objects, before, after, { gridSize = 40, clea
   }
   // its column grids (column-trim fix): the lines the shrink put outside the new walls go — a Generate-locked grid's too
   const wasO = buildingOutline(before), nowO = buildingOutline(after)
-  const mineGrid = (o) => o && o.type === 'column_grid' && (o.parentId === after.id || (o.parentId == null && inOrOn(wasO, o.x, o.y, (o.columnW || gridSize))))
+  const mineGrid = (o) => o && o.type === 'column_grid' && !o.single && (o.parentId === after.id || (o.parentId == null && inOrOn(wasO, o.x, o.y, (o.columnW || gridSize))))
   // and a grow adds gridlines at the same spacing out to the new walls, every existing one where it was (col-grid round)
   let columns = 0, added = 0
   const withCols = []

@@ -15,6 +15,7 @@ import { useLiveObjects, useView } from './live'
 import { chainSpot } from './ColumnGridAnnot'
 import { applyChainEdit } from './ColumnChainEdit'
 import { chainEdit, gridBuilding, gridLines } from '../utils/columnGrid'
+import { columnMoveMode } from '../utils/columnMove'
 import { buildingOutline } from '../utils/floorGeom'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { notify } from '../utils/notice'
@@ -66,7 +67,7 @@ function applyTyped(a, text) {
     st.updateObject(a.gridId, a.g0)                                   // the drag's live frames undone: the grid as it was
     settled = true
     if (ft == null) return clear()
-    const r = chainEdit(a.g0, gridBuilding(st.objects, a.g0), a.axis, a.lo, a.hi0, ft * gs, gs)
+    const r = chainEdit(a.g0, gridBuilding(st.objects, a.g0), a.axis, a.lo, a.hi0, ft * gs, gs, columnMoveMode())
     if (r.error) notify(r.error)
     else st.commitObjectUpdate(a.gridId, r.patch)
     return clear()

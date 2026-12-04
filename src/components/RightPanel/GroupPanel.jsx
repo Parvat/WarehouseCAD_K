@@ -1,3 +1,4 @@
+import { copySelection } from '../../studio/selectionActions'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { useShallow } from 'zustand/react/shallow'
 import { nanoid } from 'nanoid'
@@ -30,7 +31,7 @@ export function GroupBody() {
 
       {/* Copy / Paste / Cut */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
-        <Btn title="Copy"  onClick={copySelected} disabled={!hasSelection} style={{ ...cell, ...off(!hasSelection) }}>Copy</Btn>
+        <Btn title="Copy"  onClick={copySelection} disabled={!hasSelection} style={{ ...cell, ...off(!hasSelection) }}>Copy</Btn>
         <Btn title="Paste" onClick={() => pasteAt(useCanvasStore, 'cursor', nanoid)} style={cell}>Paste</Btn>
         <Btn title="Cut"   onClick={cutSelected}  disabled={!hasSelection} style={{ ...cell, ...off(!hasSelection) }}>Cut</Btn>
       </div>

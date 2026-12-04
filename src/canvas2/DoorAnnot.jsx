@@ -62,8 +62,12 @@ export function DoorAnnot() {
   }, [objects, shown, gs, lz, badgeU])
   VALUES = D ? D.labels.filter(l => l.stop).map(l => ({ key: l.wallKey, w: l.w, stop: l.stop, box: l.box, fs: l.fs, door: l.stop.kind === 'door' ? l.stop.id : (l.stop.gap.after || l.stop.gap.before) })) : []
   if (!D) return null
+  return <DoorDrawing D={D} name="door-annot" />
+}
+/** A doors' drawing laid out (render/doorAnnot.js) — the plan's, and a paste's ghost. */
+export function DoorDrawing({ D, name }) {
   return (
-    <Group name="door-annot" listening={false}>
+    <Group name={name} listening={false}>
       {D.bars.map(b => <Rect key={b.id} name={'door-bar:' + b.id} x={b.x} y={b.y} width={b.w} height={b.h} fill={b.fill} stroke={b.stroke} strokeWidth={1}
         strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
       {/* the chain along each wall (chain.png): its line, broken round its values, and its ticks — drawing size */}

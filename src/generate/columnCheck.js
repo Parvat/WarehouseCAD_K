@@ -115,7 +115,7 @@ const columnsNear = (columns, box) => {
    not drawn, not checked, not printed; its gridlines stay. `keyed`: each square with its own key. */
 export function expandColumnGrid(cg, gridSize = GS, objects = null, keyed = false) {
   if (!cg || !cg.spacingX || !cg.spacingY) return []
-  const fp = objects ? gridBuilding(objects, cg) : null, poly = fp ? buildingOutline(fp) : null
+  const fp = objects && !cg.single ? gridBuilding(objects, cg) : null, poly = fp ? buildingOutline(fp) : null
   const w = cg.columnW || gridSize   // 12" default
   const h = cg.columnH || gridSize
   const xs = [cg.x]; let ax = cg.x; for (const s of cg.spacingX) { ax += s; xs.push(ax) }
