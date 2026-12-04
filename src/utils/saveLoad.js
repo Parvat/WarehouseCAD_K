@@ -5,6 +5,7 @@ import { joinSplitPairs } from './pairJoin'
 import { rebuildAisles } from './aisleRebuild'
 import { getTextSizes, loadTextSizes } from './textSizes'
 import { getDrawStyles, loadDrawStyles } from './drawStyles'
+import { pillarToColumn } from './oneColumn'
 import { isDrawn, hasCorners } from '../render/drawnShapes'
 import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
 import { pbDefaultsForFile, loadPbDefaults } from '../racks/pbDefaults'   // (pb-round4)
@@ -67,6 +68,8 @@ export function deserializeScene(json, s) {
     .map(o => (o && o.type === 'polygon' && Array.isArray(o.pts) ? { ...o, type: 'polyline', closed: true } : o))
     // (d2-labels) a shape saved before corners were a setting (no `corners`) was drawn round: it keeps round ends and corners
     .map(o => (o && hasCorners(o) && isDrawn(o) && o.corners == null ? { ...o, corners: 'round' } : o))
+    // (dealer-fixes-a) the old "Column / Pillar" is gone from the library: a saved one loads as a Column, checked against racks
+    .map(o => pillarToColumn(o, data.gridSize || s.gridSize || 40))
   s.elevations   = data.elevations ?? legacy.table ?? null
   // (bom-setups) its BOM setups into this browser's My setups (the clash rule), its racks re-pointed where one was renamed
   s.objects      = loadFileSetups(data.setups || null, s.objects)

@@ -13199,6 +13199,32 @@ describe('REG — the hand check by real clicks', () => {
       expect([s2[0].x !== at.x || s2[0].y !== at.y, s2[1], await grid()]).toEqual([true, s1[1], before])
     }, T)
 
+    onceIt('REG-df-pillar (click): the old "Column / Pillar" is gone from the Structural menu (Column is there); a saved file with one inside a rack opens with it as a Column: the rack has new red marks for it, a click and Tab select it and Delete takes it, one undo', async () => {
+      const B = await import('./handCheck/browser.js'), j = JSON.parse(B.fixture(name)), GSZ = j.gridSize || 40
+      const marksNow = () => L.S('return import("/src/generate/usableCapacity.js").then(U => { const st = S.getState(); return U.runColumnCheck(st.objects, { gridSize: st.gridSize || 40, elevations: st.elevations }).rackConflicts.length })')
+      L = await B.openLayout(app, JSON.stringify(j))
+      const e0 = await marksNow()
+      // a bay's middle, clear of the grid's columns
+      const at = await L.S('const st = S.getState(), gs = st.gridSize || 40, cols = H.columnRectsOf(st.objects, gs); for (const r of st.objects.filter(o => /^rack_(double_row|row)$/.test(o.type))) { const b = H.worldBoundsOf(r, st.objects), v = b.height > b.width, off = ((r.uprightWidth || 3) + r.beams[0] / 2) / 12 * gs, p = v ? { x: b.x + 1.5 * gs, y: b.y + off } : { x: b.x + off, y: b.y + 1.5 * gs }; if (!cols.some(c => Math.abs(c.x + c.w / 2 - p.x) < 3 * gs && Math.abs(c.y + c.h / 2 - p.y) < 3 * gs)) return p } return null')
+      j.objects.push({ id: 'pillar1', type: 'struct_column', label: 'Column / Pillar', x: at.x - GSZ / 2, y: at.y - GSZ / 2, width: GSZ, height: GSZ, rotation: 0, fill: '#6366f122', stroke: '#6366f1', strokeWidth: 1.5, opacity: 1, layerId: 'columns' })
+      j.layers = (j.layers || []).map(l => (l.id === 'columns' ? { ...l, locked: false } : l))
+      L = await B.openLayout(app, JSON.stringify(j))
+      const now = () => L.S('const o = S.getState().objects.find(q => q.id === "pillar1"); return o ? [o.type, !!o.single, o.x, o.y] : null')
+      expect(await now()).toEqual(['column_grid', true, at.x, at.y])
+      expect(await marksNow()).toBeGreaterThan(e0)
+      await L.S('S.setState({ zoom: 0.5, panX: 560 - arg.x * 0.5, panY: 450 - arg.y * 0.5 })', at); await L.page.waitForTimeout(300)
+      await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Structural', exact: true }).click(); await L.page.waitForTimeout(250)
+      expect([await L.page.getByRole('menuitem', { name: 'Column', exact: true }).count(), await L.page.getByRole('menuitem', { name: /Pillar/ }).count()]).toEqual([1, 0])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await L.click(at); await L.page.waitForTimeout(250)   // the rack over it; Tab: what is under it (Rule 9)
+      for (let i = 0; i < 6 && (await L.S('return S.getState().selectedIds'))[0] !== 'pillar1'; i++) { await L.page.keyboard.press('Tab'); await L.page.waitForTimeout(150) }
+      expect(await L.S('return S.getState().selectedIds')).toEqual(['pillar1'])
+      await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(250)
+      expect(await now()).toBe(null)
+      await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
+      expect(await now()).toEqual(['column_grid', true, at.x, at.y])
+    }, T)
+
     onceIt('REG-df2-column-move (click): the column bar\'s Move: This line (the default) — a column dragged, a bay typed: only that line moves, every other stays, one undo; All after — every line past it moves too; the choice is remembered in the browser', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')

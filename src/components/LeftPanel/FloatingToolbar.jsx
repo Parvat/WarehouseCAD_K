@@ -74,6 +74,10 @@ const PEN_ICONS = { pencil: Pencil, marker: PenTool, highlighter: Highlighter, t
 const FP_TYPES_SET = new Set(['fp_rect','fp_l','fp_t','fp_u','fp_cross','fp_l_mirror'])
 /* (dealer-fixes-a, round 2) the Column tool: one column (utils/oneColumn.js), beside the Column Grid */
 const ONE_COLUMN = { id:'column_one', type:'column_grid', one:true, label:'Column', description:'One column — snaps to gridlines and walls' }
+/* A category's items as the library lists them: Column in, the old "Column / Pillar" out (a saved one loads as a Column —
+   utils/oneColumn.js pillarToColumn) */
+const libraryObjects = cat => cat.objects.filter(o => o.id !== 'struct_column')
+  .flatMap(o => [{ ...o, color:cat.color }, ...(o.id === 'column_grid' ? [{ ...ONE_COLUMN, color:cat.color }] : [])])
 const ROW_TYPES = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
 /* ═══════════════════════════════════════════════════════════════════════════ */
 /*  PANEL PREFERENCES — local to this component, persisted in localStorage.    */
@@ -199,7 +203,7 @@ const ITEM_ICONS = {
   mhe_dock_leveler:    TrendingUp,
   /* structural */
   column_grid:         LayoutGridIcon,
-  struct_column:       RectangleVertical,
+  column_one:          RectangleVertical,
   struct_loading_dock: DoorOpen,
   struct_partition:    SeparatorHorizontal,
   struct_egress:       LogOut,
@@ -902,7 +906,7 @@ export function FloatingToolbar({ studio = false } = {}) {
      whatever they last left it at, since prefs0 wins over the default. */
   const [collapsed, setCollapsed] = useState(prefs0.collapsed ?? true)
   const [viewMode,  setViewMode]  = useState(prefs0.viewMode  ?? 'list')
-  const [pinned,    setPinned]    = useState(prefs0.pinned    ?? [])   // fixed order, never re-sorted
+  const [pinned,    setPinned]    = useState(() => [...new Set((prefs0.pinned ?? []).map(id => id === 'struct_column' ? 'column_one' : id))])   // fixed order, never re-sorted
   const [usage,     setUsage]     = useState(prefs0.usage     ?? {})
   const [query,     setQuery]     = useState('')
 
@@ -925,7 +929,7 @@ export function FloatingToolbar({ studio = false } = {}) {
 
   /* every placeable warehouse item, flattened once, for search */
   const allItems = useMemo(() => WAREHOUSE_CATEGORIES.flatMap(c =>
-    c.objects.map(o => ({ ...o, color:c.color, catId:c.id, catLabel:c.label }))), [])
+    libraryObjects(c).map(o => ({ ...o, catId:c.id, catLabel:c.label }))), [])
 
   const bumpUsage = useCallback(id => {
     if (!id) return
@@ -1058,7 +1062,7 @@ export function FloatingToolbar({ studio = false } = {}) {
   const getCategoryItems = catId => {
     const cat = WAREHOUSE_CATEGORIES.find(c => c.id === catId)
     if (!cat) return []
-    return cat.objects.flatMap(obj => [{ ...obj, color:cat.color }, ...(obj.id === 'column_grid' ? [{ ...ONE_COLUMN, color:cat.color }] : [])])
+    return libraryObjects(cat)
   }
 
   /* ── geometry ───────────────────────────────────────────────────────────── */

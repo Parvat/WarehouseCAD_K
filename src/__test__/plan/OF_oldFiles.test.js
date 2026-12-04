@@ -10,6 +10,7 @@ import { getLayoutCapacity } from '../../utils/capacity'
 import { levelsResolver } from '../../utils/elevations'
 import { rackNumbersNow } from '../../utils/rackLines'
 import { bayLedger } from '../../utils/bayLedger'
+import { runColumnCheck } from '../../generate/usableCapacity'
 
 const dir = new URL('./handCheck/', import.meta.url)
 const FILES = [
@@ -72,5 +73,23 @@ describe('old-files — older formats', () => {
     expect(() => load('{"appName":"Other","objects":[]}')).toThrow(/Not a WarehouseCAD file/)
     expect(() => load('{"appName":"WarehouseCAD"}')).toThrow(/missing objects/)
     expect(() => load('{not json')).toThrow(/could not parse/)
+  })
+})
+
+describe('old-files — a saved "Column / Pillar" loads as a Column (dealer-fixes-a)', () => {
+  const demo = JSON.parse(FILES[0][1]), gs = demo.gridSize || 40
+  const at = (o) => ({ id: 'pil', type: 'struct_column', label: 'Column / Pillar', snapType: 'grid', width: gs, height: gs, rotation: 0, fill: '#6366f122', stroke: '#6366f1', strokeWidth: 1.5, opacity: 1, layerId: 'columns', ...o })
+  const loaded = (o) => load(JSON.stringify({ ...demo, objects: [...demo.objects, at(o)] }))
+  it('the same id, place and size; its own name kept; turned a quarter it keeps its turned size; saved again it stays the same', () => {
+    const s = loaded({ x: 400, y: 800, width: 2 * gs, locked: true, parentId: 'b' }), c = s.objects.find(o => o.id === 'pil')
+    expect(c).toMatchObject({ type: 'column_grid', single: true, label: 'Column', x: 400 + gs, y: 800 + gs / 2, columnW: 2 * gs, columnH: gs, locked: true, parentId: 'b', layerId: 'columns' })
+    expect(load(serializeScene(s)).objects.find(o => o.id === 'pil')).toEqual(c)
+    expect(loaded({ x: 400, y: 800, width: 2 * gs, rotation: 90, label: 'P-7' }).objects.find(o => o.id === 'pil')).toMatchObject({ label: 'P-7', x: 400 + gs, y: 800 + gs / 2, columnW: gs, columnH: 2 * gs })
+  })
+  it('one standing in a rack is a conflict now', () => {
+    const rack = demo.objects.find(o => o.type === 'rack_double_row' || o.type === 'rack_row')
+    const s = loaded({ x: rack.x + ((rack.uprightWidth || 3) + rack.beams[0] / 2) / 12 * gs - gs / 2, y: rack.y + gs })   // the first bay's middle
+    const hits = (objs) => runColumnCheck(objs, { gridSize: gs, elevations: s.elevations }).rackConflicts.filter(c => c.rackId === rack.id).length
+    expect(hits(s.objects)).toBeGreaterThan(hits(s.objects.filter(o => o.id !== 'pil')))
   })
 })

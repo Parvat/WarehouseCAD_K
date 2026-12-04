@@ -13,6 +13,18 @@ export const oneColumn = (x, y, w, h, look = {}) => ({
   type: 'column_grid', single: true, label: 'Column', x, y, spacingX: [], spacingY: [], columnW: w, columnH: h, width: w, height: h,
   showGrid: true, fill: '#6366f122', stroke: '#6366f1', strokeWidth: 1.5, opacity: 1, rotation: 0, noFill: false, layerId: layerForType('column_grid'), ...look,
 })
+/** (dealer-fixes-a) The old library's "Column / Pillar" (struct_column) as a single column: the same id, place, size, layer, group
+ *  and lock, now checked against racks like any column. One turned a quarter keeps its turned size; any other angle, the box
+ *  around it (columns stand square). Any other object: unchanged. */
+export function pillarToColumn(o, gridSize = 40) {
+  if (o?.type !== 'struct_column') return o
+  const { snapType, aisleMin, clearance, uprightWidth, ...keep } = o   // the library's own fields, nothing a column has
+  const w = o.width || gridSize, h = o.height || gridSize, a = ((o.rotation || 0) * Math.PI) / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a))
+  const r = (v) => Math.round(v * 1000) / 1000
+  const look = { label: !o.label || o.label === 'Column / Pillar' ? 'Column' : o.label }
+  for (const k of ['fill', 'stroke', 'strokeWidth', 'opacity', 'noFill', 'layerId']) if (o[k] != null) look[k] = o[k]
+  return { ...keep, ...oneColumn(o.x + w / 2, o.y + h / 2, r(w * c + h * s), r(w * s + h * c), look) }
+}
 /** Its box (world px). */
 export const oneColumnBox = (o) => { const w = o.columnW || 40, h = o.columnH || 40; return { x: o.x - w / 2, y: o.y - h / 2, width: w, height: h } }
 
