@@ -13329,7 +13329,7 @@ describe('REG — the hand check by real clicks', () => {
       // line to the column it lines up with and ONE distance, to that column
       const guides = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()) } })
       const G = await guides()
-      expect([G.lines, G.dims.length]).toEqual([1, 1])
+      expect([G.lines, G.dims.length]).toEqual([1, 2])   // (round 5: one distance each way — across and down)
       const base = await colKeys()
       await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
       const one = await addedSince(base)
@@ -13341,7 +13341,7 @@ describe('REG — the hand check by real clicks', () => {
       const mid = await guides()
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
       const moved = await addedSince(base)
-      expect([mid.dims.length, moved.some(q => Math.abs(q[spot.axis] - next) < 1)]).toEqual([1, true])
+      expect([mid.dims.length, moved.some(q => Math.abs(q[spot.axis] - next) < 1)]).toEqual([2, true])
       await dfUndo(); await dfUndo()
     }, T)
 
@@ -13505,7 +13505,7 @@ describe('REG — the hand check by real clicks', () => {
       // before the drop: one guide, ONE distance, the new line's bubble faint where it will be (its letter in order)
       const G = await L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()), bub: st.find('.column-new-bubble-text').map(t => t.text()) } })
       const k = g0.xs.filter(v => v < s.x).length, letter = await L.S('return import("/src/utils/columnGrid.js").then(G => G.lineName(arg, "x"))', k)
-      expect([G.lines, G.dims.length, G.bub]).toEqual([1, 1, [letter]])
+      expect([G.lines, G.dims.length, G.bub]).toEqual([1, 2, [letter]])   // (round 5: one distance each way)
       const h0 = await hist7()
       await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
       const g1 = await df4Grid()
@@ -13612,6 +13612,77 @@ describe('REG — the hand check by real clicks', () => {
       const g1 = await df4Grid()
       expect([await cnt(), g1.xs.length >= g0.xs.length, g1.ys.length >= g0.ys.length, (await hist7()) - h0, g1.singles]).toEqual([n0, true, true, 1, 0])
       expect(await L.S('return H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).some(r => Math.abs(r.y + r.h / 2 - arg.y) < (S.getState().gridSize || 40) && Math.abs(r.x + r.w / 2 - arg.x) < (S.getState().gridSize || 40))', to)).toBe(true)
+      await dfUndo(); expect(await df4Grid()).toEqual(g0)
+    }, T)
+
+    /* ── dealer-fixes-a, round 5 ── */
+    onceIt('REG-df5-guides (click): a column following the mouse shows one distance in each direction — across, to the column it lines up with in its row (else the nearest wall), down, to the column it lines up with in its line (else the nearest wall) — never two the same way; the same when it is dragged', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const s = await df4Spot('y')
+      expect(!!s).toBe(true)
+      await df4Tool(); await df4Put(s)
+      const dims = () => L.page.evaluate(() => window.Konva.stages[0].find(n => /^column-distance/.test(n.name()) && n.getClassName() === 'Group').map(n => { const ls = n.find('Line'), p = ls[0].points(); return { axis: Math.abs(p[1] - p[3]) < 1e-6 ? 'x' : 'y', t: n.findOne('Text').text() } }))
+      const d1 = await dims()
+      expect(d1.map(d => d.axis).sort()).toEqual(['x', 'y'])
+      // the across one: to the column it lines up with in its row (it is on a row) — the distance to the nearest column that way
+      const want = await L.S(`const st = S.getState(), gs = st.gridSize || 40, cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(c => Math.abs(c.y - arg.y) < 0.5)
+        return Math.min(...cs.map(c => Math.abs(c.x - arg.x))) / gs`, await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy } })'))   // (where it snapped)
+      const ft = (t) => { const m = /^(\d+)′-(\d+)″$/.exec(t); return m ? +m[1] + +m[2] / 12 : NaN }
+      if (Number.isFinite(want)) expect(Math.abs(ft(d1.find(d => d.axis === 'x').t) - want) < 0.2).toBe(true)   // (a row along a wall: its columns stand in off it — then the wall)
+      // placed, then dragged on its own: the same two, one each way
+      const p = await L.toScreen(s); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
+      const gs = await gs7(), q = await L.toScreen({ x: s.x, y: s.y + 8 * gs })
+      await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(p.x, p.y + 10, { steps: 3 }); await L.page.mouse.move(q.x, q.y, { steps: 5 }); await L.page.waitForTimeout(200)
+      const d2 = await dims()
+      await L.page.mouse.up(); await L.page.waitForTimeout(300)
+      expect(d2.map(d => d.axis).sort()).toEqual(['x', 'y'])
+      await dfUndo(); await dfUndo()
+    }, T)
+
+    onceIt('REG-df5-row-move (click): Row ↔ chosen, a drag from anywhere in its outline moves the row up or down — the bays along it unchanged — with the live distance to the line on each side; one undo; Line ↕ moves the line left or right; the Move switch (This line: only it; All after: every row past it); Whole grid moves freely; Alt: no snap', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), g0 = await df4Grid()
+      // a column on a row with a row after it
+      const c = await L.S(`const st = S.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.type === "column_grid" && !o.single), ys = [g.y]; for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s)
+        const cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, gs).kind === "column")
+        return cs.filter(p => ys.slice(0, -1).some(y => Math.abs(y - p.y) < 3 * gs)).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null`)
+      expect(!!c).toBe(true)
+      const j = g0.ys.reduce((b, v, k) => (Math.abs(v - c.y) < Math.abs(g0.ys[b] - c.y) ? k : b), 0)
+      await L.click(c); await colLevel('Row')
+      await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Move column lines' }).getByRole('button', { name: 'This line' }).click()
+      // from inside its outline, beside the column (not on it): down 3 ft
+      const from = { x: c.x + 2 * gs, y: c.y }, a = await L.toScreen(from), b = await L.toScreen({ x: from.x, y: from.y + 3 * gs })
+      const h0 = await hist7()
+      await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x, a.y + 8, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.waitForTimeout(200)
+      const gaps = await L.page.evaluate(() => window.Konva.stages[0].find('.column-line-gap').length)
+      await L.page.mouse.up(); await L.page.waitForTimeout(300)
+      const g1 = await df4Grid()
+      expect([gaps, g1.xs, Math.abs(g1.ys[j] - g0.ys[j] - 3 * gs) < gs / 2, g1.ys.filter((v, k) => k !== j), (await hist7()) - h0]).toEqual([2, g0.xs, true, g0.ys.filter((v, k) => k !== j), 1])
+      await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      // All after: the rows past it too
+      await L.click(c); await colLevel('Row')
+      await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Move column lines' }).getByRole('button', { name: 'All after' }).click()
+      await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x, a.y + 8, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.mouse.up(); await L.page.waitForTimeout(300)
+      const g2 = await df4Grid(), d = g2.ys[j] - g0.ys[j]
+      expect([d > 0, g2.ys.slice(0, j), g2.xs]).toEqual([true, g0.ys.slice(0, j), g0.xs])
+      if (j + 2 < g0.ys.length) expect(Math.abs(g2.ys[j + 1] - g0.ys[j + 1] - d) < 0.5).toBe(true)
+      await dfUndo()
+      // Line ↕: left or right
+      await L.click(c); await colLevel('Line')
+      await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Move column lines' }).getByRole('button', { name: 'This line' }).click()
+      const i = g0.xs.reduce((bb, v, k) => (Math.abs(v - c.x) < Math.abs(g0.xs[bb] - c.x) ? k : bb), 0)
+      await L.drag(c, { x: c.x + 3 * gs, y: c.y + gs / 2 })
+      const g3 = await df4Grid()
+      expect([g3.ys, g3.xs[i] !== g0.xs[i], g3.xs.filter((v, k) => k !== i)]).toEqual([g0.ys, true, g0.xs.filter((v, k) => k !== i)])
+      await dfUndo()
+      // Whole grid: moves freely (both ways), one undo
+      await L.click(c); await colLevel('Whole grid')
+      const h1 = await hist7()
+      await L.drag(c, { x: c.x + 2 * gs, y: c.y + 3 * gs })
+      const g4 = await df4Grid()
+      expect([Math.round((g4.xs[0] - g0.xs[0]) / gs), Math.round((g4.ys[0] - g0.ys[0]) / gs), (await hist7()) - h1]).toEqual([2, 3, 1])
       await dfUndo(); expect(await df4Grid()).toEqual(g0)
     }, T)
 

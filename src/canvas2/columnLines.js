@@ -74,8 +74,10 @@ function followPick(g, patch, axis) {
 /** A drag frame: line `i` of grid `g0` (the grid as the drag found it) moved by `d` world px, the lines beyond with it
  *  (column grid rule 3) — written live, no history. */
 let told = null   // the drag the All after notice was weighed for
-export function dragLine(store, g0, axis, i, d) {
+export function dragLine(store, g0, axis, i, d, { noSnap = false, zoom = 1 } = {}) {
   const ls = axis === 'x' ? linesOf(g0).xs : linesOf(g0).ys, st = store.getState()
+  /* (round 5, item 2) snap: the gap to the line before it onto whole feet within 6 screen px (Alt: none — whole inches) */
+  if (!noSnap && i > 0) { const gs0 = st.gridSize || 40, gap = ls[i] + d - ls[i - 1], ft = Math.round(gap / gs0) * gs0; if (Math.abs(gap - ft) <= 6 / (zoom || 1)) d = ls[i - 1] + ft - ls[i] }
   const fp = gridBuilding(st.objects, g0), mode = columnMoveMode()
   const patch = dragChain(g0, fp, axis, i, ls[i] + d, st.gridSize || 40, mode)
   /* (dealer-fixes-a, round 3, item 4) All after with no line after this one (the last line, or only the far wall's line, which

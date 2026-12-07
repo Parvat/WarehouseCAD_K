@@ -6,6 +6,9 @@ import { usePlacement, cancelPlacement, refreshPlacement, backToSelect } from '.
 import { useColumnTool, setColumnTool, columnGuides, guidedColumns, buildingUnder, inBuildingAt } from '../utils/columnTool'
 import { useDragPreview } from './dragPreview'
 import { useColumnPick } from './columnPick'
+import { useColumnLine } from './columnLines'
+import { gridBuilding } from '../utils/columnGrid'
+import { buildingOutline } from '../utils/floorGeom'
 import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
 import { gridOfBuilding, addColumnAt } from '../utils/gridJoin'
 import { gridLines } from '../utils/columnGrid'
@@ -90,6 +93,25 @@ function Dim({ axis, a, b, at, zoom, gridSize, name = 'column-distance', textSid
 }
 const Guide = ({ axis, val, from, to }) => <Line name="column-snap-guide" points={axis === 'x' ? [val, from, val, to] : [from, val, to, val]} stroke={GUIDE} strokeWidth={1} dash={[5, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
 
+/** (round 5, item 1) One distance in each direction for a column at `c`: across — to the column it lines up with in its row, else to
+ *  the nearest wall that way; down — to the column it lines up with in its line, else to the nearest wall. Never two the same way.
+ *  `only`: 'x' | 'y' — that direction alone. */
+function axisGuides(objects, others, c, { skip, gridSize, zoom, only = null }) {
+  const cols = layoutColumns(others, gridSize).map(r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }))
+  const walls = columnGuides(objects, c, { skip, gridSize, zoom }).dims.filter(d => d.kind === 'wall')
+  const out = []
+  for (const ax of ['x', 'y']) {
+    if (only && ax !== only) continue
+    const o = ax === 'x' ? 'y' : 'x'
+    const near = cols.filter(q => Math.abs(q[o] - c[o]) < 0.5 && Math.abs(q[ax] - c[ax]) > 0.5).sort((p, q) => Math.abs(p[ax] - c[ax]) - Math.abs(q[ax] - c[ax]))[0]
+    // across: the line below it; down: the line to its right — the two never over each other
+    const at = c[o] + (ax === 'x' ? c.h / 2 + 22 / zoom : c.w / 2 + 22 / zoom)
+    if (near) out.push(<Guide key={'g' + ax} axis={o} val={c[o]} from={near[ax]} to={c[ax]} />, <Dim key={'d' + ax} axis={ax} a={near[ax]} b={c[ax]} at={at} zoom={zoom} gridSize={gridSize} textSide={ax === 'x' ? -1 : 1} />)
+    else { const w = walls.find(d => d.axis === ax); if (w) out.push(<Dim key={'w' + ax} axis={ax} a={w.b} b={w.a} at={at} zoom={zoom} gridSize={gridSize} textSide={ax === 'x' ? -1 : 1} />) }
+  }
+  return out
+}
+
 /** The faint bubble of the new line a column at `c` starts (design/columns.png panel 1: "D" before the drop) → [{ x, y, r, fs, text }]. */
 function newBubbles(objects, c, gridSize, sizes) {
   const fp = buildingUnder(objects, c.x, c.y), g = fp && gridOfBuilding(objects, fp)
@@ -111,14 +133,35 @@ export function ColumnGuides({ gridSize }) {
   const zoom = useCanvasStore(s => s.zoom) || 1
   const sizes = useTextSizes(s => s.sizes)
   const rep = useColumnRepeat(useShallow(s => s))
+  const live = useColumnLine(s => s.live)
+  const pick = useColumnPick(s => s.pick)
   useColumnPick(s => s.pick); useColumnPick(s => s.extra)
   const plan = rep.on ? repeatPlan(useCanvasStore.getState(), rep) : null
+  /* (round 5, item 2) a row or a line being moved: its live distance to the line on each side (the wall where there is none) */
+  if (live) {
+    const g = objects.find(o => o.id === live.gridId)
+    if (g) {
+      const X = live.axis === 'x', ls = X ? gridLines(g).xs : gridLines(g).ys, v = ls[live.i], fp = gridBuilding(objects, g)
+      const P = fp ? buildingOutline(fp) : null, lo = P ? Math.min(...P.map(q => (X ? q.x : q.y))) : null, hi = P ? Math.max(...P.map(q => (X ? q.x : q.y))) : null
+      const prev = ls[live.i - 1] ?? lo, next = ls[live.i + 1] ?? hi
+      const across = pick && pick.gridId === g.id ? (X ? pick.y + pick.h / 2 : pick.x + pick.w / 2) : (X ? gridLines(g).ys[0] : gridLines(g).xs[0])
+      const at = across + 30 / zoom
+      return (
+        <Group name="column-line-gaps" listening={false}>
+          {prev != null && Math.abs(v - prev) > 0.5 && <Dim axis={live.axis} a={prev} b={v} at={at} zoom={zoom} gridSize={gridSize} name="column-line-gap" textSide={-1} />}
+          {next != null && Math.abs(next - v) > 0.5 && <Dim axis={live.axis} a={v} b={next} at={at} zoom={zoom} gridSize={gridSize} name="column-line-gap" textSide={-1} />}
+        </Group>
+      )
+    }
+  }
   if (plan) {
     const f = plan.from[0], c1 = plan.copies[0], o = plan.axis === 'x' ? 'y' : 'x'
     return (
       <Group name="column-repeat" listening={false}>
         {plan.copies.map((c, i) => <Rect key={i} name={c.out ? 'column-repeat-out' : 'column-repeat-ghost'} x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} fill={c.out ? 'rgba(192,57,43,.25)' : 'rgba(110,116,112,.45)'} stroke={c.out ? '#C0392B' : undefined} strokeWidth={c.out ? 2 : 0} strokeScaleEnabled={false} listening={false} />)}
         <Dim axis={plan.axis} a={f[plan.axis]} b={c1[plan.axis]} at={f[o] + (plan.axis === 'x' ? 1 : 1) * (Math.max(f.w, f.h) / 2 + 22 / zoom)} zoom={zoom} gridSize={gridSize} name="column-repeat-distance" textSide={1} />
+        {/* (round 5, item 1) the first copy's distance the other way: to the column it lines up with, else the wall */}
+        {axisGuides(objects, objects, c1, { skip: new Set(), gridSize, zoom, only: o })}
       </Group>
     )
   }
@@ -137,19 +180,7 @@ export function ColumnGuides({ gridSize }) {
     )
   }
   const c = cols[0]
-  // the column it lines up with: the nearest whose centre is on its row or its line
-  const near = layoutColumns(others, gridSize).map(r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }))
-    .map(q => ({ ...q, axis: Math.abs(q.y - c.y) < 0.5 ? 'x' : Math.abs(q.x - c.x) < 0.5 ? 'y' : null }))
-    .filter(q => q.axis && (Math.abs(q.x - c.x) > 0.5 || Math.abs(q.y - c.y) > 0.5))
-    .sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]
-  let body
-  if (near) {
-    const ax = near.axis, o = ax === 'x' ? 'y' : 'x'
-    body = <><Guide axis={o} val={c[o]} from={near[ax]} to={c[ax]} /><Dim axis={ax} a={near[ax]} b={c[ax]} at={c[o] + c.h / 2 + 22 / zoom} zoom={zoom} gridSize={gridSize} textSide={-1} /></>
-  } else {
-    const w = columnGuides(objects, c, { skip, gridSize, zoom }).dims.filter(d => d.kind === 'wall').sort((p, q) => Math.abs(p.b - p.a) - Math.abs(q.b - q.a))[0]
-    body = w ? <Dim axis={w.axis} a={w.b} b={w.a} at={c[w.axis === 'x' ? 'y' : 'x'] + 22 / zoom} zoom={zoom} gridSize={gridSize} textSide={-1} /> : null
-  }
+  const body = axisGuides(objects, others, c, { skip, gridSize, zoom })
   const bub = newBubbles(others, c, gridSize, sizes)
   return (
     <Group name="column-guides" listening={false}>

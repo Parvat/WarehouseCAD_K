@@ -89,10 +89,13 @@ This file holds the rules; `CODEBASE.md` holds the map.
    (`utils/gridJoin.js`; a building with no grid gets one). Deleting a line's last column takes the line, its bubble and its
    dimension; the lines are lettered again in order. Saved single columns join on load, an old pillar keeping its own size
    (`colSizes`; PP). A new line's other spots were never columns (`emptyCols`): not Deleted columns, never restored — only
-   columns really deleted count and come back with Restore (PP). **Placing** (panel 1): one thin dashed
-   line to the column it lines up with and ONE distance — to that column (the wall's only when nothing lines up) — a thin line with
-   plain blue text on white; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
-   Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; Esc
+   columns really deleted count and come back with Restore (PP). **Placing** (panel 1; round 5): ONE distance in each
+   direction — across, to the column it lines up with in its row, else the nearest wall; down, to the column in its line, else the
+   nearest wall — never two the same way, with a thin dashed line to each column it lines up with; a thin line with plain blue text on
+   white; the same pasting, repeating and dragging; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
+   Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; A row or a line chosen: a drag from anywhere in its outline moves it — a row
+   up or down, a line left or right (the Move switch; the live distance to the line each side; snap: whole-foot gaps, Alt none);
+   the whole grid chosen: a drag on one of its columns moves it freely. One undo each. Esc
    steps back Whole grid → Line → Row → Column → nothing. **Repeat** (panel 3): a column, a row or a line — ↓ ↑ ← →, Spacing (the
    grid's that way, else 25 ft), Count (1); faint copies and one spacing dimension; Enter or Done places them (one undo, they
    join the grid), Esc cancels; copies outside the building refused, red, with the reason (`utils/columnRepeat.js`).
