@@ -84,7 +84,8 @@ This file holds the rules; `CODEBASE.md` holds the map.
    the second click places them all (single columns, one undo); a Count past the wall is refused. While a column follows the mouse
    (the tool, a paste) or one is dragged: a dashed line through the gridlines and columns it lines up with, and live distances to
    the nearest wall (its line, as the grid's chain) and the nearest column (centre to centre), across and down. Deleting a
-   building deletes its column grids and single columns (STUDIO.md, Wall).
+   building (Delete or Cut) deletes everything in it — racks, zones, doors, equipment, shapes, labels, its column grids and single
+   columns — one undo brings it all back (PP; STUDIO.md, Wall).
 
 ---
 

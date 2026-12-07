@@ -9,7 +9,7 @@ import { duplicateSections } from '../utils/sectionEdit'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { addBayUpdate } from '../components/RightPanel/panels/RackRowPanelCore.jsx'
 import { deleteBaySelection } from '../utils/baySides'
-import { deleteSelectionWithAreas, deletableIn } from '../utils/deleteSelection'
+import { deleteSelectionWithAreas, deletableIn, buildingContents } from '../utils/deleteSelection'
 import { pasteAt } from '../utils/pasteAt'
 import { useRowGroup, startGroupFromSelection } from '../utils/rowGroupTool'
 import { selectionLevel, pickedBays } from '../canvas2/selectionLevel'
@@ -18,8 +18,8 @@ import { notify } from '../utils/notice'
 import { usePlacement } from '../utils/placement'
 import { pickableIn } from '../utils/layers'
 import { columnsAsObjects } from '../utils/oneColumn'
-import { pickedColumn, pickedColumns, deleteColumns, clearColumnPick, columnsDeletable } from '../canvas2/columnPick'
-import { isBuilding, columnsOfBuildings } from '../utils/buildings'
+import { pickedColumn, pickedColumns, deleteColumns, clearColumnPick } from '../canvas2/columnPick'
+import { isBuilding } from '../utils/buildings'
 
 const store = useCanvasStore
 
@@ -118,7 +118,8 @@ export function cutSelection() {
   const ids = s.selectedIds.filter(id => ok(s.objects.find(o => o.id === id)))
   if (!ids.length) { if (s.selectedIds.length) notify('Locked', 'unlock it to cut'); return }
   // (dealer-fixes-a, round 3, item 1) a building cut takes its column grids and single columns with it, as it takes what is its own
-  const cols = columnsOfBuildings(s.objects, s.objects.filter(o => ids.includes(o.id) && isBuilding(o)).map(o => o.id)).filter(id => !ids.includes(id) && columnsDeletable(s, s.objects.find(o => o.id === id)))   // (a lock set by hand stays)
+  // (dealer-fixes-a, round 3, PP) and everything in it: racks, zones, doors, equipment, shapes, labels (a lock set by hand stays)
+  const cols = buildingContents(s, s.objects.filter(o => ids.includes(o.id) && isBuilding(o)).map(o => o.id)).filter(id => !ids.includes(id))
   if (cols.length || ids.length !== s.selectedIds.length) s.selectGroup([...ids, ...cols])
   if (cols.length) clearColumnPick()
   store.getState().cutSelected()

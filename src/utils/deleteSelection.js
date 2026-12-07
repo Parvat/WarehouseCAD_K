@@ -21,13 +21,24 @@ export function areasEmptiedBy(objects, ids) {
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 
-/** A building deleted: the building and its structure — its column grids and single columns, with their bubbles and chains
- *  (dealer-fixes-a, round 3, item 1; was: the building only) — its racks, zones, doors and everything else in it stay (the store's
- *  deleteSelected takes its children with it). The selection (and its groups' members) goes; what was in the building
- *  loses only its link to it. One undo step; a notice offers Undo. */
+/** Everything in buildings `fpIds` of state `s` that goes with them (dealer-fixes-a, round 3, PP): what Ctrl+A takes in each
+ *  (its racks, zones, doors, equipment, shapes, labels, sections, areas — utils/buildings.js inBuilding), its column grids and
+ *  single columns (Generate's lock on them included), and the aisles between racks that go. A lock set by hand (an object's,
+ *  a layer's padlock) stays. → ids */
+export function buildingContents(s, fpIds) {
+  const out = new Set()
+  for (const f of s.objects.filter(o => fpIds.includes(o.id))) for (const id of inBuilding(s.objects, s.layers, f)) out.add(id)
+  for (const id of columnsOfBuildings(s.objects, fpIds)) if (columnsDeletable(s, s.objects.find(o => o.id === id))) out.add(id)
+  for (const o of s.objects) if (o.type === 'aisle' && (out.has(o.row1Id) || out.has(o.row2Id))) out.add(o.id)
+  return [...out]
+}
+
+/** A building deleted: the building and everything in it — its racks, zones, doors, equipment, shapes and labels, its column
+ *  grids and single columns (dealer-fixes-a, round 3: PP's decision; was: the building only, its contents kept). One undo step
+ *  brings all of it back; a notice offers Undo. A lock set by hand stays. */
 function deleteBuildingOnly(store) {
   const s = store.getState(), sel = new Set(s.selectedIds)
-  for (const id of columnsOfBuildings(s.objects, s.objects.filter(o => sel.has(o.id) && FP.has(o.type)).map(o => o.id))) if (columnsDeletable(s, s.objects.find(o => o.id === id))) sel.add(id)   // (a lock set by hand stays)
+  for (const id of buildingContents(s, s.objects.filter(o => sel.has(o.id) && FP.has(o.type)).map(o => o.id))) sel.add(id)
   clearColumnPick()
   for (const g of s.groups || []) if (g.ids.some(id => sel.has(id))) for (const id of g.ids) sel.add(id)
   for (const id of areasEmptiedBy(s.objects, [...sel])) sel.add(id)
@@ -40,9 +51,8 @@ function deleteBuildingOnly(store) {
   const kept = s.objects.some(o => o.parentId && sel.has(o.parentId) && !sel.has(o.id)), gone = s.objects.length - objects.length
   store.setState({ groups: (s.groups || []).filter(g => g.ids.some(id => !sel.has(id))), selectedIds: [], activeWall: null })
   store.getState().commitElevations(store.getState().elevations, objects)      // the one history step
-  // everything in it deleted too (Ctrl+A, then Delete): nothing was kept, so the notice says what went
-  if (!kept) notify(`${gone} objects deleted`, null, { undo: true })
-  else notify(n === 1 ? 'Building deleted' : `${n} buildings deleted`, 'with its columns · racks and zones kept', { undo: true })
+  notify(n === 1 ? 'Building deleted' : `${n} buildings deleted`, `with everything in it · ${gone} objects`, { undo: true })
+  void kept
 }
 
 /** The store's deleteSelected, with the emptied areas added to the selection first — one undo step. A building in the

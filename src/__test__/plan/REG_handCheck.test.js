@@ -76,7 +76,7 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
     expect(s2.layers.find(l => l.id === 'building').locked).toBe(true)
   })
 
-  it('REG-delete-building: Delete on a building removes the building and its column grid (dealer-fixes-a, round 3 — was: the building only) — racks and zones stay (loosed from it) — one undo step, a notice with Undo', async () => {
+  it('REG-delete-building: Delete on a building removes the building and everything in it — racks, zones, aisles, its column grid (dealer-fixes-a, round 3, PP — was: the building only, its contents kept) — one undo step brings all of it back, a notice with Undo', async () => {
     const D = await import('../../utils/deleteSelection'), N = await import('../../utils/notice')
     const st = store.getState(), fp = st.objects.find(o => FP.test(o.type))
     const kept = (s) => s.objects.filter(o => /^rack_|^zone_|^aisle$|racking_area/.test(o.type)).length, grids = (s) => s.objects.filter(o => o.type === 'column_grid').length
@@ -84,8 +84,8 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
     store.setState({ selectedIds: [fp.id] })
     D.deleteSelectionWithAreas(store)
     const after = store.getState()
-    expect([after.objects.some(o => o.id === fp.id), kept(after), after.historyIndex - h0, after.objects.some(o => o.parentId === fp.id), after.selectedIds, grids(after)]).toEqual([false, n0, 1, false, [], 0])
-    expect(N.useNotice.getState()).toMatchObject({ text: 'Building deleted', hint: 'with its columns · racks and zones kept', undo: true })
+    expect([after.objects.some(o => o.id === fp.id), kept(after), after.historyIndex - h0, after.objects.some(o => o.parentId === fp.id), after.selectedIds, grids(after)]).toEqual([false, 0, 1, false, [], 0])
+    expect(N.useNotice.getState()).toMatchObject({ text: 'Building deleted', hint: expect.stringContaining('with everything in it'), undo: true })
     store.getState().undo()
     expect([store.getState().objects.some(o => o.id === fp.id), kept(store.getState()), grids(store.getState())]).toEqual([true, n0, g0])
     // the notice offers Undo
@@ -239,16 +239,16 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('const f = S.getState().objects.find(o => o.id === arg); return [f.x, f.y]', fp.id)).toEqual([fp.x, fp.y])
     }, T)
 
-    it('REG-delete-building (click): click the wall, Delete — the building and its column grid go (dealer-fixes-a, round 3 — was: the building only), racks and zones stay; one undo step; the notice\'s Undo brings it back', async () => {
+    it('REG-delete-building (click): click the wall, Delete — the building and everything in it go: racks, zones, aisles, its column grid (dealer-fixes-a, round 3, PP — was: the building only); one undo step; the notice\'s Undo brings it back', async () => {
       await open()
       const fp = await fpOf()
       const kept = () => L.S('return S.getState().objects.filter(o => /^rack_|^zone_|^aisle$|racking_area/.test(o.type)).length')
       const n0 = await kept(), h0 = await L.S('return S.getState().historyIndex')
       await L.click({ x: fp.x + fp.width / 2, y: fp.y })
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
-      expect([await L.S('return S.getState().objects.some(o => /^fp_/.test(o.type))'), await kept(), (await L.S('return S.getState().historyIndex')) - h0]).toEqual([false, n0, 1])
+      expect([await L.S('return S.getState().objects.some(o => /^fp_/.test(o.type))'), await kept(), (await L.S('return S.getState().historyIndex')) - h0]).toEqual([false, 0, 1])
       const notice = L.page.locator('[aria-label="Notice"]')
-      expect(await notice.textContent()).toMatch(/Building deleted.*with its columns · racks and zones kept/)
+      expect(await notice.textContent()).toMatch(/Building deleted.*with everything in it/)
       await notice.getByRole('button', { name: 'Undo' }).click(); await L.page.waitForTimeout(300)
       expect([await L.S('return S.getState().objects.some(o => /^fp_/.test(o.type))'), await kept()]).toEqual([true, n0])
     }, T)
@@ -1415,7 +1415,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([k.length > 0, k.every(t => /^rack_/.test(t)), (await view7()).join() === v1.join()]).toEqual([true, true, true])
     }, T)
 
-    it('REG-7a-wall (click): a click on a wall selects the building; a drag moves it with everything in it — racks, zones, columns (their layer locked), doors; Delete removes the building and its column grid (dealer-fixes-a, round 3 — was: the building only), its other contents stay, a notice with Undo', async () => {
+    it('REG-7a-wall (click): a click on a wall selects the building; a drag moves it with everything in it — racks, zones, columns (their layer locked), doors; Delete removes the building and everything in it — racks, zones, doors, columns (dealer-fixes-a, round 3, PP — was: the building only) — one undo brings it all back, a notice with Undo', async () => {
       await open()
       const z = await addZone7(), d = await addDoor7(0.6)
       const f = await fpOf(), gs = await gs7()
@@ -1434,11 +1434,11 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
       const left = await snap()
 
-      expect([left.some(o => o.id === f.id), left.some(o => o.type === "column_grid"), left.length, (await hist7()) - h0]).toEqual([false, false, n0 - 1 - before.filter(o => o.type === "column_grid").length, 1])
+      expect([left.some(o => o.id === f.id), left.some(o => o.type === "column_grid"), left.some(o => o.id === z.id || o.id === d.id || /^rack_/.test(o.type)), (await hist7()) - h0]).toEqual([false, false, false, 1])
       const notice = L.page.locator('[aria-label="Notice"]')
       expect(await notice.getByRole('button', { name: 'Undo' }).count()).toBe(1)
       await notice.getByRole('button', { name: 'Undo' }).click(); await L.page.waitForTimeout(300)
-      expect((await snap()).some(o => o.id === f.id)).toBe(true)
+      expect([(await snap()).some(o => o.id === f.id), (await snap()).length]).toEqual([true, n0])
     }, T)
 
     it('REG-7a-handles (click): only the handles resize (8 px hit) — a press 3 px off a side square resizes, one 6 px off along the wall moves; shrink removes the bays that no longer fit (one undo, notice with Undo); enlarge adds nothing and shows no notice', async () => {
@@ -13251,7 +13251,7 @@ describe('REG — the hand check by real clicks', () => {
     /* ── dealer-fixes-a, round 3 (PP's four items) ── */
     const df3Kinds = () => L.S('const m = {}; for (const o of S.getState().objects) m[o.type] = (m[o.type] || 0) + 1; return m')
     const df3Bubbles = () => L.page.evaluate(() => window.Konva.stages[0].find('.column-bubble-text').filter(t => t.isVisible()).length)
-    onceIt('REG-df3-delete-building (click): Delete on a building takes its column grid with it (no grid, no bubbles, no column still picked), one undo brings all of it back; Cut the same; Ctrl+A then Delete clears all; two buildings deleted at once (Ctrl+A, Delete) take both grids; a saved file with a grid and no building opens without the grid', async () => {
+    onceIt('REG-df3-delete-building (click): Delete on a building takes its column grid and everything in it (no grid, no bubbles, no column still picked, no rack), one undo brings all of it back; Cut the same; Ctrl+A then Delete clears all; two buildings deleted at once (Ctrl+A, Delete) take both grids; a saved file with a grid and no building opens without the grid', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
       const fp = (await dfFps())[0], grids = async () => (await df3Kinds()).column_grid || 0
@@ -13261,12 +13261,12 @@ describe('REG — the hand check by real clicks', () => {
       await L.click(await dfWall(fp)); expect(await L.selected()).toEqual(['fp_rect'])
       const h0 = await hist7(), racks0 = (await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).length'))
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(400)
-      expect([await grids(), (await df3Kinds()).fp_rect || 0, await df3Bubbles(), await L.S('return CP.useColumnPick.getState().pick'), (await hist7()) - h0, await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).length')]).toEqual([0, 0, 0, null, 1, racks0])
+      expect([await grids(), (await df3Kinds()).fp_rect || 0, await df3Bubbles(), await L.S('return CP.useColumnPick.getState().pick'), (await hist7()) - h0, await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).length')]).toEqual([0, 0, 0, null, 1, 0])
       // nothing of it is left to select: Ctrl+A takes no column grid
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+a'); await L.page.waitForTimeout(250)
       expect(await L.S('return S.getState().selectedIds.filter(id => S.getState().objects.find(o => o.id === id)?.type === "column_grid").length')).toBe(0)
       await L.page.keyboard.press('Escape'); await dfUndo()
-      expect([await grids(), (await df3Kinds()).fp_rect]).toEqual([1, 1])
+      expect([await grids(), (await df3Kinds()).fp_rect, await L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).length')]).toEqual([1, 1, racks0])
       // Cut
       await L.click(await dfWall(fp)); await L.page.keyboard.press('Control+x'); await L.page.waitForTimeout(400)
       expect([await grids(), (await df3Kinds()).fp_rect || 0]).toEqual([0, 0])
