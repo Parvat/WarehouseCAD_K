@@ -17,25 +17,40 @@ import { layerForType } from './layers'
 const key = (i, j) => i + ',' + j
 const parse = (k) => k.split(',').map(Number)
 
-/** The grid fields of lines `xs`, `ys` with the intersections `gone` not columns. */
-function fieldsOf(g, xs, ys, gone, gs) {
+/* (round 4 — PP) a grid's keyed spots: `removedCols` — columns deleted (counted, restored by the card's Restore); `emptyCols` — the
+   spots of a line a placed column started that were never columns (neither); `colSizes` — a column of its own size ('i,j' → [w, h]) */
+const stateOf = (g) => ({ gone: new Set(g.removedCols || []), empty: new Set(g.emptyCols || []), sizes: { ...(g.colSizes || {}) } })
+/** The three renumbered by `map` ((i, j) → 'i,j', or null: its line went). */
+function remap(S, map) {
+  const out = { gone: new Set(), empty: new Set(), sizes: {} }
+  for (const k of S.gone) { const m = map(...parse(k)); if (m) out.gone.add(m) }
+  for (const k of S.empty) { const m = map(...parse(k)); if (m) out.empty.add(m) }
+  for (const [k, v] of Object.entries(S.sizes)) { const m = map(...parse(k)); if (m) out.sizes[m] = v }
+  return out
+}
+
+/** The grid fields of lines `xs`, `ys` and its spots `S`. */
+function fieldsOf(g, xs, ys, S, gs) {
   const w = g.columnW || gs, h = g.columnH || gs
   const spacingX = xs.slice(1).map((v, i) => v - xs[i]), spacingY = ys.slice(1).map((v, i) => v - ys[i])
-  return { x: xs[0], y: ys[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + w, height: spacingY.reduce((t, s) => t + s, 0) + h, removedCols: [...gone].sort() }
+  return { x: xs[0], y: ys[0], spacingX, spacingY, width: spacingX.reduce((t, s) => t + s, 0) + w, height: spacingY.reduce((t, s) => t + s, 0) + h,
+    removedCols: [...S.gone].sort(), emptyCols: [...S.empty].sort(), colSizes: S.sizes }
 }
 
 /** Where each line's columns stand drawn (a line on a wall: its columns moved in off the wall) → { xs: [[x …] per line], ys }. */
 function drawnAt(g, objects, gs) {
-  const all = expandColumnGrid({ ...g, removedCols: [] }, gs, objects, true), L = gridLines(g)
+  const all = expandColumnGrid({ ...g, removedCols: [], emptyCols: [] }, gs, objects, true), L = gridLines(g)
   const xs = L.xs.map(v => new Set([v])), ys = L.ys.map(v => new Set([v]))
   for (const c of all) { const [i, j] = parse(c.key); xs[i]?.add(c.x + c.w / 2); ys[j]?.add(c.y + c.h / 2) }
   return { xs: xs.map(s => [...s]), ys: ys.map(s => [...s]) }
 }
 
 /** Grid `g` with a column at (x, y): on each axis the line within `tol` (world px) of it — its line, or where its columns are
- *  drawn — else a new line at it. → { patch, i, j } (the column's line numbers after). */
-export function addColumnAt(g, objects, x, y, { tol = 0.5, gridSize = 40 } = {}) {
-  const L = gridLines(g), at = drawnAt(g, objects, gridSize), gone = new Set(g.removedCols || [])
+ *  drawn — else a new line at it, its other spots never columns (`emptyCols`). `size`: [w, h] of its own (an old pillar's), or
+ *  null — the grid's. → { patch, i, j } (the column's line numbers after). */
+export function addColumnAt(g, objects, x, y, { tol = 0.5, gridSize = 40, size = null } = {}) {
+  const L = gridLines(g), at = drawnAt(g, objects, gridSize)
+  let S = stateOf(g)
   const find = (cands, v) => { let best = -1, d = Infinity; cands.forEach((list, i) => { for (const q of list) if (Math.abs(q - v) <= tol && Math.abs(q - v) < d) { d = Math.abs(q - v); best = i } }); return best }
   let xs = [...L.xs], ys = [...L.ys], i = find(at.xs, x), j = find(at.ys, y)
   // a new line on whole inches
@@ -45,31 +60,33 @@ export function addColumnAt(g, objects, x, y, { tol = 0.5, gridSize = 40 } = {})
   if (i < 0) {
     i = xs.filter(v => v < x).length
     xs.splice(i, 0, x)
-    const next = new Set(); for (const k of gone) { const [a, b] = parse(k); next.add(key(a >= i ? a + 1 : a, b)) }
-    gone.clear(); for (const k of next) gone.add(k)
-    ys.forEach((_, b) => gone.add(key(i, b)))
+    const k0 = i; S = remap(S, (a, b) => key(a >= k0 ? a + 1 : a, b))
+    ys.forEach((_, b) => S.empty.add(key(i, b)))
   }
   if (j < 0) {
     j = ys.filter(v => v < y).length
     ys.splice(j, 0, y)
-    const next = new Set(); for (const k of gone) { const [a, b] = parse(k); next.add(key(a, b >= j ? b + 1 : b)) }
-    gone.clear(); for (const k of next) gone.add(k)
-    xs.forEach((_, a) => gone.add(key(a, j)))
+    const k0 = j; S = remap(S, (a, b) => key(a, b >= k0 ? b + 1 : b))
+    xs.forEach((_, a) => S.empty.add(key(a, j)))
   }
-  gone.delete(key(i, j))
-  return { patch: fieldsOf(g, xs, ys, gone, gridSize), i, j }
+  const k = key(i, j)
+  S.gone.delete(k); S.empty.delete(k)
+  const w = g.columnW || gridSize, h = g.columnH || gridSize
+  if (size && (Math.abs(size[0] - w) > 0.01 || Math.abs(size[1] - h) > 0.01)) S.sizes[k] = [size[0], size[1]]
+  else delete S.sizes[k]
+  return { patch: fieldsOf(g, xs, ys, S, gridSize), i, j }
 }
 
-/** Grid `g` without its columns `keys` ('i,j'): a line none of whose columns is left goes, the lines lettered again in order.
- *  → the patch, or null when no column is left (the grid goes). */
+/** Grid `g` without its columns `keys` ('i,j') — deleted (`removedCols`): a line none of whose columns is left goes, the lines
+ *  lettered again in order. → the patch, or null when no column is left (the grid goes). */
 export function removeColumns(g, objects, keys, gridSize = 40) {
-  const L = gridLines(g), gone = new Set([...(g.removedCols || []), ...keys])
-  const shown = new Set(expandColumnGrid({ ...g, removedCols: [...gone] }, gridSize, objects, true).map(c => c.key))
+  const L = gridLines(g), S = stateOf(g)
+  for (const k of keys) S.gone.add(k)
+  const shown = new Set(expandColumnGrid({ ...g, removedCols: [...S.gone], emptyCols: [...S.empty] }, gridSize, objects, true).map(c => c.key))
   if (!shown.size) return null
   const keepX = L.xs.map((_, i) => L.ys.some((_, j) => shown.has(key(i, j)))), keepY = L.ys.map((_, j) => L.xs.some((_, i) => shown.has(key(i, j))))
   const mapX = [], mapY = []; let n = 0; keepX.forEach((k, i) => { mapX[i] = k ? n++ : -1 }); n = 0; keepY.forEach((k, j) => { mapY[j] = k ? n++ : -1 })
-  const next = new Set()
-  for (const k of gone) { const [a, b] = parse(k); if (mapX[a] >= 0 && mapY[b] >= 0) next.add(key(mapX[a], mapY[b])) }
+  const next = remap(S, (a, b) => (mapX[a] >= 0 && mapY[b] >= 0 ? key(mapX[a], mapY[b]) : null))
   return fieldsOf(g, L.xs.filter((_, i) => keepX[i]), L.ys.filter((_, j) => keepY[j]), next, gridSize)
 }
 
@@ -102,7 +119,7 @@ export function absorbSingles(objects, { tol = 0.5, gridSize = 40, ids = null } 
       joined.push({ gridId: g.id, i: 0, j: 0 })
       continue
     }
-    const r = addColumnAt(g, out, s.x, s.y, { tol, gridSize })
+    const r = addColumnAt(g, out, s.x, s.y, { tol, gridSize, size: s.fitGrid ? null : [s.columnW || gridSize, s.columnH || gridSize] })   // (PP) its own size kept (an old pillar, a copy); the Column tool's: the grid's
     // the indices of the columns joined before: a line put in before them shifts them
     for (const p of joined) if (p.gridId === g.id) {
       const L0 = gridLines(g), L1 = gridLines({ ...g, ...r.patch })

@@ -21,7 +21,7 @@ export function gridLines(cg) {
  *  of lines — the same lines, wherever they moved to; lines added or taken away — the line nearest where each was (none
  *  within half a bay: the column's line is gone, and the deletion with it). */
 export function keepRemoved(cg, patch) {
-  if (!patch || !cg?.removedCols?.length) return patch
+  if (!patch || !(cg?.removedCols?.length || cg?.emptyCols?.length || (cg?.colSizes && Object.keys(cg.colSizes).length))) return patch
   const a = gridLines(cg), b = gridLines({ ...cg, ...patch })
   const at = (was, now) => (i) => {
     if (was.length === now.length) return i
@@ -32,8 +32,12 @@ export function keepRemoved(cg, patch) {
     return Math.abs(now[k] - was[i]) < bay / 2 ? k : null
   }
   const ix = at(a.xs, b.xs), iy = at(a.ys, b.ys), out = new Set()
-  for (const k of cg.removedCols) { const [i, j] = k.split(',').map(Number), p = ix(i), q = iy(j); if (p != null && q != null) out.add(p + ',' + q) }
-  return { ...patch, removedCols: [...out] }
+  const move = (k) => { const [i, j] = k.split(',').map(Number), p = ix(i), q = iy(j); return p != null && q != null ? p + ',' + q : null }
+  for (const k of cg.removedCols || []) { const m = move(k); if (m) out.add(m) }
+  // (round 4) the spots that were never columns, and the columns of their own size, kept on their lines the same way
+  const empty = new Set(); for (const k of cg.emptyCols || []) { const m = move(k); if (m) empty.add(m) }
+  const sizes = {}; for (const [k, v] of Object.entries(cg.colSizes || {})) { const m = move(k); if (m) sizes[m] = v }
+  return { ...patch, removedCols: [...out], ...(cg.emptyCols ? { emptyCols: [...empty] } : {}), ...(cg.colSizes ? { colSizes: sizes } : {}) }
 }
 /** Per wall of building `fp` (buildingOutline's edges, in order): the depth (px, across that wall) of the columns standing
  *  on it — a gridline on the wall with a gridline across it within the wall's length — 0 for a wall without columns

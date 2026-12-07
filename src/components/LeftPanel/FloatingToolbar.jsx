@@ -973,7 +973,8 @@ export function FloatingToolbar({ studio = false } = {}) {
     /* (dealer-fixes-a, round 2) the Column tool: one column follows the mouse, a click places it, then Select; snaps to gridlines
        and walls (Alt: none); a double-click on the tool keeps it on */
     if (item.one) {
-      startPlacement(useCanvasStore, [{ id: nanoid(), ...oneColumn(wx, wy, GS, GS) }], { at: { x: wx, y: wy }, toSelect: true, ...columnToolOpts(), ...(placeOpts || {}) })   // (round 3) Single | Row
+      // (round 4) fitGrid: it takes its grid's column size
+      startPlacement(useCanvasStore, [{ id: nanoid(), ...oneColumn(wx, wy, GS, GS), fitGrid: true }], { at: { x: wx, y: wy }, toSelect: true, ...columnToolOpts(), ...(placeOpts || {}) })   // (round 3) Single | Row
       return
     }
     if (item.type === 'column_grid') {

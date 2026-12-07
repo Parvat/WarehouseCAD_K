@@ -13529,6 +13529,26 @@ describe('REG — the hand check by real clicks', () => {
       }
     }, T)
 
+    onceIt('REG-df4-restore (click): (PP) a line a placed column started does not count its empty spots as Deleted columns, and Restore does not fill them; a column really deleted counts, and Restore brings back only it', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const g0 = await df4Grid(), s = await df4Spot('y')
+      expect(!!s).toBe(true)
+      await df4Tool(); const p = await df4Put(s); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
+      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), removed = () => card.locator('[data-column-removed]')
+      const g1 = await df4Grid()
+      expect([g1.xs.length, g1.gone.length, await removed().count()]).toEqual([g0.xs.length + 1, g0.gone.length, 0])
+      const n1 = (await colKeys()).length
+      // a column of the grid deleted: it counts, Restore brings back only it — the new line's empty spots stay empty
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
+      const c = await L.S(colAt); await L.click(c); await L.page.mouse.move(5, 890); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
+      expect((await colKeys()).length).toBe(n1 - 1)
+      await pickGrid()
+      expect(await removed().textContent()).toBe('1')
+      await card.getByRole('button', { name: 'Restore' }).click(); await L.page.waitForTimeout(300)
+      expect([(await colKeys()).length, await removed().count(), (await df4Grid()).xs.length]).toEqual([n1, 0, g0.xs.length + 1])
+    }, T)
+
     onceIt('REG-df4-select (click): a column clicked shows Select · Column | Row ↔ | Line ↕ | Whole grid, Column chosen; Row picks every column of its row, Line every one of its line, Whole grid the grid; Esc steps back Whole grid → Line → Row → Column, then nothing', async () => {
       await open()
       const c = await L.S(colAt); await L.click(c)

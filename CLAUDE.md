@@ -87,7 +87,9 @@ This file holds the rules; `CODEBASE.md` holds the map.
    placed by hand (the Column tool, its Row, a paste, Repeat, a column dragged on its own) joins its building's grid — the line it
    lines up with (within the snap), else a new line in its place in the order, lettered / numbered with its bubble and dimension
    (`utils/gridJoin.js`; a building with no grid gets one). Deleting a line's last column takes the line, its bubble and its
-   dimension; the lines are lettered again in order. Saved single columns join on load. **Placing** (panel 1): one thin dashed
+   dimension; the lines are lettered again in order. Saved single columns join on load, an old pillar keeping its own size
+   (`colSizes`; PP). A new line's other spots were never columns (`emptyCols`): not Deleted columns, never restored — only
+   columns really deleted count and come back with Restore (PP). **Placing** (panel 1): one thin dashed
    line to the column it lines up with and ONE distance — to that column (the wall's only when nothing lines up) — a thin line with
    plain blue text on white; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
    Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; Esc

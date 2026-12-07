@@ -13,6 +13,7 @@ import { bayLedger } from '../../utils/bayLedger'
 import { runColumnCheck, layoutColumns } from '../../generate/usableCapacity'
 import { pillarToColumn } from '../../utils/oneColumn'
 const expandAll = (objects) => layoutColumns(objects, 40)
+const gridLinesOf = (g) => { const xs = [g.x], ys = [g.y]; for (const s of g.spacingX) xs.push(xs[xs.length - 1] + s); for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s); return { xs, ys } }
 
 const dir = new URL('./handCheck/', import.meta.url)
 const FILES = [
@@ -92,6 +93,23 @@ describe('old-files — a saved "Column / Pillar" loads as a Column (dealer-fixe
     expect([s.objects.some(o => o.id === 'pil' || o.single), cols.some(c => Math.abs(c.x + c.w / 2 - Math.round(cx / (gs / 12)) * gs / 12) < 0.5 && Math.abs(c.y + c.h / 2 - Math.round(cy / (gs / 12)) * gs / 12) < 0.5)]).toEqual([false, true])
     const again = load(serializeScene(s))
     expect(JSON.stringify(again.objects.filter(o => o.type === 'column_grid'))).toBe(JSON.stringify(s.objects.filter(o => o.type === 'column_grid')))
+  })
+  it('(PP) it keeps its own size when it joins the grid — a 2 × 1 ft pillar is a 2 × 1 ft column of the grid; saved again, the same', () => {
+    const fp = demo.objects.find(o => /^fp_/.test(o.type)), cx = Math.round((fp.x + fp.width / 3) / (gs / 12)) * gs / 12, cy = Math.round((fp.y + fp.height / 3) / (gs / 12)) * gs / 12
+    const s = loaded({ x: cx - gs, y: cy - gs / 2, width: 2 * gs, height: gs })
+    const c = expandAll(s.objects).find(q => Math.abs(q.x + q.w / 2 - cx) < 0.5 && Math.abs(q.y + q.h / 2 - cy) < 0.5)
+    expect(c && [c.w, c.h]).toEqual([2 * gs, gs])
+    const again = expandAll(load(serializeScene(s)).objects).find(q => Math.abs(q.x + q.w / 2 - cx) < 0.5 && Math.abs(q.y + q.h / 2 - cy) < 0.5)
+    expect(again && [again.w, again.h]).toEqual([2 * gs, gs])
+  })
+  it('(PP) a placed column that starts a line: its empty spots are not deleted columns (emptyCols, never removedCols); a column deleted is', async () => {
+    const J = await import('../../utils/gridJoin'), s = load(FILES[0][1]), g = s.objects.find(o => o.type === 'column_grid' && !o.single)
+    const fp = s.objects.find(o => /^fp_/.test(o.type)), L = gridLinesOf(g), x = (L.xs[0] + L.xs[1]) / 2, y = L.ys[0]
+    const r = J.addColumnAt(g, s.objects, x, y, { gridSize: gs })
+    expect([r.patch.removedCols.length, r.patch.emptyCols.length > 0]).toEqual([(g.removedCols || []).length, true])
+    const g2 = { ...g, ...r.patch }, d = J.removeColumns(g2, s.objects, ['0,0'], gs)
+    expect(d.removedCols).toEqual(['0,0'])
+    void fp
   })
   it('one standing in a rack is a conflict now', () => {
     const rack = demo.objects.find(o => o.type === 'rack_double_row' || o.type === 'rack_row')

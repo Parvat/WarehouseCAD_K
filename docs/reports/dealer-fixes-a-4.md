@@ -44,6 +44,11 @@
 - **Placing:** Enter or Done places them with one undo, and they join the grid. Esc cancels.
 - **Outside the building:** if any copy would land outside, the copies are refused. They show red and the notice gives the reason.
 
+## PP's answers (round 4b)
+1. A single column drags on its own, and a line moves only with Row or Line chosen. Kept as built.
+2. The spots on a line started by a placed column are no longer Deleted columns. They are `emptyCols`: never counted, never restored. Only columns really deleted (`removedCols`) count and come back with Restore. Tests: REG-df4-restore, and OF (a placed column's line).
+3. An old pillar keeps its own size when it joins the grid. A column can have a size of its own (`colSizes`), drawn, checked and kept through line edits. A column from the Column tool takes the grid's size. Test: OF (a 2 × 1 ft pillar is a 2 × 1 ft column, saved and loaded again).
+
 ## Rule 7
 | File | Hand-placed or pillar columns | Grid after load | Positions, BOM |
 |---|---|---|---|
