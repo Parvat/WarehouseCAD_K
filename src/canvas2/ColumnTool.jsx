@@ -1,11 +1,17 @@
 import { useState } from 'react'
-import { Group, Line, Rect } from 'react-konva'
+import { Group, Line, Rect, Text, Circle } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { usePlacement, cancelPlacement, refreshPlacement, backToSelect } from '../utils/placement'
 import { useColumnTool, setColumnTool, columnGuides, guidedColumns, buildingUnder, inBuildingAt } from '../utils/columnTool'
 import { useDragPreview } from './dragPreview'
-import { Distance } from './CopyChange'
+import { useColumnPick } from './columnPick'
+import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
+import { gridOfBuilding, addColumnAt } from '../utils/gridJoin'
+import { gridLines } from '../utils/columnGrid'
+import { columnAnnot } from '../render/columnAnnot'
+import { textLz, useTextSizes } from '../utils/textSizes'
+import { layoutColumns } from '../generate/usableCapacity'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { parseLengthAs, showLengthAs, useUnits, isDefaultUnits } from '../utils/units'
 
@@ -63,36 +69,97 @@ export function ColumnBar() {
   )
 }
 
-const GUIDE = '#22C55E'
+const GUIDE = '#22A35A'          // the snap line (design/columns.png panel 1: thin, dashed, green)
+const DIM = '#2F6FD6'            // the dimension: a thin line and plain blue text on white
+const fmtFt = (px, gs) => { const t = Math.round((Math.abs(px) / gs) * 12), f = Math.floor(t / 12); return `${f}′-${t - f * 12}″` }
 
-/** The guides (Konva, world px): while single columns follow the mouse (the Column tool, a paste) or one is dragged — a dashed
- *  line through what it lines up with and the distances to the nearest wall and column; a row: its spacings, and the last
- *  column's distance to the wall ahead. */
+/** One dimension (design/columns.png): a thin line from a to b along `axis`, at `at` (across), ticks at both ends, the length in
+ *  plain blue text on white — screen size, as a guide is. */
+function Dim({ axis, a, b, at, zoom, gridSize, name = 'column-distance', textSide = -1 }) {
+  const t = 5 / zoom, fs = 12 / zoom, P = (u, v) => (axis === 'x' ? [u, v] : [v, u])
+  const m = (a + b) / 2, text = fmtFt(b - a, gridSize), tw = text.length * fs * 0.62 + fs * 0.6, th = fs * 1.3
+  const [tx, ty] = axis === 'x' ? [m - tw / 2, at + textSide * (th / 2 + 2 / zoom) - th / 2] : [at + textSide * (tw / 2 + 4 / zoom) - tw / 2, m - th / 2]
+  return (
+    <Group name={name} listening={false}>
+      <Line points={[...P(a, at), ...P(b, at)]} stroke={DIM} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+      {[a, b].map((u, i) => <Line key={i} points={[...P(u, at - t), ...P(u, at + t)]} stroke={DIM} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+      <Rect x={tx} y={ty} width={tw} height={th} fill="#FFFFFF" listening={false} />
+      <Text name="column-distance-text" x={tx} y={ty} width={tw} height={th} align="center" verticalAlign="middle" wrap="none" text={text} fontSize={fs} fontStyle="600" fill={DIM} fontFamily="'Plus Jakarta Sans', sans-serif" listening={false} />
+    </Group>
+  )
+}
+const Guide = ({ axis, val, from, to }) => <Line name="column-snap-guide" points={axis === 'x' ? [val, from, val, to] : [from, val, to, val]} stroke={GUIDE} strokeWidth={1} dash={[5, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+
+/** The faint bubble of the new line a column at `c` starts (design/columns.png panel 1: "D" before the drop) → [{ x, y, r, fs, text }]. */
+function newBubbles(objects, c, gridSize, sizes) {
+  const fp = buildingUnder(objects, c.x, c.y), g = fp && gridOfBuilding(objects, fp)
+  if (!g) return []
+  const r = addColumnAt(g, objects, c.x, c.y, { tol: 0.5, gridSize }), L0 = gridLines(g), g2 = { ...g, ...r.patch }, L1 = gridLines(g2)
+  const ann = columnAnnot(g2, [...objects.filter(o => o.id !== g.id), g2], gridSize, textLz('column', gridSize, g.labelSizeIn, sizes))
+  if (!ann) return []
+  return ann.bubbles.filter(b => (b.axis === 'x' ? L1.xs.length > L0.xs.length && b.i === r.i : L1.ys.length > L0.ys.length && b.i === r.j))
+}
+
+/** The guides (Konva, world px; design/columns.png panel 1 — they replace the earlier guides): while a column follows the mouse
+ *  (the Column tool, a paste, a column dragged on its own) — one thin dashed line to the column it lines up with and ONE distance,
+ *  to that column; the wall's only when nothing lines up; the bubble of a new line, faint, where it will be. A row: one spacing.
+ *  Repeat: its faint copies (red past the wall) and one spacing dimension (utils/columnRepeat.js). */
 export function ColumnGuides({ gridSize }) {
   const a = usePlacement(s => s.active)
   const drag = useDragPreview(useShallow(s => ({ ids: s.ids, dx: s.dx, dy: s.dy })))
   const objects = useCanvasStore(s => s.objects)
   const zoom = useCanvasStore(s => s.zoom) || 1
+  const sizes = useTextSizes(s => s.sizes)
+  const rep = useColumnRepeat(useShallow(s => s))
+  useColumnPick(s => s.pick); useColumnPick(s => s.extra)
+  const plan = rep.on ? repeatPlan(useCanvasStore.getState(), rep) : null
+  if (plan) {
+    const f = plan.from[0], c1 = plan.copies[0], o = plan.axis === 'x' ? 'y' : 'x'
+    return (
+      <Group name="column-repeat" listening={false}>
+        {plan.copies.map((c, i) => <Rect key={i} name={c.out ? 'column-repeat-out' : 'column-repeat-ghost'} x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} fill={c.out ? 'rgba(192,57,43,.25)' : 'rgba(110,116,112,.45)'} stroke={c.out ? '#C0392B' : undefined} strokeWidth={c.out ? 2 : 0} strokeScaleEnabled={false} listening={false} />)}
+        <Dim axis={plan.axis} a={f[plan.axis]} b={c1[plan.axis]} at={f[o] + (plan.axis === 'x' ? 1 : 1) * (Math.max(f.w, f.h) / 2 + 22 / zoom)} zoom={zoom} gridSize={gridSize} name="column-repeat-distance" textSide={1} />
+      </Group>
+    )
+  }
   const cols = guidedColumns(a, objects, drag.ids ? drag : null)
   if (!cols.length) return null
-  const skip = new Set(cols.map(c => c.id))
-  let lines = [], dims = []
-  if (cols.length === 1) ({ lines, dims } = columnGuides(objects, cols[0], { skip, gridSize, zoom }))
-  else if (a?.row) {
+  const skip = new Set(cols.map(c => c.id)), others = objects.filter(q => !skip.has(q.id))
+  if (cols.length > 1) {
+    if (!a?.row) return null
     const ax = a.row.axis, o = ax === 'x' ? 'y' : 'x'
-    for (let k = 1; k < cols.length; k++) dims.push({ kind: 'column', axis: ax, a: cols[k - 1][ax], b: cols[k][ax], at: cols[k][o] - 14 / zoom })
-    const g = columnGuides(objects, cols[0], { skip, gridSize, zoom }), last = columnGuides(objects, cols[cols.length - 1], { skip, gridSize, zoom })
-    lines = g.lines
-    dims.push(...last.dims.filter(d => d.kind === 'wall' && d.axis === ax && Math.sign(d.b - d.a) === a.row.sign))
-  } else return null
-  // a row's columns past the wall: outlined red (the click is refused)
-  const fp = a?.row?.out ? buildingUnder(objects, cols[0].x, cols[0].y) : null, past = fp ? cols.filter(c => !inBuildingAt(fp, c.x, c.y)) : []
+    const fp = a.row.out ? buildingUnder(objects, cols[0].x, cols[0].y) : null, past = fp ? cols.filter(c => !inBuildingAt(fp, c.x, c.y)) : []
+    return (
+      <Group name="column-guides" listening={false}>
+        {past.map(c => <Rect key={'x' + c.id} name="column-past-wall" x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} stroke="#C0392B" strokeWidth={2} strokeScaleEnabled={false} listening={false} />)}
+        <Dim axis={ax} a={cols[0][ax]} b={cols[1][ax]} at={cols[0][o] + cols[0].h / 2 + 22 / zoom} zoom={zoom} gridSize={gridSize} textSide={1} />
+      </Group>
+    )
+  }
+  const c = cols[0]
+  // the column it lines up with: the nearest whose centre is on its row or its line
+  const near = layoutColumns(others, gridSize).map(r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 }))
+    .map(q => ({ ...q, axis: Math.abs(q.y - c.y) < 0.5 ? 'x' : Math.abs(q.x - c.x) < 0.5 ? 'y' : null }))
+    .filter(q => q.axis && (Math.abs(q.x - c.x) > 0.5 || Math.abs(q.y - c.y) > 0.5))
+    .sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]
+  let body
+  if (near) {
+    const ax = near.axis, o = ax === 'x' ? 'y' : 'x'
+    body = <><Guide axis={o} val={c[o]} from={near[ax]} to={c[ax]} /><Dim axis={ax} a={near[ax]} b={c[ax]} at={c[o] + c.h / 2 + 22 / zoom} zoom={zoom} gridSize={gridSize} textSide={-1} /></>
+  } else {
+    const w = columnGuides(objects, c, { skip, gridSize, zoom }).dims.filter(d => d.kind === 'wall').sort((p, q) => Math.abs(p.b - p.a) - Math.abs(q.b - q.a))[0]
+    body = w ? <Dim axis={w.axis} a={w.b} b={w.a} at={c[w.axis === 'x' ? 'y' : 'x'] + 22 / zoom} zoom={zoom} gridSize={gridSize} textSide={-1} /> : null
+  }
+  const bub = newBubbles(others, c, gridSize, sizes)
   return (
     <Group name="column-guides" listening={false}>
-      {lines.map((l, i) => <Line key={'l' + i} name="column-snap-guide" points={l.axis === 'x' ? [l.val, l.from, l.val, l.to] : [l.from, l.val, l.to, l.val]}
-        stroke={GUIDE} strokeWidth={1} dash={[5, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-      {past.map(c => <Rect key={'x' + c.id} name="column-past-wall" x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} stroke="#C0392B" strokeWidth={2} strokeScaleEnabled={false} listening={false} />)}
-      {dims.map((d, i) => <Group key={'d' + i} name={'column-distance:' + d.kind + ':' + d.axis}><Distance d={d} zoom={zoom} gridSize={gridSize} /></Group>)}
+      {body}
+      {bub.map((b, i) => (
+        <Group key={'b' + i} name="column-new-bubble" opacity={0.4} listening={false}>
+          <Circle x={b.x} y={b.y} radius={b.r} fill="#FFFFFF" stroke="#2B2F2C" strokeWidth={1} strokeScaleEnabled={false} listening={false} />
+          <Text name="column-new-bubble-text" text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fill="#2B2F2C" listening={false} />
+        </Group>
+      ))}
     </Group>
   )
 }

@@ -22,7 +22,8 @@ import { usePlacement } from '../utils/placement'
 import { useRowGroup } from '../utils/rowGroupTool'
 import { pickedBays, kindOf } from '../canvas2/selectionLevel'
 import { withSections, isOneSection, sectionsOf } from '../canvas2/sections'
-import { useColumnPick } from '../canvas2/columnPick'
+import { useColumnPick, selectLevel, columnLevel } from '../canvas2/columnPick'
+import { useColumnRepeat, openRepeat, closeRepeat, applyRepeat, gridSpacing, DIRS } from '../utils/columnRepeat'
 import { getRackCapacity } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { useBayLedger } from '../components/RightPanel/useBayLedger'
@@ -469,15 +470,55 @@ export function barHint(kind) {
 
 /** A column of a grid, or the grid: Move This line | All after (utils/columnMove.js — remembered in the browser) · the Columns
  *  layer's padlock. */
+/* (dealer-fixes-a, round 4, items D and E; design/columns.png panels 2 and 3) Select · Column | Row ↔ | Line ↕ | Whole grid — what the
+   click takes (Column first); Move (a row, a line, the grid: how a line moves); Repeat (a column, a row, a line): its direction,
+   Spacing and Count, faint copies on the plan (ColumnTool.jsx), Enter or Done places them, Esc cancels. */
 function ColumnBar() {
   const mode = useColumnMove(s => s.mode), setMode = useColumnMove(s => s.setMode)
+  useColumnPick(s => s.level); useColumnPick(s => s.pick); useColumnPick(s => s.anchor)
+  const level = useCanvasStore(s => columnLevel(s)) || 'grid'
+  const rep = useColumnRepeat(useShallow(s => s))
+  const [spText, setSpText] = useState(null), [nText, setNText] = useState(null)
+  const gs = useCanvasStore(s => s.gridSize) || 40
+  if (rep.on && level !== 'grid') {
+    const sp = rep.spacingFt > 0 ? rep.spacingFt : gridSpacing(store.getState(), rep.dir) / gs
+    const ft = (v) => { const t = Math.round(v * 12), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f}′-${i}″` : `${f}′` }
+    const commitSp = () => { const v = parseFeet(spText ?? ''); setSpText(null); if (v != null && v > 0) useColumnRepeat.setState({ spacingFt: v }) }
+    const commitN = () => { const v = Math.floor(Number(String(nText ?? '').trim())); setNText(null); if (v >= 1 && v <= 200) useColumnRepeat.setState({ count: v }) }
+    const keys = (commit, reset) => (e) => { e.stopPropagation(); if (e.key === 'Enter') { commit(); applyRepeat(store) } if (e.key === 'Escape') { reset(null); closeRepeat() } }
+    const box = { height: 28, width: 56, padding: '0 8px', borderRadius: 6, background: B.active, fontFamily: MONO, fontSize: 12, color: B.accent, border: 0, boxSizing: 'border-box', textAlign: 'center' }
+    return (
+      <>
+        <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Repeat</span>
+        <Seg aria="Repeat direction" options={Object.entries(DIRS).map(([k, d]) => ({ value: k, label: d.label, aria: d.name, title: d.name, on: rep.dir === k, onClick: () => useColumnRepeat.setState({ dir: k, spacingFt: null }) }))} />
+        <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Spacing</span>
+        <input aria-label="Repeat spacing (ft)" className="st-field" style={box} value={spText ?? ft(sp)} onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(commitSp, setSpText)} />
+        <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Count</span>
+        <input aria-label="Repeat count" className="st-field" style={{ ...box, width: 44 }} value={nText ?? String(rep.count)} onChange={e => setNText(e.target.value)} onBlur={commitN} onKeyDown={keys(commitN, setNText)} />
+        <Sep />
+        <button type="button" aria-label="Done" title="Place the copies (Enter)" onClick={() => applyRepeat(store)} style={{ height: 32, padding: '0 12px', border: 0, borderRadius: 8, fontSize: 12, background: B.active, color: B.accent }}>Done</button>
+        <IconBtn name="Close" label="Cancel repeat" title="Cancel (Esc)" onClick={closeRepeat} />
+      </>
+    )
+  }
   return (
     <>
+      <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Select</span>
+      <Seg aria="Select columns" options={[
+        { value: 'column', label: 'Column', title: 'This column', on: level === 'column', onClick: () => selectLevel(store, 'column') },
+        { value: 'row', label: 'Row ↔', aria: 'Row', title: 'Every column in this row', on: level === 'row', onClick: () => selectLevel(store, 'row') },
+        { value: 'line', label: 'Line ↕', aria: 'Line', title: 'Every column in this line', on: level === 'line', onClick: () => selectLevel(store, 'line') },
+        { value: 'grid', label: 'Whole grid', title: "All of the building's columns", on: level === 'grid', onClick: () => selectLevel(store, 'grid') },
+      ]} />
+      <Sep />
+      {level !== 'grid' && <button type="button" aria-label="Repeat" title="Repeat — copies down, up, left or right" onClick={openRepeat} style={toggleBtn(false)}>Repeat</button>}
+      {level !== 'column' && <>
       <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Move</span>
       <Seg aria="Move column lines" options={[
         { value: 'line', label: 'This line', title: 'A column, a line or a bay length moves only that line: every other line stays', on: mode === 'line', onClick: () => setMode('line') },
         { value: 'after', label: 'All after', title: 'It moves that line and every line past it, keeping their spacing', on: mode === 'after', onClick: () => setMode('after') },
       ]} />
+      </>}
       <Sep />
       <LockBtn />
     </>

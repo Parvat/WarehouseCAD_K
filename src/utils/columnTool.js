@@ -18,7 +18,7 @@ import { create } from 'zustand'
 import { nanoid } from 'nanoid'
 import { oneColumnBox, isOneColumn } from './oneColumn'
 import { layoutColumns } from '../generate/usableCapacity'
-import { gridLines } from './columnGrid'
+import { gridLines, inOutline } from './columnGrid'
 import { buildingOutline, innerOutline } from './floorGeom'
 
 const KEY = 'trace.columnTool.v1'
@@ -34,7 +34,7 @@ export function setColumnTool(patch) {
 const FP = /^fp_/
 const inPoly = (P, x, y) => { let on = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > y) !== (P[j].y > y) && x < ((P[j].x - P[i].x) * (y - P[i].y)) / (P[j].y - P[i].y) + P[i].x) on = !on; return on }
 /** The building (x, y) stands in, or null. */
-export const buildingUnder = (objects, x, y) => [...(objects || [])].reverse().find(f => FP.test(f.type || '') && inPoly(buildingOutline(f), x, y)) || null
+export const buildingUnder = (objects, x, y) => [...(objects || [])].reverse().find(f => FP.test(f.type || '') && inOutline(buildingOutline(f), x, y, 1)) || null   // (on a wall line: in it)
 
 /** How far from (x, y) the wall straight ahead is, along `axis` ('x' | 'y') in direction `sign` (±1): its edges in outline `P`
  *  → px, or null (none). */

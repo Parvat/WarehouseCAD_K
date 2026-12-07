@@ -61,6 +61,8 @@ export const useColumnLine = create(() => ({ live: null }))
 
 /** The picked column follows its line, wherever that line went (columnPick.js keeps its square). */
 function followPick(g, patch, axis) {
+  // (round 4) the picked squares follow their grid by their line numbers (columnPick.js — the grid changed)
+  if (useColumnPick.getState().anchor) return
   const p = useColumnPick.getState().pick
   if (!p || p.gridId !== g.id) return
   const k = axis === 'x' ? 'x' : 'y', size = axis === 'x' ? 'w' : 'h', at = p[k] + p[size] / 2

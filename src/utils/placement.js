@@ -30,6 +30,8 @@ import { layoutColumns } from '../generate/usableCapacity'
 import { recordsMoved } from '../generate/rackingArea'
 import { TOOLS } from '../constants'
 import { isOneColumn, oneColumnBox, snapOneColumn } from './oneColumn'
+import { absorbSingles } from './gridJoin'
+import { pickJoined } from '../canvas2/columnPick'
 import { computeSmartGuides } from '../canvas2/smartGuides'
 import { isRow, generatedCrossAisleGaps, hardProblem, softProblems, sectionLabel } from './copyChange'
 import { useRowGroup } from './rowGroupTool'
@@ -257,7 +259,7 @@ export function movePlacement(store, world, zoom = 1, profile, { noSnap = false 
   const chk = checkPlacement(placed, st.objects, gridSize, prof)
   // (dealer-fixes-a, round 2) a paste with no beam row in it is placed by its click wherever it is, as a paste always was
   if (a.toSelect && !a.items.some(isRow)) chk.blocked = null
-  usePlacement.setState({ active: { ...a, dx: s.dx, dy: s.dy, snapped: s.snapped, fpId: s.fpId, blocked: chk.blocked, warnings: chk.warnings, crossAisle: chk.crossAisle, lastWorld: raw, lastZoom: zoom } })
+  usePlacement.setState({ active: { ...a, dx: s.dx, dy: s.dy, snapped: s.snapped, fpId: s.fpId, blocked: chk.blocked, warnings: chk.warnings, crossAisle: chk.crossAisle, lastWorld: raw, lastZoom: zoom, noSnap } })
 }
 
 /** Place where it is now: one history entry, the new objects selected.
@@ -278,12 +280,19 @@ export function commitPlacement(store) {
   usePlacement.setState({ active: null })
   let next = [...others, ...placed]
   if (a.settle) next = a.settle(next, placed)
+  /* (dealer-fixes-a, round 4, item B) every column is part of the grid: the columns placed join their building's grid — a line they
+     line up with (within the snap), else a new line in its place in the order — and are picked there */
+  let joined = []
+  { const ids = new Set(placed.filter(isOneColumn).map(o => o.id)), gs = st.gridSize || 40
+    // (Alt held: where it is, no snap)
+    if (ids.size) { const r = absorbSingles(next, { tol: a.noSnap ? 0.5 : Math.min(SNAP_PX / (a.lastZoom || st.zoom || 1), gs), gridSize: gs, ids }); next = r.objects; joined = r.joined } }
   // (dealer-fixes-a, round 2) a building placed with what is in it: the building selected, not its every part
   const home = new Set(placed.filter(o => FP.has(o.type)).map(o => o.id)), top = placed.filter(o => !(o.parentId && home.has(o.parentId)))
   store.setState({ objects: next, groups: [...(st.groups || []), ...a.groups], selectedIds: a.select === false ? [] : (home.size ? top : placed).filter(o => next.includes(o)).map(o => o.id), activeBaySelection: [] })
   // the history entry: on something this click wrote that is still there (a piece that joined its rack is gone)
   const anchor = placed.find(o => next.includes(o)) || next.find(o => !st.objects.includes(o) && !others.includes(o)) || placed[0]
   store.getState().commitObjectUpdate(anchor.id, {})
+  if (joined.length) pickJoined(store, joined)
   if (a.toSelect) backToSelect(store)
   return true
 }

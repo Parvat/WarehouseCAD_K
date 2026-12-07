@@ -11,7 +11,8 @@ import { FILL_TOOL, cancelFill } from '../utils/fillTool'
 import { SPLIT_TOOL, useSplit } from '../utils/splitTool'
 import { nextSelectAll, isBuilding } from '../utils/buildings'
 import { selectAllIds, keptBySelectAll, pickableIn, toggleLock } from '../utils/layers'
-import { pickedColumn, clearColumnPick } from '../canvas2/columnPick'
+import { pickedColumn, clearColumnPick, stepBackLevel, columnAt, clickColumn } from '../canvas2/columnPick'
+import { useColumnRepeat, closeRepeat, applyRepeat } from '../utils/columnRepeat'
 import { deleteSelectionWithAreas } from '../utils/deleteSelection'
 import { notify, clearNotice } from '../utils/notice'
 import { deleteBaySelection } from '../utils/baySides'
@@ -34,9 +35,12 @@ export function shortcutHandler(e) {
       const ctrl = e.ctrlKey || e.metaKey
       if (textOwnsKey(e)) return
 
+      // (dealer-fixes-a, round 4, item E) Repeat open: Enter places the copies (one undo)
+      if (e.key === 'Enter' && !isInput && useColumnRepeat.getState().on) { e.preventDefault(); applyRepeat(useCanvasStore); return }
 
       // ── Escape — deselect, cancel draw ──────────────────────────────────
       if (e.key === 'Escape') {
+        if (useColumnRepeat.getState().on) { closeRepeat(); return }   // (round 4) Repeat: cancelled, nothing placed
         useRowGroup.setState({ message: null })   // a shown result ("Applied to 11 rows") is over
         // a fill box being dragged: Esc drops it, nothing placed; with none, Esc leaves the fill tool
         if (cancelFill()) return
@@ -48,8 +52,9 @@ export function shortcutHandler(e) {
         if (cancelPlacement()) return
         // picked bays step up to their rows first, everywhere (STUDIO.md §7 — canvas2/selectionLevel.js)
         if (selectionLevel(useCanvasStore.getState()) === 'bays') { stepUp(useCanvasStore); return }
-        // a column picked steps up to its grid (canvas2/columnPick.js)
-        if (pickedColumn()) { clearColumnPick(); return }
+        /* (dealer-fixes-a, round 4, item D) a column selection steps back a level: the whole grid to its line, the line to its row, the
+           row to its column, the column — nothing selected (was: a column stepped up to its grid) */
+        if (stepBackLevel(useCanvasStore)) return
         // a cross-aisle picked: Esc lets it go (utils/crossAisleTool.js)
         if (useCrossAislePick.getState().pick) { clearCrossAislePick(); return }
         // a tunnel picked: Esc lets it go (utils/tunnel.js)
@@ -121,6 +126,10 @@ export function shortcutHandler(e) {
           e.preventDefault()
           const cur = st.selectedIds.length === 1 ? ids.indexOf(st.selectedIds[0]) : -1
           const next = cur < 0 ? (e.shiftKey ? ids.length - 1 : 0) : (cur + (e.shiftKey ? -1 : 1) + ids.length) % ids.length
+          /* (dealer-fixes-a, round 4) a column grid in the stack: the column under the pointer, picked (Column) — never the whole grid,
+             which Delete would take */
+          const nx = st.objects.find(o => o.id === ids[next]), col = nx && nx.type === 'column_grid' && !nx.single ? columnAt(st.objects, st.layers, w.x, w.y, st.zoom || 1, st.gridSize || 40) : null
+          if (col) { clickColumn(useCanvasStore, col); return }
           st.selectObject(ids[next], false)
           return
         }

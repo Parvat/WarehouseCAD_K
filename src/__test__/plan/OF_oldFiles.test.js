@@ -10,7 +10,9 @@ import { getLayoutCapacity } from '../../utils/capacity'
 import { levelsResolver } from '../../utils/elevations'
 import { rackNumbersNow } from '../../utils/rackLines'
 import { bayLedger } from '../../utils/bayLedger'
-import { runColumnCheck } from '../../generate/usableCapacity'
+import { runColumnCheck, layoutColumns } from '../../generate/usableCapacity'
+import { pillarToColumn } from '../../utils/oneColumn'
+const expandAll = (objects) => layoutColumns(objects, 40)
 
 const dir = new URL('./handCheck/', import.meta.url)
 const FILES = [
@@ -80,16 +82,21 @@ describe('old-files — a saved "Column / Pillar" loads as a Column (dealer-fixe
   const demo = JSON.parse(FILES[0][1]), gs = demo.gridSize || 40
   const at = (o) => ({ id: 'pil', type: 'struct_column', label: 'Column / Pillar', snapType: 'grid', width: gs, height: gs, rotation: 0, fill: '#6366f122', stroke: '#6366f1', strokeWidth: 1.5, opacity: 1, layerId: 'columns', ...o })
   const loaded = (o) => load(JSON.stringify({ ...demo, objects: [...demo.objects, at(o)] }))
-  it('the same id, place and size; its own name kept; turned a quarter it keeps its turned size; saved again it stays the same', () => {
-    const s = loaded({ x: 400, y: 800, width: 2 * gs, locked: true, parentId: 'b' }), c = s.objects.find(o => o.id === 'pil')
-    expect(c).toMatchObject({ type: 'column_grid', single: true, label: 'Column', x: 400 + gs, y: 800 + gs / 2, columnW: 2 * gs, columnH: gs, locked: true, parentId: 'b', layerId: 'columns' })
-    expect(load(serializeScene(s)).objects.find(o => o.id === 'pil')).toEqual(c)
-    expect(loaded({ x: 400, y: 800, width: 2 * gs, rotation: 90, label: 'P-7' }).objects.find(o => o.id === 'pil')).toMatchObject({ label: 'P-7', x: 400 + gs, y: 800 + gs / 2, columnW: gs, columnH: 2 * gs })
+  it('as a column: the same id, place and size; its own name kept; turned a quarter it keeps its turned size (pillarToColumn)', () => {
+    expect(pillarToColumn(at({ x: 400, y: 800, width: 2 * gs, locked: true, parentId: 'b' }), gs)).toMatchObject({ id: 'pil', type: 'column_grid', single: true, label: 'Column', x: 400 + gs, y: 800 + gs / 2, columnW: 2 * gs, columnH: gs, locked: true, parentId: 'b', layerId: 'columns' })
+    expect(pillarToColumn(at({ x: 400, y: 800, width: 2 * gs, rotation: 90, label: 'P-7' }), gs)).toMatchObject({ label: 'P-7', x: 400 + gs, y: 800 + gs / 2, columnW: gs, columnH: 2 * gs })
+  })
+  it('(round 4: every column is part of the grid) one in the building loads as a column of its grid at its centre; saved again it stays the same', () => {
+    const fp = demo.objects.find(o => /^fp_/.test(o.type)), cx = fp.x + fp.width / 3, cy = fp.y + fp.height / 3
+    const s = loaded({ x: cx - gs / 2, y: cy - gs / 2 }), cols = expandAll(s.objects)
+    expect([s.objects.some(o => o.id === 'pil' || o.single), cols.some(c => Math.abs(c.x + c.w / 2 - Math.round(cx / (gs / 12)) * gs / 12) < 0.5 && Math.abs(c.y + c.h / 2 - Math.round(cy / (gs / 12)) * gs / 12) < 0.5)]).toEqual([false, true])
+    const again = load(serializeScene(s))
+    expect(JSON.stringify(again.objects.filter(o => o.type === 'column_grid'))).toBe(JSON.stringify(s.objects.filter(o => o.type === 'column_grid')))
   })
   it('one standing in a rack is a conflict now', () => {
     const rack = demo.objects.find(o => o.type === 'rack_double_row' || o.type === 'rack_row')
     const s = loaded({ x: rack.x + ((rack.uprightWidth || 3) + rack.beams[0] / 2) / 12 * gs - gs / 2, y: rack.y + gs })   // the first bay's middle
     const hits = (objs) => runColumnCheck(objs, { gridSize: gs, elevations: s.elevations }).rackConflicts.filter(c => c.rackId === rack.id).length
-    expect(hits(s.objects)).toBeGreaterThan(hits(s.objects.filter(o => o.id !== 'pil')))
+    expect(hits(s.objects)).toBeGreaterThan(hits(load(JSON.stringify(demo)).objects))   // (round 4: it is a column of the grid now)
   })
 })

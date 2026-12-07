@@ -124,7 +124,8 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Dock doors and P&D stations, auto-numbered (CLASS: 01–34) | 1 | Partial — Add door places dock doors; no numbering, no P&D stations |
 | Column grid: spacing, walls Yes/No, chain typing, drag — a line moves alone (This line) or with every line past it (All after) | 1 | Done |
 | Column tool: place, copy, paste and drag a single column; it stays put when the grid is edited (dealer-fixes-a) | 1 | Done |
-| Column tool Row: Spacing, Count or Fill to wall, a whole row in two clicks; guides and live distances while a column is placed or dragged (dealer-fixes-a round 3) | 1 | Done |
+| Column tool Row: Spacing, Count or Fill to wall, a whole row in two clicks (dealer-fixes-a round 3) | 1 | Done |
+| Every column is part of the grid: a placed column joins a line or starts one (lettered, bubble, dimension); one guide and one distance while placing; Select Column / Row / Line / Whole grid; Repeat ↓ ↑ ← → (dealer-fixes-a round 4, design/columns.png) | 1 | Done |
 | Deleting a building deletes everything in it (racks, zones, doors, columns …), one undo; a grid left with no building is dropped on load (dealer-fixes-a round 3) | 1 | Done |
 | Column grid chain and bubbles clear of the wall and of each other at every zoom (dealer-fixes-a round 3) | 1 | Done |
 | The old "Column / Pillar" is out of the library; a saved one opens as a Column and racks are checked against it (dealer-fixes-a) | 1 | Done |

@@ -243,15 +243,20 @@ function OverlaysView({
   const activeBaySelection = useCanvasStore(s => s.activeBaySelection)
   const bayLevel = !!(activeBaySelection && activeBaySelection.length) || selectedObjects.some(o => o.activeBayIdx != null && isPiece(o))
   /* a column picked out of its grid (columnPick.js): that column is outlined, not the grid */
-  const colPick = useColumnPick(s => s.pick), colShow = useColumnPick(s => s.show), colExtra = useColumnPick(s => s.extra)
+  const colPick = useColumnPick(s => s.pick), colShow = useColumnPick(s => s.show), colExtra = useColumnPick(s => s.extra), colLevel = useColumnPick(s => s.level)
   const onlyCol = colPick && selectedObjects.length === 1 && selectedObjects[0].id === colPick.gridId ? colPick : null
   const outlined = useMemo(() => {
+    /* (round 4, item D; design/columns.png panel 2) a row or a line: one box round its columns */
+    if (onlyCol && (colLevel === 'row' || colLevel === 'line')) {
+      const all = [onlyCol, ...colExtra], p = gridSize / 6, x0 = Math.min(...all.map(c => c.x)) - p, y0 = Math.min(...all.map(c => c.y)) - p
+      return [{ id: onlyCol.gridId + ':' + colLevel, type: 'column', x: x0, y: y0, width: Math.max(...all.map(c => c.x + c.w)) + p - x0, height: Math.max(...all.map(c => c.y + c.h)) + p - y0 }]
+    }
     if (onlyCol) return [onlyCol, ...colExtra].map((c, i) => ({ id: c.gridId + (i ? ':' + i : ''), type: 'column', x: c.x, y: c.y, width: c.w, height: c.h }))
     // a section draws its own selected look (SectionShape.jsx)
     if (!bayLevel) return selectedObjects.filter(o => o.type !== 'section_area')
     const ids = withSections(objects, selectedObjects.map(o => o.id), gridSize)
     return objects.filter(o => ids.includes(o.id))
-  }, [bayLevel, selectedObjects, objects, gridSize, onlyCol, colExtra])
+  }, [bayLevel, selectedObjects, objects, gridSize, onlyCol, colExtra, colLevel])
   const equipR = useMemo(() => equipmentResolver(objects, warnProfile), [objects, warnProfile])
   const rackSel = selectedObjects.filter(o => rackLabelsEligible(o.type))
   const labelled = useMemo(() => {

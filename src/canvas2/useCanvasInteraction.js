@@ -52,7 +52,10 @@ import { isPlainTool } from '../utils/homeTool'
 import { innerOutline } from '../utils/floorGeom'
 import { sectionIds, withSections } from './sections'
 import { setAreaHover } from './areaHover'
-import { columnAt, clickColumn, pickedColumn, toggleColumn, columnsInBox, pickColumns, pickedColumns } from './columnPick'
+import { columnAt, clickColumn, pickedColumn, toggleColumn, columnsInBox, pickColumns, pickedColumns, useColumnPick } from './columnPick'
+import { removeColumns } from '../utils/gridJoin'
+import { oneColumn } from '../utils/oneColumn'
+import { startPlacement, cancelPlacement as cancelPlacing } from '../utils/placement'
 import { lineIndexOf, dragLine, endLineDrag } from './columnLines'
 import { onLabel, polygonOf, movePoint, sectionAt } from '../utils/sectionAreas'
 import { membersOf, clampSectionMove, clampSectionBox, clampSectionPoint } from '../utils/sectionEdit'
@@ -895,8 +898,12 @@ export function useCanvasInteraction({
            picked: a click without a drag steps up to the grid, on the release) */
         if (col && !locked) {
           setStickyBayMode(false); pickedOnPlan()
-          clickColumn(useCanvasStore, col)
-          colLine.current = { g0: st.objects.find(o => o.id === col.gridId), col, from: world, sx: evt.clientX, sy: evt.clientY, axis: null, i: null }
+          /* (dealer-fixes-a, round 4, item D) a press on a column of the row or line selected keeps that selection — its drag
+             moves that line (the Move switch); any other press picks the one column — its drag moves it alone (item B) */
+          const cp = useColumnPick.getState(), inSel = (cp.level === 'row' || cp.level === 'line') && pickedColumns(st).some(p => p.key === col.key && p.gridId === col.gridId)
+          if (!inSel) clickColumn(useCanvasStore, col)
+          const level = inSel ? cp.level : 'column', [ci, cj] = String(col.key || '0,0').split(',').map(Number)
+          colLine.current = { g0: st.objects.find(o => o.id === col.gridId), col, from: world, sx: evt.clientX, sy: evt.clientY, axis: level === 'row' ? 'y' : level === 'line' ? 'x' : null, i: level === 'row' ? cj : level === 'line' ? ci : null, level, armed: level !== 'column' }
           return
         }
       }
@@ -1547,6 +1554,33 @@ export function useCanvasInteraction({
           setCursor(cl.axis === 'x' ? 'ew-resize' : 'ns-resize')
           startDragBay(cl.g0, cl.axis, cl.i)                              // the bay before it, live at the chain (DragBay.jsx)
         }
+        /* (dealer-fixes-a, round 4, item B) the one column picked: dragged on its own — taken off its grid (a line it was the last of
+           goes) and placed again where it is let go, joining the line it lines up with or starting one (utils/gridJoin.js); the
+           guide and the one distance while it moves (ColumnTool.jsx); one undo; Esc puts it back */
+        if (cl.level === 'column') {
+          if (!cl.moving) {
+            if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return
+            const st0 = useCanvasStore.getState(), g0 = st0.objects.find(o => o.id === cl.g0.id), gs0 = st0.gridSize || 40
+            if (!g0 || !cl.col.key) return
+            const patch = removeColumns(g0, st0.objects, [cl.col.key], gs0)
+            cl.moving = true
+            setDragging(true)
+            useCanvasStore.setState({ objects: patch ? st0.objects.map(o => (o.id === g0.id ? { ...g0, ...patch } : o)) : st0.objects.filter(o => o.id !== g0.id), selectedIds: [] })
+            const c0 = oneColumn(cl.col.x + cl.col.w / 2, cl.col.y + cl.col.h / 2, cl.col.w, cl.col.h, { fill: g0.fill, stroke: g0.stroke })
+            startPlacement(useCanvasStore, [{ id: g0.id + ':moving', ...c0 }], { at: cl.from, grab: true, onCancel: () => { const s1 = useCanvasStore.getState(); useCanvasStore.setState({ objects: s1.objects.some(o => o.id === g0.id) ? s1.objects.map(o => (o.id === g0.id ? g0 : o)) : [...s1.objects, g0] }) } })
+          }
+          const box0 = stage.container().getBoundingClientRect()
+          movePlacement(useCanvasStore, screenToWorld(view.current, { x: evt.clientX - box0.left, y: evt.clientY - box0.top }), view.current.zoom, undefined, { noSnap: snapOffKey(evt) })
+          return
+        }
+        if (cl.armed) {
+          // a row or a line selected: its line moves on its own axis, past the same 6 px (the Move switch)
+          if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return
+          cl.armed = false
+          setDragging(true)
+          setCursor(cl.axis === 'x' ? 'ew-resize' : 'ns-resize')
+          startDragBay(cl.g0, cl.axis, cl.i)
+        }
         if (!cl.axis) {
           const dx = evt.clientX - cl.sx, dy = evt.clientY - cl.sy
           if (Math.hypot(dx, dy) < MOVE_THRESHOLD) return
@@ -1829,6 +1863,9 @@ export function useCanvasInteraction({
       const cl = colLine.current
       colLine.current = null
       if (cl) {
+        // (round 4) a column dragged on its own: placed where it was let go — one undo
+        if (cl.level === 'column') { if (cl.moving) { setDragging(false); if (!commitPlacement(useCanvasStore)) cancelPlacing() } return }
+        if (cl.armed) return                              // a row or line pressed, never moved: nothing
         // a press that never moved: the click — on the column already picked, back up to the grid
         if (!cl.axis) return                              // (dealer-fixes-a 3) a second click keeps the column (was: the whole grid)
         if (cl.bubble && !cl.started) return   // a click on a bubble: nothing moved

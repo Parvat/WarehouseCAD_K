@@ -7,6 +7,7 @@ import { getTextSizes, loadTextSizes } from './textSizes'
 import { getDrawStyles, loadDrawStyles } from './drawStyles'
 import { pillarToColumn } from './oneColumn'
 import { orphanGrids } from './buildings'
+import { absorbSingles } from './gridJoin'
 import { isDrawn, hasCorners } from '../render/drawnShapes'
 import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
 import { pbDefaultsForFile, loadPbDefaults } from '../racks/pbDefaults'   // (pb-round4)
@@ -73,6 +74,8 @@ export function deserializeScene(json, s) {
     .map(o => pillarToColumn(o, data.gridSize || s.gridSize || 40))
   // (dealer-fixes-a, round 3, item 1) a column grid standing in no building (its building deleted before the grid went with it) goes
   { const gone = new Set(orphanGrids(s.objects)); if (gone.size) s.objects = s.objects.filter(o => !gone.has(o.id)) }
+  // (dealer-fixes-a, round 4, item B) every column is part of the grid: a single column saved before joins its building's grid (within 3 in)
+  s.objects = absorbSingles(s.objects, { tol: (data.gridSize || s.gridSize || 40) / 4, gridSize: data.gridSize || s.gridSize || 40 }).objects
   s.elevations   = data.elevations ?? legacy.table ?? null
   // (bom-setups) its BOM setups into this browser's My setups (the clash rule), its racks re-pointed where one was renamed
   s.objects      = loadFileSetups(data.setups || null, s.objects)

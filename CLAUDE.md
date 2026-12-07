@@ -72,20 +72,28 @@ This file holds the rules; `CODEBASE.md` holds the map.
    fixtures (older-horizontal and crowded-vertical). Before every report, also do a 10-minute dealer walkthrough of what
    changed.
 
-10. **Column grid rule 3 — moving a column line (PP's decision; replaces "the line and every line beyond it").** A column, a
-   gridline or its bubble dragged, and a bay width typed, follow the **Move** switch in the column's selection bar:
-   **This line** (the default) — only that line moves, the two bays beside it change, every other line stays;
-   **All after** — that line and every line past it move, keeping their spacing. One undo per move. The choice is remembered
-   in the browser (`utils/columnMove.js`). A single column (the Column tool, or one copied out of a grid — `utils/oneColumn.js`)
-   is an object of its own: it stays where it is when a grid is edited. All after on a line with no line after it (the last, or the
-   one before the far wall's, which stays) moves it alone and a notice says so. The other column grid rules: STUDIO.md.
+10. **Column grid rule 3 — moving a column line (PP's decision; replaces "the line and every line beyond it").** A row or a
+   line selected (item 12) and dragged, a gridline's bubble dragged, and a bay width typed, follow the **Move** switch in the
+   column's selection bar: **This line** (the default) — only that line moves, the two bays beside it change, every other line
+   stays; **All after** — that line and every line past it move, keeping their spacing. One undo per move. The choice is remembered
+   in the browser (`utils/columnMove.js`). All after on a line with no line after it (the last, or the one before the far wall's,
+   which stays) moves it alone and a notice says so. (Round 4: a column with **Column** chosen and dragged moves on its own — was:
+   its line.) The other column grid rules: STUDIO.md.
 11. **The Column tool (dealer-fixes-a, round 3).** Its bar: **Single | Row** (like Door row). Row: Spacing, then Count or Fill to
-   wall; the first click starts the row, the whole row follows the mouse along its direction with a spacing chip between each two,
-   the second click places them all (single columns, one undo); a Count past the wall is refused. While a column follows the mouse
-   (the tool, a paste) or one is dragged: a dashed line through the gridlines and columns it lines up with, and live distances to
-   the nearest wall (its line, as the grid's chain) and the nearest column (centre to centre), across and down. Deleting a
-   building (Delete or Cut) deletes everything in it — racks, zones, doors, equipment, shapes, labels, its column grids and single
-   columns — one undo brings it all back (PP; STUDIO.md, Wall).
+   wall; the first click starts the row, the whole row follows the mouse along its direction with one spacing dimension, the second
+   click places them all (one undo); a Count past the wall is refused. Deleting a building (Delete or Cut) deletes everything in
+   it — racks, zones, doors, equipment, shapes, labels, its column grid — one undo brings it all back (PP; STUDIO.md, Wall).
+12. **Every column is part of the grid (dealer-fixes-a, round 4; design/columns.png — 1:1).** No column stands on its own: one
+   placed by hand (the Column tool, its Row, a paste, Repeat, a column dragged on its own) joins its building's grid — the line it
+   lines up with (within the snap), else a new line in its place in the order, lettered / numbered with its bubble and dimension
+   (`utils/gridJoin.js`; a building with no grid gets one). Deleting a line's last column takes the line, its bubble and its
+   dimension; the lines are lettered again in order. Saved single columns join on load. **Placing** (panel 1): one thin dashed
+   line to the column it lines up with and ONE distance — to that column (the wall's only when nothing lines up) — a thin line with
+   plain blue text on white; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
+   Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; Esc
+   steps back Whole grid → Line → Row → Column → nothing. **Repeat** (panel 3): a column, a row or a line — ↓ ↑ ← →, Spacing (the
+   grid's that way, else 25 ft), Count (1); faint copies and one spacing dimension; Enter or Done places them (one undo, they
+   join the grid), Esc cancels; copies outside the building refused, red, with the reason (`utils/columnRepeat.js`).
 
 ---
 

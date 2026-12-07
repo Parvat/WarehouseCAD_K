@@ -787,7 +787,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.waitForTimeout(350)
       expect(await numbers()).toEqual([])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(350)
-      expect([await L.selected(), await numbers()]).toEqual([['column_grid'], []])
+      expect([await L.selected(), await numbers()]).toEqual([[], []])   // (round 4: Esc from a column — nothing selected)
       await L.page.keyboard.press('Escape')
       // on: the numbers fade in (clearanceView.js FADE_MS: each state waited for, not a fixed sleep)
       await setClear(true)
@@ -837,7 +837,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.click(c)
       // Esc: the whole grid — no pick, the grid still selected, no bar; Delete still deletes nothing; Esc again: nothing
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
-      expect([await L.S('return CP.useColumnPick.getState().pick'), await L.selected(), (await L.bar())?.kind]).toEqual([null, ['column_grid'], 'column'])
+      expect([await L.S('return CP.useColumnPick.getState().pick'), await L.selected(), (await L.bar())?.kind]).toEqual([null, [], undefined])   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(150)
       expect(await L.S('return !!S.getState().objects.find(o => o.id === arg)', g0.id)).toBe(true)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
@@ -1571,7 +1571,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.click(c)
       expect([!!(await pick()), await L.selected()]).toEqual([true, ['column_grid']])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
-      expect([await pick(), await L.selected()]).toEqual([null, ['column_grid']])
+      expect([await pick(), await L.selected()]).toEqual([null, []])   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       await L.page.keyboard.press('Escape')
       const gs = await gs7()
       const gNow = () => L.S('const g = S.getState().objects.find(o => o.id === arg.id); return { id: g.id, x: g.x, y: g.y, sx: g.spacingX.join(), sy: g.spacingY.join() }', g0)
@@ -1585,7 +1585,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('button', { name: 'Layers', exact: true }).click()
       await L.page.getByRole('dialog', { name: 'Layers card' }).getByRole('button', { name: 'Unlock Columns layer' }).click()
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
-      await L.click(c); await L.drag(c, { x: c.x + 2 * gs, y: c.y + 2 * gs })
+      await L.click(c); await colLevel('Line'); await L.drag(c, { x: c.x + 2 * gs, y: c.y + 2 * gs })   // (round 4: a line selected — a column alone moves on its own)
       const g1 = await gNow()
       expect(g1.sx !== g0.sx || g1.x !== g0.x).toBe(true)
     }, T)
@@ -2178,6 +2178,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lockBtn.getAttribute('aria-label')).toBe('Unlock')
       await lockBtn.click(); await L.page.waitForTimeout(150)
       expect((await gridOf()).locked).toBe(false)
+      await colLevel('Line')   // (dealer-fixes-a, round 4: a line selected moves its line — a column alone moves on its own)
       await L.drag(c, { x: c.x + 3 * gs, y: c.y + 3 * gs }); await L.page.waitForTimeout(250)
       expect(lineMoved(await gridOf(), g0)).toBe(true)
     }, T)
@@ -2229,6 +2230,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.selected()).toEqual(['column_grid'])
       await L.page.keyboard.press('Control+l'); await L.page.waitForTimeout(150)
       expect((await gridOf()).locked).toBe(false)
+      await colLevel('Line')   // (dealer-fixes-a, round 4: a line selected moves its line — a column alone moves on its own)
       await L.drag(c, { x: c.x + 3 * gs, y: c.y + 3 * gs }); await L.page.waitForTimeout(250)
       expect(lineMoved(await gridOf(), g0)).toBe(true)
       // the bar's Lock, one click: locks it, and again unlocks it
@@ -2371,6 +2373,7 @@ describe('REG — the hand check by real clicks', () => {
       await zoomOutTill(7)
       const c2 = await L.S(colAt), g1 = await gridOf()
       expect(g1.locked).toBe(false)
+      await L.click(c2); await colLevel('Line')   // (dealer-fixes-a, round 4: a line selected moves its line — a column alone moves on its own)
       await L.drag(c2, { x: c2.x + 3 * gs, y: c2.y + 3 * gs }); await L.page.waitForTimeout(250)
       expect(lineMoved(await gridOf(), g1)).toBe(true)
     }, T)
@@ -2504,6 +2507,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await colsLocked(), await layersCard().getByRole('button', { name: 'Lock Columns layer' }).count()]).toEqual([false, 1])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
+      await L.click(c); await colLevel('Line')   // (dealer-fixes-a, round 4: a line selected moves its line — a column alone moves on its own)
       await L.drag(c, { x: c.x + 3 * gs, y: c.y + gs / 4 }); await L.page.waitForTimeout(250)
       expect(JSON.stringify((await lines()).sx) !== JSON.stringify(l0.sx)).toBe(true)
       // Ctrl+L on the picked column: the layer locked again, the column still selected, its bar Unlock
@@ -2567,7 +2571,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lines()).toEqual(l0)
       await unlockColumns()
       // sideways: the vertical line through it, every column on it; nothing else
-      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.click(c)
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.click(c); await colLevel('Line')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level) — its line moves
       // zoomed in about the column (the wheel over it) until its clearance numbers read — (col-bubbles round) View > Column
       // clearances on, the one control of the numbers
       for (let i = 0; i < 40 && (await numPx()) < 10; i++) { const w = await L.toScreen(c); await L.page.mouse.move(w.x, w.y); await L.page.mouse.wheel(0, -40); await L.page.waitForTimeout(40) }
@@ -2599,7 +2603,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
       expect(await lines()).toEqual(l0)
       // up or down: the horizontal line
-      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.click(c)
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.click(c); await colLevel('Row')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       await L.drag(c, { x: c.x + gs / 8, y: c.y + 3 * gs }); await L.page.waitForTimeout(250)
       const l2 = await lines()
       expect([JSON.stringify(l2.sx), JSON.stringify(l2.sy) !== JSON.stringify(l0.sy)]).toEqual([JSON.stringify(l0.sx), true])
@@ -6599,11 +6603,18 @@ describe('REG — the hand check by real clicks', () => {
 
     /* ── col-grid round (STUDIO.md §7a Columns, §7 Building size) ── */
     const gridNow = () => L.S('const g = S.getState().objects.find(o => o.type === "column_grid"); return g ? { id: g.id, x: g.x, y: g.y, sx: g.spacingX.join(), sy: g.spacingY.join(), w: g.columnW, h: g.columnH } : null')
-    /** the column grid selected by a click on one of its columns, then Esc up to the whole grid */
+    /** (dealer-fixes-a, round 4, item D) the column's bar: Select · Column | Row ↔ | Line ↕ | Whole grid */
+    const escAll = async () => { for (let k = 0; k < 6 && (await L.selected()).length; k++) { await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(120) } }
+    /** (round 4) the grid's column centres, 'x,y' */
+    const colKeys = () => L.S('return H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).map(c => Math.round(c.x + c.w / 2) + "," + Math.round(c.y + c.h / 2))')
+    /** (round 4) the columns placed by hand since `base` (colKeys): [{ x, y }] */
+    const addedSince = async (base) => (await colKeys()).filter(k => !base.includes(k)).map(k => { const [x, y] = k.split(',').map(Number); return { x, y } })
+    const colLevel = async (name) => { await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Select columns' }).getByRole('button', { name, exact: true }).click(); await L.page.waitForTimeout(150) }
+    /** the column grid selected by a click on one of its columns, then Whole grid (round 4 — was: Esc up to the whole grid) */
     const pickGrid = async () => {
       const c = await L.S(colAt)
       expect(c).toBeTruthy()
-      await onCanvasAll([c]); await L.click(c); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await onCanvasAll([c]); await L.click(c); await colLevel('Whole grid'); await L.page.waitForTimeout(200)
       expect(await L.selected()).toEqual(['column_grid'])
     }
     /** (labels-cad, Rule 8 — the CAD text model) the column chain and bubbles' Text size 4 ft (View › Text size): big enough to
@@ -6693,7 +6704,7 @@ describe('REG — the hand check by real clicks', () => {
         const rows = st.find('.rack-line-label').filter(t => t.isVisible()).map(box), ann = [...st.find('.column-chain-text'), ...st.find('.column-bubble')].map(box)
         return ann.filter(a => rows.some(r => a.x < r.x + r.width && r.x < a.x + a.width && a.y < r.y + r.height && r.y < a.y + a.height)).length })
       expect(hits).toBe(0)
-      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await escAll()   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       expect([await L.selected(), (await bubbles()).length]).toEqual([[], 0])
       // the building selected: no bubbles either
       await L.click({ x: (ob.x0 + ob.x1) / 2, y: ob.y0 + 2 }); await L.page.waitForTimeout(200)
@@ -6713,9 +6724,9 @@ describe('REG — the hand check by real clicks', () => {
       expect([await L.selected(), (await L.bar())?.kind, await L.page.getByText('Drag to move its line').count()]).toEqual([['column_grid'], 'column', 0])   // (dealer-fixes-a, round 2: a column's bar has its Move switch — was: no bar)
       // the whole grid (Esc): no bar either; (col-card round) no Show clearances in its card — the View card's Column
       // clearances: with nothing selected, every column's numbers on, then off
-      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await colLevel('Whole grid')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       expect([await L.selected(), (await L.bar())?.kind, await card.getByRole('switch', { name: 'Show clearances' }).count()]).toEqual([['column_grid'], 'column', 0])
-      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await escAll()
       expect(await L.selected()).toEqual([])
       await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'View', exact: true }).click(); await L.page.waitForTimeout(150)
       const sw = L.page.getByRole('dialog', { name: 'View card' }).getByRole('switch', { name: 'Column clearances' })
@@ -6726,7 +6737,7 @@ describe('REG — the hand check by real clicks', () => {
       await sw.click(); await L.page.waitForTimeout(400)
       expect([await sw.getAttribute('aria-checked'), await numbers()]).toEqual(['false', []])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
-      await L.click(c); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await L.click(c); await colLevel('Whole grid'); await L.page.waitForTimeout(200)   // (round 4 — was: Esc)
       expect(await L.selected()).toEqual(['column_grid'])
       // the lock: the Columns layer's padlock in the card's head (icon only, at the title's right — col-card round; no
       // Columns layer row), both ways
@@ -6880,6 +6891,7 @@ describe('REG — the hand check by real clicks', () => {
       const r0 = await lines(), obx = await outlineBox()
       // a column on line B (the first horizontal line inside), nothing selected
       const cB = { x: r0.xs[1], y: r0.ys.find(y => y > obx.y0 + 0.5) ?? r0.ys[1] }
+      await L.click(cB); await colLevel('Line')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level) — a line selected, its drag moves the line
       await realDrag(await at(cB), 3 * gs * (await L.S('return S.getState().zoom')))
       const r1 = await lines()
       expect([await L.selected(), Math.round((r1.xs[1] - r0.xs[1]) / gs)]).toEqual([['column_grid'], 3])
@@ -7080,6 +7092,7 @@ describe('REG — the hand check by real clicks', () => {
       const at = async (w) => { const s = await L.S('const s = S.getState(); return { z: s.zoom, x: s.panX, y: s.panY }'); return { x: cv.x + w.x * s.z + s.x, y: cv.y + w.y * s.z + s.y } }
       const free = await L.S('const st = S.getState(), racks = st.objects.filter(o => /^rack_/.test(o.type)).map(o => H.worldBoundsOf(o, st.objects)), pad = (st.gridSize || 40); for (let j = 2; j < arg.xs.length - 1; j++) for (const y of arg.ys.slice(1, -1)) { const x = arg.xs[j]; if (!racks.some(b => x >= b.x - pad && x <= b.x + b.width + pad && y >= b.y - pad && y <= b.y + b.height + pad)) return { j, x, y } } return null', l0)
       expect(free).toBeTruthy()
+      await L.click({ x: free.x, y: free.y }); await colLevel('Line')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       await realDrag(await at({ x: free.x, y: free.y }), 3 * gs * (await z()))
       expect(rule3(await lines(), 3, 1 / (await z()) / gs + 1 / 12 + 1e-6, free.j)).toEqual(want3j(free.j))
       await undo(); expect(await lines()).toEqual(l0); await ready()
@@ -9742,7 +9755,11 @@ describe('REG — the hand check by real clicks', () => {
           if (sp) { at = v.s(sp.x, sp.y); there = { x: at.x, y: at.y + 70 } }
           it.there = there
         }
-        it.make = async (rec) => libraryMake(section, n, at)(rec)
+        it.make = async (rec) => {
+          const id = await libraryMake(section, n, at)(rec)
+          // (dealer-fixes-a, round 4: every column is part of the grid) a Column placed joins the building's grid — the grid is what it made
+          return id || (n === 'Column' ? await L.S('return S.getState().objects.find(o => o.type === "column_grid" && !o.single)?.id || null') : null)
+        }
       } else if (section === 'Structural' && /Column/.test(n)) {
         it.setup = basicsUnlockColumns
         it.make = libraryMake(section, n)
@@ -13161,10 +13178,10 @@ describe('REG — the hand check by real clicks', () => {
       expect((await dfFps())[1].x).not.toBe(b.x)
     }, T)
 
-    onceIt('REG-df2-column (click): the Column tool: one column follows the mouse, a click places it on a gridline, the tool is Select; with Alt it stays at the pointer; one column of the grid copied and pasted is one column; both stay where they are when the grid\'s line moves; dragged, only it moves (Columns layer locked by Generate)', async () => {
+    onceIt('REG-df2-column (click): the Column tool: one column follows the mouse, a click places it on a gridline (round 4: it joins the grid), the tool is Select; with Alt it stays at the pointer; one column of the grid copied and pasted is one column; dragged, only it moves (Columns layer locked by Generate)', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: true, lockedByHand: false })')
-      const singles = () => L.S('return S.getState().objects.filter(o => o.single).map(o => ({ id: o.id, x: o.x, y: o.y }))')
+      const base = await colKeys(), singles = () => addedSince(base)   // (dealer-fixes-a, round 4: every column is part of the grid — the columns placed by hand)
       const grid = () => L.S('const g = S.getState().objects.find(o => o.type === "column_grid" && !o.single); return { id: g.id, x: g.x, y: g.y, sx: g.spacingX, sy: g.spacingY }')
       const g = await grid(), gs = await gs7(), z = await L.S('return S.getState().zoom')
       // open floor on a gridline (an aisle may run along the vertical ones or the horizontal ones)
@@ -13179,28 +13196,27 @@ describe('REG — the hand check by real clicks', () => {
       const put = async (dx, alt) => { const p = await L.toScreen(spot); await tool(); if (alt) await L.page.keyboard.down('Alt'); const X = spot.axis === 'x' ? dx : 0, Y = dx - X; await L.page.mouse.move(p.x + X - 8, p.y + Y); await L.page.mouse.move(p.x + X, p.y + Y, { steps: 3 }); await L.page.mouse.click(p.x + X, p.y + Y); if (alt) await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(400) }
       await put(5, false)
       const a = await singles()
-      expect([a.length, Math.abs(a[0][spot.axis] - spot[spot.axis]) < 0.5, await df2Tool(), await df2Placing()]).toEqual([1, true, 'select', false])
+      expect([a.length, Math.abs(a[0][spot.axis] - spot[spot.axis]) < 1, await df2Tool(), await df2Placing()]).toEqual([1, true, 'select', false])
       await dfUndo()
       await put(5, true)
       const b = await singles()
-      expect([b.length, Math.abs(b[0][spot.axis] - spot[spot.axis] - 5 / z) < 1.5 / z]).toEqual([1, true])
+      expect([b.length, Math.abs(b[0][spot.axis] - spot[spot.axis] - 5 / z) < 1.5 / z + 2]).toEqual([1, true])
       // one column of the grid, copied
       await L.page.keyboard.press('Escape'); const c = await L.S(colAt)
       await L.click(c); await L.page.keyboard.press('Control+c')
       const to = await L.toScreen({ x: spot.x, y: spot.y + 60 / z }); await L.page.mouse.move(to.x - 4, to.y); await L.page.keyboard.press('Control+v'); await L.page.mouse.move(to.x, to.y, { steps: 2 }); await L.page.waitForTimeout(200); await L.page.mouse.click(to.x, to.y); await L.page.waitForTimeout(400)
       const s1 = await singles()
-      expect([s1.length, await L.S('return S.getState().objects.filter(o => o.type === "column_grid" && !o.single).length'), await df2Tool()]).toEqual([2, 1, 'select'])
-      // the grid edited: they stay
-      await L.S('const st = S.getState(), g = st.objects.find(o => o.id === arg); st.commitObjectUpdate(arg, { spacingX: g.spacingX.map((s, i) => (i === 0 ? s + 200 : i === 1 ? s - 200 : s)) })', g.id)
-      expect(await singles()).toEqual(s1)
-      // dragged: it alone
-      const before = await grid(), at = s1[0]
-      await L.page.keyboard.press('Escape'); await L.drag({ x: at.x, y: at.y }, { x: at.x + 3 * gs, y: at.y + 40 / z })
-      const s2 = await singles()
-      expect([s2[0].x !== at.x || s2[0].y !== at.y, s2[1], await grid()]).toEqual([true, s1[1], before])
+      // (round 4) both joined the one grid — no column of its own
+      expect([s1.length, await L.S('return S.getState().objects.filter(o => o.type === "column_grid").length'), await L.S('return S.getState().objects.filter(o => o.single).length'), await df2Tool()]).toEqual([2, 1, 0, 'select'])
+      // dragged: it alone (Column chosen) — every other column stays
+      const n1 = (await colKeys()).length, at = s1[0], others = (await colKeys()).filter(k => k !== Math.round(at.x) + ',' + Math.round(at.y))
+      await L.page.keyboard.press('Escape'); await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      await L.click(at); await L.drag({ x: at.x, y: at.y }, { x: at.x + 3 * gs, y: at.y + 40 / z })
+      const k2 = await colKeys()
+      expect([k2.length, others.every(k => k2.includes(k)), k2.includes(Math.round(at.x) + ',' + Math.round(at.y))]).toEqual([n1, true, false])
     }, T)
 
-    onceIt('REG-df-pillar (click): the old "Column / Pillar" is gone from the Structural menu (Column is there); a saved file with one inside a rack opens with it as a Column: the rack has new red marks for it, a click and Tab select it and Delete takes it, one undo', async () => {
+    onceIt('REG-df-pillar (click): the old "Column / Pillar" is gone from the Structural menu (Column is there); a saved file with one inside a rack opens with it as a Column (round 4: a column of the building grid): the rack has new red marks for it, a click and Tab select it and Delete takes it, one undo', async () => {
       const B = await import('./handCheck/browser.js'), j = JSON.parse(B.fixture(name)), GSZ = j.gridSize || 40
       const marksNow = () => L.S('return import("/src/generate/usableCapacity.js").then(U => { const st = S.getState(); return U.runColumnCheck(st.objects, { gridSize: st.gridSize || 40, elevations: st.elevations }).rackConflicts.length })')
       L = await B.openLayout(app, JSON.stringify(j))
@@ -13210,20 +13226,22 @@ describe('REG — the hand check by real clicks', () => {
       j.objects.push({ id: 'pillar1', type: 'struct_column', label: 'Column / Pillar', x: at.x - GSZ / 2, y: at.y - GSZ / 2, width: GSZ, height: GSZ, rotation: 0, fill: '#6366f122', stroke: '#6366f1', strokeWidth: 1.5, opacity: 1, layerId: 'columns' })
       j.layers = (j.layers || []).map(l => (l.id === 'columns' ? { ...l, locked: false } : l))
       L = await B.openLayout(app, JSON.stringify(j))
-      const now = () => L.S('const o = S.getState().objects.find(q => q.id === "pillar1"); return o ? [o.type, !!o.single, o.x, o.y] : null')
-      expect(await now()).toEqual(['column_grid', true, at.x, at.y])
+      // (round 4: every column is part of the grid) the pillar is a column of the building's grid, at its place
+      const now = () => L.S('return !S.getState().objects.some(o => o.id === "pillar1") && H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).some(r => Math.abs(r.x + r.w / 2 - arg.x) < 1 && Math.abs(r.y + r.h / 2 - arg.y) < 1)', at)
+      expect(await now()).toBe(true)
       expect(await marksNow()).toBeGreaterThan(e0)
       await L.S('S.setState({ zoom: 0.5, panX: 560 - arg.x * 0.5, panY: 450 - arg.y * 0.5 })', at); await L.page.waitForTimeout(300)
       await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Structural', exact: true }).click(); await L.page.waitForTimeout(250)
       expect([await L.page.getByRole('menuitem', { name: 'Column', exact: true }).count(), await L.page.getByRole('menuitem', { name: /Pillar/ }).count()]).toEqual([1, 0])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await L.click(at); await L.page.waitForTimeout(250)   // the rack over it; Tab: what is under it (Rule 9)
-      for (let i = 0; i < 6 && (await L.S('return S.getState().selectedIds'))[0] !== 'pillar1'; i++) { await L.page.keyboard.press('Tab'); await L.page.waitForTimeout(150) }
-      expect(await L.S('return S.getState().selectedIds')).toEqual(['pillar1'])
+      const picked = () => L.S('return import("/src/canvas2/columnPick.js").then(C => { const p = C.pickedColumn(S.getState()); return !!p && Math.abs(p.x + p.w / 2 - arg.x) < 1 && Math.abs(p.y + p.h / 2 - arg.y) < 1 })', at)
+      for (let i = 0; i < 6 && !(await picked()); i++) { await L.page.keyboard.press('Tab'); await L.page.waitForTimeout(150) }
+      expect(await picked()).toBe(true)
       await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(250)
-      expect(await now()).toBe(null)
+      expect(await now()).toBe(false)
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
-      expect(await now()).toEqual(['column_grid', true, at.x, at.y])
+      expect(await now()).toBe(true)
     }, T)
 
     onceIt('REG-df2-column-move (click): the column bar\'s Move: This line (the default) — a column dragged, a bay typed: only that line moves, every other stays, one undo; All after — every line past it moves too; the choice is remembered in the browser', async () => {
@@ -13231,7 +13249,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
       const xs = () => L.S('const g = S.getState().objects.find(o => o.type === "column_grid"); const v = [g.x]; for (const s of g.spacingX) v.push(v[v.length - 1] + s); return v.map(q => Math.round(q))')
       const gs = await gs7(), c = await L.S(colAt), x0 = await xs(), i = x0.findIndex(v => Math.abs(v - c.x) < 60)
-      await L.click(c)
+      await L.click(c); await colLevel('Line')   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level) — the Move switch is a line's
       const seg = L.page.getByRole('group', { name: 'Move column lines' })
       expect(await seg.getByRole('button', { name: 'This line' }).getAttribute('aria-pressed')).toBe('true')
       const h0 = await hist7()
@@ -13240,7 +13258,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([Math.abs(d - 6 * gs) < gs, x1.filter((v, k) => k !== i), (await hist7()) - h0]).toEqual([true, x0.filter((v, k) => k !== i), 1])
       await dfUndo()
       expect(await xs()).toEqual(x0)
-      await L.click(c); await seg.getByRole('button', { name: 'All after' }).click(); await L.page.waitForTimeout(150)
+      await L.click(c); await colLevel('Line'); await seg.getByRole('button', { name: 'All after' }).click(); await L.page.waitForTimeout(150)
       expect(await L.page.evaluate(() => localStorage.getItem('trace.columnMove.v1'))).toBe('after')
       await L.drag(c, { x: c.x + 2 * gs, y: c.y })
       const x2 = await xs()
@@ -13292,7 +13310,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await grids(), await df3Bubbles()]).toEqual([0, 0])
     }, T)
 
-    onceIt('REG-df3-column-guides (click): a column following the mouse (the Column tool, Single) shows a dashed line through the gridline it lines up with and its distances to the nearest wall and the nearest column across and down; one dragged shows them too and snaps onto a gridline; the click places one and the tool is Select', async () => {
+    onceIt('REG-df3-column-guides (click): a column following the mouse (the Column tool, Single) shows one dashed line to the column it lines up with and one distance (round 4 — was: the distances to the nearest wall and the nearest column across and down); one dragged shows them too and snaps onto a gridline; the click places one and the tool is Select', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
       const g = await L.S('const g = S.getState().objects.find(o => o.type === "column_grid" && !o.single); return { x: g.x, y: g.y, sx: g.spacingX, sy: g.spacingY }')
@@ -13307,23 +13325,23 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.getByRole('toolbar', { name: 'Add column' }).count()).toBe(1)
       const z0 = await L.S('return S.getState().zoom'), p = await L.toScreen(spot.axis === 'x' ? { x: spot.x + 3 / z0, y: spot.y } : { x: spot.x, y: spot.y + 3 / z0 })
       await L.page.mouse.move(p.x - 10, p.y); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.waitForTimeout(250)
-      const guides = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').map(l => l.points()), dims: st.find(n => /^column-distance/.test(n.name())).map(n => ({ k: n.name(), t: n.findOne('Text')?.text() })) } })
-      const G = await guides(), kinds = G.dims.map(d => d.k).sort()
-      expect([G.lines.some(l => (spot.axis === 'x' ? Math.abs(l[0] - spot.x) < 0.5 && Math.abs(l[2] - spot.x) < 0.5 : Math.abs(l[1] - spot.y) < 0.5 && Math.abs(l[3] - spot.y) < 0.5)), kinds.includes('column-distance:wall:x'), kinds.includes('column-distance:wall:y'), kinds.includes('column-distance:column:x') || kinds.includes('column-distance:column:y')]).toEqual([true, true, true, true])
-      // the distance to the column across: the grid's bay
-      const want = await L.S('return import("/src/utils/columnTool.js").then(T => { const st = S.getState(); return T.columnGuides(st.objects, { x: arg.x, y: arg.y, w: 40, h: 40 }, { gridSize: st.gridSize || 40, zoom: st.zoom }).dims.map(d => Math.round(Math.abs(d.b - d.a))) })', spot)
-      expect(want.length).toBe(G.dims.length)
+      // (dealer-fixes-a, round 4, design/columns.png panel 1 — was: a line through every alignment and four distances) one thin dashed
+      // line to the column it lines up with and ONE distance, to that column
+      const guides = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()) } })
+      const G = await guides()
+      expect([G.lines, G.dims.length]).toEqual([1, 1])
+      const base = await colKeys()
       await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
-      const one = await L.S('return S.getState().objects.filter(o => o.single).map(o => ({ id: o.id, x: o.x, y: o.y }))')
-      expect([one.length, Math.abs(one[0][spot.axis] - spot[spot.axis]) < 0.5, await df2Tool(), await df2Placing(), await L.page.getByRole('toolbar', { name: 'Add column' }).count()]).toEqual([1, true, 'select', false, 0])
-      // dragged: the guides live mid-drag, and it lands on the next gridline when let go near it
+      const one = await addedSince(base)
+      expect([one.length, Math.abs(one[0][spot.axis] - spot[spot.axis]) < 1, await df2Tool(), await df2Placing(), await L.page.getByRole('toolbar', { name: 'Add column' }).count(), await L.S('return S.getState().objects.filter(o => o.single).length')]).toEqual([1, true, 'select', false, 0, 0])
+      // dragged on its own (it is picked once placed): the guide mid-drag, and it lands on the next gridline when let go near it
       const gs = await gs7(), z = await L.S('return S.getState().zoom'), a = await L.toScreen(one[0]), X = spot.axis === 'x', o0 = X ? g.x : g.y, sp = X ? g.sx : g.sy, Lx = [o0, ...sp.map((s, k) => o0 + sp.slice(0, k + 1).reduce((t, v) => t + v, 0))], kx = Lx.findIndex(v => Math.abs(v - spot[spot.axis]) < 0.5), next = Lx[kx + 1] ?? Lx[kx - 1]
       const b = await L.toScreen(X ? { x: next + 4 / z, y: spot.y + 2 * gs } : { x: spot.x + 2 * gs, y: next + 4 / z })
       await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); await L.page.mouse.move(b.x, b.y, { steps: 4 }); await L.page.waitForTimeout(150)
       const mid = await guides()
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
-      const moved = await L.S('return S.getState().objects.find(o => o.id === arg)', one[0].id)
-      expect([mid.dims.length > 0, Math.abs(moved[spot.axis] - next) < 0.5]).toEqual([true, true])
+      const moved = await addedSince(base)
+      expect([mid.dims.length, moved.some(q => Math.abs(q[spot.axis] - next) < 1)]).toEqual([1, true])
       await dfUndo(); await dfUndo()
     }, T)
 
@@ -13333,7 +13351,7 @@ describe('REG — the hand check by real clicks', () => {
       const gs = await gs7(), fp = (await dfFps())[0]
       const tool = async (dbl = false) => { await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Structural', exact: true }).click(); await L.page.waitForTimeout(200); const m = L.page.getByRole('menuitem', { name: 'Column', exact: true }); if (dbl) await m.dblclick(); else await m.click(); await L.page.waitForTimeout(400) }
       const bar = L.page.getByRole('toolbar', { name: 'Add column' })
-      const singles = () => L.S('return S.getState().objects.filter(o => o.single).map(o => ({ x: Math.round(o.x), y: Math.round(o.y), id: o.id }))')
+      const base = await colKeys(), singles = () => addedSince(base)   // (dealer-fixes-a, round 4: every column is part of the grid; Esc steps back a level)
       // the start: the floor a third in from the building's top-left, the row running across (x) to the right
       const start = await L.S('const st = S.getState(), z = st.zoom; for (let i = 8; i < 30; i++) for (let j = 8; j < 50; j++) { const x = arg.x + arg.w * i / 100, y = arg.y + arg.h * j / 100; if (H.pickAt(st.objects, st.layers, x, y, z, 40).kind === "floor") return { x, y } } return { x: arg.x + arg.w * 0.2, y: arg.y + arg.h * 0.3 }', fp)
       await tool()
@@ -13343,8 +13361,8 @@ describe('REG — the hand check by real clicks', () => {
       const s = await L.toScreen(start); await L.page.mouse.move(s.x - 6, s.y); await L.page.mouse.move(s.x, s.y, { steps: 2 }); await L.page.mouse.click(s.x, s.y); await L.page.waitForTimeout(250)
       expect([(await singles()).length, await df2Placing()]).toEqual([0, true])
       const e = await L.toScreen({ x: start.x + 30 * gs, y: start.y + gs }); await L.page.mouse.move(e.x, e.y, { steps: 4 }); await L.page.waitForTimeout(250)
-      const chips = await L.page.evaluate(() => window.Konva.stages[0].find(n => /^column-distance:column/.test(n.name())).map(n => n.findOne('Text')?.text()))
-      expect(chips.length).toBe(2)
+      const chips = await L.page.evaluate(() => window.Konva.stages[0].find('.column-distance-text').map(n => n.text()))
+      expect(chips).toEqual(['20′-0″'])   // (round 4, design/columns.png: one spacing dimension — was: a chip between each two)
       const h0 = await hist7()
       await L.page.mouse.click(e.x, e.y); await L.page.waitForTimeout(400)
       const r = (await singles()).sort((p, q) => p.x - q.x)
@@ -13381,7 +13399,7 @@ describe('REG — the hand check by real clicks', () => {
 
     onceIt('REG-df3-chain-out (click): the column grid selected: along the top, going out from the wall — the wall, a gap, the dimension chain, a gap, the bubbles — never touching, the same in drawing units at 10%, 50% and 200%; the left the same', async () => {
       await open()
-      const c = await L.S(colAt); await L.click(c); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
+      const c = await L.S(colAt); await L.click(c); await colLevel('Whole grid'); await L.page.waitForTimeout(250)
       expect(await L.selected()).toEqual(['column_grid'])
       const fp = (await dfFps())[0], out = []
       for (const z of [0.1, 0.5, 2]) {
@@ -13410,9 +13428,9 @@ describe('REG — the hand check by real clicks', () => {
         return cs.filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, 40).kind === "column" && Math.abs(p.x - arg[0]) < 60).sort((a, b) => a.y - b.y)[0] || null`, x0.slice(1))
       expect(!!c).toBe(true)
       const i = x0.findIndex(v => Math.abs(v - c.x) < 60)
-      const mode = async (m) => { await L.click(c); await seg.getByRole('button', { name: m }).click(); await L.page.waitForTimeout(150) }
-      // the switch: for a column only (a rack: none)
-      await L.click(c); expect(await seg.count()).toBe(1)
+      const mode = async (m) => { await L.click(c); await colLevel('Line'); await seg.getByRole('button', { name: m }).click(); await L.page.waitForTimeout(150) }
+      // the switch: for a line (round 4 — a column alone: none; it moves on its own), a rack: none
+      await L.click(c); expect(await seg.count()).toBe(0); await colLevel('Line'); expect(await seg.count()).toBe(1)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const rack = await L.S('const r = S.getState().objects.find(o => /^rack_double_row/.test(o.type)); return { x: r.x + 30, y: r.y + r.height / 2 }'); await L.click(rack); expect(await seg.count()).toBe(0)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
@@ -13449,7 +13467,7 @@ describe('REG — the hand check by real clicks', () => {
       const cl = await L.S(`const cs = H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })), st = S.getState()
         return cs.filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, 40).kind === "column" && Math.abs(p.x - arg) < 60).sort((a, b) => a.y - b.y)[0] || null`, x0[lastI])
       if (cl) {
-        await L.click(cl); await L.drag(cl, { x: cl.x - 2 * gs, y: cl.y })
+        await L.click(cl); await colLevel('Line'); await L.drag(cl, { x: cl.x - 2 * gs, y: cl.y })
         expect(await L.page.locator('[aria-label="Notice"]').textContent()).toContain('moves alone')
         await dfUndo()
       }
@@ -13460,6 +13478,121 @@ describe('REG — the hand check by real clicks', () => {
       expect(await xs()).toEqual(x0)
       // remembered: a fresh page reads All after
       await L.page.reload(); expect(await L.page.evaluate(() => localStorage.getItem('trace.columnMove.v1'))).toBe('after')
+    }, T)
+
+    /* ── dealer-fixes-a, round 4 (design/columns.png): every column is part of the grid; one guide, one distance; Select Column |
+       Row | Line | Whole grid; Repeat ── */
+    const df4Grid = () => L.S('const g = S.getState().objects.find(o => o.type === "column_grid" && !o.single); if (!g) return null; const xs = [g.x], ys = [g.y]; for (const s of g.spacingX) xs.push(xs[xs.length - 1] + s); for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s); return { id: g.id, xs, ys, gone: g.removedCols || [], n: S.getState().objects.filter(o => o.type === "column_grid").length, singles: S.getState().objects.filter(o => o.single).length }')
+    const df4Tool = async () => { await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Structural', exact: true }).click(); await L.page.waitForTimeout(200); await L.page.getByRole('menuitem', { name: 'Column', exact: true }).click(); await L.page.waitForTimeout(400) }
+    /** Open floor on a row (axis 'y': on a horizontal gridline, between the vertical ones) or on a line (axis 'x'), clear of the
+     *  other lines by 3 ft. */
+    const df4Spot = (axis) => L.S(`const st = S.getState(), zm = st.zoom, gs = st.gridSize || 40, g = st.objects.find(o => o.type === "column_grid" && !o.single), xs = [g.x], ys = [g.y]
+      for (const s of g.spacingX) xs.push(xs[xs.length - 1] + s); for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s)
+      const ok = (x, y) => { const X = x * zm + st.panX, Y = y * zm + st.panY; return X > 120 && X < 1080 && Y > 140 && Y < 780 && H.pickAt(st.objects, st.layers, x, y, zm, gs).kind === 'floor' }
+      const clear = (v, l) => l.every(q => Math.abs(q - v) > 3 * gs)
+      if (arg === 'y') { for (const y of ys) for (let x = xs[0] + gs; x < xs[xs.length - 1]; x += gs / 2) if (clear(x, xs) && ok(x, y)) return { x: Math.round(x / (gs / 12)) * gs / 12, y } }
+      else for (const x of xs) for (let y = ys[0] + gs; y < ys[ys.length - 1]; y += gs / 2) if (clear(y, ys) && ok(x, y)) return { x, y: Math.round(y / (gs / 12)) * gs / 12 }
+      return null`, axis)
+    const df4Put = async (w) => { const p = await L.toScreen(w); await L.page.mouse.move(p.x - 8, p.y); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.waitForTimeout(250); return p }
+    const df4Level = () => L.S('return import("/src/canvas2/columnPick.js").then(C => [C.columnLevel(S.getState()), C.pickedColumns(S.getState()).length])')
+
+    onceIt('REG-df4-join (click): a column placed with the Column tool joins the grid — on a row between two lines: a new line in its place, lettered in order, its bubble drawn; on a line between two rows: it joins that line, a new row numbered in order; never a column of its own; one undo each; deleted again, its line goes and the letters close up', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const g0 = await df4Grid(), s = await df4Spot('y')
+      expect(!!s).toBe(true)
+      await df4Tool(); const p = await df4Put(s)
+      // before the drop: one guide, ONE distance, the new line's bubble faint where it will be (its letter in order)
+      const G = await L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()), bub: st.find('.column-new-bubble-text').map(t => t.text()) } })
+      const k = g0.xs.filter(v => v < s.x).length, letter = await L.S('return import("/src/utils/columnGrid.js").then(G => G.lineName(arg, "x"))', k)
+      expect([G.lines, G.dims.length, G.bub]).toEqual([1, 1, [letter]])
+      const h0 = await hist7()
+      await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
+      const g1 = await df4Grid()
+      expect([g1.n, g1.singles, g1.xs.length, Math.abs(g1.xs[k] - s.x) < (await gs7()) / 2, g1.ys, (await hist7()) - h0, await df2Tool()]).toEqual([g0.n, 0, g0.xs.length + 1, true, g0.ys, 1, 'select'])
+      const bubbles = await L.page.evaluate(() => window.Konva.stages[0].find('.column-bubble-text').map(t => t.text()))
+      expect(bubbles).toContain(letter)
+      // deleted (it is picked once placed): its line goes, the letters close up
+      expect((await df4Level())[0]).toBe('column')
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
+      const g2 = await df4Grid()
+      expect([g2.xs, g2.ys]).toEqual([g0.xs, g0.ys])
+      await dfUndo(); await dfUndo()
+      expect(await df4Grid()).toEqual(g0)
+      // on a line between two rows: it joins that line, a new row
+      const t = await df4Spot('x')
+      if (t) {
+        await df4Tool(); const q = await df4Put(t); await L.page.mouse.click(q.x, q.y); await L.page.waitForTimeout(400)
+        const g3 = await df4Grid()
+        expect([g3.xs, g3.ys.length, g3.singles]).toEqual([g0.xs, g0.ys.length + 1, 0])
+        await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      }
+    }, T)
+
+    onceIt('REG-df4-select (click): a column clicked shows Select · Column | Row ↔ | Line ↕ | Whole grid, Column chosen; Row picks every column of its row, Line every one of its line, Whole grid the grid; Esc steps back Whole grid → Line → Row → Column, then nothing', async () => {
+      await open()
+      const c = await L.S(colAt); await L.click(c)
+      const bar = L.page.locator('[data-selection-bar]'), seg = bar.getByRole('group', { name: 'Select columns' })
+      expect([await seg.count(), await seg.getByRole('button', { name: 'Column', exact: true }).getAttribute('aria-pressed'), await df4Level()]).toEqual([1, 'true', ['column', 1]])
+      const g = await df4Grid(), cols = await L.S('return H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 }))')
+      const key = await L.S('return import("/src/canvas2/columnPick.js").then(C => C.pickedColumn(S.getState()).key)'), [i, j] = key.split(',').map(Number)
+      const all = await L.S('return import("/src/generate/columnCheck.js").then(C => C.expandColumnGrid(S.getState().objects.find(o => o.id === arg), S.getState().gridSize || 40, S.getState().objects, true).map(c => c.key))', g.id)
+      await seg.getByRole('button', { name: 'Row', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect(await df4Level()).toEqual(['row', all.filter(k => +k.split(',')[1] === j).length])
+      await seg.getByRole('button', { name: 'Line', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect(await df4Level()).toEqual(['line', all.filter(k => +k.split(',')[0] === i).length])
+      await seg.getByRole('button', { name: 'Whole grid', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect([await df4Level(), await L.selected()]).toEqual([['grid', 0], ['column_grid']])
+      const steps = []
+      for (let k = 0; k < 4; k++) { await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150); steps.push((await df4Level())[0]) }
+      expect([steps, (await L.selected()).length]).toEqual([['line', 'row', 'column', null], 0])
+      void cols
+    }, T)
+
+    onceIt('REG-df4-repeat (click): a row picked, Repeat down 2 at 25 ft: faint copies where they land with one spacing dimension; Done places them — they join the grid as two new rows — one undo; a Count that lands outside the building is refused, red, nothing placed; Esc cancels', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), g0 = await df4Grid()
+      // a column on the first row
+      const c = await L.S('const st = S.getState(), gs = st.gridSize || 40; const cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, gs).kind === "column"); const y0 = Math.min(...cs.map(p => p.y)); return cs.find(p => Math.abs(p.y - y0) < 1)')
+      await L.click(c)
+      const bar = L.page.locator('[data-selection-bar]')
+      await bar.getByRole('group', { name: 'Select columns' }).getByRole('button', { name: 'Row', exact: true }).click(); await L.page.waitForTimeout(150)
+      const rowN = (await df4Level())[1]
+      await bar.getByRole('button', { name: 'Repeat' }).click(); await L.page.waitForTimeout(150)
+      await bar.getByRole('group', { name: 'Repeat direction' }).getByRole('button', { name: 'Down' }).click()
+      const sp = bar.getByLabel('Repeat spacing (ft)'); await sp.click(); await sp.fill('25'); await sp.press('Tab')
+      const n = bar.getByLabel('Repeat count'); await n.click(); await n.fill('2'); await n.press('Tab'); await L.page.waitForTimeout(250)
+      const ghosts = await L.page.evaluate(() => ({ g: window.Konva.stages[0].find('.column-repeat-ghost').length, out: window.Konva.stages[0].find('.column-repeat-out').length, d: window.Konva.stages[0].find('.column-repeat-distance').length }))
+      expect(ghosts).toEqual({ g: 2 * rowN, out: 0, d: 1 })
+      const h0 = await hist7()
+      await bar.getByRole('button', { name: 'Done' }).click(); await L.page.waitForTimeout(400)
+      const g1 = await df4Grid(), y0 = g0.ys.reduce((b, v) => (Math.abs(v - c.y) < Math.abs(b - c.y) ? v : b))   // the picked row's line
+      expect([g1.ys.some(v => Math.abs(v - y0 - 25 * gs) < 0.5), g1.ys.some(v => Math.abs(v - y0 - 50 * gs) < 0.5), g1.singles, (await hist7()) - h0, await bar.getByRole('button', { name: 'Repeat' }).count()]).toEqual([true, true, 0, 1, 1])
+      await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      // outside the building: refused
+      await L.click(c); await bar.getByRole('group', { name: 'Select columns' }).getByRole('button', { name: 'Row', exact: true }).click()
+      await bar.getByRole('button', { name: 'Repeat' }).click(); await bar.getByRole('group', { name: 'Repeat direction' }).getByRole('button', { name: 'Up' }).click()
+      const n2 = bar.getByLabel('Repeat count'); await n2.click(); await n2.fill('3'); await n2.press('Tab'); await L.page.waitForTimeout(250)
+      expect(await L.page.evaluate(() => window.Konva.stages[0].find('.column-repeat-out').length)).toBeGreaterThan(0)
+      await bar.getByRole('button', { name: 'Done' }).click(); await L.page.waitForTimeout(300)
+      expect([await df4Grid(), await L.page.locator('[aria-label="Notice"]').textContent()]).toEqual([g0, expect.stringContaining('Repeat refused')])
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      expect([await bar.getByRole('button', { name: 'Repeat' }).count(), await df4Grid()]).toEqual([1, g0])
+    }, T)
+
+    onceIt('REG-df4-move-alone (click): a column (Column chosen) dragged moves on its own — off its place, onto the row it lands on or a new one; the rest of the grid stays; one undo', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), g0 = await df4Grid(), c = await L.S(colAt), cnt = () => L.S('return H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).length'), n0 = await cnt()
+      await L.click(c)
+      const to = await L.S(`const st = S.getState(), zm = st.zoom; for (let d = 6; d < 24; d++) for (const s of [1, -1]) { const y = arg.y + s * d * (st.gridSize || 40); if (H.pickAt(st.objects, st.layers, arg.x, y, zm, 40).kind !== "column") return { x: arg.x, y } } return null`, c)
+      const h0 = await hist7()
+      await L.drag(c, to)
+      const g1 = await df4Grid()
+      expect([await cnt(), g1.xs.length >= g0.xs.length, g1.ys.length >= g0.ys.length, (await hist7()) - h0, g1.singles]).toEqual([n0, true, true, 1, 0])
+      expect(await L.S('return H.columnRectsOf(S.getState().objects, S.getState().gridSize || 40).some(r => Math.abs(r.y + r.h / 2 - arg.y) < (S.getState().gridSize || 40) && Math.abs(r.x + r.w / 2 - arg.x) < (S.getState().gridSize || 40))', to)).toBe(true)
+      await dfUndo(); expect(await df4Grid()).toEqual(g0)
     }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {
