@@ -10,7 +10,8 @@
 
 import { create } from 'zustand'
 import { useColumnPick } from './columnPick'
-import { dragChain, gridBuilding } from '../utils/columnGrid'
+import { dragChain, gridBuilding, lineName } from '../utils/columnGrid'
+import { notify } from '../utils/notice'
 import { columnMoveMode } from '../utils/columnMove'   // (dealer-fixes-a, round 2) This line | All after
 
 const sum = (a) => a.reduce((t, v) => t + v, 0)
@@ -70,9 +71,19 @@ function followPick(g, patch, axis) {
 
 /** A drag frame: line `i` of grid `g0` (the grid as the drag found it) moved by `d` world px, the lines beyond with it
  *  (column grid rule 3) — written live, no history. */
+let told = null   // the drag the All after notice was weighed for
 export function dragLine(store, g0, axis, i, d) {
   const ls = axis === 'x' ? linesOf(g0).xs : linesOf(g0).ys, st = store.getState()
-  const patch = dragChain(g0, gridBuilding(st.objects, g0), axis, i, ls[i] + d, st.gridSize || 40, columnMoveMode())
+  const fp = gridBuilding(st.objects, g0), mode = columnMoveMode()
+  const patch = dragChain(g0, fp, axis, i, ls[i] + d, st.gridSize || 40, mode)
+  /* (dealer-fixes-a, round 3, item 4) All after with no line after this one (the last line, or only the far wall's line, which
+     stays): it moves alone, exactly as This line — said once, as the drag starts, so the two never look the same unexplained */
+  const key = g0.id + ':' + axis + ':' + i
+  if (mode === 'after' && told !== key && Math.abs(d) >= (st.gridSize || 40) / 12) {
+    told = key
+    const alone = dragChain(g0, fp, axis, i, ls[i] + d, st.gridSize || 40, 'line')
+    if (JSON.stringify(alone) === JSON.stringify(patch)) notify(`All after: no line after ${lineName(i, axis)} to move`, `line ${lineName(i, axis)} moves alone`)
+  }
   const now = st.objects.find(o => o.id === g0.id)
   if (now) followPick(now, patch, axis)
   store.getState().updateObject(g0.id, patch)
@@ -81,6 +92,7 @@ export function dragLine(store, g0, axis, i, d) {
 
 /** The drag's end: one undo step when the line moved. */
 export function endLineDrag(store, g0) {
+  told = null
   useColumnLine.setState({ live: null })
   const g = store.getState().objects.find(o => o.id === g0.id)
   if (g && JSON.stringify(g) !== JSON.stringify(g0)) store.getState().commitObjectUpdate(g.id, g)

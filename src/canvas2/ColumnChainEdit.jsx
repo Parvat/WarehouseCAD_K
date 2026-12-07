@@ -11,7 +11,7 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { DIM_INK } from '../render/buildingDims'
 import { useView } from './live'
 import { chainSpot } from './ColumnGridAnnot'
-import { chainEdit, gridBuilding } from '../utils/columnGrid'
+import { chainEdit, gridBuilding, gridLines, lineName } from '../utils/columnGrid'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { notify } from '../utils/notice'
 import { columnMoveMode } from '../utils/columnMove'
@@ -25,9 +25,16 @@ export function applyChainEdit(store, e, ft) {
   const st = store.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.id === e.gridId)
   if (!g || ft == null) return false
   if (Math.abs(ft * gs - (e.hi - e.lo)) < 0.01) return false
-  const r = chainEdit(g, gridBuilding(st.objects, g), e.axis, e.lo, e.hi, ft * gs, gs, columnMoveMode())
+  const mode = columnMoveMode(), fp = gridBuilding(st.objects, g)
+  const r = chainEdit(g, fp, e.axis, e.lo, e.hi, ft * gs, gs, mode)
   if (r.error) { notify(r.error); return false }
   st.commitObjectUpdate(g.id, r.patch)
+  // (dealer-fixes-a, round 3, item 4) All after, no line after the one that moved: it moved alone, as This line would
+  if (mode === 'after' && JSON.stringify(chainEdit(g, fp, e.axis, e.lo, e.hi, ft * gs, gs, 'line').patch) === JSON.stringify(r.patch)) {
+    const was = e.axis === 'x' ? gridLines(g).xs : gridLines(g).ys, now = e.axis === 'x' ? gridLines({ ...g, ...r.patch }).xs : gridLines({ ...g, ...r.patch }).ys
+    const k = was.findIndex((v, i) => Math.abs(v - now[i]) > 0.01)
+    if (k >= 0) notify(`All after: no line after ${lineName(k, e.axis)} to move`, `line ${lineName(k, e.axis)} moved alone`)
+  }
   return true
 }
 

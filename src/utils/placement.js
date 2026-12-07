@@ -217,7 +217,10 @@ export function checkPlacement(placed, objects, gridSize = 40, profile = MHE_PRO
  *  `snapTo(items, objects, dx, dy, zoom, gridSize)` → an extra { ddx, ddy } nudge, or null (the Split tool:
  *  onto its rack's shared upright); `settle(objects, placed)` → the layout the click commits (the Split tool:
  *  a piece back on its rack's shared upright joins it). */
-export function startPlacement(store, items, { groups = [], at = null, grab = false, finish = null, onCancel = null, abandonIf = null, escHint = null, measure = null, select = true, snapTo = null, settle = null, toSelect = false } = {}) {
+/*  (dealer-fixes-a, round 3, item 2) `compose(a, world, state, base)` → { items, fixed } — what follows the mouse, built afresh each move
+ *  (`fixed`: where they stand, no snap or move); `click(a)` → a patch for the placement when it takes a click (nothing placed),
+ *  else false: the Column tool's Row (utils/columnTool.js). */
+export function startPlacement(store, items, { groups = [], at = null, grab = false, finish = null, onCancel = null, abandonIf = null, escHint = null, measure = null, select = true, snapTo = null, settle = null, toSelect = false, compose = null, click = null, columnTool = false } = {}) {
   if (!items || !items.length) return false
   if (usePlacement.getState().active?.onCancel) cancelPlacement()   // never drop a placement that must be put back
   useRowGroup.setState({ message: null })   // a shown result is over once the next thing starts
@@ -225,19 +228,28 @@ export function startPlacement(store, items, { groups = [], at = null, grab = fa
   const c = centreOf(items)
   const p = at || c
   const offset = grab ? { x: c.x - p.x, y: c.y - p.y } : null
-  usePlacement.setState({ active: { items, groups, dx: grab ? 0 : p.x - c.x, dy: grab ? 0 : p.y - c.y, offset, finish, onCancel, abandonIf, escHint, measure, select, snapTo, settle, toSelect, blocked: null, warnings: [], crossAisle: false, fpId: null, snapped: { run: null, cross: null } } })
+  usePlacement.setState({ active: { items, groups, dx: grab ? 0 : p.x - c.x, dy: grab ? 0 : p.y - c.y, offset, finish, onCancel, abandonIf, escHint, measure, select, snapTo, settle, toSelect, compose, click, columnTool, base: items[0], rowStart: null, blocked: null, warnings: [], crossAisle: false, fpId: null, snapped: { run: null, cross: null } } })
   movePlacement(store, p, st.zoom || 1)
   return true
 }
 
 /** The pointer moved to `world`. */
 export function movePlacement(store, world, zoom = 1, profile, { noSnap = false } = {}) {
-  const a = usePlacement.getState().active
+  let a = usePlacement.getState().active
   if (!a) return
   const st = store.getState(), gridSize = st.gridSize || 40
   if (a.abandonIf && a.abandonIf(st)) { usePlacement.setState({ active: null }); return }
+  const raw = world
   if (a.offset) world = { x: world.x + a.offset.x, y: world.y + a.offset.y }
   const prof = profile || safeProfile()
+  if (a.compose) {
+    const c = a.compose(a, world, st, a.base)
+    if (c.fixed) {
+      usePlacement.setState({ active: { ...a, items: c.items, row: c.row || null, dx: 0, dy: 0, snapped: { run: null, cross: null }, fpId: null, blocked: c.blocked || null, warnings: [], crossAisle: false, lastWorld: raw, lastZoom: zoom } })
+      return
+    }
+    a = { ...a, items: c.items, row: null }
+  }
   let s = snapPlacement(a.items, st.objects, world, gridSize, zoom, prof, { noSnap })
   const nudge = a.snapTo ? a.snapTo(a.items, st.objects, s.dx, s.dy, zoom, gridSize) : null
   if (nudge) s = { ...s, dx: s.dx + nudge.ddx, dy: s.dy + nudge.ddy, snapped: { ...s.snapped, run: 'its rack' } }
@@ -245,7 +257,7 @@ export function movePlacement(store, world, zoom = 1, profile, { noSnap = false 
   const chk = checkPlacement(placed, st.objects, gridSize, prof)
   // (dealer-fixes-a, round 2) a paste with no beam row in it is placed by its click wherever it is, as a paste always was
   if (a.toSelect && !a.items.some(isRow)) chk.blocked = null
-  usePlacement.setState({ active: { ...a, dx: s.dx, dy: s.dy, snapped: s.snapped, fpId: s.fpId, blocked: chk.blocked, warnings: chk.warnings, crossAisle: chk.crossAisle } })
+  usePlacement.setState({ active: { ...a, dx: s.dx, dy: s.dy, snapped: s.snapped, fpId: s.fpId, blocked: chk.blocked, warnings: chk.warnings, crossAisle: chk.crossAisle, lastWorld: raw, lastZoom: zoom } })
 }
 
 /** Place where it is now: one history entry, the new objects selected.
@@ -253,6 +265,9 @@ export function movePlacement(store, world, zoom = 1, profile, { noSnap = false 
 export function commitPlacement(store) {
   const a = usePlacement.getState().active
   if (!a || a.blocked) return false
+  // (dealer-fixes-a, round 3, item 2) a click the placement takes for itself (the Row's first): nothing placed yet
+  const took = a.click ? a.click(a) : false
+  if (took) { usePlacement.setState({ active: { ...a, ...took } }); if (a.lastWorld) movePlacement(store, a.lastWorld, a.lastZoom || 1); return true }
   const st = store.getState()
   if (a.abandonIf && a.abandonIf(st)) { usePlacement.setState({ active: null }); return false }
   let placed = placedItems(a.items, st.objects, a.dx, a.dy)
@@ -271,6 +286,13 @@ export function commitPlacement(store) {
   store.getState().commitObjectUpdate(anchor.id, {})
   if (a.toSelect) backToSelect(store)
   return true
+}
+/** (dealer-fixes-a, round 3, item 2) Lay the placement out again where the pointer last was (a setting changed in its bar). */
+export function refreshPlacement(store, patch = null) {
+  const a = usePlacement.getState().active
+  if (!a) return
+  if (patch) usePlacement.setState({ active: { ...a, ...patch } })
+  if (a.lastWorld) movePlacement(store, a.lastWorld, a.lastZoom || 1)
 }
 /** (dealer-fixes-a, round 2 — Rule 9) One use, then back to Select: after a paste, and after the Column tool. */
 export function backToSelect(store) {

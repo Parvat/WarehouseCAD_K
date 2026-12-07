@@ -37,7 +37,12 @@ export function columnAnnot(cg, objects, gridSize = 40, lz = 1, clear = null) {
   // out with it
   const stopsY = [y0, ...ys.filter(y => y > y0 + 0.5 && y < y1 - 0.5), y1].filter((v, i, a) => i === 0 || v - a[i - 1] > 0.5)
   const halfW = Math.max(0, ...stopsY.slice(1).map((v, i) => tw(words(v - stopsY[i])) / 2))
-  const topOff = Math.max(14 * u, clear?.top ? clear.top + pad + fs * 0.6 : 0), leftOff = Math.max(14 * u, clear?.left ? clear.left + pad + halfW : 0)
+  /* (dealer-fixes-a, round 3, item 3) clearly outside, going out from the wall: the wall, a gap, the chain, a gap, the bubbles —
+     never touching. The chain's line 2¼ text heights off the wall (its values a text height and three quarters clear of it — the left chain's values, upright, by their half width;
+     was 14 label px, under one), the bubbles a text height and a half past the chain's values and leaders (was 4 label px past
+     them). All in text heights, so the same in drawing units at every zoom (Rule 8). */
+  const OFF = 2.25 * fs, GAP = 1.5 * fs
+  const topOff = Math.max(OFF, clear?.top ? clear.top + pad + fs * 0.6 + fs : 0), leftOff = Math.max(halfW + OFF - fs / 2, clear?.left ? clear.left + pad + halfW + fs : 0)
   const lines = [], bubbles = [], chain = []
   // the chains (render/dimChain.js): a value too long for its bay is left out (labels-final); the bubbles past them
   const stopsX = [x0, ...xs.filter(x => x > x0 + 0.5 && x < x1 - 0.5), x1].filter((v, i, a) => i === 0 || v - a[i - 1] > 0.5)
@@ -50,7 +55,7 @@ export function columnAnnot(cg, objects, gridSize = 40, lz = 1, clear = null) {
     return c.hidden ? 0 : c.reach
   }
   const topReach = side(stopsX, 'x', y0 - topOff), leftReach = side(stopsY, 'y', x0 - leftOff)
-  const topB = topOff + Math.max(26 * u, topReach + 4 * u + r), leftB = leftOff + Math.max(26 * u, leftReach + 4 * u + r)
+  const topB = topOff + Math.max(fs / 2 + GAP + r, topReach + GAP + r), leftB = leftOff + Math.max(halfW + GAP + r, leftReach + GAP + r)
   xs.forEach((x, i) => { lines.push({ x1: x, y1: y0 - topB + r, x2: x, y2: y1, axis: 'x', i }); bubbles.push({ x, y: y0 - topB, r, fs: 11 * u * bk, text: lineName(i, 'x'), axis: 'x', i }) })
   ys.forEach((y, i) => { lines.push({ x1: x0 - leftB + r, y1: y, x2: x1, y2: y, axis: 'y', i }); bubbles.push({ x: x0 - leftB, y, r, fs: 11 * u * bk, text: lineName(i, 'y'), axis: 'y', i }) })
   return { lines, bubbles, chain, fs, dash: 4 * u, u }

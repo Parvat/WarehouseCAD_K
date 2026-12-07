@@ -26,6 +26,7 @@ import { computeSmartGuides } from './smartGuides'
 import { zoneResizeBox, snapOffKey } from './zoneResizeSnap'
 import { computeLiveFlue, resolveFlueBase, flueCommitFields, flueDragCentre, flueDragPlacement } from './liveFlue'
 import { usePlacement, movePlacement, commitPlacement } from '../utils/placement'
+import { snapOneColumn } from '../utils/oneColumn'   // (dealer-fixes-a, round 3, item 2)
 import { rebuildAisles } from '../utils/aisleRebuild'
 import { nanoid } from 'nanoid'
 import { inlineSnap, planInlineDrop, applyJoin } from './inlineSnap'
@@ -1742,6 +1743,16 @@ export function useCanvasInteraction({
           if (g && PORTED_RACK_TYPES.has(g.type) && !noSnap) {
             const inl = inlineSnap({ ...g, x: d.origin.x + dx, y: d.origin.y + dy }, targetsFor(st.objects), st.gridSize, Math.min(12 / view.current.zoom, st.gridSize))
             if (inl) { dx += inl.ddx; dy += inl.ddy; guides.push(inl.guide) }
+          }
+        }
+        /* (dealer-fixes-a, round 3, item 2) one single column dragged: onto a gridline, another column's line or a wall, as it
+           snaps while placed (utils/oneColumn.js) — its guides and distances drawn by ColumnGuides.jsx */
+        if (d.ids.length === 1 && !noSnap) {
+          const g = st.objects.find(o => o.id === d.ids[0])
+          if (g && g.type === 'column_grid' && g.single) {
+            const s = snapOneColumn(g, st.objects, { x: g.x + dx, y: g.y + dy }, st.gridSize || 40, view.current.zoom)
+            if (s.snapped.run) dx = s.x - g.x
+            if (s.snapped.cross) dy = s.y - g.y
           }
         }
         lock()

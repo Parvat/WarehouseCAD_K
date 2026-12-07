@@ -77,7 +77,14 @@ This file holds the rules; `CODEBASE.md` holds the map.
    **This line** (the default) — only that line moves, the two bays beside it change, every other line stays;
    **All after** — that line and every line past it move, keeping their spacing. One undo per move. The choice is remembered
    in the browser (`utils/columnMove.js`). A single column (the Column tool, or one copied out of a grid — `utils/oneColumn.js`)
-   is an object of its own: it stays where it is when a grid is edited. The other column grid rules: STUDIO.md.
+   is an object of its own: it stays where it is when a grid is edited. All after on a line with no line after it (the last, or the
+   one before the far wall's, which stays) moves it alone and a notice says so. The other column grid rules: STUDIO.md.
+11. **The Column tool (dealer-fixes-a, round 3).** Its bar: **Single | Row** (like Door row). Row: Spacing, then Count or Fill to
+   wall; the first click starts the row, the whole row follows the mouse along its direction with a spacing chip between each two,
+   the second click places them all (single columns, one undo); a Count past the wall is refused. While a column follows the mouse
+   (the tool, a paste) or one is dragged: a dashed line through the gridlines and columns it lines up with, and live distances to
+   the nearest wall (its line, as the grid's chain) and the nearest column (centre to centre), across and down. Deleting a
+   building deletes its column grids and single columns (STUDIO.md, Wall).
 
 ---
 

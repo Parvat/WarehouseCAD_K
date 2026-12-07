@@ -11,6 +11,7 @@ import { HoverHighlight } from './HoverHighlight'
 import { Rulers } from './Rulers'
 import { MeasureOverlay } from './MeasureTool'
 import { PlacementGhost } from './CopyChange'
+import { ColumnBar, ColumnGuides } from './ColumnTool'   // (dealer-fixes-a, round 3, item 2)
 import { RowGroupPreview } from './RowGroupPreview'
 import { SplitPreview } from './SplitPreview'
 import { IssueHighlight } from './IssueHighlight'
@@ -782,6 +783,7 @@ export function Canvas2() {
             <TunnelMarks />
             <TallyHighlight />
             <PlacementGhost gridSize={gridSize} />
+            <ColumnGuides gridSize={gridSize} />
             {/* a zone's edge dragged: the bays its release removes, red, and its size (ZoneEdit.jsx) */}
             <ZoneEditPreview gridSize={gridSize} />
             {/* a zone dragged or resized: red with the reason when it blocks an aisle, cuts off faces or closes a zone in (ZoneCheck.jsx) */}
@@ -813,6 +815,7 @@ export function Canvas2() {
       <CrossAisleBar />
       {filling && <FillOptionsBar />}
       {dooring && <DoorBar />}
+      <ColumnBar />
       {/* (d1-polish) no Draw bar, no Text bar: nothing shows while a draw tool is on */}
       <TextEditor />
       {sectioning && <SectionBar />}

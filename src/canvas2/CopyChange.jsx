@@ -25,7 +25,7 @@ const TICK_PX = 5, FONT_PX = 11, NEAR_PX = 70
 
 /** One live distance: a line from the face to what it reaches, a tick at each end, a pill with the length —
  *  at the middle of the line, but never more than NEAR_PX (on screen) from the face, so a long one stays in view. */
-function Distance({ d, zoom, gridSize }) {
+export function Distance({ d, zoom, gridSize }) {
   const c = d.kind === 'from' ? GAP : PREVIEW, t = TICK_PX / zoom
   const P = (u, v) => (d.axis === 'x' ? [u, v] : [v, u])
   const len = Math.abs(d.b - d.a), m = d.a + Math.sign(d.b - d.a) * Math.min(len / 2, NEAR_PX / zoom)

@@ -1,6 +1,7 @@
 import { notify } from './notice'
 import { pickableIn, selectAllIds } from './layers'
-import { isBuilding, inBuilding } from './buildings'
+import { isBuilding, inBuilding, columnsOfBuildings } from './buildings'
+import { clearColumnPick, columnsDeletable } from '../canvas2/columnPick'
 
 // deleteSelection.js — Delete (the key and the card's Delete buttons): the selection, plus each racking area the delete
 // empties, so a delete of its racks never leaves its box on an empty floor. An area that still owns a rack after the delete stays: it keeps its
@@ -20,11 +21,14 @@ export function areasEmptiedBy(objects, ids) {
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 
-/** A building deleted: the building only — its racks, zones, columns and everything else in it stay (the store's
+/** A building deleted: the building and its structure — its column grids and single columns, with their bubbles and chains
+ *  (dealer-fixes-a, round 3, item 1; was: the building only) — its racks, zones, doors and everything else in it stay (the store's
  *  deleteSelected takes its children with it). The selection (and its groups' members) goes; what was in the building
  *  loses only its link to it. One undo step; a notice offers Undo. */
 function deleteBuildingOnly(store) {
   const s = store.getState(), sel = new Set(s.selectedIds)
+  for (const id of columnsOfBuildings(s.objects, s.objects.filter(o => sel.has(o.id) && FP.has(o.type)).map(o => o.id))) if (columnsDeletable(s, s.objects.find(o => o.id === id))) sel.add(id)   // (a lock set by hand stays)
+  clearColumnPick()
   for (const g of s.groups || []) if (g.ids.some(id => sel.has(id))) for (const id of g.ids) sel.add(id)
   for (const id of areasEmptiedBy(s.objects, [...sel])) sel.add(id)
   const objects = s.objects.filter(o => !sel.has(o.id)).map(o => {
@@ -38,7 +42,7 @@ function deleteBuildingOnly(store) {
   store.getState().commitElevations(store.getState().elevations, objects)      // the one history step
   // everything in it deleted too (Ctrl+A, then Delete): nothing was kept, so the notice says what went
   if (!kept) notify(`${gone} objects deleted`, null, { undo: true })
-  else notify(n === 1 ? 'Building deleted' : `${n} buildings deleted`, 'racks, zones and columns kept', { undo: true })
+  else notify(n === 1 ? 'Building deleted' : `${n} buildings deleted`, 'with its columns · racks and zones kept', { undo: true })
 }
 
 /** The store's deleteSelected, with the emptied areas added to the selection first — one undo step. A building in the

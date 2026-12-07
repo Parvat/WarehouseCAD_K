@@ -58,6 +58,20 @@ function homeOf(objects, o, fps) {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null
   return [...objects].reverse().find(f => fps.has(f.id) && inside(f, x, y))?.id ?? null
 }
+/* ── its columns (dealer-fixes-a, round 3, item 1) ── */
+/** The column grids and single columns of buildings `fpIds` (ids): the building's structure, gone with it — its own (parentId),
+ *  or one standing in it with no building of its own. → ids */
+export function columnsOfBuildings(objects, fpIds) {
+  const want = new Set(fpIds), fps = new Set((objects || []).filter(isBuilding).map(o => o.id))
+  return (objects || []).filter(o => o?.type === 'column_grid' && want.has(homeOf(objects, o.single ? { ...o, width: 0, height: 0 } : o, fps))).map(o => o.id)
+}
+/** Column grids (not single columns) standing in no building — left by a building deleted before its grid went with it.
+ *  → ids */
+export function orphanGrids(objects) {
+  const fps = new Set((objects || []).filter(isBuilding).map(o => o.id))
+  return (objects || []).filter(o => o?.type === 'column_grid' && !o.single && !homeOf(objects, o, fps)).map(o => o.id)
+}
+
 /** Ctrl+A's next selection: with several buildings, and the whole selection in one of them — that building and all in it; that
  *  already selected, or nothing selected, or one building: the whole layout. → { ids, name (the building's, or null) } */
 export function nextSelectAll(st) {
