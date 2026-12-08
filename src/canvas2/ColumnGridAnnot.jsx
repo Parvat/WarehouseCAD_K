@@ -3,7 +3,7 @@
 // draws them. Pure paint, drawn from the live layout so it follows a drag.
 
 import { useMemo } from 'react'
-import { Group, Line, Circle, Text } from 'react-konva'
+import { Group, Line, Circle, Text, Rect } from 'react-konva'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { columnAnnot, ANNOT } from '../render/columnAnnot'
@@ -23,6 +23,10 @@ import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
 import { absorbSingles } from '../utils/gridJoin'
 import { isOneColumn, oneColumn } from '../utils/oneColumn'
 import { gridLines } from '../utils/columnGrid'
+import { useColumnLine } from './columnLines'
+import { expandColumnGrid } from '../generate/columnCheck'
+import { fmtLength } from '../utils/units'
+import { SELECT_BLUE } from '../theme/tokens'
 
 /** (dealer-fixes-a, round 7, item 1) While columns are placed (the Column tool, its Row, a paste, Repeat) or a column selection is
  *  dragged: the layout as it will be when they drop — each joined to its building's grid (utils/gridJoin.js, the drop's own rule
@@ -91,10 +95,95 @@ export function bubbleAt(p, zoom = 1) {
 /** A bubble's drawn radius (world px): its real size, at any zoom. */
 export const bubbleRadius = (b) => b.r
 
+/* ── (dealer-fixes-a, round 8, item 2 — design/grid-drag.png) the grid while things move ──
+   Every gridline stays drawn, dashed, across the building and out to its bubble. What moves is a solid blue line end to end
+   with its bubble in blue — a row moving up or down, a lettered line left or right, both on a diagonal; a new line placed is
+   blue with its bubble faint. Where it was: faint grey columns and a faint dashed line. The chain values that change sit in
+   blue boxes (the top chain for a move left or right, the left chain for up or down), and a note at the end of each moving
+   line gives the move so far (↓ 3′ 0″). */
+const near = (a, b) => Math.abs(a - b) < 0.5
+const has = (arr, v) => arr.some(w => near(w, v))
+const uniq = (vs) => vs.filter((v, i) => !vs.slice(0, i).some(w => near(w, v)))
+
+/** What is moving in grid `g` (as drawn now) → { g0 (the grid as it was, or null), objs0 (the layout with it), blue: { xs, ys }
+ *  (the moving lines' positions now), moved: { x: d, y: d } per line position (the move so far, world px — the notes),
+ *  axes (the chains whose changed values are boxed), old: { cols, xs, ys } (where it was), faintNew } or null (nothing moves). */
+function motionOf(g, pv, preview, objects, active, cl, gs) {
+  const L1 = gridLines(g)
+  const swap = (g0) => (objects.some(o => o.id === g0.id) ? objects.map(o => (o.id === g0.id ? g0 : o)) : [...objects, g0])
+  const colsOf = (g0) => expandColumnGrid(g0, gs, swap(g0), true)
+  if (pv) {
+    const moving = active && active.items?.some(o => String(o.id).startsWith(g.id + ':moving'))
+    const g0 = moving && cl.free && cl.free.g0 && cl.free.g0.id === g.id ? cl.free.g0 : null
+    if (g0) {
+      // a free move: the columns carried off their grid and joined again where they drop
+      const dx = active.dx || 0, dy = active.dy || 0
+      const its = active.items.filter(o => String(o.id).startsWith(g.id + ':moving'))
+      // the line each lands on: within half a column (the join rounds it, or catches a line within its snap)
+      const on = (v, k, sz) => its.some(o => Math.abs(o[k] + (k === 'x' ? dx : dy) - v) <= Math.max(0.5, (o[sz] || 40) / 2))
+      const mx = Math.abs(dx) > 0.5, my = Math.abs(dy) > 0.5
+      const blue = { xs: mx ? L1.xs.filter(x => on(x, 'x', 'columnW')) : [], ys: my ? L1.ys.filter(y => on(y, 'y', 'columnH')) : [] }
+      return {
+        g0, objs0: swap(g0), blue, d: { x: dx, y: dy }, axes: [mx && 'x', my && 'y'].filter(Boolean),
+        old: { cols: its.map(o => ({ x: o.x - (o.columnW || 40) / 2, y: o.y - (o.columnH || 40) / 2, w: o.columnW || 40, h: o.columnH || 40 })), xs: mx ? uniq(its.map(o => o.x)) : [], ys: my ? uniq(its.map(o => o.y)) : [] },
+        faintNew: false,
+      }
+    }
+    // placing new columns (the Column tool, its Row, a paste, Repeat): a new line blue, its bubble faint
+    const B0 = preview.before[g.id] || { xs: [], ys: [] }
+    const blue = { xs: L1.xs.filter(x => !has(B0.xs, x)), ys: L1.ys.filter(y => !has(B0.ys, y)) }
+    return { g0: objects.find(o => o.id === g.id) || null, objs0: objects, blue, d: null, axes: ['x', 'y'], old: null, faintNew: true }
+  }
+  if (cl.live && cl.live.gridId === g.id && cl.live.g0) {
+    // a line dragged (its bubble, or a row or a line selected): the lines that moved, each by its own amount
+    const g0 = cl.live.g0, ax = cl.live.axis, L0 = gridLines(g0), was = ax === 'x' ? L0.xs : L0.ys, now = ax === 'x' ? L1.xs : L1.ys
+    const pairs = now.map((v, i) => [was[i], v]).filter(([a, b]) => a != null && !near(a, b))
+    const blue = { xs: ax === 'x' ? pairs.map(p => p[1]) : [], ys: ax === 'y' ? pairs.map(p => p[1]) : [] }
+    const oldPos = pairs.map(p => p[0]), k = ax === 'x' ? 'x' : 'y', sz = ax === 'x' ? 'w' : 'h'
+    return {
+      g0, objs0: swap(g0), blue, d: null, per: new Map(pairs.map(([a, b]) => [ax + ':' + b, b - a])), axes: [ax],
+      // (a column on a wall line sits inside the wall, its centre off the line: within its size)
+      old: { cols: colsOf(g0).filter(c => oldPos.some(v => Math.abs(c[k] + c[sz] / 2 - v) <= Math.max(0.5, c[sz]))), xs: ax === 'x' ? oldPos : [], ys: ax === 'y' ? oldPos : [] },
+      faintNew: false,
+    }
+  }
+  if (cl.grid === g.id && cl.grid0 && cl.grid0.id === g.id) {
+    // the whole grid dragged: every line moves with it
+    const g0 = cl.grid0, dx = g.x - g0.x, dy = g.y - g0.y, mx = Math.abs(dx) > 0.5, my = Math.abs(dy) > 0.5
+    if (!mx && !my) return null
+    const L0 = gridLines(g0)
+    return {
+      g0, objs0: swap(g0), blue: { xs: mx ? L1.xs : [], ys: my ? L1.ys : [] }, d: { x: dx, y: dy }, axes: [mx && 'x', my && 'y'].filter(Boolean),
+      old: { cols: colsOf(g0), xs: mx ? L0.xs : [], ys: my ? L0.ys : [] }, faintNew: false,
+    }
+  }
+  return null
+}
+
+/** The chain values of `a` (as drawn now) that differ from `a0` (as it was) along `axes`: a set of indexes into a.chain. Matched by
+ *  place in the chain while the bays count the same (a whole grid moved: only the end bays change), else by their ends. */
+function changedChain(a, a0, axes) {
+  const out = new Set()
+  if (!a0) return out
+  for (const ax of axes) {
+    const now = a.chain.map((c, i) => [c, i]).filter(([c]) => c.axis === ax), was = a0.chain.filter(c => c.axis === ax)
+    for (const [c, i] of now) {
+      const j = now.findIndex(q => q[1] === i), same = now.length === was.length ? near(c.hi - c.lo, was[j].hi - was[j].lo)
+        : was.some(b => near(b.lo, c.lo) && near(b.hi, c.hi))
+      if (!same) out.add(i)
+    }
+  }
+  return out
+}
+
+/** "↓ 3′ 0″": a move of `d` world px along `axis`, in the project's units. */
+const moveWords = (d, axis, gs) => `${axis === 'x' ? (d > 0 ? '→' : '←') : (d > 0 ? '↓' : '↑')} ${fmtLength(Math.abs(d) / gs * 12, 'plan', 'space')}`
+
 export function ColumnGridAnnot() {
   const objects = useLiveObjects()
   const active = usePlacement(s => s.active)
   const rep = useColumnRepeat(useShallow(s => s))
+  const cl = useColumnLine(useShallow(s => ({ live: s.live, grid: s.grid, grid0: s.grid0, free: s.free })))
   const zoom = useCanvasStore(s => s.zoom)
   const { selectedIds, gs, layers, T } = useCanvasStore(useShallow(s => ({ selectedIds: s.selectedIds, gs: s.gridSize || 40, layers: s.layers, T: s.elevations })))
   const labelSize = useLabelPrefs(s => s.labelSize)
@@ -123,53 +212,66 @@ export function ColumnGridAnnot() {
   return (
     <Group name="column-annot" listening={false}>
       {grids.map(g => {
-        const pv = preview && preview.ids.has(g.id), objs = pv ? preview.objects : objects
+        const pv = !!(preview && preview.ids.has(g.id)), objs = pv ? preview.objects : objects
         const a = columnAnnot(g, objs, gs, lzOf(g), rowClear(g, objs, places))
-        // (round 7) a line that is not there yet: its bubble faint
-        const L1 = pv ? gridLines(g) : null, B0 = pv ? preview.before[g.id] : null
-        const isNew = (b) => pv && !(b.axis === 'x' ? B0.xs : B0.ys).some(v => Math.abs(v - (b.axis === 'x' ? L1.xs : L1.ys)[b.i]) < 0.5)
-        if (pv) {
-          if (!a) return null
-          return (
-            <Group key={'pv' + g.id} name={'column-annot-preview:' + g.id} listening={false}>
-              {a.chain.map((c, i) => (
+        if (!a) return null
+        const m = motionOf(g, pv, preview, objects, active, cl, gs)
+        const a0 = m && m.g0 ? columnAnnot(m.g0, m.objs0, gs, lzOf(m.g0), rowClear(m.g0, m.objs0, places)) : null
+        const boxed = m ? changedChain(a, a0, m.axes) : new Set()
+        const isBlue = (axis, v) => !!m && has(axis === 'x' ? m.blue.xs : m.blue.ys, v)
+        const L1 = gridLines(g), at = (axis, i) => (axis === 'x' ? L1.xs : L1.ys)[i]
+        // (round 7) a line that is not there yet, placed: its bubble faint
+        const isNew = (b) => !!m && m.faintNew && isBlue(b.axis, at(b.axis, b.i))
+        if (!pv) {
+          for (const l of a.lines) lineSpots.push({ gridId: g.id, axis: l.axis, i: l.i, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 })
+          for (const b of a.bubbles) spots.push({ gridId: g.id, axis: b.axis, i: b.i, x: b.x, y: b.y, r: b.r, fs: b.fs })
+          for (const c of a.chain) { const w = c.tw + a.fs * 0.4, h = a.fs * 1.3; chainSpots.push({ gridId: g.id, axis: c.axis, lo: c.lo, hi: c.hi, x: c.tx - w / 2, y: c.ty - h / 2, w, h, fs: a.fs, tw: c.tw, text: c.text }) }
+        }
+        // where it was: its lines as they were drawn (the span of a line now), its columns
+        const lineAt = (axis, v) => { const l = a.lines.find(q => q.axis === axis); return !l ? null : axis === 'x' ? [v, l.y1, v, l.y2] : [l.x1, v, l.x2, v] }
+        const oldLines = m && m.old ? [...m.old.xs.filter(x => !has(L1.xs, x)).map(x => lineAt('x', x)), ...m.old.ys.filter(y => !has(L1.ys, y)).map(y => lineAt('y', y))].filter(Boolean) : []
+        // the move so far, at the end of each moving line
+        const notes = []
+        if (m && !m.faintNew) for (const l of a.lines) {
+          const v = l.axis === 'x' ? l.x1 : l.y1
+          if (!isBlue(l.axis, v)) continue
+          const d = m.per ? m.per.get(l.axis + ':' + v) : (l.axis === 'x' ? m.d.x : m.d.y)
+          if (d == null || Math.abs(d) < 0.5) continue
+          notes.push(l.axis === 'x' ? { text: moveWords(d, 'x', gs), x: l.x2, y: l.y2 + a.fs * 0.9, align: 'center' } : { text: moveWords(d, 'y', gs), x: l.x2 + a.fs * 0.6, y: l.y2, align: 'left' })
+        }
+        return (
+          <Group key={(pv ? 'pv' : '') + g.id} name={(pv ? 'column-annot-preview:' : 'column-annot:') + g.id} listening={false}>
+            {m && m.old && m.old.cols.map((c, i) => <Rect key={'oc' + i} name="column-old" x={c.x} y={c.y} width={c.w} height={c.h} fill={ANNOT.line} opacity={0.3} listening={false} perfectDrawEnabled={false} />)}
+            {oldLines.map((p, i) => <Line key={'ol' + i} name="column-old-line" points={p} stroke={ANNOT.line} opacity={0.45} strokeWidth={1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+            {a.lines.map((l, i) => isBlue(l.axis, l.axis === 'x' ? l.x1 : l.y1)
+              ? <Line key={'l' + i} name="column-moving-line" points={[l.x1, l.y1, l.x2, l.y2]} stroke={SELECT_BLUE} strokeWidth={1.5} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />
+              : <Line key={'l' + i} name="column-gridline" points={[l.x1, l.y1, l.x2, l.y2]} stroke={ANNOT.line} strokeWidth={1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+            {a.chain.map((c, i) => {
+              const box = boxed.has(i) && c.text, w = c.tw + a.fs * 0.8, h = a.fs * 1.5
+              return (
                 <Group key={'c' + i} listening={false}>
                   {[...c.segs, ...c.ticks].map((l, k) => <Line key={k} points={l} stroke={ANNOT.ink} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+                  {box && <Rect name="column-chain-changed" x={c.tx - w / 2} y={c.ty - h / 2} width={w} height={h} cornerRadius={a.fs * 0.2} fill="#EAF0FD" stroke={SELECT_BLUE} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />}
+                  {/* (Rule 8, labels-final) at its drawing size; too long for its bay: left out (render/dimChain.js) */}
                   <Text name="column-chain-text label-pill" text={c.text} x={c.tx} y={c.ty} width={c.tw + a.fs * 0.4} align="center" wrap="none" offsetX={(c.tw + a.fs * 0.4) / 2} offsetY={a.fs / 2}
-                    fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.ink} listening={false} />
+                    fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={box ? SELECT_BLUE : ANNOT.ink} listening={false} />
                 </Group>
-              ))}
-              {a.bubbles.map((b, i) => (
-                <Group key={'b' + i} name={isNew(b) ? 'column-new-bubble' : 'column-bubble label-pill'} opacity={isNew(b) ? 0.4 : 1} listening={false}>
-                  <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ANNOT.bubble} strokeWidth={1} strokeScaleEnabled={false} listening={false} />
-                  <Text name={isNew(b) ? 'column-new-bubble-text' : 'column-bubble-text'} text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.bubble} listening={false} />
+              )
+            })}
+            {a.bubbles.map((b, i) => {
+              const blue = isBlue(b.axis, at(b.axis, b.i)), faint = isNew(b), ink = blue ? SELECT_BLUE : ANNOT.bubble
+              return (
+                <Group key={'b' + i} name={faint ? 'column-new-bubble' : blue ? 'column-moving-bubble label-pill' : 'column-bubble label-pill'} opacity={faint ? 0.4 : 1} listening={false} minLabel={pv ? undefined : { fs: b.fs, at: { x: b.x, y: b.y }, box: { w: b.r * 2, h: b.r * 2 } }}>
+                  <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ink} strokeWidth={blue ? 1.5 : 1} strokeScaleEnabled={false} listening={false} />
+                  <Text name={faint ? 'column-new-bubble-text' : 'column-bubble-text'} text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fontFamily={FONT} fill={ink} listening={false} />
                 </Group>
-              ))}
-            </Group>
-          )
-        }
-        if (a) for (const l of a.lines) lineSpots.push({ gridId: g.id, axis: l.axis, i: l.i, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 })
-        if (a) for (const b of a.bubbles) spots.push({ gridId: g.id, axis: b.axis, i: b.i, x: b.x, y: b.y, r: b.r, fs: b.fs })
-        if (a) for (const c of a.chain) { const w = c.tw + a.fs * 0.4, h = a.fs * 1.3; chainSpots.push({ gridId: g.id, axis: c.axis, lo: c.lo, hi: c.hi, x: c.tx - w / 2, y: c.ty - h / 2, w, h, fs: a.fs, tw: c.tw, text: c.text }) }
-        if (!a) return null
-        return (
-          <Group key={g.id} name={'column-annot:' + g.id} listening={false}>
-            {a.lines.map((l, i) => <Line key={'l' + i} name="column-gridline" points={[l.x1, l.y1, l.x2, l.y2]} stroke={ANNOT.line} strokeWidth={1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
-            {a.chain.map((c, i) => (
-              <Group key={'c' + i} listening={false}>
-                {[...c.segs, ...c.ticks].map((l, k) => <Line key={k} points={l} stroke={ANNOT.ink} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
-                {/* (Rule 8, labels-final) at its drawing size: under 11 px hidden (minText); too long for its bay: left out (render/dimChain.js) */}
-                <Text name="column-chain-text label-pill" text={c.text} x={c.tx} y={c.ty} width={c.tw + a.fs * 0.4} align="center" wrap="none" offsetX={(c.tw + a.fs * 0.4) / 2} offsetY={a.fs / 2}
-                  fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.ink} listening={false} />
-              </Group>
-            ))}
-            {a.bubbles.map((b, i) => (
-              // (Rule 8) a bubble is a label: under 11 px its circle and letter hide together
-              <Group key={'b' + i} name="column-bubble label-pill" listening={false} minLabel={{ fs: b.fs, at: { x: b.x, y: b.y }, box: { w: b.r * 2, h: b.r * 2 } }}>
-                <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ANNOT.bubble} strokeWidth={1} strokeScaleEnabled={false} listening={false} />
-                <Text name="column-bubble-text" text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.bubble} listening={false} />
-              </Group>
-            ))}
+              )
+            })}
+            {notes.map((n, i) => {
+              const w = n.text.length * a.fs * 0.62
+              return <Text key={'n' + i} name="column-move-note" text={n.text} x={n.align === 'center' ? n.x - w / 2 : n.x} y={n.y - a.fs / 2} width={w} align={n.align} wrap="none"
+                fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={SELECT_BLUE} listening={false} />
+            })}
           </Group>
         )
       })}

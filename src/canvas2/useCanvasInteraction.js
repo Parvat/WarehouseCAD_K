@@ -1603,7 +1603,7 @@ export function useCanvasInteraction({
            guide and the one distance while it moves (ColumnTool.jsx); one undo; Esc puts it back */
         // (round 5) the whole grid: moved freely, on whole inches (Alt: as the pointer goes), one undo on the drop
         if (cl.level === 'grid') {
-          if (!cl.moved) { if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return; cl.moved = true; setDragging(true); setCursor('move'); useColumnLine.setState({ grid: cl.g0.id }) }
+          if (!cl.moved) { if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return; cl.moved = true; setDragging(true); setCursor('move'); useColumnLine.setState({ grid: cl.g0.id, grid0: cl.g0 }) }
           const box1 = stage.container().getBoundingClientRect(), w1 = screenToWorld(view.current, { x: evt.clientX - box1.left, y: evt.clientY - box1.top }), inch = (useCanvasStore.getState().gridSize || 40) / 12
           let ddx = w1.x - cl.from.x, ddy = w1.y - cl.from.y
           if (!snapOffKey(evt)) { ddx = Math.round(ddx / inch) * inch; ddy = Math.round(ddy / inch) * inch }
@@ -1620,6 +1620,7 @@ export function useCanvasInteraction({
           const list = (cols || []).filter(c => c && c.key).sort((p, q) => dist(p) - dist(q))
           if (!g0 || !list.length) return false
           const patch = removeColumns(g0, st0.objects, list.map(c => c.key), gs0)
+          useColumnLine.setState({ free: { g0 } })   // (round 8, item 2) the grid as it was: its old position drawn while they move
           cl.level = 'column'; cl.moving = true; cl.armed = false
           setDragging(true); setCursor('move')
           useCanvasStore.setState({ objects: patch ? st0.objects.map(o => (o.id === g0.id ? { ...g0, ...patch } : o)) : st0.objects.filter(o => o.id !== g0.id), selectedIds: [] })
@@ -1937,7 +1938,7 @@ export function useCanvasInteraction({
         // (round 4) a column dragged on its own: placed where it was let go — one undo
         // (round 6) the whole grid pressed off its columns, never moved: a plain click — what is under it
         if (cl.level === 'grid' && !cl.moved && cl.offCol) { const s1 = useCanvasStore.getState(), hid = hitTest(s1.objects, s1.layers, cl.from.x, cl.from.y, view.current.zoom, s1.gridSize); if (hid && hid !== cl.g0.id) s1.selectObject(hid, false); else s1.clearSelection(); return }
-        if (cl.level === 'grid') { if (cl.moved) { useColumnLine.setState({ grid: null }); setDragging(false); const g = useCanvasStore.getState().objects.find(o => o.id === cl.g0.id); if (g && (g.x !== cl.g0.x || g.y !== cl.g0.y)) useCanvasStore.getState().commitObjectUpdate(g.id, { x: g.x, y: g.y }); setCursor(spaceDown.current ? 'grab' : 'default') } return }
+        if (cl.level === 'grid') { if (cl.moved) { useColumnLine.setState({ grid: null, grid0: null }); setDragging(false); const g = useCanvasStore.getState().objects.find(o => o.id === cl.g0.id); if (g && (g.x !== cl.g0.x || g.y !== cl.g0.y)) useCanvasStore.getState().commitObjectUpdate(g.id, { x: g.x, y: g.y }); setCursor(spaceDown.current ? 'grab' : 'default') } return }
         if (cl.level === 'column') { if (cl.moving) { setDragging(false); if (!commitPlacement(useCanvasStore)) cancelPlacing() } return }
         // a row or line pressed, never moved: on one of its columns nothing; elsewhere in its outline a plain click — what is under it
         if (cl.armed) { if (cl.offCol) { const s1 = useCanvasStore.getState(), hid = hitTest(s1.objects, s1.layers, cl.from.x, cl.from.y, view.current.zoom, s1.gridSize); if (hid && hid !== cl.g0.id) s1.selectObject(hid, false); else s1.clearSelection() } return }

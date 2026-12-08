@@ -15,7 +15,7 @@ const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 export const FIXTURES = ['older-horizontal', 'older-vertical', 'crowded-horizontal', 'crowded-vertical']
 export const fixture = (name) => readFileSync(new URL(`./${name}.wcad`, import.meta.url), 'utf8')
 
-function chromiumPath(chromium) {
+export function chromiumPath(chromium) {
   const own = chromium.executablePath()
   if (own && existsSync(own)) return own
   const base = join(process.env.LOCALAPPDATA || '', 'ms-playwright')
@@ -24,15 +24,67 @@ function chromiumPath(chromium) {
   throw new Error('REG_handCheck needs Chromium: run `npx playwright-core install chromium`')
 }
 
+/* (round 8) OPT-IN (REG_SLEEP=settle; off by default): a test's pause waits for the page to settle, not a fixed time.
+   Measured on the full click suite: about a third faster, but 32 tests broke — they rely on real time passing (a notice that
+   goes after 5 s, two clicks kept outside the double-click window, a polyline's double-click) — so every pause stays the fixed
+   time it was written with. Kept for converting tests one by one.
+   page.waitForTimeout(ms) returns as soon as, for a whole frame, nothing changed — no DOM change, no canvas redraw, no CSS
+   animation or transition running — and no app timer that the pause would have outlived is still to fire; never later than
+   `ms`. So whatever would have happened during the fixed pause has happened when it returns. */
+const SETTLE_INIT = () => {
+  const pending = new Map(), st = window.setTimeout.bind(window), ct = window.clearTimeout.bind(window)
+  window.setTimeout = (fn, ms = 0, ...a) => {
+    const id = st((...b) => { pending.delete(id); if (typeof fn === 'function') fn(...b) }, ms, ...a)
+    pending.set(id, performance.now() + (Number(ms) || 0))
+    return id
+  }
+  window.clearTimeout = (id) => { pending.delete(id); ct(id) }
+  let lastChange = performance.now()
+  const watch = () => new MutationObserver(() => { lastChange = performance.now() }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch()
+  const hookKonva = () => {
+    const K = window.Konva
+    if (!K || K.__settleHooked) return
+    K.__settleHooked = true
+    const d = K.Layer.prototype.drawScene
+    K.Layer.prototype.drawScene = function (...a) { lastChange = performance.now(); return d.apply(this, a) }
+  }
+  window.__settle = (ms) => new Promise((done) => {
+    const t0 = performance.now(), end = t0 + ms
+    let frames = 0, prev = t0
+    const tick = (now) => {
+      hookKonva()
+      frames++
+      const busy = lastChange >= prev
+        || document.getAnimations().some(an => an.playState === 'running')
+        || [...pending.values()].some(due => due <= end)
+      prev = now
+      if (now >= end || (frames >= 2 && !busy)) done(); else requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+    st(() => done(), ms + 50)   // (a hidden page runs no frames: the fixed time then)
+  })
+}
+/** The page's pauses → settle (above) when REG_SLEEP=settle; the fixed pause otherwise, or while the page is between documents. */
+function settlePauses(page) {
+  if (process.env.REG_SLEEP !== 'settle') return
+  const fixed = page.waitForTimeout.bind(page)
+  page.waitForTimeout = async (ms) => {
+    try { if (await page.evaluate((m) => (window.__settle ? window.__settle(m).then(() => true) : false), ms)) return } catch { /* reloading */ }
+    await fixed(ms)
+  }
+}
+
 /** The app served and a browser up; `close()` stops both. Under Vitest the server is the run's one (handCheck/
  *  globalSetup.js, inject('regAppUrl')) and only the browser is this worker's: Chromium launched once per worker. */
 export async function startApp() {
   const { chromium } = await import('playwright-core')
   let url = null, server = null
-  try { url = (await import('vitest')).inject('regAppUrl') || null } catch { /* outside Vitest: a server of its own */ }
+  // REG_SERVER=worker: a server of its own for this worker too (round 8 — measured against the run's one shared server)
+  if (process.env.REG_SERVER !== 'worker') try { url = (await import('vitest')).inject('regAppUrl') || null } catch { /* outside Vitest: a server of its own */ }
   if (!url) {
     const { createServer } = await import('vite')
-    server = await createServer({ root: ROOT, logLevel: 'error', server: { port: 5290, strictPort: false, hmr: false } })
+    server = await createServer({ root: ROOT, logLevel: 'error', cacheDir: 'node_modules/.vite-reg', server: { port: 5290, strictPort: false, hmr: false } })
     await server.listen()
     url = server.resolvedUrls.local[0]
   }
@@ -49,8 +101,10 @@ export async function openLayout(app, json, { keepTool = false } = {}) {
   if (!page) {
     page = await app.browser.newPage({ viewport: { width: 1440, height: 900 } })
     app.page = page
+    await page.addInitScript(SETTLE_INIT)
+    settlePauses(page)
     page.on('pageerror', e => page.__errors?.push(e.message))
-    await page.goto(app.url)
+    await page.goto(app.url, { timeout: 120000 })   // (round 8) the first load of a worker, while every worker starts at once
   } else {
     // whatever the last test left held (a failed drag, a modifier) is let go before the reload
     await page.mouse.up().catch(() => {})
@@ -71,12 +125,16 @@ export async function openLayout(app, json, { keepTool = false } = {}) {
     HG: await import('/src/canvas2/handleGeometry.js'), SC: await import('/src/canvas2/sections.js').catch(() => null), N: await import('/src/utils/notice.js'),
     AP: await import('/src/utils/rackingAreaTool.js'), CP: await import('/src/canvas2/columnPick.js').catch(() => null), LC: await import('/src/utils/layoutCheck.js'), HV: await import('/src/canvas2/hoverTarget.js').catch(() => null), PL: await import('/src/utils/placement.js') } })()`)
   await page.waitForFunction(() => window.__hc.S.getState().objects.length > 0, null, { timeout: 30000 })
-  await page.waitForTimeout(400)
+  // (round 8 — was a fixed 400 ms) the plan drawn: the canvas has shapes, the fonts are in, two frames painted
+  await page.waitForFunction(() => (window.Konva?.stages?.[0]?.find('Shape').length || 0) > 0, null, { timeout: 30000 })
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))))
   // a layout opens with Pan (the store's default tool): V for Select, as a user would
   // (`keepTool`: as it opens — the home tool, Pan — for the test of the default tool)
   if (!keepTool) {
-    await page.mouse.move(5, 890); await page.keyboard.press('v'); await page.waitForTimeout(100)
-    if (await page.evaluate(() => window.__hc.S.getState().activeTool) !== 'select') throw new Error('V did not turn Select on')
+    await page.mouse.move(5, 890); await page.keyboard.press('v')
+    // (round 8 — was a fixed 100 ms) Select on
+    await page.waitForFunction(() => window.__hc.S.getState().activeTool === 'select', null, { timeout: 5000 }).catch(() => { throw new Error('V did not turn Select on') })
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
   }
   /** Runs `src` in the page with S (the canvas store), H (canvas2/hitTest), RG (utils/rowGroupTool), RW (utils/rowGroup),
    *  SL (utils/saveLoad), LS (render/labelSize), P (canvas2/labelPrefs) and `arg`. */

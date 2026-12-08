@@ -23,11 +23,15 @@ This file holds the rules; `CODEBASE.md` holds the map.
    along a wall, a rack beside a column, labels near the selection bar), both orientations each.
    **Never delete a REG test.** When the user changes a rule, update the expectation and keep the test.
    (STUDIO.md §8.)
-   During a fix, run REG tests by name: `npm run test:reg -- "<name pattern>"` (the browser tests run in up to 6
-   parallel workers, one Chromium each — `src/__test__/plan/handCheck/shard.js`).
-   **When the full suite runs:** a small fix runs only its related tests, then pushes. A big behaviour round runs the
-   full suite (`npm test`) once before its push. And when the user says "ready to merge <branch>": run the full suite on
-   that branch, fix anything it finds, then report it green.
+   During a fix, run REG tests by name: `npm run test:reg -- "<name pattern>"` (the browser tests run in up to 12
+   parallel workers, one Chromium each — `src/__test__/plan/handCheck/shard.js`; `REG_SHARDS=n` to change).
+   **Which tests when (round 8):** during work, run `npm run test:quick` (the unit tests + the REG-basics core) plus the
+   area's tests — `npm run test:quick -- columns` (a tag: columns, doors, fill, aisles, labels, select, bars, units,
+   basics), or a name pattern or a path (`scripts/test-run.mjs`). Run `npm run test:full` (everything) **once at the end of
+   each branch**, before reporting it ready to merge; fix anything it finds, then report it green. When the user says
+   "ready to merge <branch>": run test:full on that branch, fix anything it finds, then report it green. A click test gets
+   one retry on a fresh page (a few stalled under the full run's load, different each run); a test that passes only on its
+   retry is named in the report.
 7. **Impact check before any layout-rule change** (placement, cutting, splitting, minimums, clearances): first apply it to
    the 4 fixtures plus a small building, a short-row case and an L-shaped building, in both orientations, and report a
    before/after table (racks, bays, positions removed or moved per case). Build it only after the user approves the table.
@@ -95,7 +99,14 @@ This file holds the rules; `CODEBASE.md` holds the map.
    is dragged, the grid's **full chains and bubbles** outside the building, as a selected grid shows them (wall, gap, chain, gap,
    bubbles; Rule 8 sizes), drawn for the grid as it will be when they drop and updating live — every bay changes as they move, a
    new line in the chain with its bubble faint, a line that will go gone (`ColumnGridAnnot.jsx` previewOf). Inside the building only
-   the thin dashed snap line to the column it lines up with. Every column dimension is **centre to centre** (column centre lines;
+   the thin dashed snap line to the column it lines up with. **The grid stays visible while it moves** (round 8;
+   design/grid-drag.png): every gridline dashed across the building out to its bubble; what moves — a row up or down, a lettered
+   line left or right, both on a diagonal, every line for the whole grid — a solid blue line end to end with its bubble blue (a
+   new line placed: blue, its bubble faint); where it was: faint grey columns and a faint dashed line; the chain values that
+   change in blue boxes (the top chain for left or right, the left chain for up or down); a note at the end of each moving line
+   with the move so far (↓ 3′ 0″) (`ColumnGridAnnot.jsx` motionOf). Tool bar length fields (Column spacing, Door width, Row gap,
+   Max rack run, Cross aisle and Tunnel width, Repeat spacing) show the project's format (3′ 6″, mm in Metric — `utils/units.js`
+   barLength), read any format, and Enter unchanged changes nothing. Every column dimension is **centre to centre** (column centre lines;
    wall to the column centre — the chain's own measure). **Edit boxes** (round 7): every on-plan dimension edit box (a chain
    value, the bay box while dragging, a wall length, a door gap) shows the project's format — feet and inches at its precision
    (20′-8½″), metres in Metric (`utils/units.js` editLength) — reads any format, and Enter on the value unchanged changes nothing. **Selecting** (panel 2): a click on a column — its bar

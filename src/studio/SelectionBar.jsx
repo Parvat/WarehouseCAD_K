@@ -43,6 +43,7 @@ import { assignSelected } from '../utils/elevTab'
 import { nameOf, openSetup, projectOf } from '../utils/project'
 import { zoneSized } from '../utils/floorClamp'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
+import { barLength, parseLength } from '../utils/units'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { ZONE_KINDS } from '../generate/rackingArea'
 import { B, MONO, pill, Sep, Seg, IconBtn, Chip, Menu, MenuItem, MenuLine } from './barParts'
@@ -482,8 +483,9 @@ function ColumnBar() {
   const gs = useCanvasStore(s => s.gridSize) || 40
   if (rep.on && level !== 'grid') {
     const sp = rep.spacingFt > 0 ? rep.spacingFt : gridSpacing(store.getState(), rep.dir) / gs
-    const ft = (v) => { const t = Math.round(v * 12), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f}′-${i}″` : `${f}′` }
-    const commitSp = () => { const v = parseFeet(spText ?? ''); setSpText(null); if (v != null && v > 0) useColumnRepeat.setState({ spacingFt: v }) }
+    const ft = (v) => barLength(v)   // (round 8, item 3) the project's format: 25′ 0″, mm in Metric (was: 25′, Imperial only)
+    const commitSp = () => { if (spText == null || spText.trim() === ft(sp)) { setSpText(null); return }   // unchanged: nothing
+      const v = parseLength(spText) ?? parseFeet(spText); setSpText(null); if (v != null && v > 0) useColumnRepeat.setState({ spacingFt: v }) }
     const commitN = () => { const v = Math.floor(Number(String(nText ?? '').trim())); setNText(null); if (v >= 1 && v <= 200) useColumnRepeat.setState({ count: v }) }
     const keys = (commit, reset) => (e) => { e.stopPropagation(); if (e.key === 'Enter') { commit(); applyRepeat(store) } if (e.key === 'Escape') { reset(null); closeRepeat() } }
     const box = { height: 28, width: 56, padding: '0 8px', borderRadius: 6, background: B.active, fontFamily: MONO, fontSize: 12, color: B.accent, border: 0, boxSizing: 'border-box', textAlign: 'center' }
@@ -492,7 +494,7 @@ function ColumnBar() {
         <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Repeat</span>
         <Seg aria="Repeat direction" options={Object.entries(DIRS).map(([k, d]) => ({ value: k, label: d.label, aria: d.name, title: d.name, on: rep.dir === k, onClick: () => useColumnRepeat.setState({ dir: k, spacingFt: null }) }))} />
         <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Spacing</span>
-        <input aria-label="Repeat spacing (ft)" className="st-field" style={box} value={spText ?? ft(sp)} onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(commitSp, setSpText)} />
+        <input aria-label="Repeat spacing (ft)" className="st-field" style={{ ...box, width: 76 }} value={spText ?? ft(sp)} onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(commitSp, setSpText)} />
         <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Count</span>
         <input aria-label="Repeat count" className="st-field" style={{ ...box, width: 44 }} value={nText ?? String(rep.count)} onChange={e => setNText(e.target.value)} onBlur={commitN} onKeyDown={keys(commitN, setNText)} />
         <Sep />

@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:reg": "vitest run src/__test__/plan/REG_handCheck --testNamePattern"
+    "test:reg": "vitest run src/__test__/plan/REG_handCheck --testNamePattern",
+    "test:quick": "node scripts/test-run.mjs quick",
+    "test:full": "node scripts/test-run.mjs full"
   },
   "dependencies": {
     "clsx": "^2.1.1",

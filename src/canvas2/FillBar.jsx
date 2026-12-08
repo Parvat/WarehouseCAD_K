@@ -6,7 +6,7 @@ import { useFillTool, useRackingSettings, cancelFill, setFillAisle, fillEquipmen
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { useViewPrefs } from '../studio/viewPrefs'
 import { useLengthField } from '../studio/lengthField'   // (units-2)
-import { isDefaultUnits, fmtLength, unitsNow, parseLengthAs, useUnits } from '../utils/units'
+import { isDefaultUnits, fmtLength, unitsNow, parseLengthAs, useUnits, barLength } from '../utils/units'
 
 /* the bar's 26h inset value (C10's Aisle) and its fields (Beam, Max run) */
 const valueBox = { height: 26, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
@@ -49,7 +49,7 @@ function AisleField({ forkliftFt }) {
 function WidthField({ k, label, title, placeholder }) {
   const v = useFillTool(st => st.custom[k])
   // (units-2) every form typed (12'6, 3.8 m, 3800 mm, a bare number in the project unit); shown in the project's units
-  const lp = useLengthField(v ? +v.toFixed(4) : null, (ft) => setFillCustom(k, ft > 0 ? ft : null), { unit: 'ft', live: false })
+  const lp = useLengthField(v ? +v.toFixed(4) : null, (ft) => setFillCustom(k, ft > 0 ? ft : null), { unit: 'ft', live: false, format: barLength })   // (round 8) 3′ 6″
   return (
     <input aria-label={label} title={title} className="st-field" placeholder={placeholder} {...lp} role={undefined}
       onKeyDown={e => { e.stopPropagation(); lp.onKeyDown(e) }} style={{ ...valueBox, width: 64 }} />
@@ -57,8 +57,8 @@ function WidthField({ k, label, title, placeholder }) {
 }
 /** (units-2) Max run, typed in any form, shown in the project's units; committed on Enter / blur. */
 function MaxRunField({ s }) {
-  const lp = useLengthField(s.maxRunFt, (ft) => { if (ft > 0) s.setSetting('maxRunFt', ft) }, { unit: 'ft', live: false, min: 0.01 })
-  return <input aria-label="Max rack run (ft)" className="st-field" style={{ ...valueBox, width: 64 }} {...lp} role={undefined} onKeyDown={e => { e.stopPropagation(); lp.onKeyDown(e) }} />
+  const lp = useLengthField(s.maxRunFt, (ft) => { if (ft > 0) s.setSetting('maxRunFt', ft) }, { unit: 'ft', live: false, min: 0.01, format: barLength })   // (round 8, item 3) 150′ 0″ (was: 150)
+  return <input aria-label="Max rack run (ft)" className="st-field" style={{ ...valueBox, width: 80 }} {...lp} role={undefined} onKeyDown={e => { e.stopPropagation(); lp.onKeyDown(e) }} />
 }
 
 /* Fill racking's mode bar (STUDIO.md §1; design/studio/Studio.dc.html C10), top 76, while the tool is on: the

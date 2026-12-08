@@ -9,7 +9,7 @@ import { useColumnPick } from './columnPick'
 import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
 import { layoutColumns } from '../generate/usableCapacity'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
-import { parseLengthAs, showLengthAs, useUnits, isDefaultUnits } from '../utils/units'
+import { parseLengthAs, barLength, useUnits } from '../utils/units'
 
 /* The Column tool (dealer-fixes-a, round 3, item 2; utils/columnTool.js): its mode bar — "Add column", Single | Row; Row: Spacing
    and Count or Fill to wall — the hint below it, and the guides a column shows while it follows the mouse or is dragged. */
@@ -22,10 +22,11 @@ export function ColumnBar() {
   const a = usePlacement(useShallow(s => ({ rowStart: s.active?.rowStart || null, row: s.active?.row || null, snapped: s.active?.snapped || null, blocked: s.active?.blocked || null })))
   const t = useColumnTool(useShallow(s => s))
   const [spText, setSpText] = useState(null), [nText, setNText] = useState(null)
-  const U = useUnits(), ftWord = U.metric || !isDefaultUnits(U) ? '' : 'ft'
+  const U = useUnits()   // (round 8, item 3) the spacing in the project's format (3′ 6″), no "ft" word
   if (!on) return null
   const set = (patch, reset = false) => { setColumnTool(patch); refreshPlacement(useCanvasStore, reset ? { rowStart: null } : null) }
-  const commitSp = () => { const v = parseLengthAs(spText ?? '', 'ft'); setSpText(null); if (v != null && v > 0) set({ spacingFt: v }) }
+  const commitSp = () => { if (spText == null || spText.trim() === barLength(t.spacingFt, U)) { setSpText(null); return }   // unchanged: nothing
+    const v = parseLengthAs(spText ?? '', 'ft'); setSpText(null); if (v != null && v > 0) set({ spacingFt: v }) }
   const commitN = () => { const v = Math.floor(Number(String(nText ?? '').trim())); setNText(null); if (v >= 1 && v <= 500) set({ count: v, fill: false }) }
   const keys = (reset) => (e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { reset(null); e.currentTarget.blur() } }
   const done = () => { cancelPlacement(); backToSelect(useCanvasStore) }
@@ -46,9 +47,8 @@ export function ColumnBar() {
       {row && (
         <span data-row-fields style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: '1px solid #3A403C', animation: 'st-slide-in .16s ease-out' }}>
           <span style={word}>Spacing</span>
-          <input aria-label="Column spacing (ft)" className="st-field" style={{ ...valueBox, ...(ftWord ? null : { width: 72 }) }} value={spText ?? showLengthAs(t.spacingFt, 'ft', U)}
+          <input aria-label="Column spacing (ft)" className="st-field" style={{ ...valueBox, width: 72 }} value={spText ?? barLength(t.spacingFt, U)}
             onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(setSpText)} />
-          {ftWord && <span style={word}>{ftWord}</span>}
           <Seg aria="Column row length" options={[
             { value: 'count', label: 'Count', on: !t.fill, title: 'A number of columns', onClick: () => set({ fill: false }) },
             { value: 'fill', label: 'Fill to wall', on: !!t.fill, title: 'As many as fit to the wall ahead', onClick: () => set({ fill: true }) },

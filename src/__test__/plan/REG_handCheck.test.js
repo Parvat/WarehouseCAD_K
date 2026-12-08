@@ -179,18 +179,27 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
    older layout and a crowded one, both orientations (handCheck/browser.js) ── */
 describe('REG — the hand check by real clicks', () => {
   // this shard's tests only (handCheck/shard.js) — each test as written, in whichever shard it is dealt to
-  const it = (...a) => { if (DEAL.owns()) vitestIt(...a) }
+  // (round 8) each test run by the first shard free to take it (handCheck/shard.js dealer().it — was: dealt round-robin)
+  const it = (title, fn, timeout) => DEAL.it(vitestIt, title, fn, timeout)
   let app
   beforeAll(async () => { const B = await import('./handCheck/browser.js'); app = await B.startApp() }, 240000)
   afterAll(async () => { await app?.close() })
-  const FIXTURES = ['older-horizontal', 'older-vertical', 'crowded-horizontal', 'crowded-vertical']
+  // (round 8) the two fixtures with the long REG-basics and once-only tests first: claimed early, they never end the run late
+  const FIXTURES = ['older-horizontal', 'crowded-vertical', 'older-vertical', 'crowded-horizontal']
   const T = 120000
 
   describe.each(FIXTURES)('%s', (name) => {
     let L
     const open = async () => { const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, B.fixture(name)); return L }
     // the page stays open for the next test (handCheck/browser.js openLayout reloads it with the next layout)
-    afterEach(async () => { if (L) { expect(L.errors).toEqual([]); L = null } })
+    afterEach(async (ctx) => {
+      /* (round 8) a test that failed — a timeout above all — may still be running and clicking: its page is closed, so it stops
+         there and the next test opens a fresh one (was: the next tests on that shard timed out one after another) */
+      const failed = ctx?.task?.result?.state === 'fail' || (ctx?.task?.result?.errors?.length || 0) > 0
+      if (failed && app?.page) { const p = app.page; app.page = null; await p.close().catch(() => {}) }
+      if (L && !failed) expect(L.errors).toEqual([])
+      L = null
+    })
     const crowded = name.startsWith('crowded')
     const fpOf = () => L.S('return S.getState().objects.find(o => /^fp_/.test(o.type))')
     /** a double row, a point on one half over a bay and a point in its flue (the rack's own frame, turned with it) */
@@ -971,9 +980,10 @@ describe('REG — the hand check by real clicks', () => {
         const d = await L.S('const o = S.getState().objects; return o[o.length - 1]')
         return [width, d.type, Math.round(d.width / gs), d.label, d.meta?.doorType ?? null, Math.abs(d.y - (fp.y + wt)) < 1]
       }
-      expect(await place('Man Door', 0.25, '3')).toEqual(['3', 'struct_egress', 3, 'Man Door', null, true])
-      expect(await place('Dock Door', 0.5, '9')).toEqual(['9', 'struct_loading_dock', 9, 'Dock Door', 'roll-up', true])
-      expect(await place('Drive-in Door', 0.75, '12')).toEqual(['12', 'struct_drive_in', 12, 'Drive-in Door', 'overhead', true])
+      // (round 8, item 3) the bar's width in feet and inches (was: 3, 9, 12)
+      expect(await place('Man Door', 0.25, '3′ 0″')).toEqual(['3′ 0″', 'struct_egress', 3, 'Man Door', null, true])
+      expect(await place('Dock Door', 0.5, '9′ 0″')).toEqual(['9′ 0″', 'struct_loading_dock', 9, 'Dock Door', 'roll-up', true])
+      expect(await place('Drive-in Door', 0.75, '12′ 0″')).toEqual(['12′ 0″', 'struct_drive_in', 12, 'Drive-in Door', 'overhead', true])
       await L.page.keyboard.press('Escape')
     }, T * 3)
 
@@ -4043,7 +4053,7 @@ describe('REG — the hand check by real clicks', () => {
       await warn.getByRole('button', { name: 'Use Custom' }).click(); await L.page.waitForTimeout(150)
       const eq = fillBar().getByRole('group', { name: 'Equipment' })
       expect([await eq.getByRole('button', { name: 'Custom', exact: true }).getAttribute('aria-pressed'), await eq.getByRole('button', { name: 'Project forklift', exact: true }).getAttribute('aria-pressed')]).toEqual(['true', 'false'])
-      expect([await fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' }).inputValue(), await fillBar().getByRole('textbox', { name: 'Space to move (ft)' }).inputValue(), await warn.count()]).toEqual(['6', '6', 0])
+      expect([await fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' }).inputValue(), await fillBar().getByRole('textbox', { name: 'Space to move (ft)' }).inputValue(), await warn.count()]).toEqual(['6′ 0″', '6′ 0″', 0])   // (round 8: feet and inches)
       const b = await innerBox(), f0 = { x: b.x0 + (b.x1 - b.x0) * 0.02, y: b.y0 + (b.y1 - b.y0) * 0.03 }, f1 = { x: b.x0 + (b.x1 - b.x0) * 0.6, y: b.y0 + (b.y1 - b.y0) * 0.97 }
       await onCanvasAll([f0, f1]); await L.drag(f0, f1); await L.page.waitForTimeout(500)
       const ids = await rackIdsNow()
@@ -5303,6 +5313,10 @@ describe('REG — the hand check by real clicks', () => {
       const hd = await L.S('return import("/src/canvas2/fpHandles.js").then(M => { const fp = S.getState().objects.find(o => /^fp_/.test(o.type)); const h = M.fpHandlePoints(fp).filter(q => q.kind === "side").sort((a, c) => c.x - a.x)[0]; return { x: h.x, y: h.y } })')
       const h0 = await hist7()
       await L.drag(hd, { x: hd.x - W * 0.15, y: hd.y }); await L.page.waitForTimeout(500)
+      // (round 8) the notice read at once, and the pointer kept over it (it pauses): it goes after 8 s, which the checks below
+      // outlasted in the full parallel run — the test then waited for it until it timed out
+      const notice = L.page.locator('[aria-label="Notice"]')
+      const noticeText = await notice.textContent({ timeout: 10000 }); await notice.hover()
       const nb = await innerBox()
       expect(nb.x1).toBeLessThan(b.x1 - W * 0.1)
       const now = await L.S('const st = S.getState(); return { sec: st.objects.find(o => o.id === arg), off: st.objects.find(o => o.id === "zOff"), stg: st.objects.find(o => o.id === "zStg") }', s.id)
@@ -5312,8 +5326,7 @@ describe('REG — the hand check by real clicks', () => {
       // its columns: those the new walls leave outside gone, every one left exactly where it was (column-trim fix; was: untouched)
       const colsNow = await L.S('return import("/src/generate/columnCheck.js").then(CC => { const st = S.getState(), f = st.objects.find(o => /^fp_/.test(o.type)), xs = f.fpVerts.map(q => q.x); return { X1: Math.max(...xs), was: JSON.parse(arg).flatMap(g => CC.expandColumnGrid(g, st.gridSize || 40)).map(c => (c.x + c.w / 2).toFixed(2) + "," + (c.y + c.h / 2).toFixed(2)), now: st.objects.filter(o => o.type === "column_grid").flatMap(g => CC.expandColumnGrid(g, st.gridSize || 40)).map(c => ({ k: (c.x + c.w / 2).toFixed(2) + "," + (c.y + c.h / 2).toFixed(2), x: c.x + c.w / 2 })) } })', cols0)
       expect([colsNow.now.every(c => colsNow.was.includes(c.k)), colsNow.now.every(c => c.x <= colsNow.X1 + 1)]).toEqual([true, true])
-      const notice = L.page.locator('[aria-label="Notice"]')
-      expect(await notice.textContent()).toMatch(/1 section clipped.*1 zone clipped.*1 zone removed/)
+      expect(noticeText).toMatch(/1 section clipped.*1 zone clipped.*1 zone removed/)
       await notice.getByRole('button', { name: 'Undo' }).click(); await L.page.waitForTimeout(300)
       const back = await L.S('const st = S.getState(); return { sec: st.objects.find(o => o.id === arg)?.width, stg: !!st.objects.find(o => o.id === "zStg") }', s.id)
       expect([Math.abs(back.sec - s.w) < 1e-6, back.stg]).toEqual([true, true])
@@ -5331,6 +5344,8 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().selectedIds')).toEqual([s.id])
       const p = await handle7(s.id, 'mr')
       await L.drag(p, { x: p.x - s.w * 0.4, y: p.y }); await L.page.waitForTimeout(400)
+      // (round 8) the notice read at once: it goes after 8 s, which the checks below outlasted in the full parallel run
+      const noticeText = await L.page.locator('[aria-label="Notice"]').textContent({ timeout: 10000 })
       const s1 = await L.S('return S.getState().objects.find(o => o.id === arg)', s.id)
       const out = await L.S(`return import('/src/utils/buildingResize.js').then(BR => { const st = S.getState(), sec = st.objects.find(o => o.id === arg.id)
         return st.objects.filter(o => arg.ids.includes(o.id) || arg.ids.includes(o.pieceOf)).flatMap(o => BR.bayBoxes(o, st.gridSize || 40)).filter(q => q.x + q.w > sec.x + sec.width + 0.5).length })`, { id: s.id, ids: mine })
@@ -5338,7 +5353,7 @@ describe('REG — the hand check by real clicks', () => {
       const bays1 = await rows(mine), gone = bays0 - bays1
       expect(gone).toBeGreaterThan(0)
       expect((await hist7()) - h0).toBe(1)
-      expect(await L.page.locator('[aria-label="Notice"]').textContent()).toMatch(new RegExp('^' + gone + ' bays? removed'))
+      expect(noticeText).toMatch(new RegExp('^' + gone + ' bays? removed'))
       // bigger again: nothing added
       const p2 = await handle7(s.id, 'mr')
       await L.drag(p2, { x: p2.x + s.w * 0.3, y: p2.y }); await L.page.waitForTimeout(400)
@@ -5596,7 +5611,8 @@ describe('REG — the hand check by real clicks', () => {
       const f = await fillRow(140, 'centre'), area = await lastArea(), before = await rowsBy(area), W = await eqWidth(), pitch = await pitchFt(f.ids)
       await L.page.mouse.move(5, 890); await xaTool().click(); await L.page.waitForTimeout(150)
       const bar = L.page.getByRole('toolbar', { name: 'Cross aisle' })
-      expect(Number(await bar.getByRole('textbox', { name: 'Cross aisle width (ft)' }).inputValue())).toBeCloseTo(W, 6)
+      // (round 8, item 3) in feet and inches, as utils/units.js barLength writes it
+      expect(await bar.getByRole('textbox', { name: 'Cross aisle width (ft)' }).inputValue()).toBe(await L.S('return import("/src/utils/units.js").then(U => U.barLength(arg))', W))
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       expect(await xaTool().getAttribute('aria-pressed')).toBe('false')                      // Esc leaves the tool
       const h0 = await hist7()
@@ -6032,7 +6048,7 @@ describe('REG — the hand check by real clicks', () => {
       const bar = L.page.getByRole('toolbar', { name: 'Cross aisle' })
       await bar.getByRole('button', { name: 'Tunnel', exact: true }).click(); await L.page.waitForTimeout(100)
       const wf = bar.getByRole('textbox', { name: 'Tunnel width (ft)' })
-      expect(await wf.inputValue()).toBe('8')                                         // the standard bay (96 in)
+      expect(await wf.inputValue()).toBe('8′ 0″')                                     // the standard bay (96 in; round 8: feet and inches)
       await wf.click(); await wf.fill('9'); await wf.press('Enter'); await L.page.waitForTimeout(100)
       const h0 = await hist7()
       await cutAcross(ids, 0.5, [0, 3])
@@ -7492,7 +7508,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.locator('[data-island="right-card"]').getByText('Door row').count()).toBe(0)          // (no Door row card)
       // Row on: Gap 12 and Count 3 slide in; nothing else opens
       await rowBtn.click(); await L.page.waitForTimeout(250)
-      expect([await rowBtn.getAttribute('aria-pressed'), await bar.getByRole('textbox', { name: 'Row gap (ft)' }).inputValue(), await bar.getByRole('textbox', { name: 'Row count' }).inputValue()]).toEqual(['true', '12', '3'])
+      expect([await rowBtn.getAttribute('aria-pressed'), await bar.getByRole('textbox', { name: 'Row gap (ft)' }).inputValue(), await bar.getByRole('textbox', { name: 'Row count' }).inputValue()]).toEqual(['true', '12′ 0″', '3'])   // (round 8: feet and inches)
       expect(await bar.locator('[data-mode-hint]').textContent()).toContain('Count 3: the 3 doors follow the mouse along any wall')
       // the building in view, left of the card
       await L.S('const z = 0.11; S.setState({ zoom: z, panX: 40 - arg.x * z, panY: 600 - (arg.y + arg.height) * z })', fp); await L.page.waitForTimeout(300)
@@ -13840,6 +13856,102 @@ describe('REG — the hand check by real clicks', () => {
       await L.S('return import("/src/utils/units.js").then(U => { U.useUnits.setState({ metric: false }); return 1 })')
       expect([/^\d+\.\d\d m$/.test(tm), Math.abs(parseFloat(tm) - (x1[1] - x1[0]) / gs * 0.3048) < 0.01]).toEqual([true, true])
       await dfUndo(); expect(await xsNow()).toEqual(x0)
+    }, T)
+    /* ── dealer-fixes-a, round 8 ── */
+    // (round 8, item 2 — design/grid-drag.png) the grid while columns move: dashed lines, the moving lines solid blue with blue
+    // bubbles, the old position faint, the changed chain values boxed, the move notes — all read off the canvas (world px)
+    const df8Look = () => L.page.evaluate(() => {
+      const st = window.Konva.stages[0], n = (s) => st.find('.' + s).length
+      return {
+        dashed: n('column-gridline'), blueBub: n('column-moving-bubble'), old: n('column-old'), oldLine: n('column-old-line'),
+        blue: st.find('.column-moving-line').map(l => { const p = l.points(); return Math.abs(p[0] - p[2]) < 0.5 ? { axis: 'x', at: p[0] } : { axis: 'y', at: p[1] } }),
+        boxes: st.find('.column-chain-changed').map(r => ({ x: r.x() + r.width() / 2, y: r.y() + r.height() / 2 })),
+        notes: st.find('.column-move-note').map(t => t.text()),
+      }
+    })
+    // "↓ 3′ 0″" → { dir: '↓', ft: 3 }
+    const df8Note = (t) => { const m = /^([↑↓←→]) (\d+)′ (\d+)″$/.exec(t); return m ? { dir: m[1], ft: +m[2] + +m[3] / 12 } : null }
+
+    onceIt('REG-df8-grid-drag (click): while columns move — a row dragged down, a line dragged right, a single column and the whole grid dragged diagonally — every gridline stays drawn (dashed), the moving row or line is a solid blue line with its bubble blue (both on a diagonal), faint grey columns and a faint dashed line where it was, the changed chain values in blue boxes (the left chain for up or down, the top chain for left or right), and a note at the end of each moving line with the move so far (↓ 3′ 0″); one undo each', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), g0 = await df4Grid()
+      const fp = await L.S('const st = S.getState(), g = st.objects.find(o => o.type === "column_grid" && !o.single), f = st.objects.find(o => o.id === g.parentId) || st.objects.find(o => /^fp_/.test(o.type)); return { x: f.x, y: f.y, x1: f.x + f.width, y1: f.y + f.height }')
+      // a column on a row with a row after it, its line with a column below it and one to its right
+      const c = await L.S(`const st = S.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.type === "column_grid" && !o.single), ys = [g.y]; for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s)
+        const cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, gs).kind === "column")
+        return cs.filter(p => ys.slice(0, -1).some(y => Math.abs(y - p.y) < 3 * gs) && cs.some(q => Math.abs(q.x - p.x) < 0.5 && q.y > p.y + 4 * gs) && cs.some(q => Math.abs(q.y - p.y) < 0.5 && q.x > p.x + 4 * gs)).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null`)
+      expect(!!c).toBe(true)
+      const nLines = g0.xs.length + g0.ys.length
+      /* a drag held from `from` by `d` (world px): the canvas while it is held; then let go and undone */
+      const held = async (from, d, { alt = false } = {}) => {
+        const a = await L.toScreen(from), b = await L.toScreen({ x: from.x + d.x, y: from.y + d.y })
+        if (alt) await L.page.keyboard.down('Alt')
+        await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x + (b.x - a.x) * 0.2, a.y + (b.y - a.y) * 0.2, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.waitForTimeout(250)
+        const look = await df8Look()
+        await L.page.mouse.up(); if (alt) await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(300)
+        await dfUndo()
+        expect(await df4Grid()).toEqual(g0)
+        return look
+      }
+      const near = (v, w, tol) => Math.abs(v - w) <= tol
+      const tol = gs / 12 + 2 / (await L.S('return S.getState().zoom'))   // an inch, and the pointer's whole pixels
+      const notesOf = (look, dir) => look.notes.map(df8Note).filter(q => q && q.dir === dir)
+      // the column's lines (a wall column sits inside the wall, its centre off its line)
+      const lineOf = (vs, v) => vs.reduce((b, w) => (Math.abs(w - v) < Math.abs(b - v) ? w : b), vs[0])
+      const cy0 = lineOf(g0.ys, c.y), cx0 = lineOf(g0.xs, c.x)
+
+      // 1. a row dragged down 3 ft (This line): its row blue, the rest dashed; its old row faint; boxes on the left chain only
+      await L.click(c); await colLevel('Row')
+      await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Move column lines' }).getByRole('button', { name: 'This line' }).click()
+      const R = await held({ x: c.x + 2 * gs, y: c.y }, { x: 0, y: 3 * gs }, { alt: true })   // (Alt: no whole-foot snap)
+      expect([R.blue.length, R.blue[0]?.axis, near(R.blue[0]?.at, cy0 + 3 * gs, tol), R.blueBub, R.dashed], JSON.stringify({ R, c, gs })).toEqual([1, 'y', true, 1, nLines - 1])
+      expect([R.old >= 1, R.oldLine, R.boxes.length > 0, R.boxes.every(p => p.x < fp.x)], JSON.stringify({ R, fp })).toEqual([true, 1, true, true])
+      expect([R.notes.length, notesOf(R, '↓').length, near(notesOf(R, '↓')[0]?.ft * gs, 3 * gs, tol)]).toEqual([1, 1, true])
+
+      // 2. a line dragged right 3 ft: its line blue; boxes on the top chain only; → note
+      await L.click(c); await colLevel('Line')
+      await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Move column lines' }).getByRole('button', { name: 'This line' }).click()
+      const N = await held(c, { x: 3 * gs, y: 0 }, { alt: true })
+      expect([N.blue.length, N.blue[0]?.axis, near(N.blue[0]?.at, cx0 + 3 * gs, tol), N.blueBub, N.dashed], JSON.stringify({ N, c, gs, tol })).toEqual([1, 'x', true, 1, nLines - 1])
+      expect([N.old >= 1, N.oldLine, N.boxes.length > 0, N.boxes.every(p => p.y < fp.y)], JSON.stringify({ N, fp })).toEqual([true, 1, true, true])
+      expect([N.notes.length, near(notesOf(N, '→')[0]?.ft * gs, 3 * gs, tol)]).toEqual([1, true])
+
+      // 3. a single column dragged diagonally (Alt: off the lines): a new row and a new line, both blue; its old spot faint;
+      // boxes on both chains; a → and a ↓ note
+      await L.click(c)
+      const D = await held(c, { x: 3.5 * gs, y: 2.5 * gs }, { alt: true })
+      expect([D.blue.map(q => q.axis).sort(), D.blueBub, D.old, D.dashed > 0]).toEqual([['x', 'y'], 2, 1, true])
+      expect([D.boxes.some(p => p.x < fp.x), D.boxes.some(p => p.y < fp.y)]).toEqual([true, true])
+      expect([near(notesOf(D, '→')[0]?.ft * gs, 3.5 * gs, tol), near(notesOf(D, '↓')[0]?.ft * gs, 2.5 * gs, tol)]).toEqual([true, true])
+
+      // 4. the whole grid dragged diagonally: every line blue with its note, none dashed; every column and line faint where it was
+      await L.click(c); await colLevel('Whole grid')
+      const W = await held(c, { x: 2 * gs, y: 3 * gs })
+      expect([W.blue.length, W.blueBub, W.dashed, W.oldLine, W.old >= nLines]).toEqual([nLines, nLines, 0, nLines, true])
+      expect([notesOf(W, '→').length, notesOf(W, '↓').length, W.boxes.some(p => p.x < fp.x), W.boxes.some(p => p.y < fp.y)]).toEqual([g0.xs.length, g0.ys.length, true, true])
+      expect(notesOf(W, '↓').every(q => near(q.ft * gs, 3 * gs, tol))).toBe(true)
+    }, T)
+
+    onceIt('REG-df8-bar-units (click): a tool bar\'s length fields in the project\'s format — Column spacing and Repeat spacing in feet and inches (was: 25 beside "ft"), Door width 3′ 0″ — read any format typed; Enter on the value unchanged changes nothing', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      // the Column tool's Row: Spacing in feet and inches; 20' 6" typed reads back 20′ 6″
+      await L.page.mouse.move(5, 890)
+      await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Structural', exact: true }).click(); await L.page.waitForTimeout(250)
+      await L.page.getByRole('menuitem', { name: 'Column', exact: true }).click(); await L.page.waitForTimeout(300)
+      const cbar = L.page.locator('[data-mode-bar="column"]')
+      await cbar.getByRole('button', { name: 'Row', exact: true }).click(); await L.page.waitForTimeout(150)
+      const sp = cbar.getByLabel('Column spacing (ft)')
+      expect(await sp.inputValue()).toMatch(/^\d+′ \d+″$/)
+      expect(await cbar.locator('span', { hasText: /^ft$/ }).count()).toBe(0)
+      await sp.click(); await sp.fill(`20' 6"`); await sp.press('Enter'); await L.page.waitForTimeout(150)
+      expect([await sp.inputValue(), await L.S('return import("/src/utils/columnTool.js").then(M => M.useColumnTool.getState().spacingFt)')]).toEqual(['20′ 6″', 20.5])
+      // Enter on it unchanged: nothing
+      const t0 = await L.S('return import("/src/utils/columnTool.js").then(M => M.useColumnTool.getState())')
+      await sp.click(); await sp.press('Enter'); await L.page.waitForTimeout(150)
+      expect(await L.S('return import("/src/utils/columnTool.js").then(M => M.useColumnTool.getState())')).toEqual(t0)
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
     }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {

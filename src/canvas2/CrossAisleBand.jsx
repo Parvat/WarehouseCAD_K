@@ -16,7 +16,7 @@ import { ftIn, sizeWords } from '../utils/bom'
 import { Icon } from '../studio/Icon'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { parseAisleFt } from './FillBar'
-import { showLengthAs, isDefaultUnits } from '../utils/units'
+import { barLength } from '../utils/units'
 
 const SELECT = '#2E7D5B'
 
@@ -73,7 +73,7 @@ function WidthField() {
   const objects = useLiveObjects()
   const eqFt = defaultWidthFt(objects, at)
   // (round 7, item 3) in the project's units like every bar field — a plain number beside ft at the default units, mm in Metric (was: always decimal feet)
-  const shown = showLengthAs(+(typed ?? eqFt).toFixed(4), 'ft')
+  const shown = barLength(typed ?? eqFt)   // (round 8, item 3) 3′ 6″ (was: a plain number at the default units)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
   const commit = () => {
@@ -85,7 +85,7 @@ function WidthField() {
   return (
     <input aria-label="Cross aisle width (ft)" className="st-field" title={typed ? `This tool's width — the equipment's is ${+eqFt.toFixed(2)} ft` : "The equipment's cross-aisle width (its section's, else the project forklift's) — type another"}
       value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
-      style={{ ...valueBox, width: isDefaultUnits() ? 52 : 76, color: typed ? B.accent : B.strong }} />
+      style={{ ...valueBox, width: 76, color: typed ? B.accent : B.strong }} />
   )
 }
 
@@ -94,7 +94,7 @@ function TunnelWidthField() {
   const typed = useCrossAisleTool(s => s.tunnelWidthFt)
   const std = standardBayIn() / 12
   // (round 7, item 3) in the project's units, as the Width above
-  const shown = showLengthAs(+(typed ?? std).toFixed(4), 'ft')
+  const shown = barLength(typed ?? std)   // (round 8, item 3)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown])
   const commit = () => {
@@ -106,7 +106,7 @@ function TunnelWidthField() {
   return (
     <input aria-label="Tunnel width (ft)" className="st-field" title={typed ? `The tunnel bay's beam length — the standard bay is ${+std.toFixed(2)} ft` : 'The standard bay — type another: the tunnel bay takes that beam length'}
       value={text} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur() }}
-      style={{ ...valueBox, width: isDefaultUnits() ? 52 : 76, color: typed ? B.accent : B.strong }} />
+      style={{ ...valueBox, width: 76, color: typed ? B.accent : B.strong }} />
   )
 }
 

@@ -56,8 +56,10 @@ export function moveLine(g, axis, i, pos, gridSize = 40) {
   return patch
 }
 
-/** The live line drag, for the distance labels: { gridId, axis, i } or null. */
-export const useColumnLine = create(() => ({ live: null }))
+/** The live line drag, for the distance labels: { gridId, axis, i, g0 (the grid as the drag found it) } or null; `grid` / `grid0`:
+ *  the whole grid dragged (its id, and as the drag found it); `free`: { g0 } — the grid a free move took its columns from, as
+ *  it was (round 8, item 2: the grid's lines while things move — ColumnGridAnnot.jsx draws the old position and what changed). */
+export const useColumnLine = create(() => ({ live: null, grid: null, grid0: null, free: null }))
 
 /** The picked column follows its line, wherever that line went (columnPick.js keeps its square). */
 function followPick(g, patch, axis) {
@@ -91,7 +93,7 @@ export function dragLine(store, g0, axis, i, d, { noSnap = false, zoom = 1 } = {
   const now = st.objects.find(o => o.id === g0.id)
   if (now) followPick(now, patch, axis)
   store.getState().updateObject(g0.id, patch)
-  useColumnLine.setState({ live: { gridId: g0.id, axis, i } })
+  useColumnLine.setState({ live: { gridId: g0.id, axis, i, g0 } })
 }
 
 /** The drag's end: one undo step when the line moved. */

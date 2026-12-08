@@ -124,6 +124,14 @@ export function editLength(ft, u = unitsNow()) {
   const inches = Number(ft) * 12
   return u.metric ? fmtMetric(inches, 'plan', u) : fmtImperial(inches, 'dash', u)
 }
+/** (dealer-fixes-a, round 8, item 3) A tool bar's length field (Column spacing, Door width, Row gap, Max rack run, Cross aisle
+ *  and Tunnel width, Repeat spacing): `ft` in the project's format — Imperial feet and inches at its precision (3′ 6″), Metric
+ *  mm as every card writes it (was: a plain decimal beside "ft" at Imperial 1″). Read back by parseLength (any form). */
+export function barLength(ft, u = unitsNow()) {
+  if (ft == null || ft === '' || !Number.isFinite(Number(ft))) return ''
+  const inches = Number(ft) * 12
+  return u.metric ? fmtMetric(inches, 'card', u) : fmtImperial(inches, 'space', u)
+}
 /** A field's label in the project's units: "(ft)" / "(in)" read "(mm)" in Metric, and "(ft)" goes outside Imperial 1″
  *  (the value carries its own ′ ″). */
 export function unitLabel(label, u = unitsNow()) {
