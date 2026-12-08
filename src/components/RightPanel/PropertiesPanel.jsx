@@ -222,6 +222,7 @@ import { Head, Sec, Grid2, Field, InlineField, TextInput, NumInput, SelectField,
 
 const RACK_TYPES = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
 const TYPE_NAME = {
+  annot_dim: 'Dimension',   // (dimensions E) your own dimension
   // the racks other than the beam racks (those have their own card) — utils/rackTypes.js (R1)
   ...Object.fromEntries(Object.entries(namesFor('card')).filter(([t]) => !BEAM_TYPES.has(t))),
   column_grid: 'Column grid', aisle: 'Aisle label', racking_area: 'Racking area',

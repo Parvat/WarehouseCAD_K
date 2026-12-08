@@ -54,6 +54,7 @@ import { StudioRail, StudioFlyout, StudioToolPill } from '../../studio/StudioToo
 import { ROW_GROUP_TOOL } from '../../utils/rowGroupTool'
 import { SPLIT_TOOL } from '../../utils/splitTool'
 import { CROSS_AISLE_TOOL } from '../../utils/crossAisleCut'
+import { DIM_TOOL, pickDimTool } from '../../utils/userDims'   // (dimensions E)
 import { ANNOT } from './AnnotationPanel'
 import { WAREHOUSE_CATEGORIES } from '../../constants/warehouseObjects'
 import { objectContains } from '../../utils/canvas'
@@ -1203,7 +1204,9 @@ export function FloatingToolbar({ studio = false } = {}) {
        // the Cross aisle tool (utils/crossAisleCut.js, xaisle-tool): drag across rows — they are cut there (icon: the set's Aisles)
        tool('crossaisle', CROSS_AISLE_TOOL, 'Cross aisle', 'Aisles', { title: 'Cross aisle — drag across rows to cut them there' })],
       // (d1-final) the drawing tools live in the rail's Draw flyout (and the keys L, R, C, T): no Line tools or Text here
-      [{ id:'measure', label:'Measure', icon:'Measure', keyName:'M', on: measuring, onClick: () => toggleMeasure(useCanvasStore), title: measuring ? 'Exit measure tool (Esc)' : 'Measure — click two points for the distance between them' }],
+      [{ id:'measure', label:'Measure', icon:'Measure', keyName:'M', on: measuring, onClick: () => toggleMeasure(useCanvasStore), title: measuring ? 'Exit measure tool (Esc)' : 'Measure — click two points for the distance between them' },
+       // (dimensions E) the Dimension tool: two things (or points), then where its line goes — it stays attached (utils/userDims.js)
+       { id:'dimension', label:'Dimension', icon:'Dimension', kind:'object', on: !measuring && activeTool === DIM_TOOL, onClick: (e) => pickDimTool(useCanvasStore, !!(e && e.detail > 1)), title: 'Dimension — click two things, then where the line goes (double-click: keep it on)' }],
     ]
     const lineTools = []   // (d1-final) Line tools left the pill — Line is in the Draw flyout; Dimension and Freehand draw nothing in canvas2 yet
     const zones = ZONE_ITEMS.map(z => ({ id: z.id, label: z.label, icon: ZONE_ICON[z.id] || 'Custom area', onClick: () => pickItem({ ...z, catId:'zones' }) }))

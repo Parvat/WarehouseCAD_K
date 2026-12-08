@@ -225,6 +225,7 @@ function BottomRight() {
   const { showMarks, setShowMarks } = useColumnCheck()
   const showColors = useElevView(s => s.showColors)
   const colClear = useClearanceView(s => s.show)
+  const { userDims, setUserDims } = useViewPrefs(useShallow(s => ({ userDims: s.userDims, setUserDims: s.setUserDims })))   // (dimensions C)
   const { sectionNames, setSectionNames, rowLabels, setRowLabels } = useViewPrefs(useShallow(s => ({ sectionNames: s.sectionNames, setSectionNames: s.setSectionNames, rowLabels: s.rowLabels, setRowLabels: s.setRowLabels })))
   const [view, setView] = useState(false), [layers, setLayers] = useState(false), [text, setText] = useState(false)
   const numbering = useCanvasStore(s => lineNumbering(s.elevations))
@@ -247,7 +248,9 @@ function BottomRight() {
         <button type="button" aria-label="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={tog(view)}>View</button>
         {view && (
           <div className="st-island" role="dialog" aria-label="View card" data-card-dark style={besideCard({ width: 232, padding: 8, gap: 2, maxHeight: 'calc(100vh - 160px)', overflowY: 'auto' })}>
-            {sw('Aisle labels', showAisles, toggleAisles)}
+            {/* (dimensions C) every automatic dimension — aisles, walls to rows, flues, cross-aisles (was: Aisle labels) */}
+            {sw('Automatic dimensions', showAisles, toggleAisles, 'The gaps between rows, from the walls, the flues and the cross-aisles')}
+            {sw('Your dimensions', userDims, () => setUserDims(!userDims), 'The dimensions placed with the Dimension tool')}
             {sw('Column clearances', colClear, () => setShowClearances(!colClear), "Every column's clear distance from its faces to the nearest rack")}
             {sw('Checks', showMarks, () => setShowMarks(!showMarks))}
             {sw('Elevation colours', showColors, () => setShowColors(!showColors))}

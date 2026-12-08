@@ -26,3 +26,17 @@ export function gapSpotAt(p, zoom = 1) {
 export function gapSpotLike(s) {
   return s ? gapSpotsAll().find(q => q.key === s.key) || null : null
 }
+
+/* (dimensions E) your own dimensions' lines as last drawn — { id, axis, lo, hi, at } — so a press on one picks it and drags it
+   to a new offset (useCanvasInteraction.js) */
+let DIM_LINES = []
+export const setUserDimLines = (list) => { DIM_LINES = list || [] }
+/** The dimension whose line (or a few screen px round it) holds world point `p`, or null. */
+export function userDimAt(p, zoom = 1) {
+  const pad = 5 / (zoom || 1)
+  for (const l of DIM_LINES) {
+    const along = l.axis === 'y' ? p.y : p.x, across = l.axis === 'y' ? p.x : p.y
+    if (along >= l.lo - pad && along <= l.hi + pad && Math.abs(across - l.at) <= pad) return l
+  }
+  return null
+}

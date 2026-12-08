@@ -20,7 +20,10 @@ import { useRowPlaces } from './RackLineLabels'
 import { aisleLabelOps, clearanceOpsAll, clearanceSolids, chipSolids } from '../render/labelOps'
 import { crossAisleLabels } from './crossAisles'
 import { gapDims, dragGaps } from '../render/gapDims'   // (dimensions B, D)
-import { setGapSpots } from './gapSpots'   // (dimensions D) what a click types
+import { setGapSpots, setUserDimLines } from './gapSpots'   // (dimensions D) what a click types
+import { isUserDim, userDimGeom, useDimTool as useDimToolState, endBox as endBoxOf, axisOf as axisOfEnds } from '../utils/userDims'   // (dimensions E)
+import { DIM_BLUE } from '../render/labelOps'
+import { AISLE_LABEL_FONT_PX } from './hitTest'
 import { useEffect } from 'react'
 import { faceAisleLabels } from '../generate/faceAisles'
 import { isEmptySide } from '../utils/bayEmpty'
@@ -409,6 +412,32 @@ export const DragGapDims = memo(function DragGapDims({ objects, before, ids, lz,
   )
 })
 
+/* (dimensions E; panels 5 and 7) your own dimensions: each measured live between its two ends (utils/userDims.js), drawn as the
+   automatic ones are, with short extension lines to its ends; selected — a thicker line under it. Its value clickable to type
+   (GapEdit.jsx), its line to pick and drag to a new offset. */
+export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, selectedIds = EMPTY }) {
+  useUnits()
+  const drawn = useMemo(() => objects.filter(isUserDim).map(d => {
+    const g = userDimGeom(d, objects, gridSize, AISLE_LABEL_FONT_PX / lz)
+    if (!g) return null
+    const ops = aisleLabelOps(g.L, lz)
+    for (const e of g.ext) ops.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
+    return { d, g, ops }
+  }).filter(Boolean), [objects, gridSize, lz])
+  useEffect(() => {
+    setGapSpots('user', drawn.map(({ d, g, ops }) => { const b = ops.find(o => o.op === 'rect'); return b ? { key: 'user:' + d.id, kind: 'user', dimId: d.id, isHoriz: g.L.isHoriz, gapLo: g.lo, gapHi: g.hi, box: { x: b.x, y: b.y, w: b.w, h: b.h } } : null }).filter(Boolean))
+    setUserDimLines(drawn.map(({ d, g }) => ({ id: d.id, axis: d.axis === 'y' ? 'y' : 'x', lo: g.lo, hi: g.hi, at: g.at })))
+    return () => { setGapSpots('user', null); setUserDimLines([]) }
+  }, [drawn])
+  const sel = new Set(selectedIds)
+  return drawn.map(({ d, g, ops }) => (
+    <Group key={d.id} name={'user-dim:' + d.id} listening={false}>
+      {sel.has(d.id) && <Line name="user-dim-selected" points={d.axis === 'y' ? [g.at, g.lo, g.at, g.hi] : [g.lo, g.at, g.hi, g.at]} stroke={DIM_BLUE} strokeWidth={4} opacity={0.35} strokeScaleEnabled={false} listening={false} />}
+      <LabelOps ops={ops} name="user-dim" cover />
+    </Group>
+  ))
+})
+
 export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null }) {
   useUnits()
   const rows = useRowPlaces(true)
@@ -502,6 +531,32 @@ export function ColumnClearanceLabels({ aisleBlocks, columns, objects, lz: lzSiz
   return (
     <Group name="column-clearance-labels" listening={false} x={src.x} y={src.y}>
       {all.map((ops, i) => <LabelOps key={i} ops={ops} name={'aisle-column:' + i} fit={false} />)}
+    </Group>
+  )
+}
+
+/* (dimensions E; panel 5) the Dimension tool at work: the ends picked so far outlined, and once both are, the dimension where
+   the pointer would put its line */
+export function DimToolPreview({ objects, lz, gridSize = 40 }) {
+  const t = useDimToolState()
+  const ends = [t.a, t.b].filter(Boolean).map(e => endBoxOf(objects, e, gridSize)).filter(Boolean)
+  const ops = useMemo(() => {
+    if (!t.a || !t.b || !t.hover) return []
+    const d = { id: 'preview', type: 'annot_dim', a: t.a, b: t.b, axis: axisOfEnds(objects, t.a, t.b, gridSize), x: t.hover.x, y: t.hover.y }
+    const g = userDimGeom(d, objects, gridSize, AISLE_LABEL_FONT_PX / lz)
+    if (!g) return []
+    const o = aisleLabelOps(g.L, lz)
+    for (const e of g.ext) o.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
+    return o
+  }, [t.a, t.b, t.hover, objects, gridSize, lz])
+  if (!t.a) return null
+  const r = 4 / lz
+  return (
+    <Group name="dim-tool-preview" listening={false}>
+      {ends.map((b, i) => (b.w || b.h
+        ? <Rect key={i} name="dim-end" x={b.x} y={b.y} width={b.w} height={b.h} stroke={DIM_BLUE} strokeWidth={2} dash={[6, 4]} strokeScaleEnabled={false} listening={false} />
+        : <Rect key={i} name="dim-end" x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} fill={DIM_BLUE} listening={false} />))}
+      {ops.length ? <LabelOps ops={ops} name="dim-tool-line" cover /> : null}
     </Group>
   )
 }

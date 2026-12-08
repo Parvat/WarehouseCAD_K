@@ -38,6 +38,9 @@ export const useViewPrefs = create((set, get) => ({
   summaryOpen: readFlag(SUMMARY_KEY, false),
   setSummaryOpen: (on) => { saveFlag(SUMMARY_KEY, !!on); set({ summaryOpen: !!on }) },
   rowLabels: readFlag(ROWS_KEY, true),
+  // (dimensions C) the View card's Your dimensions: the dimensions placed with the Dimension tool (on by default)
+  userDims: readFlag('trace.studio.userDims', true),
+  setUserDims: (on) => { saveFlag('trace.studio.userDims', !!on); set({ userDims: !!on }) },
   setRowLabels: (on) => { saveFlag(ROWS_KEY, !!on); set({ rowLabels: !!on }) },
   bomFull: false,
   setBomFull: (on) => set({ bomFull: !!on }),

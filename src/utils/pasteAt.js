@@ -20,6 +20,7 @@
 // (utils/placement.js) — Esc cancels. Paste in place still lands exactly
 // where the originals are.
 
+import { isUserDim, endIds } from './userDims'   // (dimensions E)
 import { startPlacement, backToSelect } from './placement'
 import { isOneColumn, oneColumnBox } from './oneColumn'
 import { isSection, nextName } from './sectionAreas'
@@ -68,10 +69,14 @@ const boxOf = (o) => {
  *  Duplicate). Returns { objects,
  *  groups, selectedIds } for the whole scene, or null with nothing to paste. */
 export function planPaste(state, mode, at, newId) {
-  const clip = state.clipboard || []
-  if (!clip.length) return null
+  const clip0 = state.clipboard || []
+  if (!clip0.length) return null
+  /* (dimensions E) a building or rows copied: the dimensions between the copied things come too (between the copies) */
+  const inClip = new Set(clip0.map(o => o.id))
+  const dimsWith = (state.objects || []).filter(o => isUserDim(o) && !inClip.has(o.id) && [...endIds(o.a), ...endIds(o.b)].length && [...endIds(o.a), ...endIds(o.b)].every(id => inClip.has(id)))
+  const clip = [...clip0, ...dimsWith]
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-  for (const o of clip) { const b = boxOf(o); minX = Math.min(minX, b.x); minY = Math.min(minY, b.y); maxX = Math.max(maxX, b.r); maxY = Math.max(maxY, b.b) }
+  for (const o of clip0) { const b = boxOf(o); minX = Math.min(minX, b.x); minY = Math.min(minY, b.y); maxX = Math.max(maxX, b.r); maxY = Math.max(maxY, b.b) }
   let dx = 0, dy = 0
   if (mode === 'cursor') {
     if (at) { dx = at.x - (minX + maxX) / 2; dy = at.y - (minY + maxY) / 2 } else { dx = 20; dy = 20 }
@@ -92,6 +97,8 @@ export function planPaste(state, mode, at, newId) {
       if ('y' in c) c.y += dy
       if (c.tailX !== undefined) { c.tailX += dx; c.tailY += dy }
     }
+    /* (dimensions E) a dimension: its ends on the copies when they were copied with it (else what it measured), its points moved */
+    if (isUserDim(c)) { const end = (e) => (!e ? e : e.kind === 'pt' ? { ...e, x: e.x + dx, y: e.y + dy } : idMap[e.id] ? { ...e, id: idMap[e.id] } : e); c.a = end(o.a); c.b = end(o.b) }
     /* (dealer-fixes-a 2) a racking area copied with its racks: the copies are the copied area's, not the original's */
     if (c.areaId && idMap[c.areaId]) c.areaId = idMap[c.areaId]
     // ... "generated" stays the original building's (Generate starts over on that one)

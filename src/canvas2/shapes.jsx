@@ -501,6 +501,7 @@ const labelFor = t => String(t || '')
  *  A MIGRATION SURFACE, not a destination — each type given a real symbol drops
  *  out of here automatically, because Scene only routes what nothing claimed. */
 function FallbackShapeView({ obj, listening = false, bind }) {
+  if (obj.type === 'annot_dim') return null   // (dimensions E) your own dimension draws itself (DimensionLabels.jsx UserDims)
   const stroke = obj.stroke || '#6B7280'
   const fill = obj.noFill ? undefined : obj.fill
   const opacity = obj.opacity ?? 1
@@ -773,6 +774,7 @@ export function outlineBounds(obj, gridSize = 40, objects = []) {
 export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], dashed = false }) {
   const obj = useFlued(stored)   // (gen-lock) the pair dragged with its live flue: as drawn now
   const zoom = useView().zoom || 1
+  if (stored && stored.type === 'annot_dim') return null   // (dimensions E) a dimension shows its selection itself (a thicker line — UserDims)
   /* a row whose bays are picked: thin and dashed (STUDIO.md §7); a selected row: the 2px solid outline */
   const line = dashed ? { strokeWidth: 1, dash: [5, 4] } : { strokeWidth: 2 }
   /* (rack-design) a selected rack keeps its own family lines: the selection is a 2 px outline 4 px outside it, and a

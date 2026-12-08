@@ -3,7 +3,7 @@ import { Rect, Line, Group } from 'react-konva'
 import { equipmentResolver } from '../utils/equipment'
 import { SelectionOutline } from './shapes'
 import { GapEditMarks } from './GapEdit'   // (dimensions D)
-import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, GapDims, DragGapDims, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
+import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, GapDims, DragGapDims, UserDims, DimToolPreview, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
 import { walkwayInNow } from '../utils/zoneCheck'
@@ -23,6 +23,7 @@ import { aisleLabelLayout, labelBlockersOf as columnRectsOf, aisleGapShown } fro
 import { useLabelPrefs } from './labelPrefs'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { layerShown } from '../utils/layers'
+import { useViewPrefs } from '../studio/viewPrefs'   // (dimensions C)
 import { labelScale } from '../render/labelSize'
 import { useTextSizes, textLz } from '../utils/textSizes'
 import { isPiece, withSections, sectionsOf, sectionView } from './sections'
@@ -150,6 +151,7 @@ function OverlaysView({
     return null
   }, [flueNow, pIds, pdx, pdy, liveObjects])
   const dragMoved = dragLive ? dragLive.ids : null
+  const userDimsOn = useViewPrefs(s => s.userDims), selIds = useMemo(() => selectedObjects.map(o => o.id), [selectedObjects])
   /* (dimensions D; panel 3) placing rows (the library, a paste, a duplicate): the gap to the nearest row and the wall on the other
      side, live while they follow the mouse (the Split tool shows its own distances) */
   const placing = usePlacement(s => s.active)
@@ -303,6 +305,9 @@ function OverlaysView({
       {/* (dimensions D; panel 2) dragging rows: the gaps on both sides, live; a faint outline where they were */}
       {aislesOn && placeLive ? <DragGapDims objects={placeLive.objects} before={null} ids={placeLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
       {aislesOn && dragLive ? <DragGapDims objects={dragLive.objects} before={liveObjects} ids={dragLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
+      {/* (dimensions E) your own dimensions — the Notes layer, the View card's Your dimensions */}
+      {marksPart && userDimsOn && layerShown(layers, 'notes') && <UserDims objects={liveObjects} lz={aisleLz} gridSize={gridSize} selectedIds={selIds} />}
+      {marksPart && <DimToolPreview objects={liveObjects} lz={aisleLz} gridSize={gridSize} />}
       {/* (dimensions D) while a gap is typed: the rows that will move */}
       <GapEditMarks />
       {/* the Checks layer: clearance arrows and distances, red "under travel"

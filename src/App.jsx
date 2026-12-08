@@ -13,6 +13,7 @@ import { Login } from './shell/Login'
 import { Hub } from './shell/Hub'
 import { nanoid } from 'nanoid'
 import { installAisleKeeper } from './utils/aisleKeeper'
+import { installDimKeeper } from './utils/userDims'   // (dimensions E) a dimension goes with what it measures
 import { installRowEditKeeper } from './utils/rowEditKeeper'
 import { installRowGroupWatcher } from './utils/rowGroupTool'
 import { installPairKeeper } from './utils/pairCarryOn'
@@ -36,6 +37,7 @@ import { ProjectSetup } from './components/Project/ProjectSetup'
    deletes, pastes, undo/redo and every commit (utils/aisleKeeper.js). Once,
    for the life of the app (and once per hot reload of this module). */
 const stopAisleKeeper = installAisleKeeper(useCanvasStore, nanoid)
+const stopDimKeeper = installDimKeeper(useCanvasStore); void stopDimKeeper
 if (import.meta.hot) import.meta.hot.dispose(() => stopAisleKeeper())
 /* A copied row loses the row it was copied from's stamps (utils/rowEditKeeper.js). */
 const stopRowEditKeeper = installRowEditKeeper(useCanvasStore)

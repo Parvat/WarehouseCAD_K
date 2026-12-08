@@ -62,6 +62,9 @@ import { SectionLegend } from './SectionLegend'
 import { ColumnGridAnnot } from './ColumnGridAnnot'
 import { DoorAnnot } from './DoorAnnot'
 import { DoorGapEdit } from './DoorGapEdit'
+import { DIM_TOOL, useDimTool, resetDimTool, dimToolClick } from '../utils/userDims'   // (dimensions E)
+import * as HT from './hitTest'
+import * as CPK from './columnPick'
 import { GapEdit } from './GapEdit'   // (dimensions D)
 import { CrossAislePick } from './CrossAislePick'
 import { CrossAisleBandPreview, CrossAisleBar, liveBand } from './CrossAisleBand'
@@ -481,6 +484,12 @@ export function Canvas2() {
   /* Add door (utils/doorTool.js): hovering a wall shows the door against its inner face; a click places it; the tool
      stays on until Esc or its bar's ✕ */
   const dooring = !measuring && activeTool === DOOR_TOOL
+  // (dimensions E) the Dimension tool: two ends, then where its line goes (utils/userDims.js)
+  const dimming = !measuring && activeTool === DIM_TOOL
+  useEffect(() => { if (!dimming) resetDimTool() }, [dimming])
+  const dimWorld = (e) => { const p = e.target.getStage()?.getPointerPosition(); return p ? screenToWorld(view.current, p) : null }
+  const dimMouseMove = (e) => { const w = dimWorld(e); if (w) useDimTool.setState({ hover: w }) }
+  const dimMouseDown = (e) => { if (e.evt && e.evt.button !== 0) return; const w = dimWorld(e); if (w) dimToolClick(useCanvasStore, w, view.current.zoom, HT, CPK, TOOLS.SELECT) }
   useEffect(() => { if (!dooring) clearDoorHover() }, [dooring])
   useDoorGapKeys(dooring)   // a gap typed + Enter drops the next door exactly there (doors-edit round)
   // (door-row round) the bar's Row toggle and Count, and a drag along a wall with Row on
@@ -648,16 +657,16 @@ export function Canvas2() {
     onDblClick(e)
   }
 
-  const modeMouseDown = drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : onStageMouseDown
+  const modeMouseDown = drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : dimming ? dimMouseDown : onStageMouseDown
   // Space+drag or a middle drag pans in any tool (STUDIO.md §7a)
   const presses = useRef([])      // (d1-final) where the last presses landed (screen) — a double-click is two in one spot
   const stageMouseDown = (e) => { const pp = e?.target?.getStage?.()?.getPointerPosition(); if (pp) presses.current = [...presses.current.slice(-1), pp]; return isForcePan(e && e.evt) ? onStageMouseDown(e) : modeMouseDown(e) }
   // the Row group's cursor: resize over a group row's handle, move over its body, crosshair over the floor (STUDIO.md §7a)
   const [groupCursor, setGroupCursor] = useState('crosshair')
   const groupMouseMove = (e) => { const c = groupCursorAt(e); if (c !== groupCursor) setGroupCursor(c) }
-  const stageMouseMove = drawing ? drawMouseMove : texting ? undefined : measuring ? measureMouseMove : sectioning ? sectionMouseMove : splitting ? splitMouseMove : dooring ? doorMouseMove : grouping ? groupMouseMove : filling ? fillHoverMove : xaisling ? xaisleHoverMove : onStageMouseMove
+  const stageMouseMove = drawing ? drawMouseMove : texting ? undefined : measuring ? measureMouseMove : sectioning ? sectionMouseMove : splitting ? splitMouseMove : dooring ? doorMouseMove : dimming ? dimMouseMove : grouping ? groupMouseMove : filling ? fillHoverMove : xaisling ? xaisleHoverMove : onStageMouseMove
   const stageMouseLeave = drawing ? () => { if (!useDrawTool.getState().press) useDrawTool.setState({ at: null, guides: [] }) } : texting ? undefined : measuring ? () => setMeasureHover(null) : splitting ? () => useSplit.setState({ hover: null }) : dooring ? () => { if (!useDoorTool.getState().rowDrag) clearDoorHover() } : filling || grouping || xaisling ? undefined : onStageMouseLeave
-  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : drawing || measuring || filling || splitting || dooring || sectioning || xaisling ? 'crosshair' : cursor
+  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : drawing || measuring || filling || splitting || dooring || dimming || sectioning || xaisling ? 'crosshair' : cursor
 
   return (
     <div

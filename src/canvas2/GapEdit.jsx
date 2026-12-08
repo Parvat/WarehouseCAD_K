@@ -11,6 +11,7 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { useView } from './live'
 import { parseLength, editLength, useUnits } from '../utils/units'
 import { planGapType, useGapMove, setGapMove } from '../utils/gapType'
+import { planUserDim } from '../utils/userDims'   // (dimensions E)
 import { gapSpotsAll, gapSpotLike } from './gapSpots'
 import { rackFootprint } from '../generate/rackFootprint'
 import { rackName } from '../utils/gapType'
@@ -41,6 +42,7 @@ export function GapEdit() {
     if (t === seed.current) return null
     const v = parseLength(t, U)
     if (v == null) return t ? { ok: false, error: 'Not a length' } : null
+    if (edit.kind === 'user') { const d = objects.find(o => o.id === edit.dimId); return d ? planUserDim(d, objects, gs, v, layers) : { ok: false, error: 'That dimension is gone' } }
     return planGapType(objects, gs, edit, v, mode, { layers, T })
   }, [edit, text, objects, gs, mode, layers, T, U])
   useEffect(() => { useGapEdit.setState({ plan }) }, [plan])
@@ -49,7 +51,8 @@ export function GapEdit() {
     if (!plan) return true                                     // unchanged: nothing
     if (!plan.ok) return false                                 // refused: the box stays, the reason under it
     const st = useCanvasStore.getState()
-    if (plan.patch) st.commitObjectUpdate(plan.rackId, plan.patch)
+    if (plan.dimPatch) st.commitObjectUpdate(edit.dimId, plan.dimPatch)   // (dimensions E) its own point moved
+    else if (plan.patch) st.commitObjectUpdate(plan.rackId, plan.patch)
     else if (plan.ids.length && (plan.dx || plan.dy)) st.moveObjects(plan.ids, plan.dx, plan.dy)
     return true
   }
@@ -84,7 +87,7 @@ export function GapEdit() {
         style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '2px solid ' + (bad ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
           background: '#FFFFFF', color: '#1B1F1C', textAlign: 'center', fontFamily: FONT, fontWeight: 700, fontSize: px }} />
       {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: 12, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
-      {edit.kind !== 'flue' && edit.kind !== 'wall-hi' && (
+      {edit.kind !== 'flue' && edit.kind !== 'wall-hi' && edit.kind !== 'user' && (
         <div role="group" aria-label="Move rows" data-gap-move style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 8, background: '#1F2421', width: 'max-content' }}>
           <span style={{ padding: '0 8px', fontSize: 12, color: '#8E968F' }}>Move</span>
           {seg('after', 'All after')}{seg('row', 'This row')}

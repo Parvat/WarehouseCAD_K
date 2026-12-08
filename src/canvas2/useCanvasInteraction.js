@@ -57,7 +57,7 @@ import { removeColumns } from '../utils/gridJoin'
 import { oneColumn } from '../utils/oneColumn'
 import { startPlacement, cancelPlacement as cancelPlacing } from '../utils/placement'
 import { lineIndexOf, dragLine, endLineDrag, abandonLineDrag, useColumnLine } from './columnLines'
-import { gapSpotAt } from './gapSpots'   // (dimensions D)
+import { gapSpotAt, userDimAt } from './gapSpots'   // (dimensions D, E)
 import { useGapEdit } from './GapEdit'
 import { onLabel, polygonOf, movePoint, sectionAt } from '../utils/sectionAreas'
 import { membersOf, clampSectionMove, clampSectionBox, clampSectionPoint } from '../utils/sectionEdit'
@@ -223,6 +223,7 @@ export function useCanvasInteraction({
   const shapeEdit = useRef(null)      // (d1-fixes) a polyline's / polygon's point or side being dragged: { id, kind, i, orig, from }
   const colLine = useRef(null)   // a column's line being dragged: { g0, col, from (world), sx, sy, axis, i, again }
   const crossDrag = useRef(null)   // a cross-aisle pressed (crossAisleTool.js): { c, from (world), d (bays) }
+  const dimDrag = useRef(null)     // (dimensions E) your own dimension's line pressed: { id, from (world), x0, y0, axis, moved }
   const tunnelDrag = useRef(null)  // a tunnel pressed (utils/tunnel.js): { t, from (world), d (bays) }
   const dimClick = useRef(null)    // a building's dimension label pressed (FpDimEdit.jsx): { fpId, wallIdx } — opened on the release
 
@@ -844,6 +845,9 @@ export function useCanvasInteraction({
            opened on the release; an aisle's is picked too, as a click on it always did */
         const gsp = gapSpotAt(world, view.current.zoom)
         if (gsp) { pickedOnPlan(); dimClick.current = { gap: gsp }; return }
+        // (dimensions E) your own dimension's line: picked, and dragged to a new offset (one undo)
+        const ud = userDimAt(world, view.current.zoom), ud0 = ud && st.objects.find(o => o.id === ud.id)
+        if (ud0 && pickableIn(st.layers)(ud0)) { pickedOnPlan(); st.selectObject(ud0.id, false); dimDrag.current = { id: ud0.id, from: world, x0: ud0.x, y0: ud0.y, axis: ud.axis, moved: false }; return }
         /* a value of the dimension chain: typed in place, as a building's size label (ColumnChainEdit.jsx) — opened on the
            release, the press's own focus change would close it at once */
         const cv = chainAt(world, view.current.zoom), cg = cv && st.objects.find(o => o.id === cv.gridId)
@@ -1141,7 +1145,7 @@ export function useCanvasInteraction({
      gesture (pan/drag/marquee/resize) keeps setting it from its own
      mousemove/mouseup, and held space always means grab. */
   const onStageMouseMove = (e) => {
-    if (pan.current || objDrag.current || marqueeRef.current || resizeDrag.current || groupRotateDrag.current || fpRotateDrag.current || bayRun.current || colLine.current || sectionPoint.current || shapeEdit.current || crossDrag.current || tunnelDrag.current) { setFlueHover(null, null); clearHoverTarget(); return }
+    if (pan.current || objDrag.current || marqueeRef.current || resizeDrag.current || groupRotateDrag.current || fpRotateDrag.current || bayRun.current || colLine.current || sectionPoint.current || shapeEdit.current || crossDrag.current || tunnelDrag.current || dimDrag.current) { setFlueHover(null, null); clearHoverTarget(); return }
     if (spaceDown.current) { clearHoverTarget(); return }
     const stage = stageRef.current
     if (!stage) return
@@ -1239,6 +1243,17 @@ export function useCanvasInteraction({
      own drag capture is gone. */
   useEffect(() => {
     const move = (evt) => {
+      // (dimensions E) your own dimension dragged: its line to a new offset, across its measure only
+      const dd0 = dimDrag.current
+      if (dd0) {
+        const stage = stageRef.current
+        if (!stage) return
+        const box = stage.container().getBoundingClientRect(), w = screenToWorld(view.current, { x: evt.clientX - box.left, y: evt.clientY - box.top })
+        if (!dd0.moved && Math.hypot(w.x - dd0.from.x, w.y - dd0.from.y) * view.current.zoom < MOVE_THRESHOLD) return
+        dd0.moved = true
+        useCanvasStore.getState().updateObject(dd0.id, dd0.axis === 'y' ? { x: dd0.x0 + (w.x - dd0.from.x) } : { y: dd0.y0 + (w.y - dd0.from.y) })
+        return
+      }
       const td = tunnelDrag.current
       if (td) {
         // whole bays along the run, kept inside its racks
@@ -1919,7 +1934,10 @@ export function useCanvasInteraction({
     const upGesture = () => {
       const dc = dimClick.current
       dimClick.current = null
-      if (dc) { if (dc.gap) { if (dc.gap.aisleId) useCanvasStore.getState().selectObject(dc.gap.aisleId, false); useGapEdit.setState({ edit: dc.gap, plan: null }); return } if (dc.rename) useSectionRename.setState({ id: dc.rename }); else if (dc.chain) useChainEdit.setState({ edit: dc.chain }); else if (dc.doorGap) useDoorGapEdit.setState({ edit: dc.doorGap }); else useDimEdit.setState({ edit: dc }); return }
+      if (dc) { if (dc.gap) { if (dc.gap.aisleId || dc.gap.dimId) useCanvasStore.getState().selectObject(dc.gap.aisleId || dc.gap.dimId, false); useGapEdit.setState({ edit: dc.gap, plan: null }); return } if (dc.rename) useSectionRename.setState({ id: dc.rename }); else if (dc.chain) useChainEdit.setState({ edit: dc.chain }); else if (dc.doorGap) useDoorGapEdit.setState({ edit: dc.doorGap }); else useDimEdit.setState({ edit: dc }); return }
+      const dd1 = dimDrag.current
+      dimDrag.current = null
+      if (dd1) { if (dd1.moved) { const o = useCanvasStore.getState().objects.find(q => q.id === dd1.id); if (o) useCanvasStore.getState().commitObjectUpdate(o.id, { x: o.x, y: o.y }) } return }
       const td = tunnelDrag.current
       tunnelDrag.current = null
       if (td) {
