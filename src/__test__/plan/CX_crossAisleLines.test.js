@@ -95,7 +95,8 @@ function onObstacle(objs, ls, size) {
   const lz = textLz('aisle', GS); void size
   return ls.filter(l => {
     const ops = aisleLabelOps(l, lz), pill = ops.find(o => o.op === 'rect'), line = ops.find(o => o.op === 'line').points
-    const arrow = { x: Math.min(line[0], line[2]) - 1, y: Math.min(line[1], line[3]) - 1, w: Math.abs(line[2] - line[0]) + 2, h: Math.abs(line[3] - line[1]) + 2 }
+    // (dimensions C) the line runs face to face and stops there (was: 3 px short, an arrowhead): touching a face is not on it
+    const arrow = { x: Math.min(line[0], line[2]), y: Math.min(line[1], line[3]), w: Math.abs(line[2] - line[0]), h: Math.abs(line[3] - line[1]) }
     return obst.some(o => hit(pill, o) || hit(arrow, o))
   }).map(l => l.text + ' at ' + (l.positions[0] / GS).toFixed(2))
 }

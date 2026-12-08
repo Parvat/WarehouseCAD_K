@@ -1,5 +1,5 @@
 import { useCanvasStore } from '../../../store/useCanvasStore'
-import { parseLength } from '../../../utils/units'   // (units) one parser for every length
+import { parseLength, showLengthAs } from '../../../utils/units'   // (units) one parser for every length
 import { requestAreaRebuild } from '../../../utils/rackingAreaTool'
 import { areaSettings, areaEdits } from '../../../generate/rackingArea'
 import { MHE_PROFILES } from '../../../generate/columnCheck'
@@ -32,7 +32,8 @@ export function RackingAreaPanel({ obj }) {
   const racks = objects.filter(o => o.areaId === obj.id).length
   const edits = areaEdits(objects, obj).count
   const change = (patch) => requestAreaRebuild(useCanvasStore, obj.id, patch)
-  const num = (k) => (e) => { const n = Number(e.target.value); if (Number.isFinite(n) && n > 0 && n !== set[k]) change({ [k]: n }) }
+  const num = (k) => (e) => { const n = k === 'maxRunFt' ? parseLength(e.target.value) : Number(e.target.value)   // (dimensions H) any length form
+    ; if (Number.isFinite(n) && n > 0 && n !== set[k]) change({ [k]: n }) }
   return (
     <div aria-label="Racking area settings" style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
       <Hint>{racks} rack{racks === 1 ? '' : 's'}{edits ? ` · ${edits} changed by hand` : ''}. Drag an edge to extend or shrink the area; a change here rebuilds it.</Hint>
@@ -46,8 +47,8 @@ export function RackingAreaPanel({ obj }) {
             {[72, 84, 96, 108, 120, 144].map(v => <option key={v} value={v}>{v}"</option>)}
           </SelectField>
         </label>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}><SecLabel>Max run (ft)</SecLabel>
-          <input aria-label="Area max rack run" className="st-field" key={'m' + obj.id + set.maxRunFt} defaultValue={set.maxRunFt} onBlur={num('maxRunFt')} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} style={fieldBox()} />
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}><SecLabel>Max run</SecLabel>
+          <input aria-label="Area max rack run" className="st-field" key={'m' + obj.id + set.maxRunFt} defaultValue={showLengthAs(set.maxRunFt, 'ft')} onBlur={num('maxRunFt')} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} style={fieldBox()} />
         </label>
       </Grid2>
     </div>

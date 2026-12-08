@@ -53,7 +53,7 @@ function UnitNum({ value, onChange, aria, u, min = 0, title, disabled }) {
 function Mark({ u }) {
   const U = useUnits()
   if (U.metric) return null
-  if (u === 'ft' && !isDefaultUnits(U)) return null
+  if (u === 'ft') return null   // (dimensions H) the value carries its own ′ ″
   return u === 'in' ? '″' : '′'
 }
 const box = (extra) => ({ ...fieldBox(), gap: 0, ...extra })

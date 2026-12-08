@@ -114,7 +114,8 @@ export function showLengthAs(v, unit = 'ft', u = unitsNow()) {
   if (v == null || v === '' || !Number.isFinite(Number(v))) return v == null ? '' : String(v)
   const inches = unit === 'in' ? Number(v) : Number(v) * 12
   if (u.metric) return fmtMetric(inches, 'card', u)
-  if (unit === 'in' || isDefaultUnits(u)) return String(v)
+  // (dimensions H) feet in feet and inches at any precision (was: the plain number at Imperial 1″); an inches field stays inches
+  if (unit === 'in') return String(v)
   return fmtImperial(inches, 'space', u)
 }
 /** (dealer-fixes-a, round 7, item 3) A dimension edit box's value — the length `ft` in the project's format, as the plan writes it:
@@ -137,5 +138,5 @@ export function barLength(ft, u = unitsNow()) {
 export function unitLabel(label, u = unitsNow()) {
   if (typeof label !== 'string') return label
   if (u.metric) return label.replace(/\((ft|in)\)/g, '(mm)')
-  return isDefaultUnits(u) ? label : label.replace(/\s*\(ft\)/g, '')
+  return label.replace(/\s*\(ft\)/g, '')   // (dimensions H) the value carries ′ ″ in Imperial too
 }

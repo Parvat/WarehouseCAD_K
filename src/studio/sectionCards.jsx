@@ -53,8 +53,8 @@ export function SectionMain({ obj }) {
           </Field>
           {cp && (
             <Grid2>
-              <Field label="Aisle to pick (ft)" title="Turn and put away"><TextInput aria="Aisle to pick (ft)" value={String(cp.aisleFt)} onCommit={setCustom('pickFt')} /></Field>
-              <Field label="Space to move (ft)" title="Drive straight"><TextInput aria="Space to move (ft)" value={String(cp.travelFt)} onCommit={setCustom('moveFt')} /></Field>
+              <Field label="Aisle to pick (ft)" title="Turn and put away"><NumInput aria="Aisle to pick (ft)" value={cp.aisleFt} onCommit={setCustom('pickFt')} /></Field>
+              <Field label="Space to move (ft)" title="Drive straight"><NumInput aria="Space to move (ft)" value={cp.travelFt} onCommit={setCustom('moveFt')} /></Field>
             </Grid2>
           )}
           {obj.shape === 'poly'

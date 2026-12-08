@@ -63,25 +63,57 @@ const AISLE_LOOK = {
   2: { clr: AISLE_PICK_COLOR, text: '#7a4a06', bg: 'rgba(253,230,138,0.95)', stroke: AISLE_PICK_COLOR, sw: 1 },
   1: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
 }
+/* (dimensions, section C — design/dimensions.png) every automatic gap is a CAD dimension: a thin line across the gap with a
+   tick at each end, the value centred on it with the line broken behind the text — no badge, no box, no arrowheads. Blue;
+   below the minimum the text is red and says what it needs (9′ 2″ · needs 10′ 6″). The value's box is kept, unfilled and
+   unstroked: it is what keeps other labels clear of it (aisleLabelBoxes) and where the line breaks. */
+export const DIM_BLUE = '#2F6FD6', DIM_RED = '#C0392B'
+const DIM_LOOK = { clr: DIM_BLUE, text: DIM_BLUE, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+const DIM_LOOK_SHORT = { clr: DIM_BLUE, text: DIM_RED, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+/** `line` [x1, y1, x2, y2] (level, or upright) with the stretch under `box` cut out: 0, 1 or 2 pieces. */
+function breakLine(p, box) {
+  const [x1, y1, x2, y2] = p, horiz = Math.abs(y1 - y2) < 1e-6
+  const lo = horiz ? Math.min(x1, x2) : Math.min(y1, y2), hi = horiz ? Math.max(x1, x2) : Math.max(y1, y2), at = horiz ? y1 : x1
+  const across = horiz ? [box.y, box.y + box.h] : [box.x, box.x + box.w], along = horiz ? [box.x, box.x + box.w] : [box.y, box.y + box.h]
+  if (at < across[0] || at > across[1] || along[1] <= lo || along[0] >= hi) return [p]
+  const out = []
+  if (along[0] > lo) out.push(horiz ? [lo, at, along[0], at] : [at, lo, at, along[0]])
+  if (along[1] < hi) out.push(horiz ? [along[1], at, hi, at] : [at, along[1], at, hi])
+  return out
+}
 export function aisleLabelOps(L, lz, { solids = null } = {}) {
+  const ops = aisleLabelOpsRaw(L, lz, { solids })
+  // the line broken behind each value it carries (the value's box over it)
+  const boxes = ops.filter(o => o.op === 'rect')
+  const out = []
+  for (const o of ops) {
+    if (o.op !== 'line' || o.name) { out.push(o); continue }
+    let pieces = [o.points]
+    for (const b of boxes) pieces = pieces.flatMap(p => breakLine(p, { x: b.x, y: b.y, w: b.w, h: b.h }))
+    for (const p of pieces) out.push({ ...o, points: p })
+  }
+  return out
+}
+function aisleLabelOpsRaw(L, lz, { solids = null } = {}) {
   const { isHoriz, gapLo, gapHi, labelMid, positions } = L
-  const look = (L.warn && L.level < 3 ? AISLE_LOOK[2] : AISLE_LOOK[L.level]) || AISLE_LOOK[3]
+  const look = (L.level < 3 ? DIM_LOOK_SHORT : DIM_LOOK)
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
   // its words, and whether it sits centred in its aisle — turned along it when it is too long to lie across (hitTest.js aisleChip)
   const { text, turned, centred } = aisleChip(L, lz)
   const out = []
   for (const pos of positions) {
     const lx = isHoriz ? pos : labelMid, ly = isHoriz ? labelMid : pos
-    const pad2 = 3 / lz
-    const a1 = gapLo + pad2, a2 = gapHi - pad2
+    // (dimensions C) the line from face to face, a tick at each end (was: arrowheads 3 px inside the faces)
+    // (where the value goes is worked out from 3 px inside each face, as always — so every label stays where it was)
+    const pad2 = 3 / lz, a1 = gapLo + pad2, a2 = gapHi - pad2, tk = aw * 0.7, f1 = gapLo, f2 = gapHi
     if (isHoriz) {
-      out.push({ op: 'line', points: [lx, a1, lx, a2], stroke: clr, strokeWidth: sw },
-        { op: 'poly', points: [lx, a1, lx - aw / 2, a1 + aw, lx + aw / 2, a1 + aw], fill: clr },
-        { op: 'poly', points: [lx, a2, lx - aw / 2, a2 - aw, lx + aw / 2, a2 - aw], fill: clr })
+      out.push({ op: 'line', points: [lx, f1, lx, f2], stroke: clr, strokeWidth: sw },
+        { op: 'line', name: 'dim-tick', points: [lx - tk, f1, lx + tk, f1], stroke: clr, strokeWidth: sw },
+        { op: 'line', name: 'dim-tick', points: [lx - tk, f2, lx + tk, f2], stroke: clr, strokeWidth: sw })
     } else {
-      out.push({ op: 'line', points: [a1, ly, a2, ly], stroke: clr, strokeWidth: sw },
-        { op: 'poly', points: [a1, ly, a1 + aw, ly - aw / 2, a1 + aw, ly + aw / 2], fill: clr },
-        { op: 'poly', points: [a2, ly, a2 - aw, ly - aw / 2, a2 - aw, ly + aw / 2], fill: clr })
+      out.push({ op: 'line', points: [f1, ly, f2, ly], stroke: clr, strokeWidth: sw },
+        { op: 'line', name: 'dim-tick', points: [f1, ly - tk, f1, ly + tk], stroke: clr, strokeWidth: sw },
+        { op: 'line', name: 'dim-tick', points: [f2, ly - tk, f2, ly + tk], stroke: clr, strokeWidth: sw })
     }
     // (CLAUDE.md Rule 8 — the CAD text model) a pill longer than the gap it measures sits just past the arrow's end, on a
     // short leader — laid out once in drawing units, the same at every zoom

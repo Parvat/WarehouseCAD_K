@@ -47,6 +47,7 @@ import { getFpVertices, insetPolygon } from '../utils/canvas'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { expandColumnGrid } from '../generate/columnCheck'
 import { rackDrawOps, PORTED_RACK_TYPES, uprightDrawRects, arrowGeom } from '../render/rackOps'
+import { gapDims } from '../render/gapDims'   // (dimensions B)
 import { aisleLabelOps, aisleLabelBoxes, clearanceOpsAll, clearanceSolids, blockedFaceOps, uprightOps, oversizedOps, chipSolids } from '../render/labelOps'
 import { labelScale, autoPdfLabelInches, aisleLabelScale } from '../render/labelSize'
 import { sectionLegend } from '../utils/sectionLegend'
@@ -412,6 +413,9 @@ export function labelsSVG(objects, gridSize, opts) {
     for (const L of crossAisleLabels(objects, gridSize, { profile: warnProfile, lz: aLz, marks })) ops.push(...fitted(aisleLabelOps(L, aLz)))
     // a face with a zone or a wall in front of it, failing (generate/faceAisles.js): as on screen
     if (warnProfile) for (const L of faceAisleLabels(objects, gridSize, { profile: warnProfile, marks })) if (gapShown(L, objects, gridSize, gapR.of(L.rackId), false)) ops.push(...fitted(aisleLabelOps(L, aLz)))
+    // (dimensions B) the walls to the first and last rows, the flues — clear of everything above, as on screen (GapDims)
+    { const solids = [...chipSolids(objects, gridSize), ...aisleLabelBoxes(objects, gridSize, opts.labelSize, { profile: warnProfile })]
+      for (const L of gapDims(objects, gridSize)) ops.push(...fitted(aisleLabelOps(L, aLz, { solids }))) }
   }
   if (opts.showMarks || opts.showAisles) {
     const racks = objects.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_'))

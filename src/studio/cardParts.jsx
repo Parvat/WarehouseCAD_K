@@ -77,7 +77,9 @@ export const fieldBox = (words = false) => ({
 /** Label above, field below (C1 Bays / Beam, C6 Width / Length). */
 export function Field({ label, children, title }) {
   const u = useUnits()   // (units) a length's value carries its own unit outside Imperial 1″: the label drops "(ft)"
-  const shown = typeof label === 'string' && !isDefaultUnits(u) ? label.replace(/\s*\(ft\)$/, '') : label
+  // (dimensions H) the value carries its own unit in Imperial too (3′ 6″): the label never says "(ft)"
+  void u
+  const shown = typeof label === 'string' ? label.replace(/\s*\(ft\)$/, '') : label
   return (
     <label title={title} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={{ color: C.muted, fontSize: 12 }}>{shown}</span>
@@ -118,7 +120,8 @@ export function NumInput({ value, onCommit, aria, min = 0, step, inputProps }) {
  *  a plain number at Imperial 1″, as it always was). Arrow keys step it like a number field. */
 function LengthInput({ value, onCommit, aria, min = 0, step, inputProps }) {
   const u = useUnits()
-  const show = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? String(v ?? '') : isDefaultUnits(u) ? String(v) : fmtLength(Number(v) * 12, 'card', 'space', u))
+  // (dimensions H) feet and inches in Imperial at any precision (was: a plain number at Imperial 1″), mm in Metric
+  const show = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? String(v ?? '') : fmtLength(Number(v) * 12, 'card', 'space', u))
   const [text, setText] = useState(show(value))
   useEffect(() => setText(show(value)), [value, u.metric, u.precisionIn, u.precisionMm])   // eslint-disable-line react-hooks/exhaustive-deps
   const done = () => {

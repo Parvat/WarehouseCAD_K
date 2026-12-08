@@ -83,7 +83,7 @@ function Field({ label, aria, unit, value, onChange, step = 1, placeholder, widt
   // (units-2) a length (unit ft or in): every form typed is read; its value and its unit shown in the project's units
   const lenUnit = unit === 'ft' || unit === 'in' ? lengthUnitOf(aria || label) || unit : null
   const lp = useLengthField(value, onChange, { unit: lenUnit || 'ft' }), u = useUnits()
-  const unitShown = !lenUnit ? unit : u.metric ? 'mm' : lenUnit === 'ft' && !isDefaultUnits(u) ? '' : unit
+  const unitShown = !lenUnit ? unit : u.metric ? 'mm' : lenUnit === 'ft' ? '' : unit   // (dimensions H) feet carry their own ′ ″
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, flex: width ? `0 0 ${width}px` : 1 }}>
       {label && <span style={T5.label}>{label}</span>}

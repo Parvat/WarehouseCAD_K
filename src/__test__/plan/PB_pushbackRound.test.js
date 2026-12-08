@@ -149,8 +149,10 @@ describe('(pb-round 6) a warning amber, an error red', () => {
     const warnFace = laneFaceGaps(facing(9), { gridSize: GS, profile: MHE_PROFILES.reach })[0]
     const errFace = laneFaceGaps(facing(5), { gridSize: GS, profile: MHE_PROFILES.reach })[0]
     expect([warnFace.level, warnFace.warn, errFace.level, errFace.warn]).toEqual([2, true, 1, false])
-    const stroke = (g) => aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, 1).find(o => o.op === 'line').stroke
-    expect([stroke(warnFace), stroke(errFace)]).toEqual([AISLE_PICK_COLOR, AISLE_DRIVE_COLOR])
+    // (dimensions C — the spec: red text only below the minimum, at either grade; the line blue) was: an amber or a red arrow
+    const stroke = (g) => aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, 1).find(o => o.op === 'text').fill
+    expect([stroke(warnFace), stroke(errFace)]).toEqual([AISLE_DRIVE_COLOR, AISLE_DRIVE_COLOR])
+    void AISLE_PICK_COLOR
     // Check grades them the same
     const ck = (objs) => checkLayout(objs, { gridSize: GS, profile: MHE_PROFILES.reach })
     expect([ck(facing(9)).warnings.some(w => w.kind === 'aisle-face'), ck(facing(5)).errors.some(w => w.kind === 'aisle-face')]).toEqual([true, true])
@@ -159,6 +161,7 @@ describe('(pb-round 6) a warning amber, an error red', () => {
     expect(faceAisleLabels([], GS)).toEqual([])
     const gate = problemMarkOps({ key: 'mezz-gate:m', kind: 'dim', warn: true, from: { x: 0, y: 0 }, dir: [0, 1], clear: 40, text: '1\' · needs 10\' 6"' }, 1)
     const over = problemMarkOps({ key: 'overlap:a,b', kind: 'chip', at: { x: 0, y: 0 }, text: 'overlaps R2 by 1\'' }, 1)
-    expect([gate.find(o => o.op === 'line').stroke, over.find(o => o.op === 'rect').fill]).toEqual([AISLE_PICK_COLOR, AISLE_DRIVE_COLOR])
+    // (dimensions C) a gate's dimension: its text red, saying what it needs (was: an amber arrow); an overlap's chip red as before
+    expect([gate.find(o => o.op === 'text').fill, over.find(o => o.op === 'rect').fill]).toEqual([AISLE_DRIVE_COLOR, AISLE_DRIVE_COLOR])
   })
 })

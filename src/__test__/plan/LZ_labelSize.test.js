@@ -24,6 +24,7 @@ import { problemMarkers } from '../../render/problemMarks'   // (bom-setups B1)
 import { runColumnCheck } from '../../generate/usableCapacity'
 import { useLabelPrefs } from '../../canvas2/labelPrefs'
 import { GS } from './fixtures'
+import { gapDims } from '../../render/gapDims'   // (dimensions B)
 
 globalThis.localStorage = globalThis.localStorage || { getItem: () => null, setItem: () => {} }
 let seq = 0
@@ -125,7 +126,9 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
     const at15 = (svg) => fontSizes(svg).filter(v => Math.abs(inFt(v) - 1.5) < 1e-9).length
     // (bom-setups B1) + the problem markers' dimension chips (a gate, a stair, a door), at the same height
     const nMarks = problemMarkers(p, { gridSize: GS, profile: MHE_PROFILES.reach, uprightHits: runColumnCheck(p, { gridSize: GS })?.uprightHits || [] }).filter(x => x.kind === 'dim').length   // (a chip is at the clearances' 9 in)
-    expect([at15(med), at15(big)]).toEqual([nAisle + nCross + nMarks, nAisle + nCross + nMarks])
+    // (dimensions B) + the walls to the first and last rows and the flues (render/gapDims.js), at the same height
+    const nGap = gapDims(p, GS).length
+    expect([at15(med), at15(big)]).toEqual([nAisle + nCross + nMarks + nGap, nAisle + nCross + nMarks + nGap])
     // switch off: the grey numbers go, the red "under travel" ones and the shades stay
     const off = at({ labelSize: 'medium', showColumnLabels: false })
     const grey = (svg) => (svg.match(/fill="#767C74"[^>]*>\d+′-\d+″</g) || []).length

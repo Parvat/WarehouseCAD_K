@@ -19,6 +19,7 @@ import { floorUnit } from './minText'
 import { useRowPlaces } from './RackLineLabels'
 import { aisleLabelOps, clearanceOpsAll, clearanceSolids, chipSolids } from '../render/labelOps'
 import { crossAisleLabels } from './crossAisles'
+import { gapDims } from '../render/gapDims'   // (dimensions B)
 import { faceAisleLabels } from '../generate/faceAisles'
 import { isEmptySide } from '../utils/bayEmpty'
 import { useFlued } from './dragPreview'   // (gen-lock)
@@ -376,6 +377,20 @@ export function AisleLabelView({ L, name, lz, solids = null }) {
   // (Rule 8) a width shows only when it fits its gap at 11 px or more, off the racks and columns (labels-final)
   return <LabelOps ops={ops} name={name} cover />
 }
+
+/* (dimensions, section B) the walls to the first and last rows, and the double rows' flues (render/gapDims.js), drawn as the
+   aisles are; laid out after everything else, clear of the racks, walls, columns, zones (chipSolids), the aisle and
+   cross-aisle values and the row numbers (`avoid`) and of one another — a value that does not fit its gap sits past it on a
+   short leader. */
+export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY }) {
+  useUnits()
+  const rows = useRowPlaces(true)
+  const ops = useMemo(() => {
+    const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))]
+    return gapDims(objects, gridSize).flatMap(L => aisleLabelOps(L, lz, { solids }))
+  }, [objects, gridSize, lz, avoid, rows])
+  return <LabelOps ops={ops} name="gap-dims" cover />
+})
 
 /* One width label per cross-aisle (crossAisles.js), in the aisle-label style.
    There are only a few, so they are simply derived from the (previewed)

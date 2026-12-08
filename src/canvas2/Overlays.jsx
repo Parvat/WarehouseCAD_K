@@ -2,7 +2,7 @@ import { SELECT_BLUE, selectTint } from '../theme/tokens'
 import { Rect, Line, Group } from 'react-konva'
 import { equipmentResolver } from '../utils/equipment'
 import { SelectionOutline } from './shapes'
-import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
+import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, GapDims, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
 import { walkwayInNow } from '../utils/zoneCheck'
@@ -280,6 +280,8 @@ function OverlaysView({
       {/* one width label per cross-aisle; few, so drawn from the previewed layout every drag frame */}
       {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
+      {/* (dimensions B) a wall to the first and last rows, the flues */}
+      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} />}
       {/* the Checks layer: clearance arrows and distances, red "under travel"
           marks and aisle shading, X marks, upright flags, oversized bays */}
       {/* a column in an aisle shows its clear distance on both sides whenever the aisle labels are shown (or

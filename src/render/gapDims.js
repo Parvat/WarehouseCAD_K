@@ -1,0 +1,60 @@
+// gapDims.js — (dimensions, section B) the automatic dimensions the aisle objects do not cover: a wall to the first and the
+// last row, and the flue of a back-to-back (double) row. Each is laid out in the aisle label's shape (hitTest.js
+// aisleLabelLayout: { isHoriz, gapLo, gapHi, labelMid, positions, runLo, runLen, text, level }) and drawn by the same
+// dimension ops (render/labelOps.js aisleLabelOps), so every automatic dimension looks the same. Pure: the canvas
+// (DimensionLabels.jsx GapDims) and the PDF both draw from it.
+//
+//   - a wall gap: from a row's face to the inner face of the wall across from it, over the row's run, where nothing stands
+//     between them (another rack, a zone); none when the row touches the wall;
+//   - a flue: the gap between the two halves of a double row, along its run.
+// Rows square to the building (0, 90, 180, 270°) — as the aisle pairing; an angled row has none yet.
+import { rackFootprint } from '../generate/rackFootprint'
+import { innerOutline } from '../utils/floorGeom'
+import { fmtPx } from '../utils/units'
+
+const FP = /^fp_/, RACK = /^rack_/
+const square = (r) => (((r.rotation || 0) % 90) + 90) % 90 === 0
+const inside = (p, b) => p.x >= b.x0 - 0.5 && p.x <= b.x1 + 0.5 && p.y >= b.y0 - 0.5 && p.y <= b.y1 + 0.5
+
+/** The inner box of building `fp` (the floor inside its walls, world px). */
+function innerBox(fp, gs) {
+  const p = innerOutline(fp, gs)
+  const xs = p.map(q => q.x), ys = p.map(q => q.y)
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
+}
+
+/** Every wall gap and flue in `objects` → layouts (aisleLabelOps' shape) with a `key` and the rack they measure (`rackId`). */
+export function gapDims(objects, gs = 40) {
+  const out = []
+  const all = objects || []
+  for (const fp of all.filter(o => o && FP.test(o.type || ''))) {
+    const B = innerBox(fp, gs)
+    const racks = all.filter(o => o && RACK.test(o.type || '') && square(o)).map(r => ({ r, f: rackFootprint(r) }))
+      .filter(({ f }) => inside({ x: f.x + f.w / 2, y: f.y + f.h / 2 }, B))
+    // what can stand between a row and a wall: the other racks and the zones
+    const blocks = [...racks.map(q => ({ id: q.r.id, x: q.f.x, y: q.f.y, w: q.f.w, h: q.f.h })),
+      ...all.filter(o => o && /^zone_/.test(o.type || '') && o.width > 0 && o.height > 0).map(z => ({ id: z.id, x: z.x, y: z.y, w: z.width, h: z.height }))]
+    for (const { r, f } of racks) {
+      const horiz = !f.rotated                                 // at 0 or 180°: the run along x, its gaps across, in y
+      const runLo = horiz ? f.x : f.y, runLen = horiz ? f.w : f.h, runHi = runLo + runLen
+      const lo = horiz ? f.y : f.x, hi = horiz ? f.y + f.h : f.x + f.w
+      const wallLo = horiz ? B.y0 : B.x0, wallHi = horiz ? B.y1 : B.x1
+      const overlapsRun = (b) => Math.min(runHi, horiz ? b.x + b.w : b.y + b.h) - Math.max(runLo, horiz ? b.x : b.y) > 1
+      const across = (b) => (horiz ? [b.y, b.y + b.h] : [b.x, b.x + b.w])
+      const add = (kind, gLo, gHi) => {
+        if (gHi - gLo <= 0.5) return
+        out.push({ key: kind + ':' + r.id, kind, rackId: r.id, isHoriz: horiz, gapLo: gLo, gapHi: gHi, labelMid: (gLo + gHi) / 2,
+          positions: [runLo + runLen / 2], runLo, runLen, text: fmtPx(gHi - gLo, gs, 'plan', 'plain'), level: 3 })
+      }
+      // the wall before it, and after it: only with nothing between
+      if (!blocks.some(b => b.id !== r.id && overlapsRun(b) && across(b)[1] <= lo + 0.5 && across(b)[1] > wallLo - 0.5)) add('wall-lo', wallLo, lo)
+      if (!blocks.some(b => b.id !== r.id && overlapsRun(b) && across(b)[0] >= hi - 0.5 && across(b)[0] < wallHi + 0.5)) add('wall-hi', hi, wallHi)
+      // a double row's flue
+      if (r.type === 'rack_double_row') {
+        const flue = ((r.flueSpaceIn ?? 9) / 12) * gs, half = (hi - lo - flue) / 2
+        if (flue > 0.5 && half > 0) add('flue', lo + half, lo + half + flue)
+      }
+    }
+  }
+  return out
+}
