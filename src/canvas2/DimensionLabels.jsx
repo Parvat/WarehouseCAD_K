@@ -19,7 +19,9 @@ import { floorUnit } from './minText'
 import { useRowPlaces } from './RackLineLabels'
 import { aisleLabelOps, clearanceOpsAll, clearanceSolids, chipSolids } from '../render/labelOps'
 import { crossAisleLabels } from './crossAisles'
-import { gapDims } from '../render/gapDims'   // (dimensions B)
+import { gapDims, dragGaps } from '../render/gapDims'   // (dimensions B, D)
+import { setGapSpots } from './gapSpots'   // (dimensions D) what a click types
+import { useEffect } from 'react'
 import { faceAisleLabels } from '../generate/faceAisles'
 import { isEmptySide } from '../utils/bayEmpty'
 import { useFlued } from './dragPreview'   // (gen-lock)
@@ -363,6 +365,13 @@ export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, colum
   const L = aisleLabelLayout(aisle, objects, gridSize, { profile, columns, lz, marks })
   // (rack-round2 8) the chip keeps off its two rows and the columns (a chip that does not fit its aisle goes past one end)
   const solids = useMemo(() => [...clearanceSolids(objects, gridSize), ...(columns || []).map(c => ({ x: c.x, y: c.y, w: c.w ?? c.width, h: c.h ?? c.height }))], [objects, gridSize, columns])
+  // (dimensions D) its value clickable to type (GapEdit.jsx) — where it is drawn
+  useEffect(() => {
+    if (!L) { setGapSpots('aisle:' + aisle.id, null); return }
+    const box = aisleLabelOps(L, lz, { solids: solids ? solids.slice() : null }).find(o => o.op === 'rect')
+    setGapSpots('aisle:' + aisle.id, box ? [{ key: 'aisle:' + aisle.id, kind: 'aisle', aisleId: aisle.id, rowIds: [aisle.row1Id, aisle.row2Id], isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } }] : null)
+    return () => setGapSpots('aisle:' + aisle.id, null)
+  }, [L, lz, solids, aisle.id, aisle.row1Id, aisle.row2Id])
   if (!L) return null
   return <AisleLabelView L={L} name={'aisle:' + aisle.id} lz={lz} solids={solids} />
 }
@@ -382,14 +391,41 @@ export function AisleLabelView({ L, name, lz, solids = null }) {
    aisles are; laid out after everything else, clear of the racks, walls, columns, zones (chipSolids), the aisle and
    cross-aisle values and the row numbers (`avoid`) and of one another — a value that does not fit its gap sits past it on a
    short leader. */
-export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY }) {
+/* (dimensions D; panel 2) while rows are dragged: the gap on each side of them, live, as plain numbers; a faint outline where
+   they were (`before`: the layout as the drag began) */
+export const DragGapDims = memo(function DragGapDims({ objects, before, ids, lz, gridSize = 40 }) {
+  const ops = useMemo(() => {
+    if (!ids || !ids.size) return []
+    const solids = chipSolids(objects, gridSize)
+    return dragGaps(objects, ids, gridSize).flatMap(L => aisleLabelOps(L, lz, { solids }))
+  }, [objects, ids, gridSize, lz])
+  const was = useMemo(() => (ids && before ? before.filter(o => ids.has(o.id) && /^rack_/.test(o.type || '')).map(o => rackFootprint(o)) : []), [ids, before])
+  if (!ids || !ids.size) return null
+  return (
+    <Group name="drag-gap-dims" listening={false}>
+      {was.map((f, i) => <Rect key={i} name="drag-was" x={f.x} y={f.y} width={f.w} height={f.h} stroke="#9AA29C" strokeWidth={1} dash={[4, 3]} opacity={0.7} strokeScaleEnabled={false} listening={false} />)}
+      <LabelOps ops={ops} name="drag-gaps" cover />
+    </Group>
+  )
+})
+
+export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null }) {
   useUnits()
   const rows = useRowPlaces(true)
   const ops = useMemo(() => {
     const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))]
-    return gapDims(objects, gridSize).flatMap(L => aisleLabelOps(L, lz, { solids }))
-  }, [objects, gridSize, lz, avoid, rows])
-  return <LabelOps ops={ops} name="gap-dims" cover />
+    const spots = [], all = []
+    for (const L of gapDims(objects, gridSize)) {
+      if (skip && skip.has(L.rackId)) continue   // (a moving row: its gaps are the drag's, DragGapDims)
+      const o = aisleLabelOps(L, lz, { solids }), box = o.find(q => q.op === 'rect')
+      all.push(...o)
+      if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
+    }
+    return { all, spots }
+  }, [objects, gridSize, lz, avoid, rows, skip])
+  // (dimensions D) each value clickable to type (GapEdit.jsx)
+  useEffect(() => { setGapSpots('gaps', ops.spots); return () => setGapSpots('gaps', null) }, [ops])
+  return <LabelOps ops={ops.all} name="gap-dims" cover />
 })
 
 /* One width label per cross-aisle (crossAisles.js), in the aisle-label style.

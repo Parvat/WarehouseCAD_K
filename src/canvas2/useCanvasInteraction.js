@@ -57,6 +57,8 @@ import { removeColumns } from '../utils/gridJoin'
 import { oneColumn } from '../utils/oneColumn'
 import { startPlacement, cancelPlacement as cancelPlacing } from '../utils/placement'
 import { lineIndexOf, dragLine, endLineDrag, abandonLineDrag, useColumnLine } from './columnLines'
+import { gapSpotAt } from './gapSpots'   // (dimensions D)
+import { useGapEdit } from './GapEdit'
 import { onLabel, polygonOf, movePoint, sectionAt } from '../utils/sectionAreas'
 import { membersOf, clampSectionMove, clampSectionBox, clampSectionPoint } from '../utils/sectionEdit'
 import { sectionSnapLines, snapSectionEdges, sectionBox, SECTION_SNAP_PX } from '../utils/sectionSnap'
@@ -196,6 +198,22 @@ export function useCanvasInteraction({
     }
   }
   const objDrag = useRef(null)
+  /* (dimensions D) Esc while objects are dragged: everything back where it was — the dragged nodes to their rest, the preview
+     and the guides gone, nothing written; the release then does nothing (capture: before the app's own Esc) */
+  useEffect(() => {
+    const esc = (e) => {
+      if (e.key !== 'Escape') return
+      const d = objDrag.current
+      if (!d || !d.moved) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      for (const n of d.nodes || []) n.node.position({ x: n.rest.x, y: n.rest.y })
+      objDrag.current = null
+      dropLift(); clearDragPreview(); setSmartGuides([]); setDragging(false)
+      stageRef.current?.batchDraw()
+    }
+    window.addEventListener('keydown', esc, true)
+    return () => window.removeEventListener('keydown', esc, true)
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const marqueeRef = useRef(null)
   const bayRun = useRef(null)   // a drag along a row whose bays are picked: { rackId, from (world), start, side, moved }
   const resizeDrag = useRef(null)
@@ -822,6 +840,10 @@ export function useCanvasInteraction({
           colLine.current = { g0: bg, col: null, from: world, sx: evt.clientX, sy: evt.clientY, axis: bb.axis, i: bb.i, bubble: true, started: false }
           return
         }
+        /* (dimensions D) an automatic dimension's value (an aisle, a wall to a row, a flue): typed in place (GapEdit.jsx) —
+           opened on the release; an aisle's is picked too, as a click on it always did */
+        const gsp = gapSpotAt(world, view.current.zoom)
+        if (gsp) { pickedOnPlan(); dimClick.current = { gap: gsp }; return }
         /* a value of the dimension chain: typed in place, as a building's size label (ColumnChainEdit.jsx) — opened on the
            release, the press's own focus change would close it at once */
         const cv = chainAt(world, view.current.zoom), cg = cv && st.objects.find(o => o.id === cv.gridId)
@@ -1897,7 +1919,7 @@ export function useCanvasInteraction({
     const upGesture = () => {
       const dc = dimClick.current
       dimClick.current = null
-      if (dc) { if (dc.rename) useSectionRename.setState({ id: dc.rename }); else if (dc.chain) useChainEdit.setState({ edit: dc.chain }); else if (dc.doorGap) useDoorGapEdit.setState({ edit: dc.doorGap }); else useDimEdit.setState({ edit: dc }); return }
+      if (dc) { if (dc.gap) { if (dc.gap.aisleId) useCanvasStore.getState().selectObject(dc.gap.aisleId, false); useGapEdit.setState({ edit: dc.gap, plan: null }); return } if (dc.rename) useSectionRename.setState({ id: dc.rename }); else if (dc.chain) useChainEdit.setState({ edit: dc.chain }); else if (dc.doorGap) useDoorGapEdit.setState({ edit: dc.doorGap }); else useDimEdit.setState({ edit: dc }); return }
       const td = tunnelDrag.current
       tunnelDrag.current = null
       if (td) {

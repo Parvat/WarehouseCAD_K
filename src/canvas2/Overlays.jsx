@@ -2,7 +2,8 @@ import { SELECT_BLUE, selectTint } from '../theme/tokens'
 import { Rect, Line, Group } from 'react-konva'
 import { equipmentResolver } from '../utils/equipment'
 import { SelectionOutline } from './shapes'
-import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, GapDims, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
+import { GapEditMarks } from './GapEdit'   // (dimensions D)
+import { RackLabels, FpDimLabels, AisleLabelItem, CrossAisleLabels, FaceAisleLabels, GapDims, DragGapDims, ColumnClearanceLabels, rackLabelsEligible, AisleLabelView } from './DimensionLabels'
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
 import { walkwayInNow } from '../utils/zoneCheck'
@@ -12,7 +13,7 @@ import { aisleLabelBoxes, chipSolids } from '../render/labelOps'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { BlockedFaceMarks, firstById } from './BlockedFaceMarks'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
-import { useDragPreview, previewObjects } from './dragPreview'
+import { useDragPreview, previewObjects, withFlue } from './dragPreview'
 import { UprightConflictMarks } from './UprightConflictMarks'
 import { OversizedBayMarks } from './OversizedBayMarks'
 import { LabelOps } from './LabelOps'
@@ -140,6 +141,23 @@ function OverlaysView({
   const carriesAll = useMemo(() => !!movingIds && objects.every(o => !feedsOverlays(o) || movingIds.has(o.id)), [objects, movingIds])
   const deferMarks = marksPart && !chromePart && dragNow && !carriesAll
   const liveObjects = objects   // (rack-fixes 1) the store's, before the deferral: the overlap marks follow the drag
+  /* (dimensions D) the rows a drag moves (a plain drag: its ids and offset; a double row: its live flue drag), the layout as
+     they are drawn now — their live gaps (DragGapDims), their own gaps left out meanwhile */
+  const flueNow = useDragPreview(s => s.flue), pIds = useDragPreview(s => s.ids), pdx = useDragPreview(s => s.dx), pdy = useDragPreview(s => s.dy)
+  const dragLive = useMemo(() => {
+    if (flueNow) return { ids: new Set([flueNow.id]), objects: liveObjects.map(o => withFlue(o, flueNow)) }
+    if (pIds && (pdx || pdy)) return { ids: pIds, objects: previewObjects(liveObjects, { ids: pIds, dx: pdx, dy: pdy }) }
+    return null
+  }, [flueNow, pIds, pdx, pdy, liveObjects])
+  const dragMoved = dragLive ? dragLive.ids : null
+  /* (dimensions D; panel 3) placing rows (the library, a paste, a duplicate): the gap to the nearest row and the wall on the other
+     side, live while they follow the mouse (the Split tool shows its own distances) */
+  const placing = usePlacement(s => s.active)
+  const placeLive = useMemo(() => {
+    if (!placing || placing.measure || !placing.items?.some(o => /^rack_/.test(o.type || ''))) return null
+    const items = placedItems(placing.items, liveObjects, placing.dx || 0, placing.dy || 0), ids = new Set(items.map(o => o.id))
+    return { ids, objects: [...liveObjects.filter(o => !ids.has(o.id)), ...items] }
+  }, [placing, liveObjects])
   if (deferMarks) objects = settledObjects
   /* Every label and mark here is DRAWING size (render/labelSize.js): sized by
      the Label size setting, never by the view zoom, so zooming re-renders
@@ -217,7 +235,7 @@ function OverlaysView({
   /* (rack-round2 4) nothing left behind: while the marks wait for the drop (deferMarks — drawn from the layout as the drag
      began), what belongs to a rack being moved is not drawn at its old place — its X marks, its flags, its oversized bays,
      the aisle widths beside it; they come back, measured anew, on the drop */
-  const gone = deferMarks && ids0 ? ids0 : null
+  const gone = deferMarks && (ids0 || dragMoved) ? (ids0 || dragMoved) : null   // (dimensions D) a double row's flue drag too
   const notMoving = (id) => !gone || !gone.has(id)
   // memoised: the drag re-renders this every frame, and a new list would redraw every mark (drag-perf)
   const xMarksShown = useMemo(() => (gone ? xMarks.filter(c => !gone.has(c.rackId)) : xMarks), [gone, xMarks])
@@ -281,7 +299,12 @@ function OverlaysView({
       {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {/* (dimensions B) a wall to the first and last rows, the flues */}
-      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} />}
+      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} skip={dragMoved} />}
+      {/* (dimensions D; panel 2) dragging rows: the gaps on both sides, live; a faint outline where they were */}
+      {aislesOn && placeLive ? <DragGapDims objects={placeLive.objects} before={null} ids={placeLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
+      {aislesOn && dragLive ? <DragGapDims objects={dragLive.objects} before={liveObjects} ids={dragLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
+      {/* (dimensions D) while a gap is typed: the rows that will move */}
+      <GapEditMarks />
       {/* the Checks layer: clearance arrows and distances, red "under travel"
           marks and aisle shading, X marks, upright flags, oversized bays */}
       {/* a column in an aisle shows its clear distance on both sides whenever the aisle labels are shown (or

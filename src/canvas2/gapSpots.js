@@ -1,0 +1,28 @@
+// gapSpots.js — (dimensions, section D) every automatic dimension as last drawn, that a click types (GapEdit.jsx): its value's
+// box and the gap it measures. Filled by the drawings themselves (DimensionLabels.jsx AisleLabel, GapDims), so a click finds
+// exactly what is on the screen.
+//   spot: { key, kind: 'aisle' | 'wall-lo' | 'wall-hi' | 'flue', aisleId?, rowIds?, rackId?, isHoriz, gapLo, gapHi, runLo,
+//           runLen, box: { x, y, w, h } (world px) }
+const GROUPS = new Map()
+
+/** The spots drawn under `group` now (replacing what it drew before); [] or null clears it. */
+export function setGapSpots(group, list) {
+  if (!list || !list.length) GROUPS.delete(group); else GROUPS.set(group, list)
+}
+/** Every spot, in reading order (top to bottom, left to right) — Tab's order. */
+export function gapSpotsAll() {
+  return [...GROUPS.values()].flat().sort((a, b) => (Math.abs(a.box.y - b.box.y) > 1 ? a.box.y - b.box.y : a.box.x - b.box.x))
+}
+/** The spot whose value holds world point `p` (3 screen px of slack), or null. */
+export function gapSpotAt(p, zoom = 1) {
+  const pad = 3 / (zoom || 1)
+  for (const s of gapSpotsAll()) {
+    const b = s.box
+    if (p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad) return s
+  }
+  return null
+}
+/** The spot measuring the same gap as `s` now (after the layout moved under it), or null. */
+export function gapSpotLike(s) {
+  return s ? gapSpotsAll().find(q => q.key === s.key) || null : null
+}

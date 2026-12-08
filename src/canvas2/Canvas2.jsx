@@ -62,6 +62,7 @@ import { SectionLegend } from './SectionLegend'
 import { ColumnGridAnnot } from './ColumnGridAnnot'
 import { DoorAnnot } from './DoorAnnot'
 import { DoorGapEdit } from './DoorGapEdit'
+import { GapEdit } from './GapEdit'   // (dimensions D)
 import { CrossAislePick } from './CrossAislePick'
 import { CrossAisleBandPreview, CrossAisleBar, liveBand } from './CrossAisleBand'
 import { CROSS_AISLE_TOOL, useCrossAisleTool, commitCut } from '../utils/crossAisleCut'
@@ -826,6 +827,8 @@ export function Canvas2() {
       <ColumnChainEdit />
       {/* a gap of a door's wall typed (DoorGapEdit.jsx) */}
       <DoorGapEdit />
+      {/* (dimensions D) an automatic dimension typed (GapEdit.jsx) */}
+      <GapEdit />
       {/* a gridline drag's bay, typed (DragBay.jsx); the chain's hover hint */}
       <DragBayBox />
       <ChainHint />

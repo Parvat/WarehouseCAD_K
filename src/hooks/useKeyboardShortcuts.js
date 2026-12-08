@@ -95,7 +95,8 @@ export function shortcutHandler(e) {
       // ── Arrow nudge — move selected 1px (10px with Shift) ────────────────
       if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key) && !isInput) {
         e.preventDefault()
-        const step = e.shiftKey ? 40 : 4
+        // (dimensions D) 1 inch a press, 1 ft with Shift — in drawing units (was 4 px, 1.2″, and 40 px)
+        const gsN = useCanvasStore.getState().gridSize || 40, step = e.shiftKey ? gsN : gsN / 12
         // nothing on a locked layer (or itself locked) moves — a locked column is clicked, never moved
         const { objects, layers, moveObjects } = useCanvasStore.getState(), ok = pickableIn(layers)
         const selectedIds = useCanvasStore.getState().selectedIds.filter(id => ok(objects.find(o => o.id === id)))

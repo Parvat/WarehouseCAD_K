@@ -89,16 +89,16 @@ export function planGapType(objects, gs, g, ft, mode = 'after', { layers = null,
   }
   const pick = pickableIn(layers || [])
   const locked = moving.find(q => !pick(q.r))
-  if (locked) return { ok: false, error: `${rackName(objects, locked.r.id, gs, T)} is locked`, ids: moving.map(q => q.r.id) }
+  if (locked) return { ok: false, error: `${rackName(objects, locked.r.id, gs, T)} is locked`, ids: moving.map(q => q.r.id), d: move }
   // through a wall: the most that fits
   if (B) {
     const lo = g.isHoriz ? B.y0 : B.x0, hi = g.isHoriz ? B.y1 : B.x1
     if (move > 0) {
       const far = moving.reduce((m, q) => (across(q.f)[1] > across(m.f)[1] ? q : m), moving[0]), room = hi - across(far.f)[1]
-      if (move > room + 0.01) return { ok: false, error: `Max ${fmtPx(now + room * sign, gs, 'card', 'space')} — ${rackName(objects, far.r.id, gs, T)} would hit the wall`, ids: moving.map(q => q.r.id) }
+      if (move > room + 0.01) return { ok: false, error: `Max ${fmtPx(now + room * sign, gs, 'card', 'space')} — ${rackName(objects, far.r.id, gs, T)} would hit the wall`, ids: moving.map(q => q.r.id), d: move }
     } else if (move < 0) {
       const near = moving.reduce((m, q) => (across(q.f)[0] < across(m.f)[0] ? q : m), moving[0]), room = across(near.f)[0] - lo
-      if (-move > room + 0.01) return { ok: false, error: `Max ${fmtPx(now - room * sign, gs, 'card', 'space')} — ${rackName(objects, near.r.id, gs, T)} would hit the wall`, ids: moving.map(q => q.r.id) }
+      if (-move > room + 0.01) return { ok: false, error: `Max ${fmtPx(now - room * sign, gs, 'card', 'space')} — ${rackName(objects, near.r.id, gs, T)} would hit the wall`, ids: moving.map(q => q.r.id), d: move }
     }
   }
   return { ok: true, ids: moving.map(q => q.r.id), dx: g.isHoriz ? 0 : move, dy: g.isHoriz ? move : 0, d: move }

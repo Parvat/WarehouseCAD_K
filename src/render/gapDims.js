@@ -58,3 +58,30 @@ export function gapDims(objects, gs = 40) {
   }
   return out
 }
+
+/** (dimensions D; design/dimensions.png panel 2) While rows are dragged: the gap on each side of them, live — from the moving
+ *  rows' outer box (several rows: the outer gaps) across to the nearest face that overlaps their run (another rack, a
+ *  zone), else the wall. `ids`: the moving racks; `objects`: the layout as it is drawn now (the drag applied). → layouts. */
+export function dragGaps(objects, ids, gs = 40) {
+  const all = objects || [], moving = all.filter(o => o && RACK.test(o.type || '') && ids.has(o.id))
+  if (!moving.length) return []
+  const fs = moving.map(rackFootprint), horiz = !fs[0].rotated
+  const x0 = Math.min(...fs.map(f => f.x)), y0 = Math.min(...fs.map(f => f.y)), x1 = Math.max(...fs.map(f => f.x + f.w)), y1 = Math.max(...fs.map(f => f.y + f.h))
+  const runLo = horiz ? x0 : y0, runHi = horiz ? x1 : y1, lo = horiz ? y0 : x0, hi = horiz ? y1 : x1
+  const fp = all.filter(o => o && FP.test(o.type || '')).map(f => ({ f, B: innerBox(f, gs) })).find(({ B }) => inside({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, B))
+  const others = [...all.filter(o => o && RACK.test(o.type || '') && !ids.has(o.id)).map(rackFootprint),
+    ...all.filter(o => o && /^zone_/.test(o.type || '') && o.width > 0 && o.height > 0).map(z => ({ x: z.x, y: z.y, w: z.width, h: z.height }))]
+    .filter(b => Math.min(runHi, horiz ? b.x + b.w : b.y + b.h) - Math.max(runLo, horiz ? b.x : b.y) > 1)
+  const a0 = (b) => (horiz ? b.y : b.x), a1 = (b) => (horiz ? b.y + b.h : b.x + b.w)
+  let before = fp ? (horiz ? fp.B.y0 : fp.B.x0) : null, after = fp ? (horiz ? fp.B.y1 : fp.B.x1) : null
+  for (const b of others) {
+    if (a1(b) <= lo + 0.5 && (before == null || a1(b) > before)) before = a1(b)
+    if (a0(b) >= hi - 0.5 && (after == null || a0(b) < after)) after = a0(b)
+  }
+  const out = [], mk = (key, gLo, gHi) => {
+    if (gLo == null || gHi == null || gHi - gLo <= 0.5) return
+    out.push({ key, kind: 'drag', isHoriz: horiz, gapLo: gLo, gapHi: gHi, labelMid: (gLo + gHi) / 2, positions: [(runLo + runHi) / 2], runLo, runLen: runHi - runLo, text: fmtPx(gHi - gLo, gs, 'plan', 'plain'), level: 3 })
+  }
+  mk('drag-before', before, lo); mk('drag-after', hi, after)
+  return out
+}
