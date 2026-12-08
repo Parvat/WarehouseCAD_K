@@ -2580,7 +2580,9 @@ describe('REG — the hand check by real clicks', () => {
       const h0 = await hist7(), n0 = await numberSpots(), z2 = await L.S('return S.getState().zoom')
       const p = await L.toScreen(c), q = await L.toScreen({ x: c.x + 3 * gs, y: c.y })
       await L.page.mouse.move(p.x, p.y); await L.page.mouse.down()
-      await L.page.mouse.move(p.x + 7, p.y + 2); await L.page.mouse.move(q.x, q.y + 2 * gs * z2, { steps: 8 })   // the first 6 px sideways: the vertical line, then off-axis travel ignored
+      // (dealer-fixes-a, round 6 — was: up to 2 ft off-axis ignored) a little off-axis travel is ignored; a drag that goes well
+      // sideways moves the line's columns freely (REG-df6-move)
+      await L.page.mouse.move(p.x + 7, p.y + 2); await L.page.mouse.move(q.x, q.y + 0.4 * gs * z2, { steps: 8 })   // the first 6 px sideways: the vertical line, then off-axis travel ignored
       const live = await L.page.locator('[data-column-gap]').allTextContents()
       const chainN = await L.page.evaluate(() => window.Konva.stages[0].find('.column-chain-text').length)
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
@@ -13626,8 +13628,9 @@ describe('REG — the hand check by real clicks', () => {
       const d1 = await dims()
       expect(d1.map(d => d.axis).sort()).toEqual(['x', 'y'])
       // the across one: to the column it lines up with in its row (it is on a row) — the distance to the nearest column that way
-      const want = await L.S(`const st = S.getState(), gs = st.gridSize || 40, cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(c => Math.abs(c.y - arg.y) < 0.5)
-        return Math.min(...cs.map(c => Math.abs(c.x - arg.x))) / gs`, await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy } })'))   // (where it snapped)
+      // (round 6, item 1 — was: centre to centre) face to face: the line touches the two columns
+      const want = await L.S(`const st = S.getState(), gs = st.gridSize || 40, cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2, w: c.w })).filter(c => Math.abs(c.y - arg.y) < 0.5)
+        return Math.min(...cs.map(c => Math.abs(c.x - arg.x) - c.w / 2 - arg.w / 2)) / gs`, await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy, w: a.items[0].columnW || S.getState().gridSize || 40 } })'))   // (where it snapped)
       const ft = (t) => { const m = /^(\d+)′-(\d+)″$/.exec(t); return m ? +m[1] + +m[2] / 12 : NaN }
       if (Number.isFinite(want)) expect(Math.abs(ft(d1.find(d => d.axis === 'x').t) - want) < 0.2).toBe(true)   // (a row along a wall: its columns stand in off it — then the wall)
       // placed, then dragged on its own: the same two, one each way
@@ -13684,6 +13687,127 @@ describe('REG — the hand check by real clicks', () => {
       const g4 = await df4Grid()
       expect([Math.round((g4.xs[0] - g0.xs[0]) / gs), Math.round((g4.ys[0] - g0.ys[0]) / gs), (await hist7()) - h1]).toEqual([2, 3, 1])
       await dfUndo(); expect(await df4Grid()).toEqual(g0)
+    }, T)
+
+    /* ── dealer-fixes-a, round 6 ── */
+    // every distance shown while a column moves: its line, ticks, extension lines and text, world px
+    const df6Dims = () => L.page.evaluate(() => window.Konva.stages[0].find(n => n.name() === 'column-distance' && n.getClassName() === 'Group').map(n => {
+      const p = n.find('Line')[0].points(), t = n.findOne('Text')
+      return { axis: Math.abs(p[1] - p[3]) < 1e-6 ? 'x' : 'y', p, ext: n.find('.column-distance-ext').map(l => l.points()), t: t.text(), tb: { x: t.x(), y: t.y(), w: t.width(), h: t.height() } }
+    }))
+    const df6Ft = (t) => { const m = /^(\d+)′-(\d+)″$/.exec(t); return m ? +m[1] + +m[2] / 12 : NaN }
+    const df6Cents = () => L.S('const st = S.getState(), gs = st.gridSize || 40; return H.columnRectsOf(st.objects, gs).map(c => [c.x + c.w / 2, c.y + c.h / 2])')
+
+    onceIt('REG-df6-guides (click): a column being placed — its distance each way touches what it measures: on the column\'s own centre line, from the face of the column it lines up with (else the wall) to this column\'s face, the text just above the horizontal line and just beside the vertical one; something on that line: the line offset by a fixed gap with two extension lines back to the faces', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), s = await df4Spot('y')
+      expect(!!s).toBe(true)
+      await df4Tool(); const p = await df4Put(s)
+      const at = await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy, w: a.items[0].columnW || S.getState().gridSize || 40, h: a.items[0].columnH || S.getState().gridSize || 40 } })')
+      const d = await df6Dims(), X = d.find(q => q.axis === 'x'), Y = d.find(q => q.axis === 'y')
+      expect([d.length, !!X, !!Y]).toEqual([2, true, true])
+      const near = (a, b) => Math.abs(a - b) < 0.6
+      /* each: on the column's centre line — or, something lying on it (a rack, a label), moved off it with two extension lines
+         that start on it; one end on this column's face; the text just above (across) or just beside (down); the length shown the
+         length drawn, face to face */
+      const onLine = (q, k, v) => (q.ext.length === 0 ? near(q.p[k], v) : q.ext.length === 2 && q.ext.every(e => near(e[k], v)) && !near(q.p[k], v))
+      const rule = (q) => {
+        const A = q.axis === 'x'
+        return [onLine(q, A ? 1 : 0, A ? at.y : at.x), (A ? [q.p[0], q.p[2]] : [q.p[1], q.p[3]]).some(v => near(Math.abs(v - (A ? at.x : at.y)), (A ? at.w : at.h) / 2)),
+          A ? q.tb.y + q.tb.h <= q.p[1] + 1e-6 && near(q.tb.x + q.tb.w / 2, (q.p[0] + q.p[2]) / 2) : q.tb.x >= q.p[0], Math.abs(df6Ft(q.t) - Math.hypot(q.p[2] - q.p[0], q.p[3] - q.p[1]) / gs) < 0.1]
+      }
+      expect([rule(X), rule(Y)]).toEqual([[true, true, true, true], [true, true, true, true]])
+      // nothing on the lines (the plan cleared to its building and its grid): both right on the centre lines
+      await L.S('S.setState({ objects: S.getState().objects.filter(o => /^fp_/.test(o.type) || o.type === "column_grid") })')
+      await L.page.mouse.move(p.x + 1, p.y); await L.page.mouse.move(p.x, p.y); await L.page.waitForTimeout(250)
+      const C = await df6Dims(), CX = C.find(q => q.axis === 'x'), CY = C.find(q => q.axis === 'y')
+      expect([rule(CX), rule(CY), CX.ext.length, CY.ext.length, near(CX.p[1], at.y), near(CY.p[0], at.x)]).toEqual([[true, true, true, true], [true, true, true, true], 0, 0, true, true])
+      // something on the across line: a box between the two faces, across the centre line — the line moved off it, extension lines
+      const lo = Math.min(CX.p[0], CX.p[2]), hi = Math.max(CX.p[0], CX.p[2]), bw = Math.min(gs / 2, (hi - lo) / 3)
+      await L.S('const o = { id: "df6box", type: "rectangle", x: arg.x, y: arg.y, width: arg.w, height: arg.h, stroke: "#333", fill: "#fff", strokeWidth: 2, layerId: S.getState().activeLayerId }; S.setState({ objects: [...S.getState().objects, o] })', { x: (lo + hi) / 2 - bw / 2, y: at.y - gs / 4, w: bw, h: gs / 2 })
+      await L.page.mouse.move(p.x + 1, p.y); await L.page.mouse.move(p.x, p.y); await L.page.waitForTimeout(250)
+      const X2 = (await df6Dims()).find(q => q.axis === 'x')
+      expect([!!X2, X2 && rule(X2), X2 && X2.ext.length, X2 && Math.abs(X2.p[1] - at.y) > gs / 4]).toEqual([true, [true, true, true, true], 2, true])
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
+    }, T)
+
+    onceIt('REG-df6-move (click): every column selection moves freely, any way, from a column or from empty space inside it — a row sideways and diagonally, a line diagonally and down, a box of columns, the whole grid diagonally; the moved columns join the lines they land on or start new ones (a line left empty goes); one distance each way while moving; one undo; snap onto the lines (Alt: none, the spacing kept)', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), g0 = await df4Grid(), inch = gs / 12
+      const tolW = inch + 1 / (await L.S('return S.getState().zoom'))   // (the pointer lands on whole screen pixels)
+      // a column on a row with a row after it, its line with a column below it
+      const c = await L.S(`const st = S.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.type === "column_grid" && !o.single), ys = [g.y]; for (const s of g.spacingY) ys.push(ys[ys.length - 1] + s)
+        const cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 })).filter(p => H.pickAt(st.objects, st.layers, p.x, p.y, st.zoom, gs).kind === "column")
+        return cs.filter(p => ys.slice(0, -1).some(y => Math.abs(y - p.y) < 3 * gs) && cs.some(q => Math.abs(q.x - p.x) < 0.5 && q.y > p.y + 4 * gs) && cs.some(q => Math.abs(q.y - p.y) < 0.5 && q.x > p.x + 4 * gs)).sort((a, b) => a.y - b.y || a.x - b.x)[0] || null`)
+      expect(!!c).toBe(true)
+      const picked = () => L.S('return import("/src/canvas2/columnPick.js").then(C => C.pickedColumns().map(p => [p.x + p.w / 2, p.y + p.h / 2]))')
+      const has = (list, q, tol) => list.some(r => Math.abs(r[0] - q[0]) <= tol && Math.abs(r[1] - q[1]) <= tol)
+      /* one move: `pick` chooses the selection, a drag from `from` by `d` (world px); → what moved and how */
+      const move = async (pick, from, d, { alt = true } = {}) => {
+        await pick()
+        const ps = await picked(), before = await df6Cents(), h0 = await hist7()
+        const a = await L.toScreen(from), b = await L.toScreen({ x: from.x + d.x, y: from.y + d.y })
+        if (alt) await L.page.keyboard.down('Alt')
+        await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.waitForTimeout(200)
+        const live = (await df6Dims()).map(q => q.axis).sort()
+        await L.page.mouse.up(); if (alt) await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(350)
+        const after = await df6Cents(), g1 = await df4Grid()
+        // (the pointer lands on whole screen pixels: within an inch and a pixel of the move asked)
+        const tol = inch + 1 / (await L.S('return S.getState().zoom'))
+        const stay = before.filter(q => !has(ps, q, 0.5))
+        return { ps, live, hist: (await hist7()) - h0, g1, after, n: [before.length, after.length], stayed: stay.every(q => has(after, q, 0.5)), went: ps.every(q => has(after, [q[0] + d.x, q[1] + d.y], tol)) }
+      }
+      const pickLevel = (lvl) => async () => { await L.click(c); await colLevel(lvl) }
+      /* the first of `pts` (world) that is open canvas on screen — not under the selection bar or a card — once `pick` has chosen */
+      const onCanvas = async (pick, pts) => { await pick(); for (const w of pts) { const q = await L.toScreen(w); if (await L.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', [q.x, q.y])) return w } return pts[0] }
+      // the columns next to it: along its row (right) and down its line (below) — empty space is between them
+      const c0 = await df6Cents(), right = c0.filter(q => Math.abs(q[1] - c.y) < 0.5 && q[0] > c.x + 0.5).sort((a, b) => a[0] - b[0])[0], below = c0.filter(q => Math.abs(q[0] - c.x) < 0.5 && q[1] > c.y + 0.5).sort((a, b) => a[1] - b[1])[0]
+      const check = async (r, label) => {
+        expect([label, r.live, r.hist, r.n[1], r.stayed, r.went]).toEqual([label, ['x', 'y'], 1, r.n[0], true, true])
+        await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      }
+      // a row: sideways (PP: three in a row could only go up and down), by a column; diagonally from empty space between two of them
+      let r = await move(pickLevel('Row'), c, { x: 5.5 * gs, y: 0 })
+      await check(r, 'row sideways by a column')
+      r = await move(pickLevel('Row'), { x: (c.x + right[0]) / 2, y: c.y }, { x: 4.5 * gs, y: 3.5 * gs })
+      // its row left empty: that line went; the moved ones stand on a new one
+      expect([r.g1.ys.some(v => Math.abs(v - c.y) < 0.5), r.g1.ys.some(v => Math.abs(v - c.y - 3.5 * gs) < tolW)]).toEqual([false, true])
+      await check(r, 'row diagonally from empty space')
+      // a line: diagonally by a column; down from empty space between two of them
+      r = await move(pickLevel('Line'), c, { x: 2.5 * gs, y: 4.5 * gs })
+      expect([r.g1.xs.some(v => Math.abs(v - c.x) < 0.5), r.g1.xs.some(v => Math.abs(v - c.x - 2.5 * gs) < tolW)]).toEqual([false, true])
+      await check(r, 'line diagonally by a column')
+      // (between any two of its columns, on open canvas: the selection bar may sit over the first gap)
+      const lineCs = c0.filter(q => Math.abs(q[0] - c.x) < 0.5).sort((a, b) => a[1] - b[1]), gapAt = await onCanvas(pickLevel('Line'), lineCs.slice(1).map((q, k) => ({ x: c.x, y: (lineCs[k][1] + q[1]) / 2 })))
+      r = await move(pickLevel('Line'), gapAt, { x: 0, y: 5.5 * gs })
+      await check(r, 'line down from empty space')
+      // the whole grid: diagonally by a column and from empty space inside it — every line moved by the drag (a column pushed past a
+      // wall is not drawn), one distance each way
+      const gridCheck = async (r, d, label) => {
+        expect([label, r.live, r.hist, r.g1.xs.every((v, k) => Math.abs(v - g0.xs[k] - d.x) < tolW), r.g1.ys.every((v, k) => Math.abs(v - g0.ys[k] - d.y) < tolW)]).toEqual([label, ['x', 'y'], 1, true, true])
+        await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      }
+      r = await move(pickLevel('Whole grid'), c, { x: 2 * gs, y: 3 * gs })
+      await gridCheck(r, { x: 2 * gs, y: 3 * gs }, 'whole grid by a column')
+      r = await move(pickLevel('Whole grid'), { x: (c.x + right[0]) / 2, y: (c.y + below[1]) / 2 }, { x: -3 * gs, y: 2 * gs })
+      await gridCheck(r, { x: -3 * gs, y: 2 * gs }, 'whole grid from empty space')
+      // a box of columns (Shift+click adds): diagonally from empty space between them
+      const c2 = (await df6Cents()).filter(q => Math.abs(q[1] - c.y) < 0.5 && q[0] > c.x + 4 * gs).sort((a, b) => a[0] - b[0])[0]
+      r = await move(async () => { await L.click(c); await L.shiftClick({ x: c2[0], y: c2[1] }) }, { x: (c.x + c2[0]) / 2, y: c.y }, { x: 1.5 * gs, y: 2.5 * gs })
+      expect(r.ps.length).toBe(2)
+      await check(r, 'two columns picked')
+      // snap (no Alt): a row moved sideways to about one bay on lands its columns on the lines, the spacing between them kept
+      const sp = g0.xs.find((v, k) => k > 0 && v - g0.xs[k - 1] > 4 * gs && Math.abs(g0.xs[k - 1] - c.x) < 0.5) - c.x
+      if (Number.isFinite(sp)) {
+        r = await move(pickLevel('Row'), { x: (c.x + right[0]) / 2, y: c.y }, { x: sp + 3 * inch, y: 0 }, { alt: false })
+        // each moved column's shift: one and the same for all (the spacing kept — a wall column, drawn in off its wall line, joins the
+        // line it now lands on), about the bay asked, and one of them on a line now
+        const shift = r.ps.filter(q => g0.xs.some(v => Math.abs(v - q[0]) < 0.6)).map(q => { const m = r.after.filter(t => Math.abs(t[1] - q[1]) < 0.6).sort((u, v) => Math.abs(u[0] - q[0] - sp) - Math.abs(v[0] - q[0] - sp))[0]; return m ? m[0] - q[0] : NaN })
+        expect([r.hist, shift.every(v => Math.abs(v - shift[0]) < 0.6), Math.abs(shift[0] - sp) < 13 / (await L.S('return S.getState().zoom')), r.ps.some(q => g0.xs.some(v => Math.abs(v - q[0] - shift[0]) < 0.6))]).toEqual([1, true, true, true])
+        await dfUndo(); expect(await df4Grid()).toEqual(g0)
+      }
     }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {

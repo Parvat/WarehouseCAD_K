@@ -38,7 +38,7 @@ export const buildingUnder = (objects, x, y) => [...(objects || [])].reverse().f
 
 /** How far from (x, y) the wall straight ahead is, along `axis` ('x' | 'y') in direction `sign` (±1): its edges in outline `P`
  *  → px, or null (none). */
-function wallAhead(P, x, y, axis, sign) {
+export function wallAhead(P, x, y, axis, sign) {
   let best = null
   for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length]

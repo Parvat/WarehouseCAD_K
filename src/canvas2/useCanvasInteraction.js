@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { setSmartGuides } from './SmartGuideLines'   // (gen-lock)
 const NO_GUIDES = []
 import Konva from 'konva'
-import { hitTest, hitTestBay, fpWallHitTest, boundsOf, stackAt, heldBuilding } from './hitTest'
+import { hitTest, hitTestBay, fpWallHitTest, boundsOf, worldBoundsOf, stackAt, heldBuilding } from './hitTest'
 import { handleHitTest, cursorForHandle, hasResizeHandles, objHasResizeHandles } from './handleGeometry'
 import { recordsMoved } from '../generate/rackingArea'   // (dealer-fixes-a 2)
 import { finishAreaResize } from '../utils/rackingAreaTool'
@@ -52,11 +52,11 @@ import { isPlainTool } from '../utils/homeTool'
 import { innerOutline } from '../utils/floorGeom'
 import { sectionIds, withSections } from './sections'
 import { setAreaHover } from './areaHover'
-import { columnAt, clickColumn, pickedColumn, toggleColumn, columnsInBox, pickColumns, pickedColumns, useColumnPick, columnLevel } from './columnPick'
+import { columnAt, clickColumn, pickedColumn, toggleColumn, columnsInBox, pickColumns, pickedColumns, useColumnPick, columnLevel, columnsOfLevel } from './columnPick'
 import { removeColumns } from '../utils/gridJoin'
 import { oneColumn } from '../utils/oneColumn'
 import { startPlacement, cancelPlacement as cancelPlacing } from '../utils/placement'
-import { lineIndexOf, dragLine, endLineDrag } from './columnLines'
+import { lineIndexOf, dragLine, endLineDrag, abandonLineDrag, useColumnLine } from './columnLines'
 import { onLabel, polygonOf, movePoint, sectionAt } from '../utils/sectionAreas'
 import { membersOf, clampSectionMove, clampSectionBox, clampSectionPoint } from '../utils/sectionEdit'
 import { sectionSnapLines, snapSectionEdges, sectionBox, SECTION_SNAP_PX } from '../utils/sectionSnap'
@@ -72,7 +72,7 @@ import { useChainEdit } from './ColumnChainEdit'
 import { doorGapAt } from './DoorAnnot'
 import { doorWall, spanOf, doorsOnWall, doorPlaced } from '../utils/doorWall'
 import { useDoorGapEdit } from './DoorGapEdit'
-import { startDragBay, dragBayConsumed, releaseDragBay, setChainHover } from './DragBay'
+import { startDragBay, dragBayConsumed, releaseDragBay, setChainHover, dropDragBay } from './DragBay'
 import { notify } from '../utils/notice'
 /* (col-bubbles fix) a gridline press or drag on a locked Columns layer: nothing moves — it says why */
 const COLS_LOCKED = 'The Columns layer is locked — unlock it (the padlock in the column grid card, or Ctrl+L) to move gridlines.'
@@ -841,6 +841,50 @@ export function useCanvasInteraction({
         const dz = doorAtPoint(st.objects, st.gridSize || 40, world, pickableIn(st.layers))
         if (dz) { hitId = dz; hitObj = st.objects.find(o => o.id === dz) }
       }
+      /* (dealer-fixes-a, round 5, item 2; round 6, item 2) a row, a line or several columns picked (Shift, a box): a press on one of
+         them or anywhere in their outline takes them all — the drag moves them freely, any way (a straight drag of a row or a line
+         moves its line: the Move switch); the whole grid selected: a press on one of its columns or anywhere in its outline moves
+         the whole grid, freely. A click (no drag) off the columns: what is under it. Before a gridline: the selection's own line runs through it. */
+      if (evt.button === 0 && !evt.shiftKey) {
+        const lv = columnLevel(st), cpk = useColumnPick.getState(), gs0 = st.gridSize || 40, zm = view.current.zoom, pad = 8 / zm
+        const inBox = (cs) => cs.length && world.x >= Math.min(...cs.map(c => c.x)) - pad && world.x <= Math.max(...cs.map(c => c.x + c.w)) + pad && world.y >= Math.min(...cs.map(c => c.y)) - pad && world.y <= Math.max(...cs.map(c => c.y + c.h)) + pad
+        const under = columnAt(st.objects, st.layers, world.x, world.y, zm, gs0)
+        if ((lv === 'row' || lv === 'line' || (lv === 'column' && pickedColumns(st).length > 1)) && cpk.anchor) {
+          const ps = pickedColumns(st), g = ps.length && st.objects.find(o => o.id === ps[0].gridId)
+          const picked = (c) => ps.some(p => p.gridId === c.gridId && p.key === c.key)
+          if (g && inBox(ps) && (!under || picked(under))) {
+            if (!pickableIn(st.layers)(g)) { notify(COLS_LOCKED); return }
+            const [ai, aj] = cpk.anchor.key.split(',').map(Number)
+            setStickyBayMode(false); pickedOnPlan()
+            colLine.current = { g0: g, col: under || ps[0], cols: ps, from: world, sx: evt.clientX, sy: evt.clientY, axis: lv === 'row' ? 'y' : lv === 'line' ? 'x' : null, i: lv === 'row' ? aj : lv === 'line' ? ai : null, level: lv === 'column' ? 'group' : lv, armed: true, offCol: !under }
+            return
+          }
+        }
+        if (lv === 'grid' && cpk.anchor) {
+          const g = st.objects.find(o => o.id === cpk.anchor.gridId), all = g ? columnsOfLevel(g, st.objects, cpk.anchor.key, 'grid', gs0) : []
+          if (g && (under ? under.gridId === g.id : inBox(all))) {
+            if (!pickableIn(st.layers)(g)) { notify(COLS_LOCKED); return }
+            setStickyBayMode(false); pickedOnPlan()
+            colLine.current = { g0: g, col: under, from: world, sx: evt.clientX, sy: evt.clientY, level: 'grid', moved: false, offCol: !under }
+            return
+          }
+        }
+      }
+      /* (round 6, item 2) several objects selected (Ctrl+A, a box): a press on any of them — a selected building's floor too —
+         moves them all. On the floor of a building not selected, a drag is still a box of rows (REG-select-box). A click (no drag)
+         on a selected building's floor: that building, as before. */
+      if (evt.button === 0 && !evt.shiftKey && (st.selectedIds || []).length > 1 && !columnLevel(st)) {
+        const ok = pickableIn(st.layers), sel = st.selectedIds.map(id => st.objects.find(o => o.id === id)).filter(o => o && ok(o))
+        const bs = sel.map(o => worldBoundsOf(o, st.objects)).filter(b => b && Number.isFinite(b.x))
+        const inSel = bs.length && world.x >= Math.min(...bs.map(b => b.x)) && world.x <= Math.max(...bs.map(b => b.x + b.width)) && world.y >= Math.min(...bs.map(b => b.y)) && world.y <= Math.max(...bs.map(b => b.y + b.height))
+        const hid0 = inSel ? hitTest(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize) : null, ho = hid0 && st.objects.find(o => o.id === hid0)
+        if (inSel && sel.length > 1 && ho && st.selectedIds.includes(hid0) && FP_SET_INPUT.has(ho.type)) {
+          pickedOnPlan()
+          beginDrag(hid0, world, evt)
+          if (objDrag.current) objDrag.current.click = () => useCanvasStore.getState().selectObject(hid0, false)
+          return
+        }
+      }
       /* a press on a gridline itself (drawn while its grid is selected) — on the open floor, not on a rack or a column it
          runs through: a drag moves that line, as its bubble (col-bubbles fix) */
       if (evt.button === 0 && !evt.shiftKey && (!hitObj || FP_SET_INPUT.has(hitObj.type))) {
@@ -878,33 +922,6 @@ export function useCanvasInteraction({
          shift only ever forces a marquee over a plain object BODY. */
       /* ...and a press ON a wall that a rack only reached by its pick padding (a wall row 3″ in, at plan zoom) is the
          wall's: hitTest gives the building there (the one hit rule — hitTest.js pickAt) */
-      /* (dealer-fixes-a, round 5, item 2) a row or a line selected: a press anywhere in its outline takes it — its drag moves that
-         row up or down, that line left or right (the Move switch); the whole grid selected: a press on one of its columns moves the
-         whole grid, freely */
-      if (evt.button === 0 && !evt.shiftKey) {
-        const lv = columnLevel(st), cpk = useColumnPick.getState()
-        if ((lv === 'row' || lv === 'line') && cpk.anchor) {
-          const ps = pickedColumns(st), g = ps.length && st.objects.find(o => o.id === ps[0].gridId), pad = 8 / view.current.zoom
-          const x0 = Math.min(...ps.map(c => c.x)) - pad, y0 = Math.min(...ps.map(c => c.y)) - pad, x1 = Math.max(...ps.map(c => c.x + c.w)) + pad, y1 = Math.max(...ps.map(c => c.y + c.h)) + pad
-          if (g && world.x >= x0 && world.x <= x1 && world.y >= y0 && world.y <= y1) {
-            if (!pickableIn(st.layers)(g)) { notify(COLS_LOCKED); return }
-            const [ai, aj] = cpk.anchor.key.split(',').map(Number)
-            setStickyBayMode(false); pickedOnPlan()
-            const onCol = !!columnAt(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize || 40)
-            colLine.current = { g0: g, col: ps[0], from: world, sx: evt.clientX, sy: evt.clientY, axis: lv === 'row' ? 'y' : 'x', i: lv === 'row' ? aj : ai, level: lv, armed: true, offCol: !onCol }
-            return
-          }
-        }
-        if (lv === 'grid' && cpk.anchor) {
-          const col = columnAt(st.objects, st.layers, world.x, world.y, view.current.zoom, st.gridSize || 40), g = col && col.gridId === cpk.anchor.gridId && st.objects.find(o => o.id === col.gridId)
-          if (g) {
-            if (!pickableIn(st.layers)(g)) { notify(COLS_LOCKED); return }
-            setStickyBayMode(false); pickedOnPlan()
-            colLine.current = { g0: g, col, from: world, sx: evt.clientX, sy: evt.clientY, level: 'grid', moved: false }
-            return
-          }
-        }
-      }
       /* A column (STUDIO.md §7, columnPick.js): a click picks that one column out of its grid — even on a locked
          Columns layer (locked: it cannot be moved, not clicked). Only an unlocked grid then drags. */
       /* (what holds the press is decided once, by the one hit rule — hitTest.js pickAt: a column square, a wall or a
@@ -1586,25 +1603,43 @@ export function useCanvasInteraction({
            guide and the one distance while it moves (ColumnTool.jsx); one undo; Esc puts it back */
         // (round 5) the whole grid: moved freely, on whole inches (Alt: as the pointer goes), one undo on the drop
         if (cl.level === 'grid') {
-          if (!cl.moved) { if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return; cl.moved = true; setDragging(true); setCursor('move') }
+          if (!cl.moved) { if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return; cl.moved = true; setDragging(true); setCursor('move'); useColumnLine.setState({ grid: cl.g0.id }) }
           const box1 = stage.container().getBoundingClientRect(), w1 = screenToWorld(view.current, { x: evt.clientX - box1.left, y: evt.clientY - box1.top }), inch = (useCanvasStore.getState().gridSize || 40) / 12
           let ddx = w1.x - cl.from.x, ddy = w1.y - cl.from.y
           if (!snapOffKey(evt)) { ddx = Math.round(ddx / inch) * inch; ddy = Math.round(ddy / inch) * inch }
           useCanvasStore.getState().updateObject(cl.g0.id, { x: cl.g0.x + ddx, y: cl.g0.y + ddy })
           return
         }
+        /* (round 6, item 2) a free move: the columns `cols` taken off their grid (a line left with none goes, the lines lettered
+           again) and carried as single columns — the one pressed leads; placed where they are let go, each joining the line it
+           lands on or starting one (utils/gridJoin.js); one distance each way while they move (ColumnTool.jsx); one undo; Esc
+           puts them back */
+        const freeMove = (cols) => {
+          const st0 = useCanvasStore.getState(), g0 = st0.objects.find(o => o.id === cl.g0.id), gs0 = st0.gridSize || 40
+          const ctr = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 }), dist = (c) => Math.hypot(ctr(c).x - cl.from.x, ctr(c).y - cl.from.y)
+          const list = (cols || []).filter(c => c && c.key).sort((p, q) => dist(p) - dist(q))
+          if (!g0 || !list.length) return false
+          const patch = removeColumns(g0, st0.objects, list.map(c => c.key), gs0)
+          cl.level = 'column'; cl.moving = true; cl.armed = false
+          setDragging(true); setCursor('move')
+          useCanvasStore.setState({ objects: patch ? st0.objects.map(o => (o.id === g0.id ? { ...g0, ...patch } : o)) : st0.objects.filter(o => o.id !== g0.id), selectedIds: [] })
+          const items = list.map((c, k) => ({ id: g0.id + ':moving' + (k ? ':' + k : ''), ...oneColumn(ctr(c).x, ctr(c).y, c.w, c.h, { fill: g0.fill, stroke: g0.stroke }) }))
+          startPlacement(useCanvasStore, items, { at: cl.from, grab: true, onCancel: () => { const s1 = useCanvasStore.getState(); useCanvasStore.setState({ objects: s1.objects.some(o => o.id === g0.id) ? s1.objects.map(o => (o.id === g0.id ? g0 : o)) : [...s1.objects, g0] }) } })
+          return true
+        }
+        const far = Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) >= MOVE_THRESHOLD
+        // several columns picked: they move freely
+        if (cl.level === 'group') { if (!far) return; if (!freeMove(cl.cols)) return }
+        // a row or a line: a straight drag moves its line (the Move switch); one that goes sideways — at the start, or later more
+        // than 8 px and a third of the way it went — moves its columns freely
+        if ((cl.level === 'row' || cl.level === 'line') && !cl.bubble && far) {
+          const ddx = Math.abs(evt.clientX - cl.sx), ddy = Math.abs(evt.clientY - cl.sy), cross = cl.axis === 'y' ? ddx : ddy, along = cl.axis === 'y' ? ddy : ddx
+          const cols = cl.cols || pickedColumns(useCanvasStore.getState())
+          if (cl.armed && cross > along) { if (!freeMove(cols)) return }
+          else if (!cl.armed && cross > 8 && cross > along / 3) { abandonLineDrag(useCanvasStore, cl.g0); dropDragBay(); if (!freeMove(cols)) return }
+        }
         if (cl.level === 'column') {
-          if (!cl.moving) {
-            if (Math.hypot(evt.clientX - cl.sx, evt.clientY - cl.sy) < MOVE_THRESHOLD) return
-            const st0 = useCanvasStore.getState(), g0 = st0.objects.find(o => o.id === cl.g0.id), gs0 = st0.gridSize || 40
-            if (!g0 || !cl.col.key) return
-            const patch = removeColumns(g0, st0.objects, [cl.col.key], gs0)
-            cl.moving = true
-            setDragging(true)
-            useCanvasStore.setState({ objects: patch ? st0.objects.map(o => (o.id === g0.id ? { ...g0, ...patch } : o)) : st0.objects.filter(o => o.id !== g0.id), selectedIds: [] })
-            const c0 = oneColumn(cl.col.x + cl.col.w / 2, cl.col.y + cl.col.h / 2, cl.col.w, cl.col.h, { fill: g0.fill, stroke: g0.stroke })
-            startPlacement(useCanvasStore, [{ id: g0.id + ':moving', ...c0 }], { at: cl.from, grab: true, onCancel: () => { const s1 = useCanvasStore.getState(); useCanvasStore.setState({ objects: s1.objects.some(o => o.id === g0.id) ? s1.objects.map(o => (o.id === g0.id ? g0 : o)) : [...s1.objects, g0] }) } })
-          }
+          if (!cl.moving) { if (!far) return; if (!freeMove([cl.col])) return }
           const box0 = stage.container().getBoundingClientRect()
           movePlacement(useCanvasStore, screenToWorld(view.current, { x: evt.clientX - box0.left, y: evt.clientY - box0.top }), view.current.zoom, undefined, { noSnap: snapOffKey(evt) })
           return
@@ -1900,7 +1935,9 @@ export function useCanvasInteraction({
       colLine.current = null
       if (cl) {
         // (round 4) a column dragged on its own: placed where it was let go — one undo
-        if (cl.level === 'grid') { if (cl.moved) { setDragging(false); const g = useCanvasStore.getState().objects.find(o => o.id === cl.g0.id); if (g && (g.x !== cl.g0.x || g.y !== cl.g0.y)) useCanvasStore.getState().commitObjectUpdate(g.id, { x: g.x, y: g.y }); setCursor(spaceDown.current ? 'grab' : 'default') } return }
+        // (round 6) the whole grid pressed off its columns, never moved: a plain click — what is under it
+        if (cl.level === 'grid' && !cl.moved && cl.offCol) { const s1 = useCanvasStore.getState(), hid = hitTest(s1.objects, s1.layers, cl.from.x, cl.from.y, view.current.zoom, s1.gridSize); if (hid && hid !== cl.g0.id) s1.selectObject(hid, false); else s1.clearSelection(); return }
+        if (cl.level === 'grid') { if (cl.moved) { useColumnLine.setState({ grid: null }); setDragging(false); const g = useCanvasStore.getState().objects.find(o => o.id === cl.g0.id); if (g && (g.x !== cl.g0.x || g.y !== cl.g0.y)) useCanvasStore.getState().commitObjectUpdate(g.id, { x: g.x, y: g.y }); setCursor(spaceDown.current ? 'grab' : 'default') } return }
         if (cl.level === 'column') { if (cl.moving) { setDragging(false); if (!commitPlacement(useCanvasStore)) cancelPlacing() } return }
         // a row or line pressed, never moved: on one of its columns nothing; elsewhere in its outline a plain click — what is under it
         if (cl.armed) { if (cl.offCol) { const s1 = useCanvasStore.getState(), hid = hitTest(s1.objects, s1.layers, cl.from.x, cl.from.y, view.current.zoom, s1.gridSize); if (hid && hid !== cl.g0.id) s1.selectObject(hid, false); else s1.clearSelection() } return }

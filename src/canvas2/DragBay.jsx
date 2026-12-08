@@ -48,6 +48,8 @@ export function startDragBay(g0, axis, i) {
   const hi0 = (axis === 'x' ? gridLines(g0).xs : gridLines(g0).ys)[i]
   useDragBay.setState({ act: { gridId: g0.id, axis, i, g0, lo, hi0, phase: 'drag', typed: null, consumed: false, hist: null } })
 }
+/** (round 6, item 2) The line drag became a free move (it went sideways): its bay box gone, nothing written. */
+export const dropDragBay = () => { settled = false; clear() }
 /** Has the drag been settled by the box (Enter or Esc)? The drag then lets go without writing. */
 export const dragBayConsumed = () => settled
 /** The release: the box stays 3 s (unless a number is being typed). */

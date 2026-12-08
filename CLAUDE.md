@@ -73,7 +73,8 @@ This file holds the rules; `CODEBASE.md` holds the map.
    changed.
 
 10. **Column grid rule 3 — moving a column line (PP's decision; replaces "the line and every line beyond it").** A row or a
-   line selected (item 12) and dragged, a gridline's bubble dragged, and a bay width typed, follow the **Move** switch in the
+   line selected (item 12) and dragged straight (a row up or down, a line left or right — round 6: a drag that goes sideways moves
+   its columns freely, item 12), a gridline's bubble dragged, and a bay width typed, follow the **Move** switch in the
    column's selection bar: **This line** (the default) — only that line moves, the two bays beside it change, every other line
    stays; **All after** — that line and every line past it move, keeping their spacing. One undo per move. The choice is remembered
    in the browser (`utils/columnMove.js`). All after on a line with no line after it (the last, or the one before the far wall's,
@@ -89,13 +90,21 @@ This file holds the rules; `CODEBASE.md` holds the map.
    (`utils/gridJoin.js`; a building with no grid gets one). Deleting a line's last column takes the line, its bubble and its
    dimension; the lines are lettered again in order. Saved single columns join on load, an old pillar keeping its own size
    (`colSizes`; PP). A new line's other spots were never columns (`emptyCols`): not Deleted columns, never restored — only
-   columns really deleted count and come back with Restore (PP). **Placing** (panel 1; round 5): ONE distance in each
+   columns really deleted count and come back with Restore (PP). **Placing** (panel 1; rounds 5–6): ONE distance in each
    direction — across, to the column it lines up with in its row, else the nearest wall; down, to the column in its line, else the
    nearest wall — never two the same way, with a thin dashed line to each column it lines up with; a thin line with plain blue text on
-   white; the same pasting, repeating and dragging; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
-   Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; A row or a line chosen: a drag from anywhere in its outline moves it — a row
-   up or down, a line left or right (the Move switch; the live distance to the line each side; snap: whole-foot gaps, Alt none);
-   the whole grid chosen: a drag on one of its columns moves it freely. One undo each. Esc
+   white, **touching what it measures** (round 6): on the column's own centre line, from the wall's inner face (or the other
+   column's face) to this column's face — the length shown is the length drawn, face to face — the text just above a horizontal
+   line and just beside a vertical one; something on that line (a rack, a label): moved off it by a small fixed gap, with two
+   extension lines back to the faces (CAD); the same pasting, repeating and dragging; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
+   Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; **Moving** (round 6; was: a row only up or
+   down): every selection moves freely, any way, from a column or anywhere inside it — Column, Row ↔, Line ↕, a box or Shift set
+   of columns (carried off the grid and joined again where they land: the line they land on, else a new line; a line left with no
+   column goes, the lines lettered again; one distance each way while moving; snap onto lines and walls, Alt none), Whole grid
+   (moved as one; its distance to the walls), Ctrl+A or a box of objects (a press inside them moves them all). A row or a line
+   dragged straight moves its line (the Move switch; the live distance to the line each side; snap: whole-foot gaps, Alt none);
+   once the drag goes sideways (more than 8 px and a third of its way) it moves freely. A click with no drag off the columns: what
+   is under it. One undo each. Esc
    steps back Whole grid → Line → Row → Column → nothing. **Repeat** (panel 3): a column, a row or a line — ↓ ↑ ← →, Spacing (the
    grid's that way, else 25 ft), Count (1); faint copies and one spacing dimension; Enter or Done places them (one undo, they
    join the grid), Esc cancels; copies outside the building refused, red, with the reason (`utils/columnRepeat.js`).

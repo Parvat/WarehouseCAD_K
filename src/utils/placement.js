@@ -93,6 +93,21 @@ export function snapPlacement(items, objects, world, gridSize = 40, zoom = 1, pr
     const s = snapOneColumn(items[0], objects, world, gridSize, zoom, noSnap), home = buildingAt(objects, s.x, s.y)
     return { dx: s.x - items[0].x, dy: s.y - items[0].y, snapped: s.snapped, fpId: home ? home.id : null }
   }
+  /* (round 6, item 2) several columns moved together (a row, a line, a box of columns): the move that brings one of them onto a
+     gridline or a wall within the snap, each way on its own — the nearest; Alt held: none */
+  if (items.length > 1 && items.every(isOneColumn)) {
+    // the move on whole inches, all together, so the spacing between them stays exactly as it was
+    const c = centreOf(items), inch = gridSize / 12, dx = Math.round((world.x - c.x) / inch) * inch, dy = Math.round((world.y - c.y) / inch) * inch, home = buildingAt(objects, items[0].x + dx, items[0].y + dy)
+    if (noSnap) return { dx, dy, snapped: { run: null, cross: null }, fpId: home ? home.id : null }
+    let bx = null, by = null
+    for (const it of items) {
+      const s = snapOneColumn(it, objects, { x: it.x + dx, y: it.y + dy }, gridSize, zoom, false)
+      const ex = s.x - (it.x + dx), ey = s.y - (it.y + dy)
+      if (s.snapped.run && (!bx || Math.abs(ex) < Math.abs(bx.d))) bx = { d: ex, why: s.snapped.run }
+      if (s.snapped.cross && (!by || Math.abs(ey) < Math.abs(by.d))) by = { d: ey, why: s.snapped.cross }
+    }
+    return { dx: dx + (bx ? bx.d : 0), dy: dy + (by ? by.d : 0), snapped: { run: bx?.why || null, cross: by?.why || null }, fpId: home ? home.id : null }
+  }
   const c = centreOf(items)
   let dx = world.x - c.x, dy = world.y - c.y
   const fps = items.filter(o => FP.has(o.type))

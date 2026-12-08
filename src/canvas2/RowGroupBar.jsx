@@ -181,7 +181,9 @@ function Notices() {
     // the zone's change and the bays it took or gave back are one undo step (rackingAreaTool's keeper)
     out.push(<Timed key="area-note" label="Zone change" ms={NOTICE_UNDO_MS} stamp={areaNote} onDone={dismissAreaNote}><NoticePill label="Zone change" onUndo={undo(dismissAreaNote)} onClose={dismissAreaNote} closeLabel="Dismiss">{zoneNoteText(areaNote)}</NoticePill></Timed>)
   }
-  if (placing && !placing.columnTool) {   // (the Column tool has its own bar: canvas2/ColumnTool.jsx)
+  // (round 6) columns being dragged (one, a row, a line, a box of them) are moved, not placed: no "Click to place"
+  const dragging = placing && placing.items?.length && placing.items.every(o => /:moving(:|$)/.test(String(o.id)))
+  if (placing && !placing.columnTool && !dragging) {   // (the Column tool has its own bar: canvas2/ColumnTool.jsx)
     const lines = !placing.blocked && placing.warnings?.length ? placing.warnings.map(t => ({ text: `Check — ${t}`, tone: 'amber' })) : []
     out.push(
       <div key="place" style={live}>

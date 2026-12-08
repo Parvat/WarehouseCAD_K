@@ -102,6 +102,14 @@ export function endLineDrag(store, g0) {
   if (g && JSON.stringify(g) !== JSON.stringify(g0)) store.getState().commitObjectUpdate(g.id, g)
 }
 
+/** (round 6, item 2) The line drag left for a free move: the grid put back as the drag found it, nothing written. */
+export function abandonLineDrag(store, g0) {
+  told = null
+  useColumnLine.setState({ live: null })
+  const st = store.getState()
+  if (st.objects.some(o => o.id === g0.id)) store.setState({ objects: st.objects.map(o => (o.id === g0.id ? g0 : o)) })
+}
+
 /** A typed gap (the card): line `i` on `axis` moved so its gap to the previous (`side` 'prev') or next line is `px` —
  *  one undo step. */
 export function setLineGap(store, gridId, axis, i, side, px) {
