@@ -862,7 +862,8 @@ describe('EV — the wiring', () => {
   it('EV-wire: no paint tool on the canvas (types are set from a selection); the legend stays; the keeper is installed; the editor is in Properties (never floating); no Simple / Detailed, nothing of it stored', async () => {
     const c2 = readFileSync(new URL('../../canvas2/Canvas2.jsx', import.meta.url), 'utf8')
     // (door-row round: a row of doors is the door tool's own Row — no separate tool's press)
-    expect(c2).toMatch(/splitting \? splitMouseDown : dooring \? doorMouseDown : onStageMouseDown/)
+    // (dimensions E) the Dimension tool's clicks between the Door tool's and the plain ones — still no paint tool
+    expect(c2).toMatch(/splitting \? splitMouseDown : dooring \? doorMouseDown : dimming \? dimMouseDown : onStageMouseDown/)
     expect(/<ElevLegend \/>/.test(c2)).toBe(false)   // Studio: the colours toggle is the bottom-right island's Elevations
     const app = readFileSync(new URL('../../App.jsx', import.meta.url), 'utf8')
     expect(app).toMatch(/installElevationsKeeper\(useCanvasStore\)/)

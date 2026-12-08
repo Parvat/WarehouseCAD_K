@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { Group, Rect, Line, Text } from 'react-konva'
 import { useCanvasStore } from '../store/useCanvasStore'
-import { useView } from './live'
+import { useView, useLiveObjects } from './live'
 import { parseLength, editLength, useUnits } from '../utils/units'
 import { planGapType, useGapMove, setGapMove } from '../utils/gapType'
 import { planUserDim } from '../utils/userDims'   // (dimensions E)
@@ -26,7 +26,7 @@ const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 export function GapEdit() {
   const edit = useGapEdit(s => s.edit)
   const view = useView(), U = useUnits(), mode = useGapMove(s => s.mode)
-  const objects = useCanvasStore(s => s.objects), gs = useCanvasStore(s => s.gridSize) || 40, layers = useCanvasStore(s => s.layers), T = useCanvasStore(s => s.elevations)
+  const objects = useLiveObjects(), gs = useCanvasStore(s => s.gridSize) || 40, layers = useCanvasStore(s => s.layers), T = useCanvasStore(s => s.elevations)
   const [text, setText] = useState('')
   const seed = useRef(''), ref = useRef(null)
   const ft = edit ? (edit.gapHi - edit.gapLo) / gs : 0
@@ -102,7 +102,7 @@ export function GapEdit() {
  *  ("R2, R3 move") — panel 4. */
 export function GapEditMarks() {
   const plan = useGapEdit(s => s.plan), edit = useGapEdit(s => s.edit)
-  const objects = useCanvasStore(s => s.objects), gs = useCanvasStore(s => s.gridSize) || 40, T = useCanvasStore(s => s.elevations)
+  const objects = useLiveObjects(), gs = useCanvasStore(s => s.gridSize) || 40, T = useCanvasStore(s => s.elevations)
   if (!edit || !plan || !plan.ids || !plan.ids.length) return null
   const fs = Math.max(edit.box.h * 0.66, 1)
   const fps = plan.ids.map(id => objects.find(o => o.id === id)).filter(Boolean).map(rackFootprint)

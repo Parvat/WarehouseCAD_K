@@ -445,10 +445,10 @@ export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid
     const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))]
     const spots = [], all = []
     for (const L of gapDims(objects, gridSize)) {
-      if (skip && skip.has(L.rackId)) continue   // (a moving row: its gaps are the drag's, DragGapDims)
+      if (skip && (skip.has(L.rackId) || (L.rackIds || []).some(id => skip.has(id)))) continue   // (a moving row: its gaps are the drag's, DragGapDims)
       const o = aisleLabelOps(L, lz, { solids }), box = o.find(q => q.op === 'rect')
       all.push(...o)
-      if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
+      if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, rowIds: L.rowIds, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
     }
     return { all, spots }
   }, [objects, gridSize, lz, avoid, rows, skip])

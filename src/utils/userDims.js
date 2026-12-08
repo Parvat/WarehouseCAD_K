@@ -12,11 +12,11 @@
 // both back), with a note.
 import { create } from 'zustand'
 import { rackFootprint, expandColumnGrid } from '../generate/columnCheck'
-import { getObjectBounds } from './canvas'
+import { getObjectBounds, getFpWallSegments } from './canvas'
 import { fmtPx } from './units'
 import { pickableIn } from './layers'
 import { snapshotOf } from './elevations'
-import { notify } from './notice'
+import { notify, useNotice } from './notice'
 
 export const DIM_TYPE = 'annot_dim'
 export const isUserDim = (o) => !!o && o.type === DIM_TYPE
@@ -38,9 +38,10 @@ export function endBox(objects, e, gs = 40) {
     return c ? { x: c.x + c.w / 2, y: c.y + c.h / 2, w: 0, h: 0 } : null
   }
   if (e.kind === 'wall') {
-    const P = Array.isArray(o.fpVerts) && o.fpVerts.length >= 3 ? o.fpVerts : [{ x: o.x, y: o.y }, { x: o.x + o.width, y: o.y }, { x: o.x + o.width, y: o.y + o.height }, { x: o.x, y: o.y + o.height }]
-    const p = P[e.wall % P.length], q = P[(e.wall + 1) % P.length]
-    if (!p || !q) return null
+    // the wall numbered as the wall pick numbers it (utils/canvas.js getFpWallSegments)
+    const seg = getFpWallSegments(o, gs).find(q => q.index === e.wall)
+    if (!seg) return null
+    const p = seg.a, q = seg.b
     return { x: Math.min(p.x, q.x), y: Math.min(p.y, q.y), w: Math.abs(q.x - p.x), h: Math.abs(q.y - p.y) }
   }
   if (RACK.test(o.type || '')) return rackFootprint(o)
@@ -111,6 +112,7 @@ export function installDimKeeper(store) {
   let seenHistory = store.getState().history, seenIndex = store.getState().historyIndex, lastObjects = null, busy = false
   const check = (st) => {
     if (busy) return
+    const histBefore = seenHistory, idxBefore = seenIndex
     const prevTop = seenHistory && seenIndex >= 0 ? seenHistory[seenIndex] : undefined
     const action = st.history !== seenHistory && st.historyIndex > 0 && prevTop !== undefined && st.history?.[st.historyIndex - 1] === prevTop
     seenHistory = st.history; seenIndex = st.historyIndex
@@ -131,7 +133,13 @@ export function installDimKeeper(store) {
     busy = true
     try { store.setState(patch) } finally { busy = false }
     seenHistory = store.getState().history; seenIndex = store.getState().historyIndex; lastObjects = store.getState().objects
-    if (action) notify(`${gone.length} dimension${gone.length === 1 ? '' : 's'} removed — what ${gone.length === 1 ? 'it' : 'they'} measured is gone`)
+    // said after any change but an undo or a redo (a Regenerate writes its history its own way)
+    const undoRedo = st.history === histBefore && st.historyIndex !== idxBefore
+    if (!undoRedo) {
+      // said a moment later, joined to what the action itself says (a Regenerate's notice would otherwise replace it)
+      const ours = `${gone.length} dimension${gone.length === 1 ? '' : 's'} removed — what ${gone.length === 1 ? 'it' : 'they'} measured is gone`, t0 = Date.now()
+      setTimeout(() => { const n = useNotice.getState(); if (n.text && n.at >= t0 && !n.text.includes(ours)) notify(`${n.text} · ${ours}`, n.hint, { undo: !!n.undo }); else notify(ours) }, 900)
+    }
   }
   check(store.getState())
   return store.subscribe(check)
@@ -141,6 +149,9 @@ export function installDimKeeper(store) {
 export function endAt(objects, layers, w, zoom, gs, H, CP) {
   const col = CP && CP.columnAt(objects, layers, w.x, w.y, zoom, gs)
   if (col && col.key) return { kind: 'col', id: col.gridId, key: col.key }
+  // a wall wins over a rack whose pick padding reaches over it — unless the point is inside the rack itself
+  const wall0 = H.fpWallHitTest(objects, layers, w.x, w.y, zoom, gs)
+  if (wall0 && !(objects || []).some(o => RACK.test(o.type || '') && (() => { const f = rackFootprint(o); return w.x > f.x && w.x < f.x + f.w && w.y > f.y && w.y < f.y + f.h })())) return { kind: 'wall', id: wall0.objId, wall: wall0.wallIdx }
   const id = H.hitTest(objects, layers, w.x, w.y, zoom, gs)
   const o = id && objects.find(q => q.id === id)
   if (o && FP.test(o.type || '')) {
@@ -157,6 +168,11 @@ export function endAt(objects, layers, w, zoom, gs, H, CP) {
 export function axisOf(objects, a, b, gs = 40) {
   const A = endBox(objects, a, gs), B = endBox(objects, b, gs)
   if (!A || !B) return 'x'
+  // two ends side by side over some of their height are measured left–right; one above the other over some of their width,
+  // up–down (rows of different lengths across an aisle); else the way they lie apart most
+  const ox = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x), oy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y)
+  if (oy > 0.5 && ox <= 0.5) return 'x'
+  if (ox > 0.5 && oy <= 0.5) return 'y'
   const dx = Math.abs((A.x + A.w / 2) - (B.x + B.w / 2)), dy = Math.abs((A.y + A.h / 2) - (B.y + B.h / 2))
   return dx >= dy ? 'x' : 'y'
 }

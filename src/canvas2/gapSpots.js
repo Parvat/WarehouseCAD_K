@@ -40,3 +40,5 @@ export function userDimAt(p, zoom = 1) {
   }
   return null
 }
+/** Your dimensions' lines as last drawn (the tests read them). */
+export const userDimLinesNow = () => DIM_LINES.slice()

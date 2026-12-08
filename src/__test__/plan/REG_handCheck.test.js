@@ -13953,6 +13953,303 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return import("/src/utils/columnTool.js").then(M => M.useColumnTool.getState())')).toEqual(t0)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
     }, T)
+    /* ── dimensions (design/dimensions.png) ── */
+    // what is drawn: every automatic dimension's value (its group name, its text, its colour), the live drag / placing gaps,
+    // your own dimensions' values
+    const dimLook = () => L.page.evaluate(() => {
+      const st = window.Konva.stages[0], texts = (sel) => st.find('Text').filter(t => t.isVisible() && t.findAncestor(sel)).map(t => ({ t: t.text(), fill: t.fill() }))
+      return {
+        ticks: st.find('.dim-tick').length,
+        pills: st.find(n => n.getClassName() === 'Rect' && n.findAncestor(a => /^aisle:/.test(a.name() || '')) && (n.fill() && n.fill() !== 'rgba(0,0,0,0)')).length,
+        aisle: st.find('Text').filter(t => t.isVisible() && t.findAncestor(a => /^aisle:/.test(a.name() || ''))).map(t => ({ t: t.text(), fill: t.fill() })),
+        gaps: texts('.gap-dims'), drag: texts('.drag-gap-dims'), was: st.find('.drag-was').length,
+        user: st.find('Text').filter(t => t.isVisible() && t.findAncestor(a => /^user-dim:/.test(a.name() || ''))).map(t => t.text()),
+        move: st.find('.gap-move-outline').length, note: st.find('.gap-move-note').map(t => t.text()),
+      }
+    })
+    const dimSpots = () => L.S('return import("/src/canvas2/gapSpots.js").then(G => G.gapSpotsAll().map(s => ({ ...s })))')
+    const dimLines = () => L.S('return import("/src/canvas2/gapSpots.js").then(G => G.userDimLinesNow())')
+    /** a point on rack `arg` where a click picks exactly it (no column, no wall there) */
+    const onRack = (id) => L.S(`return import('/src/generate/columnCheck.js').then(C => { const st = S.getState(), z = st.zoom, gs = st.gridSize || 40, r = st.objects.find(o => o.id === arg), f = C.rackFootprint(r)
+      // (its real outline — turned at 90°, too — and inside it, not its pick padding)
+      for (let fy = 0.2; fy < 0.9; fy += 0.1) for (let fx = 0.1; fx < 0.95; fx += 0.04) { const x = f.x + f.w * fx, y = f.y + f.h * fy
+        if (H.hitTest(st.objects, st.layers, x, y, z, gs) === r.id && !(CP && CP.columnAt(st.objects, st.layers, x, y, z, gs))) return { x, y } }
+      return null })`, id)
+    /** a point on the building's wall `arg` ('left' | 'right') where a click picks the wall itself, nearest the height `y` */
+    const onWall = (side, y) => L.S(`return Promise.all([import('/src/generate/columnCheck.js'), import('/src/utils/canvas.js')]).then(([C, K]) => { const st = S.getState(), z = st.zoom, gs = st.gridSize || 40, fp = st.objects.find(o => /^fp_/.test(o.type)), x = arg.side === 'left' ? fp.x - 3 / z : fp.x + fp.width + 3 / z
+      // (3 screen px outside its line: a rack 3 in inside it is under a pixel away, zoomed out)
+      // (never where a rack stands across the wall — a click there is that rack's)
+      const fs = st.objects.filter(o => /^rack_/.test(o.type)).map(C.rackFootprint), inRack = (yy) => fs.some(f => x > f.x && x < f.x + f.w && yy > f.y && yy < f.y + f.h)
+      let best = null
+      for (let fy = 0.03; fy < 0.98; fy += 0.01) { const yy = fp.y + fp.height * fy, w = H.fpWallHitTest(st.objects, st.layers, x, yy, z, gs)
+        if (!w || (CP && CP.columnAt(st.objects, st.layers, x, yy, z, gs))) continue
+        // (that wall itself, running up and down — not the top or bottom one at a corner)
+        const seg = K.getFpWallSegments(st.objects.find(o => o.id === w.objId), gs).find(q => q.index === w.wallIdx)
+        if (!seg || Math.abs(seg.a.x - seg.b.x) > 0.5) continue
+        const hid = H.hitTest(st.objects, st.layers, x, yy, z, gs), ho = st.objects.find(o => o.id === hid)
+        if (hid && ho && !/^fp_/.test(ho.type) && !/^rack_/.test(ho.type)) continue   // (a rack's pick padding over the wall: the wall still wins — utils/userDims.js endAt)
+        if (inRack(yy)) continue
+        const d = Math.abs(yy - arg.y); if (!best || d < best.d) best = { x, y: yy, d } }
+      return best })`, { side, y })
+    const ftOf = (t) => { const m = /^(\d+)′(?:[- ](\d+(?:\.\d+)?)″)?$/.exec(String(t).trim()) || /^(\d+)' ?(?:(\d+)")?$/.exec(String(t).trim()) || /^(\d+)"$/.exec(String(t).trim()); if (!m) return NaN; return m.length === 2 ? +m[1] / 12 : +m[1] + (m[2] ? +m[2] / 12 : 0) }
+    const racksY = () => L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).map(o => [o.id, o.x, o.y])')
+    /** a click on a spot's value (its box's middle, on the canvas) */
+    const clickSpot = async (s) => { const p = await L.toScreen({ x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 }); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(300) }
+    /** an aisle's spot whose value is on clear canvas (not under an island), the rows after it in its run with room past them */
+    const aisleSpot = async () => {
+      const all = (await dimSpots()).filter(s => s.kind === 'aisle')
+      for (const s of all) { const p = await L.toScreen({ x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 }); if (await L.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', [p.x, p.y])) return s }
+      return null
+    }
+    const gapBox = () => L.page.getByRole('textbox', { name: 'Gap (ft)' })
+
+    onceIt('REG-dim-look (click): every automatic gap is a CAD dimension — a line with a tick at each end, the value on it in blue, no pill; a wall to its first and last rows and the flues are dimensions too; red text with what it needs only below the minimum (design/dimensions.png panels 1 and 6)', async () => {
+      await open()
+      const d = await dimLook()
+      expect(d.aisle.length).toBeGreaterThan(0)
+      expect([d.ticks > 0, d.pills, d.aisle.filter(a => !(a.fill === '#2F6FD6' || a.fill === '#C0392B'))]).toEqual([true, 0, []])
+      // the walls and the flues (render/gapDims.js), clickable like the aisles
+      const kinds = new Set((await dimSpots()).map(s => s.kind))
+      expect([kinds.has('aisle'), kinds.has('flue') || kinds.has('wall-lo') || kinds.has('wall-hi')]).toEqual([true, true])
+      expect(d.gaps.filter(g => g.fill !== '#2F6FD6')).toEqual([])
+      // too narrow: an aisle typed to 5 ft (This row) — its value red, "· needs …"
+      const s = await aisleSpot(); expect(!!s).toBe(true)
+      await clickSpot(s)
+      await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'This row' }).click()
+      await gapBox().fill(`5'`); await gapBox().press('Enter'); await L.page.waitForTimeout(500)
+      const red = (await dimLook()).aisle.filter(a => a.fill === '#C0392B')
+      // (the value: 5′, with what it needs — or, too long for its gap at this size, the value alone)
+      expect(red.some(a => /^5'( · needs .+)?$/.test(a.t)), JSON.stringify(red)).toBe(true)
+      await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-type (click): a click on an automatic dimension opens a box with its value in feet and inches; Move All after moves the row past it and every row after it, This row only that row — the rows that will move blue with an arrow before Enter; one undo; a value that would push a row through the wall refused with the most that fits; 0 refused inline; Esc cancels (panel 4)', async () => {
+      await open()
+      const gs = await gs7(), s = await aisleSpot()
+      expect(!!s).toBe(true)
+      const y0 = await racksY(), h0 = await hist7()
+      await clickSpot(s)
+      expect(await gapBox().inputValue()).toMatch(/^\d+′-\d+(?: \S+)?″$/)
+      const ft0 = (s.gapHi - s.gapLo) / gs
+      // All after (the default): 1 ft more — before Enter the rows that will move are blue, with their names
+      await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'All after' }).click()
+      await gapBox().fill(String(+(ft0 + 1).toFixed(4))); await L.page.waitForTimeout(250)
+      const pre = await dimLook()
+      const err0 = await L.page.locator('[data-gap-error]').count()
+      if (err0) {
+        // the far wall leaves no room for every row after it: refused, nothing moves (the reason under the box)
+        expect(await L.page.locator('[data-gap-error]').textContent()).toMatch(/^Max .+ — .+ would hit the wall$/)
+        await gapBox().press('Escape')
+      } else {
+        expect([pre.move > 0, pre.note.some(n => / move$/.test(n))]).toEqual([true, true])
+        await gapBox().press('Enter'); await L.page.waitForTimeout(400)
+        const y1 = await racksY(), moved = y1.filter(([id, x, y]) => { const w = y0.find(q => q[0] === id); return Math.abs(w[1] - x) > 0.5 || Math.abs(w[2] - y) > 0.5 })
+        expect(moved.length).toBe(pre.move)
+        expect((await hist7()) - h0).toBe(1)
+        await dfUndo(); expect(await racksY()).toEqual(y0)
+      }
+      // This row: only the row past the gap, 6 in less
+      await clickSpot(s)
+      await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'This row' }).click()
+      await gapBox().fill(`${Math.floor(ft0)}' ${Math.round((ft0 - Math.floor(ft0)) * 12 - 6 + 12) % 12}"`)
+      await L.page.waitForTimeout(250)
+      expect((await dimLook()).move).toBe(1)
+      await gapBox().press('Enter'); await L.page.waitForTimeout(400)
+      const y2 = await racksY(), moved2 = y2.filter(([id, x, y]) => { const w = y0.find(q => q[0] === id); return Math.abs(w[1] - x) > 0.5 || Math.abs(w[2] - y) > 0.5 })
+      expect(moved2.length).toBe(1)
+      await dfUndo(); expect(await racksY()).toEqual(y0)
+      // through the wall: refused with the most that fits; 0: refused inline; Esc: nothing
+      await clickSpot(s)
+      await gapBox().fill(`900'`); await L.page.waitForTimeout(250)
+      expect(await L.page.locator('[data-gap-error]').textContent()).toMatch(/^Max .+ — .+ would hit the wall$/)
+      await gapBox().press('Enter'); await L.page.waitForTimeout(300)
+      expect([await gapBox().count(), await racksY()]).toEqual([1, y0])
+      await gapBox().fill('0'); await L.page.waitForTimeout(250)
+      expect(await L.page.locator('[data-gap-error]').textContent()).toBe('Type a length above 0')
+      await gapBox().press('Escape'); await L.page.waitForTimeout(250)
+      expect([await gapBox().count(), await racksY(), (await hist7()) - h0]).toEqual([0, y0, 0])
+    }, T)
+
+    onceIt('REG-dim-drag (click): a row dragged — the gaps on both sides live as plain numbers, a faint outline where it was (panel 2); Esc during the drag puts it back; the arrow keys nudge a selected row 1 in, Shift 1 ft', async () => {
+      await open()
+      const gs = await gs7()
+      const r = await L.S('const rs = S.getState().objects.filter(o => /^rack_/.test(o.type)).sort((a, b) => a.y - b.y || a.x - b.x); return rs[Math.floor(rs.length / 2)]')
+      const at = { x: r.x + r.width * 0.3, y: r.y + r.height * 0.25 }
+      await L.click(at)
+      const a = await L.toScreen(at), b = await L.toScreen({ x: at.x + gs * 0.5, y: at.y + gs * 0.5 })
+      await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x + 6, a.y + 6, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 5 }); await L.page.waitForTimeout(300)
+      const live = await dimLook()
+      expect([live.drag.length >= 1, live.drag.every(d => Number.isFinite(ftOf(d.t))), live.was >= 1]).toEqual([true, true, true])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200); await L.page.mouse.up(); await L.page.waitForTimeout(300)
+      const r1 = await L.S('return S.getState().objects.find(o => o.id === arg)', r.id)
+      expect([r1.x, r1.y]).toEqual([r.x, r.y])
+      // the nudge: 1 in, then 1 ft with Shift
+      await L.click(at); await L.page.mouse.move(5, 300)
+      await L.page.keyboard.press('ArrowRight'); await L.page.waitForTimeout(200)
+      const r2 = await L.S('return S.getState().objects.find(o => o.id === arg)', r.id)
+      await L.page.keyboard.press('Shift+ArrowDown'); await L.page.waitForTimeout(200)
+      const r3 = await L.S('return S.getState().objects.find(o => o.id === arg)', r.id)
+      if (r2.x !== r.x) expect([+(r2.x - r.x).toFixed(4), +(r3.y - r2.y).toFixed(4)]).toEqual([+(gs / 12).toFixed(4), gs])   // (a locked row does not move)
+      await dfUndo(); await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-place (click): a rack copied and pasted follows the mouse with the gap to the nearest row and to the wall on its other side live (panel 3)', async () => {
+      await open()
+      const r = await L.S('const rs = S.getState().objects.filter(o => /^rack_/.test(o.type)).sort((a, b) => a.y - b.y || a.x - b.x); return rs[Math.floor(rs.length / 2)]')
+      const at = { x: r.x + r.width * 0.3, y: r.y + r.height * 0.25 }
+      await L.click(at); await L.page.keyboard.press('Control+c')
+      const p = await L.toScreen(at)
+      await L.page.mouse.move(p.x, p.y + 30); await L.page.keyboard.press('Control+v'); await L.page.waitForTimeout(250)
+      await L.page.mouse.move(p.x + 4, p.y + 36, { steps: 3 }); await L.page.waitForTimeout(300)
+      const d = await dimLook()
+      expect([d.drag.length >= 1, d.drag.every(x => Number.isFinite(ftOf(x.t)))]).toEqual([true, true])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
+    }, T)
+
+    onceIt('REG-dim-user (click): the Dimension tool — a click on a rack, one on the far wall, one for the line: your own dimension, attached (Select after); a rack dropped between its ends: the automatic gaps show the new spaces, yours keeps the overall value and moves off the rack (panel 7); typed — the second end would move, a wall refused; dragged to a new offset (one undo); the rack deleted takes it, with a note; one undo brings both back; copied with its building', async () => {
+      await open()
+      const gs = await gs7(), fp = await fpOf()
+      // the rack nearest the building's right wall, measured to that wall at its middle
+      const r = await L.S('const st = S.getState(); const fp = st.objects.find(o => /^fp_/.test(o.type)), inside = (o) => { const cx = o.x + o.width / 2, cy = o.y + o.height / 2; return cx > fp.x && cx < fp.x + fp.width && cy > fp.y && cy < fp.y + fp.height }; const rs = st.objects.filter(o => /^rack_/.test(o.type) && inside(o)); return rs.sort((a, b) => (b.x + b.width) - (a.x + a.width))[0]')
+      const pr = await onRack(r.id), pw = await onWall('right', pr.y), pl = await onWall('left', pr.y)
+      expect([!!pr, !!pw, !!pl]).toEqual([true, true, true])
+      const tool = async () => { await L.page.mouse.move(5, 890); await L.page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Dimension' }).click(); await L.page.waitForTimeout(200) }
+      // a short one first, the rack to the right wall: typed, its second end (the wall) cannot move — said inline; then deleted
+      await tool(); expect(await L.S('return S.getState().activeTool')).toBe('dimension')
+      await L.click(pr); await L.click(pw); await L.click({ x: (r.x + r.width + pw.x) / 2, y: pr.y - gs * 3 })
+      const dims = () => L.S('return S.getState().objects.filter(o => o.type === "annot_dim")')
+      const dw = (await dims())[0]
+      expect([dw?.a.kind, dw?.b.kind, dw?.axis, await L.S('return S.getState().activeTool')]).toEqual(['obj', 'wall', 'x', 'select'])
+      await clickSpot((await dimSpots()).find(s => s.kind === 'user'))
+      await gapBox().fill(`1'`); await L.page.waitForTimeout(250)
+      expect(await L.page.locator('[data-gap-error]').textContent()).toMatch(/^A wall moves with its building/)
+      await gapBox().press('Escape'); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
+      expect((await dims()).length).toBe(0)
+      // the left wall to the rack (the rack second): your own dimension, attached, Select after
+      await tool(); await L.click(pl); await L.click(pr)
+      await L.click({ x: (pl.x + pr.x) / 2, y: pr.y - gs * 3 })
+      const d0 = (await dims())[0]
+      expect([!!d0, d0?.a.kind, d0?.b.kind, d0?.axis, await L.S('return S.getState().activeTool')]).toEqual([true, 'wall', 'obj', 'x', 'select'])
+      const v0 = (await dimLook()).user
+      expect(v0.length).toBe(1)
+      // typed 1 ft less: the rack (the second end) moves 1 ft toward the wall; one undo
+      const us = (await dimSpots()).find(s => s.kind === 'user'), ft0 = (us.gapHi - us.gapLo) / gs
+      await clickSpot(us)
+      expect(await gapBox().inputValue()).toMatch(/^\d+′-\d+(?: \S+)?″$/)
+      await gapBox().fill(String(+(ft0 - 1).toFixed(4))); await gapBox().press('Enter'); await L.page.waitForTimeout(400)
+      expect(+((await L.S('return S.getState().objects.find(o => o.id === arg).x', r.id)) - r.x).toFixed(3)).toBe(+(-gs).toFixed(3))
+      await dfUndo(); expect(await L.S('return S.getState().objects.find(o => o.id === arg).x', r.id)).toBe(r.x)
+      // dragged to a new offset: one undo
+      const ln = await dimLines().then(l => l[0])
+      const h0 = await hist7(), y0 = (await dims())[0].y
+      await L.drag({ x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at }, { x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at - gs * 2 })
+      const px2 = 2 / (await L.S('return S.getState().zoom'))   // (the pointer lands on whole screen pixels)
+      expect([Math.abs((await dims())[0].y - (y0 - gs * 2)) < Math.max(gs * 0.2, px2), (await hist7()) - h0]).toEqual([true, 1])
+      await dfUndo(); expect((await dims())[0].y).toBe(y0)
+      // the rack deleted: the dimension goes with it, a note; one undo — both back
+      await L.click(pr); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(400)
+      expect((await dims()).length).toBe(0)
+      await expect.poll(() => L.page.locator('[aria-label="Notice"]').textContent().catch(() => ''), { timeout: 5000 }).toMatch(/1 dimension removed/)
+      await dfUndo()
+      expect([(await dims()).length, !!(await L.S('return S.getState().objects.find(o => o.id === arg)', r.id))]).toEqual([1, true])
+      expect((await dimLook()).user).toEqual(v0)
+      // copied with its building (and everything in it): the copy measures between the copies
+      await L.click({ x: fp.x + fp.width / 2, y: fp.y }); await L.page.keyboard.press('Control+c')
+      const below = await L.toScreen({ x: fp.x + fp.width / 2, y: fp.y + fp.height * 2.2 })
+      await L.page.mouse.move(below.x, below.y); await L.page.keyboard.press('Control+v'); await L.page.waitForTimeout(400)
+      if (await L.S('return import("/src/utils/placement.js").then(P => !!P.usePlacement.getState().active)')) { await L.page.mouse.click(below.x, below.y); await L.page.waitForTimeout(400) }
+      const ds = await dims()
+      if (ds.length === 2) expect([ds[1].a.id !== ds[0].a.id, ds[1].b.id !== ds[0].b.id]).toEqual([true, true])
+      else expect(ds.length).toBe(1)   // (the paste had no room on the canvas: nothing copied)
+    }, T)
+
+    onceIt('REG-dim-rotate (click): a row turned 90° — its automatic dimensions turn with it, still square to the row (a flue measured across its new direction)', async () => {
+      await open()
+      const r = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row")')
+      if (!r) return
+      const before = (await dimSpots()).filter(s => s.kind === 'flue' && s.key === 'flue:' + r.id)
+      await L.S('S.getState().commitObjectUpdate(arg, { rotation: ((S.getState().objects.find(o => o.id === arg).rotation || 0) + 90) % 360 }); return 1', r.id)
+      await L.page.waitForTimeout(500)
+      const after = (await dimSpots()).filter(s => s.kind === 'flue' && s.key === 'flue:' + r.id)
+      if (before.length && after.length) expect(after[0].isHoriz).toBe(!before[0].isHoriz)
+      await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-view (click): the View card — Automatic dimensions and Your dimensions each show or hide theirs', async () => {
+      await open()
+      const vb = L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'View', exact: true })
+      await vb.click(); await L.page.waitForTimeout(200)
+      const card = L.page.getByRole('dialog', { name: 'View card' })
+      expect(await card.getByRole('switch').evaluateAll(ss => ss.map(x => x.getAttribute('aria-label')).slice(0, 2))).toEqual(['Automatic dimensions', 'Your dimensions'])
+      await card.getByRole('switch', { name: 'Automatic dimensions' }).click(); await L.page.waitForTimeout(300)
+      expect((await dimLook()).aisle.length).toBe(0)
+      await card.getByRole('switch', { name: 'Automatic dimensions' }).click(); await L.page.waitForTimeout(300)
+      expect((await dimLook()).aisle.length).toBeGreaterThan(0)
+      await vb.click()
+    }, T)
+
+    onceIt('REG-dim-fields (click): every length field in feet: in feet and inches — the Generate panel, the cards (a building\'s Width / Length), no "(ft)" on a label', async () => {
+      await open()
+      const fp = await fpOf()
+      await L.click({ x: fp.x + fp.width / 2, y: fp.y })
+      const card = L.page.locator('[data-island="right-card"]')
+      const vals = await card.locator('input[aria-label$="(ft)"]').evaluateAll(xs => xs.map(x => [x.getAttribute('aria-label'), x.value]))
+      expect(vals.length).toBeGreaterThan(0)
+      expect(vals.filter(([, v]) => v !== '' && !/′|″|mm/.test(v))).toEqual([])
+      expect(await card.locator('span', { hasText: /\(ft\)$/ }).count()).toBe(0)
+    }, T)
+
+    onceIt('REG-dim-between (click): your own dimension across an aisle, from one row to the next — a rack dropped between its ends: the automatic dimensions show the two new gaps, yours keeps the overall value and its line moves off the new rack, never across it (panel 7)', async () => {
+      await open()
+      const gs = await gs7(), s = await aisleSpot()
+      expect(!!s).toBe(true)
+      const [r1, r2] = await L.S('return arg.map(id => S.getState().objects.find(o => o.id === id))', s.rowIds)
+      const mid = s.runLo + s.runLen / 2
+      const p1 = await onRack(r1.id), p2 = await onRack(r2.id)
+      expect([!!p1, !!p2]).toEqual([true, true])
+      await L.page.mouse.move(5, 890)
+      await L.page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Dimension' }).click(); await L.page.waitForTimeout(200)
+      // the line across the aisle, over the rows' run (where the dropped rack will be)
+      await L.click(p1); await L.click(p2); await L.click(s.isHoriz ? { x: mid, y: (s.gapLo + s.gapHi) / 2 } : { x: (s.gapLo + s.gapHi) / 2, y: mid })
+      const d = await L.S('return S.getState().objects.find(o => o.type === "annot_dim")')
+      expect([d?.a.kind, d?.b.kind, d?.axis]).toEqual(['obj', 'obj', s.isHoriz ? 'y' : 'x'])
+      const before = (await dimLook()).user, nAuto = (await dimSpots()).length
+      // a thin rack dropped in the middle of the aisle, its run across the dimension's line
+      const w = s.gapHi - s.gapLo, depth = Math.min(w / 3, gs * 3)
+      await L.S(`const st = S.getState(), r = st.objects.find(o => o.id === arg.id), a = arg
+        const c = { ...r, id: 'dropped-' + r.id, type: 'rack_selective', height: a.isHoriz ? a.depth : r.height, width: a.isHoriz ? r.width : a.depth,
+          x: a.isHoriz ? r.x : a.lo + (a.w - a.depth) / 2, y: a.isHoriz ? a.lo + (a.w - a.depth) / 2 : r.y }
+        delete c.flueSpaceIn; S.getState().addObject(c); return 1`, { id: r1.id, isHoriz: s.isHoriz, lo: s.gapLo, w, depth })
+      await L.page.waitForTimeout(600)
+      const after = await dimLook(), ln = await dimLines().then(l => l[0])
+      const nr = await L.S('return import("/src/generate/columnCheck.js").then(C => C.rackFootprint(S.getState().objects.find(o => o.id.startsWith("dropped-"))))')
+      const across = s.isHoriz ? [nr.x, nr.x + nr.w] : [nr.y, nr.y + nr.h]
+      expect([after.user, ln.at < across[0] || ln.at > across[1]]).toEqual([before, true])
+      expect((await dimSpots()).length).toBeGreaterThan(nAuto)
+      void r2
+      await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-regen (click): Regenerate — your dimension on a generated rack goes (its rack replaced), with a note; one between two walls stays', async () => {
+      await open()
+      const gs = await gs7(), fp = await fpOf()
+      const r = await L.S('const st = S.getState(); const fp = st.objects.find(o => /^fp_/.test(o.type)), inside = (o) => { const cx = o.x + o.width / 2, cy = o.y + o.height / 2; return cx > fp.x && cx < fp.x + fp.width && cy > fp.y && cy < fp.y + fp.height }; return st.objects.filter(o => /^rack_/.test(o.type) && inside(o)).sort((a, b) => (b.x + b.width) - (a.x + a.width))[0]')
+      const tool = async () => { await L.page.mouse.move(5, 890); await L.page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Dimension' }).click(); await L.page.waitForTimeout(200) }
+      // rack → right wall; left wall → right wall (below the building's middle)
+      const pr = await onRack(r.id), pw = await onWall('right', pr.y), wl = await onWall('left', fp.y + fp.height * 0.5), wr = await onWall('right', wl.y)
+      await tool(); await L.click(pr); await L.click(pw); await L.click({ x: fp.x + fp.width - gs, y: pr.y - gs * 2 })
+      await tool(); await L.click(wl); await L.click(wr); await L.click({ x: fp.x + fp.width / 2, y: fp.y + fp.height + gs * 4 })
+      const kinds = () => L.S('return S.getState().objects.filter(o => o.type === "annot_dim").map(o => o.a.kind + "-" + o.b.kind).sort()')
+      expect(await kinds()).toEqual(['obj-wall', 'wall-wall'])
+      const regen = L.page.getByRole('button', { name: 'Regenerate', exact: true })
+      if (!(await regen.count())) return                                  // (a layout drawn by hand: no Regenerate)
+      // the top bar's Regenerate opens its card; the card's Regenerate runs it
+      await regen.click(); await L.page.waitForTimeout(500)
+      await L.page.locator('[data-island="right-card"]').getByRole('button', { name: 'Regenerate', exact: true }).click()
+      await expect.poll(() => L.S('return S.getState().objects.filter(o => o.type === "annot_dim").length'), { timeout: 60000 }).toBeLessThan(2)
+      expect(await kinds()).toEqual(['wall-wall'])
+      await expect.poll(() => L.page.locator('[aria-label="Notice"]').textContent().catch(() => ''), { timeout: 8000 }).toMatch(/1 dimension removed/)
+    }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {
       await open()

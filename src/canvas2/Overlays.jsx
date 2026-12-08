@@ -309,7 +309,7 @@ function OverlaysView({
       {marksPart && userDimsOn && layerShown(layers, 'notes') && <UserDims objects={liveObjects} lz={aisleLz} gridSize={gridSize} selectedIds={selIds} />}
       {marksPart && <DimToolPreview objects={liveObjects} lz={aisleLz} gridSize={gridSize} />}
       {/* (dimensions D) while a gap is typed: the rows that will move */}
-      <GapEditMarks />
+      {marksPart && <GapEditMarks />}
       {/* the Checks layer: clearance arrows and distances, red "under travel"
           marks and aisle shading, X marks, upright flags, oversized bays */}
       {/* a column in an aisle shows its clear distance on both sides whenever the aisle labels are shown (or

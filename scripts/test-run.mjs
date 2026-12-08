@@ -53,8 +53,8 @@ if (mode === 'full') {
   }
   const regFiles = files.filter(f => /REG_handCheck/.test(f))
   runs = [
-    // (no app server for it, and half the cores: the click tests get the rest)
-    run('unit', ['--exclude', '**/REG_handCheck*.test.js', '--maxWorkers', '50%'], { REG_NO_APP: '1' }),
+    // (no app server for it, and 4 workers: the click tests get the rest of the memory — more ran a worker out of memory)
+    run('unit', ['--exclude', '**/REG_handCheck*.test.js', '--maxWorkers', '4'], { REG_NO_APP: '1' }),
     run('click', [REG, ...regFiles, '--testNamePattern', names.join('|')]),
   ]
 }

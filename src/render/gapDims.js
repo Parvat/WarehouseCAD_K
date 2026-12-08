@@ -32,6 +32,8 @@ export function gapDims(objects, gs = 40) {
     const racks = all.filter(o => o && RACK.test(o.type || '') && square(o)).map(r => ({ r, f: rackFootprint(r) }))
       .filter(({ f }) => inside({ x: f.x + f.w / 2, y: f.y + f.h / 2 }, B))
     // what can stand between a row and a wall: the other racks and the zones
+    // the pairs an aisle object already measures (DimensionLabels.jsx AisleLabel)
+    const paired = new Set(all.filter(o => o && o.type === 'aisle').flatMap(a => [a.row1Id + '|' + a.row2Id, a.row2Id + '|' + a.row1Id]))
     const blocks = [...racks.map(q => ({ id: q.r.id, x: q.f.x, y: q.f.y, w: q.f.w, h: q.f.h })),
       ...all.filter(o => o && /^zone_/.test(o.type || '') && o.width > 0 && o.height > 0).map(z => ({ id: z.id, x: z.x, y: z.y, w: z.width, h: z.height }))]
     for (const { r, f } of racks) {
@@ -49,6 +51,18 @@ export function gapDims(objects, gs = 40) {
       // the wall before it, and after it: only with nothing between
       if (!blocks.some(b => b.id !== r.id && overlapsRun(b) && across(b)[1] <= lo + 0.5 && across(b)[1] > wallLo - 0.5)) add('wall-lo', wallLo, lo)
       if (!blocks.some(b => b.id !== r.id && overlapsRun(b) && across(b)[0] >= hi - 0.5 && across(b)[0] < wallHi + 0.5)) add('wall-hi', hi, wallHi)
+      // (spec B) the next row across, of any type, where no aisle covers the pair (a rack placed by hand, a drive-in …):
+      // measured where the two overlap, with nothing between
+      const next = racks.filter(q => q.r.id !== r.id && (!q.f.rotated) === horiz && overlapsRun({ x: q.f.x, y: q.f.y, w: q.f.w, h: q.f.h }) && across(q.f)[0] >= hi - 0.5)
+        .sort((p, q) => across(p.f)[0] - across(q.f)[0])[0]
+      if (next && !paired.has(r.id + '|' + next.r.id) && !blocks.some(b => b.id !== r.id && b.id !== next.r.id && overlapsRun(b) && across(b)[0] >= hi - 0.5 && across(b)[1] <= across(next.f)[0] + 0.5)) {
+        const gLo = hi, gHi = across(next.f)[0]
+        if (gHi - gLo > 0.5) {
+          const o0 = Math.max(runLo, horiz ? next.f.x : next.f.y), o1 = Math.min(runHi, horiz ? next.f.x + next.f.w : next.f.y + next.f.h)
+          out.push({ key: 'rows:' + r.id + ':' + next.r.id, kind: 'rows', rackId: r.id, rackIds: [r.id, next.r.id], rowIds: [r.id, next.r.id], isHoriz: horiz, gapLo: gLo, gapHi: gHi,
+            labelMid: (gLo + gHi) / 2, positions: [(o0 + o1) / 2], runLo: o0, runLen: o1 - o0, text: fmtPx(gHi - gLo, gs, 'plan', 'plain'), level: 3 })
+        }
+      }
       // a double row's flue
       if (r.type === 'rack_double_row') {
         const flue = ((r.flueSpaceIn ?? 9) / 12) * gs, half = (hi - lo - flue) / 2

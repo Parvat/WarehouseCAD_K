@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import os from 'node:os'
 
 /* Dev only: a change to a non-component file (src/**\/*.js — the store, utils, constants, hooks) reloads the whole page
    instead of hot-swapping it. A hot swap re-runs the components that import it against a second copy of the canvas
@@ -30,5 +31,8 @@ export default defineConfig({
     // the hand check (REG): one app server for the whole run; its browser tests run in up to 6 workers at once
     // (src/__test__/plan/handCheck/shard.js)
     globalSetup: ['src/__test__/plan/handCheck/globalSetup.js'],
+    // (dimensions) the workers by the memory free (about 0.6 GB each), never more than the cores: with other apps holding most of
+    // the memory, a worker per core ran out and died
+    maxWorkers: Math.max(3, Math.min(os.cpus().length - 1, Math.floor(os.freemem() / (0.6 * 1024 ** 3)))),
   },
 })

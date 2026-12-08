@@ -7,6 +7,13 @@ const ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
 export default async function setup({ provide }) {
   // (round 8) a run with no click tests in it (test:quick's unit run): no app server
   if (process.env.REG_NO_APP === '1') return
+  /* (dimensions) the click workers by the memory free now, decided once for the run (the workers read REG_SHARDS —
+     handCheck/shard.js): each is a Chromium and a test worker, about 0.9 GB; with too little free a worker died and its
+     browser with it, and every test after it failed */
+  if (!process.env.REG_SHARDS) {
+    const os = await import('node:os'), GB = 1024 ** 3
+    process.env.REG_SHARDS = String(Math.max(2, Math.min(12, os.cpus().length, Math.floor((os.freemem() - 1.5 * GB) / (0.9 * GB)))))
+  }
   const { createServer } = await import('vite')
   // (round 8) its own dependency cache: a dev server run alongside (npm run dev) re-optimizing the shared one reloaded every
   // test page mid-test
