@@ -13,6 +13,7 @@ import { useView } from './live'
 import { doorGapSpot } from './DoorAnnot'
 import { gapEdit, wallGaps, widthEdit } from '../utils/doorWall'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
+import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 
 /** The value being typed: { key (its wall), w, kind: 'gap', after (the door after it; null — the far corner's), before }
@@ -56,17 +57,19 @@ export function DoorGapEdit() {
   const view = useView(), gs = useCanvasStore(s => s.gridSize) || 40
   const spot = edit ? doorGapSpot(edit.key, edit) : null
   const [text, setText] = useState('')
-  const ref = useRef(null)
+  const ref = useRef(null), seed = useRef('')
   useEffect(() => {
     if (!edit || !spot) return
-    setText(String(+((spot.stop.hi - spot.stop.lo) / gs).toFixed(2)))
+    // (round 7, item 3) in the project's format (was: decimal feet)
+    seed.current = editLength((spot.stop.hi - spot.stop.lo) / gs)
+    setText(seed.current)
     requestAnimationFrame(() => ref.current?.select())
   }, [edit?.key, edit?.after, edit?.id, edit?.kind])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!edit || !spot) return null
   const done = (save) => {
     const e = useDoorGapEdit.getState().edit
     useDoorGapEdit.setState({ edit: null })
-    if (save && e) { if (e.kind === 'door') applyDoorWidth(useCanvasStore, e.w, e.id, feetOf(text)); else applyDoorGap(useCanvasStore, e.w, e.after, feetOf(text), e.before) }
+    if (save && e && text.trim() !== seed.current) { if (e.kind === 'door') applyDoorWidth(useCanvasStore, e.w, e.id, feetOf(text)); else applyDoorGap(useCanvasStore, e.w, e.after, feetOf(text), e.before) }
   }
   const fs = spot.box.h / 1.4, px = Math.max(12, fs * view.zoom), w = Math.max(72, spot.box.w * view.zoom + 24), h = px * 1.4 + 6
   const cx = (spot.box.x + spot.box.w / 2) * view.zoom + view.panX, cy = (spot.box.y + spot.box.h / 2) * view.zoom + view.panY

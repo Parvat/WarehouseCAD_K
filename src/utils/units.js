@@ -117,6 +117,13 @@ export function showLengthAs(v, unit = 'ft', u = unitsNow()) {
   if (unit === 'in' || isDefaultUnits(u)) return String(v)
   return fmtImperial(inches, 'space', u)
 }
+/** (dealer-fixes-a, round 7, item 3) A dimension edit box's value — the length `ft` in the project's format, as the plan writes it:
+ *  Imperial feet and inches at the project's precision (20′-8½″), Metric metres (6.31 m). Read back by parseLength (any form). */
+export function editLength(ft, u = unitsNow()) {
+  if (ft == null || !Number.isFinite(Number(ft))) return ''
+  const inches = Number(ft) * 12
+  return u.metric ? fmtMetric(inches, 'plan', u) : fmtImperial(inches, 'dash', u)
+}
 /** A field's label in the project's units: "(ft)" / "(in)" read "(mm)" in Metric, and "(ft)" goes outside Imperial 1″
  *  (the value carries its own ′ ″). */
 export function unitLabel(label, u = unitsNow()) {

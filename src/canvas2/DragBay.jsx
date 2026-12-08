@@ -18,6 +18,7 @@ import { chainEdit, gridBuilding, gridLines } from '../utils/columnGrid'
 import { columnMoveMode } from '../utils/columnMove'
 import { buildingOutline } from '../utils/floorGeom'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
+import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 
 export const AFTER_MS = 3000
@@ -118,7 +119,7 @@ export function DragBayBox() {
     return () => window.removeEventListener('keydown', key, true)
   }, [act?.gridId, act?.axis, act?.i])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!act || !spot || hi == null) return null
-  const live = (hi - act.lo) / gs, shown = act.typed != null ? act.typed : String(+live.toFixed(2))
+  const live = (hi - act.lo) / gs, shown = act.typed != null ? act.typed : editLength(live)   // (round 7, item 3: was decimal feet)
   const px = Math.max(12, spot.fs * view.zoom), w = Math.max(64, spot.tw * view.zoom + 28), h = px * 1.4 + 6
   const cx = (spot.x + spot.w / 2) * view.zoom + view.panX, cy = (spot.y + spot.h / 2) * view.zoom + view.panY
   return (

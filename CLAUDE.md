@@ -90,23 +90,25 @@ This file holds the rules; `CODEBASE.md` holds the map.
    (`utils/gridJoin.js`; a building with no grid gets one). Deleting a line's last column takes the line, its bubble and its
    dimension; the lines are lettered again in order. Saved single columns join on load, an old pillar keeping its own size
    (`colSizes`; PP). A new line's other spots were never columns (`emptyCols`): not Deleted columns, never restored — only
-   columns really deleted count and come back with Restore (PP). **Placing** (panel 1; rounds 5–6): ONE distance in each
-   direction — across, to the column it lines up with in its row, else the nearest wall; down, to the column in its line, else the
-   nearest wall — never two the same way, with a thin dashed line to each column it lines up with; a thin line with plain blue text on
-   white, **touching what it measures** (round 6): on the column's own centre line, from the wall's inner face (or the other
-   column's face) to this column's face — the length shown is the length drawn, face to face — the text just above a horizontal
-   line and just beside a vertical one; something on that line (a rack, a label): moved off it by a small fixed gap, with two
-   extension lines back to the faces (CAD); the same pasting, repeating and dragging; a new line's bubble faint before the drop. **Selecting** (panel 2): a click on a column — its bar
+   columns really deleted count and come back with Restore (PP). **Placing** (panel 1; round 7 — PP; was: two small distances
+   inside the building, rounds 5–6): while columns are placed (the Column tool, its Row, a paste, Repeat) or any column selection
+   is dragged, the grid's **full chains and bubbles** outside the building, as a selected grid shows them (wall, gap, chain, gap,
+   bubbles; Rule 8 sizes), drawn for the grid as it will be when they drop and updating live — every bay changes as they move, a
+   new line in the chain with its bubble faint, a line that will go gone (`ColumnGridAnnot.jsx` previewOf). Inside the building only
+   the thin dashed snap line to the column it lines up with. Every column dimension is **centre to centre** (column centre lines;
+   wall to the column centre — the chain's own measure). **Edit boxes** (round 7): every on-plan dimension edit box (a chain
+   value, the bay box while dragging, a wall length, a door gap) shows the project's format — feet and inches at its precision
+   (20′-8½″), metres in Metric (`utils/units.js` editLength) — reads any format, and Enter on the value unchanged changes nothing. **Selecting** (panel 2): a click on a column — its bar
    Select · Column | Row ↔ | Line ↕ | Whole grid (Column first); Delete, Copy, Cut, Move and Repeat act on what is chosen; **Moving** (round 6; was: a row only up or
    down): every selection moves freely, any way, from a column or anywhere inside it — Column, Row ↔, Line ↕, a box or Shift set
    of columns (carried off the grid and joined again where they land: the line they land on, else a new line; a line left with no
-   column goes, the lines lettered again; one distance each way while moving; snap onto lines and walls, Alt none), Whole grid
-   (moved as one; its distance to the walls), Ctrl+A or a box of objects (a press inside them moves them all). A row or a line
-   dragged straight moves its line (the Move switch; the live distance to the line each side; snap: whole-foot gaps, Alt none);
-   once the drag goes sideways (more than 8 px and a third of its way) it moves freely. A click with no drag off the columns: what
+   column goes, the lines lettered again; the chains live while moving; snap onto lines and walls, Alt none), Whole grid
+   (moved as one), Ctrl+A (a press on a selected building's floor moves them all; a box drag on an unselected floor still starts
+   a new selection — PP). A row or a line dragged straight moves its line (the Move switch; the chain live; snap: whole-foot gaps,
+   Alt none); once the drag goes sideways (more than 8 px and a third of its way) it moves freely (PP: keep). A click with no drag off the columns: what
    is under it. One undo each. Esc
    steps back Whole grid → Line → Row → Column → nothing. **Repeat** (panel 3): a column, a row or a line — ↓ ↑ ← →, Spacing (the
-   grid's that way, else 25 ft), Count (1); faint copies and one spacing dimension; Enter or Done places them (one undo, they
+   grid's that way, else 25 ft), Count (1); faint copies and the grid's chains as it will be (round 7 — was: one spacing dimension); Enter or Done places them (one undo, they
    join the grid), Esc cancels; copies outside the building refused, red, with the reason (`utils/columnRepeat.js`).
 
 ---

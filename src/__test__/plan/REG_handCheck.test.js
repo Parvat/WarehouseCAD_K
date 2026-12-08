@@ -1214,6 +1214,8 @@ describe('REG — the hand check by real clicks', () => {
     const view7 = () => L.S('const s = S.getState(); return [Math.round(s.panX), Math.round(s.panY)]')
     const gs7 = () => L.S('return S.getState().gridSize || 40')
     const hist7 = () => L.S('return S.getState().historyIndex')
+    // (round 7, item 3) a dimension edit box's value read as the app reads it (it shows the project's format: 20′-8½″, metres)
+    const ftIn7 = (t) => L.S('return import("/src/utils/units.js").then(U => U.parseLength(arg))', t)
     const obj7 = (id) => L.S('return S.getState().objects.find(o => o.id === arg) || null', id)
     const kinds7 = () => L.S('const st = S.getState(); return st.selectedIds.map(id => st.objects.find(o => o.id === id)?.type)')
     const onCanvas = async (w) => { const p = await L.toScreen(w); return L.page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', p) }
@@ -6331,7 +6333,7 @@ describe('REG — the hand check by real clicks', () => {
       const lab = await L.S('return import("/src/canvas2/FpDimEdit.jsx").then(M => { const st = S.getState(), f = st.objects.find(o => /^fp_/.test(o.type)); const bs = M.fpDimBoxes(f, st.gridSize || 40); const b = bs.reduce((m, q) => (q.y + q.h / 2 > m.y + m.h / 2 ? q : m)); return { x: b.x + b.w / 2, y: b.y + b.h / 2, len: b.lenFt } })')
       await onCanvasAll([lab]); await L.click(lab); await L.page.waitForTimeout(250)
       const box = L.page.getByRole('textbox', { name: 'Building wall length (ft)' })
-      expect([await box.count(), Number(await box.inputValue())]).toEqual([1, Math.round(lab.len)])
+      expect([await box.count(), Math.round(await ftIn7(await box.inputValue()))]).toEqual([1, Math.round(lab.len)])
       h0 = await hist7()
       await box.fill('220'); await box.press('Enter'); await L.page.waitForTimeout(400)
       f1 = await fpNow()
@@ -6982,7 +6984,7 @@ describe('REG — the hand check by real clicks', () => {
       let b = await pressB()
       await L.page.mouse.move(cv.x + b.x + 4 * gs * z, cv.y + b.y, { steps: 6 }); await L.page.waitForTimeout(150)
       expect([await box.count(), await box.getAttribute('data-drag-bay')]).toEqual([1, 'drag'])
-      expect(Math.abs(Number(await box.inputValue()) - (bay0 + 4))).toBeLessThan(0.5)
+      expect(Math.abs((await ftIn7(await box.inputValue())) - (bay0 + 4))).toBeLessThan(0.5)
       // a number typed, no click: it fills the box; Enter: that exact bay, the lines beyond with it (from the grid as it was)
       await L.page.keyboard.type(String(bay0 + 5)); await L.page.waitForTimeout(100)
       expect(await box.inputValue()).toBe(String(bay0 + 5))
@@ -13329,9 +13331,10 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.move(p.x - 10, p.y); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.waitForTimeout(250)
       // (dealer-fixes-a, round 4, design/columns.png panel 1 — was: a line through every alignment and four distances) one thin dashed
       // line to the column it lines up with and ONE distance, to that column
-      const guides = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()) } })
+      const guides = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()), chain: st.find('.column-chain-text').length } })
       const G = await guides()
-      expect([G.lines, G.dims.length]).toEqual([1, 2])   // (round 5: one distance each way — across and down)
+      // (round 7, item 1 — was: one distance each way inside) inside only the dashed snap line; the distances are the grid's chains, live
+      expect([G.lines, G.dims.length, G.chain > 0]).toEqual([1, 0, true])
       const base = await colKeys()
       await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
       const one = await addedSince(base)
@@ -13343,7 +13346,7 @@ describe('REG — the hand check by real clicks', () => {
       const mid = await guides()
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
       const moved = await addedSince(base)
-      expect([mid.dims.length, moved.some(q => Math.abs(q[spot.axis] - next) < 1)]).toEqual([2, true])
+      expect([mid.dims.length, mid.chain > 0, moved.some(q => Math.abs(q[spot.axis] - next) < 1)]).toEqual([0, true, true])   // (round 7: the chains, not inside distances)
       await dfUndo(); await dfUndo()
     }, T)
 
@@ -13363,8 +13366,9 @@ describe('REG — the hand check by real clicks', () => {
       const s = await L.toScreen(start); await L.page.mouse.move(s.x - 6, s.y); await L.page.mouse.move(s.x, s.y, { steps: 2 }); await L.page.mouse.click(s.x, s.y); await L.page.waitForTimeout(250)
       expect([(await singles()).length, await df2Placing()]).toEqual([0, true])
       const e = await L.toScreen({ x: start.x + 30 * gs, y: start.y + gs }); await L.page.mouse.move(e.x, e.y, { steps: 4 }); await L.page.waitForTimeout(250)
-      const chips = await L.page.evaluate(() => window.Konva.stages[0].find('.column-distance-text').map(n => n.text()))
-      expect(chips).toEqual(['20′-0″'])   // (round 4, design/columns.png: one spacing dimension — was: a chip between each two)
+      const chips = await L.page.evaluate(() => window.Konva.stages[0].find('.column-distance-text').map(n => n.text())), chainN = await L.page.evaluate(() => window.Konva.stages[0].find('.column-chain-text').length)
+      // (round 7, item 1 — was: one spacing dimension inside, round 4) the grid's chains outside the building, live, the row's new lines in them
+      expect([chips.length, chainN > 0]).toEqual([0, true])
       const h0 = await hist7()
       await L.page.mouse.click(e.x, e.y); await L.page.waitForTimeout(400)
       const r = (await singles()).sort((p, q) => p.x - q.x)
@@ -13507,7 +13511,7 @@ describe('REG — the hand check by real clicks', () => {
       // before the drop: one guide, ONE distance, the new line's bubble faint where it will be (its letter in order)
       const G = await L.page.evaluate(() => { const st = window.Konva.stages[0]; return { lines: st.find('.column-snap-guide').length, dims: st.find('.column-distance-text').map(t => t.text()), bub: st.find('.column-new-bubble-text').map(t => t.text()) } })
       const k = g0.xs.filter(v => v < s.x).length, letter = await L.S('return import("/src/utils/columnGrid.js").then(G => G.lineName(arg, "x"))', k)
-      expect([G.lines, G.dims.length, G.bub]).toEqual([1, 2, [letter]])   // (round 5: one distance each way)
+      expect([G.lines, G.dims.length, G.bub]).toEqual([1, 0, [letter]])   // (round 7: no inside distance — the chain, with the new line's faint bubble)
       const h0 = await hist7()
       await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
       const g1 = await df4Grid()
@@ -13585,8 +13589,8 @@ describe('REG — the hand check by real clicks', () => {
       await bar.getByRole('group', { name: 'Repeat direction' }).getByRole('button', { name: 'Down' }).click()
       const sp = bar.getByLabel('Repeat spacing (ft)'); await sp.click(); await sp.fill('25'); await sp.press('Tab')
       const n = bar.getByLabel('Repeat count'); await n.click(); await n.fill('2'); await n.press('Tab'); await L.page.waitForTimeout(250)
-      const ghosts = await L.page.evaluate(() => ({ g: window.Konva.stages[0].find('.column-repeat-ghost').length, out: window.Konva.stages[0].find('.column-repeat-out').length, d: window.Konva.stages[0].find('.column-repeat-distance').length }))
-      expect(ghosts).toEqual({ g: 2 * rowN, out: 0, d: 1 })
+      const ghosts = await L.page.evaluate(() => ({ g: window.Konva.stages[0].find('.column-repeat-ghost').length, out: window.Konva.stages[0].find('.column-repeat-out').length, d: window.Konva.stages[0].find('.column-repeat-distance').length, chain: window.Konva.stages[0].find('.column-chain-text').length > 0 }))
+      expect(ghosts).toEqual({ g: 2 * rowN, out: 0, d: 0, chain: true })   // (round 7: the grid's chains with the copies' new lines — was: one spacing dimension)
       const h0 = await hist7()
       await bar.getByRole('button', { name: 'Done' }).click(); await L.page.waitForTimeout(400)
       const g1 = await df4Grid(), y0 = g0.ys.reduce((b, v) => (Math.abs(v - c.y) < Math.abs(b - c.y) ? v : b))   // the picked row's line
@@ -13618,28 +13622,25 @@ describe('REG — the hand check by real clicks', () => {
     }, T)
 
     /* ── dealer-fixes-a, round 5 ── */
-    onceIt('REG-df5-guides (click): a column following the mouse shows one distance in each direction — across, to the column it lines up with in its row (else the nearest wall), down, to the column it lines up with in its line (else the nearest wall) — never two the same way; the same when it is dragged', async () => {
+    onceIt('REG-df5-guides (click): (round 7 — was: one distance each way inside) a column following the mouse shows the grid\'s full chains and bubbles outside the building, centre to centre — the bays either side of its new line — and inside only the dashed snap line; the same when it is dragged', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
       const s = await df4Spot('y')
       expect(!!s).toBe(true)
+      const g0 = await df4Grid()
       await df4Tool(); await df4Put(s)
-      const dims = () => L.page.evaluate(() => window.Konva.stages[0].find(n => /^column-distance/.test(n.name()) && n.getClassName() === 'Group').map(n => { const ls = n.find('Line'), p = ls[0].points(); return { axis: Math.abs(p[1] - p[3]) < 1e-6 ? 'x' : 'y', t: n.findOne('Text').text() } }))
-      const d1 = await dims()
-      expect(d1.map(d => d.axis).sort()).toEqual(['x', 'y'])
-      // the across one: to the column it lines up with in its row (it is on a row) — the distance to the nearest column that way
-      // (round 6, item 1 — was: centre to centre) face to face: the line touches the two columns
-      const want = await L.S(`const st = S.getState(), gs = st.gridSize || 40, cs = H.columnRectsOf(st.objects, gs).map(c => ({ x: c.x + c.w / 2, y: c.y + c.h / 2, w: c.w })).filter(c => Math.abs(c.y - arg.y) < 0.5)
-        return Math.min(...cs.map(c => Math.abs(c.x - arg.x) - c.w / 2 - arg.w / 2)) / gs`, await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy, w: a.items[0].columnW || S.getState().gridSize || 40 } })'))   // (where it snapped)
-      const ft = (t) => { const m = /^(\d+)′-(\d+)″$/.exec(t); return m ? +m[1] + +m[2] / 12 : NaN }
-      if (Number.isFinite(want)) expect(Math.abs(ft(d1.find(d => d.axis === 'x').t) - want) < 0.2).toBe(true)   // (a row along a wall: its columns stand in off it — then the wall)
-      // placed, then dragged on its own: the same two, one each way
+      const at = await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy } })')
+      const d1 = await df7Look()
+      // the bays either side of its new vertical line, centre to centre, in the chain (the line between the two it falls between)
+      const k = g0.xs.filter(v => v < at.x - 0.5).length, gs = await gs7(), want = [at.x - g0.xs[k - 1], g0.xs[k] - at.x].filter(Number.isFinite).map(v => v / gs)
+      expect([d1.dims, d1.chain.length > 0, want.every(w => d1.chain.some(t => Math.abs(df7Ft(t) - w) < 0.1))]).toEqual([0, true, true])
+      // placed, then dragged on its own: the chains again, live
       const p = await L.toScreen(s); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
-      const gs = await gs7(), q = await L.toScreen({ x: s.x, y: s.y + 8 * gs })
+      const q = await L.toScreen({ x: s.x, y: s.y + 8 * gs })
       await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(p.x, p.y + 10, { steps: 3 }); await L.page.mouse.move(q.x, q.y, { steps: 5 }); await L.page.waitForTimeout(200)
-      const d2 = await dims()
+      const d2 = await df7Look()
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
-      expect(d2.map(d => d.axis).sort()).toEqual(['x', 'y'])
+      expect([d2.dims, d2.chain.length > 0]).toEqual([0, true])
       await dfUndo(); await dfUndo()
     }, T)
 
@@ -13659,10 +13660,12 @@ describe('REG — the hand check by real clicks', () => {
       const from = { x: c.x + 2 * gs, y: c.y }, a = await L.toScreen(from), b = await L.toScreen({ x: from.x, y: from.y + 3 * gs })
       const h0 = await hist7()
       await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x, a.y + 8, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.waitForTimeout(200)
-      const gaps = await L.page.evaluate(() => window.Konva.stages[0].find('.column-line-gap').length)
+      // (round 7, item 1 — was: the live distance to the line each side, inside) the grid's chain, live, nothing inside
+      const look = await df7Look(), gaps = look.dims + (await L.page.evaluate(() => window.Konva.stages[0].find('.column-line-gap').length)), chainLive = look.chain.length > 0
       await L.page.mouse.up(); await L.page.waitForTimeout(300)
       const g1 = await df4Grid()
-      expect([gaps, g1.xs, Math.abs(g1.ys[j] - g0.ys[j] - 3 * gs) < gs / 2, g1.ys.filter((v, k) => k !== j), (await hist7()) - h0]).toEqual([2, g0.xs, true, g0.ys.filter((v, k) => k !== j), 1])
+      expect([gaps, g1.xs, Math.abs(g1.ys[j] - g0.ys[j] - 3 * gs) < gs / 2, g1.ys.filter((v, k) => k !== j), (await hist7()) - h0]).toEqual([0, g0.xs, true, g0.ys.filter((v, k) => k !== j), 1])
+      expect(chainLive).toBe(true)
       await dfUndo(); expect(await df4Grid()).toEqual(g0)
       // All after: the rows past it too
       await L.click(c); await colLevel('Row')
@@ -13690,46 +13693,35 @@ describe('REG — the hand check by real clicks', () => {
     }, T)
 
     /* ── dealer-fixes-a, round 6 ── */
-    // every distance shown while a column moves: its line, ticks, extension lines and text, world px
-    const df6Dims = () => L.page.evaluate(() => window.Konva.stages[0].find(n => n.name() === 'column-distance' && n.getClassName() === 'Group').map(n => {
-      const p = n.find('Line')[0].points(), t = n.findOne('Text')
-      return { axis: Math.abs(p[1] - p[3]) < 1e-6 ? 'x' : 'y', p, ext: n.find('.column-distance-ext').map(l => l.points()), t: t.text(), tb: { x: t.x(), y: t.y(), w: t.width(), h: t.height() } }
-    }))
-    const df6Ft = (t) => { const m = /^(\d+)′-(\d+)″$/.exec(t); return m ? +m[1] + +m[2] / 12 : NaN }
+    // (round 7) what shows while columns are placed or moved: inside distances (none now), dashed snap lines, the chain's values, new bubbles
+    const df7Look = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return { dims: st.find(n => /^column-distance/.test(n.name()) && n.getClassName() === 'Group').length, snap: st.find('.column-snap-guide').length, chain: st.find('.column-chain-text').map(t => t.text()), bub: st.find('.column-new-bubble-text').map(t => t.text()) } })
+    const df7Ft = (t) => { const m = /^(\d+)′(?:-(\d+)″)?$/.exec(t); return m ? +m[1] + (m[2] ? +m[2] / 12 : 0) : NaN }
     const df6Cents = () => L.S('const st = S.getState(), gs = st.gridSize || 40; return H.columnRectsOf(st.objects, gs).map(c => [c.x + c.w / 2, c.y + c.h / 2])')
 
-    onceIt('REG-df6-guides (click): a column being placed — its distance each way touches what it measures: on the column\'s own centre line, from the face of the column it lines up with (else the wall) to this column\'s face, the text just above the horizontal line and just beside the vertical one; something on that line: the line offset by a fixed gap with two extension lines back to the faces', async () => {
+    onceIt('REG-df6-guides (click): (round 7 — was: a distance on the column\'s centre line, face to face) a column being placed: inside only the dashed snap line; outside, the grid\'s chains, centre to centre — every bay beside its line changes as it moves, a new line in the chain with its bubble faint; let go: the chain as placed', async () => {
       await open()
       await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
-      const gs = await gs7(), s = await df4Spot('y')
+      const gs = await gs7(), g0 = await df4Grid(), s = await df4Spot('y')
       expect(!!s).toBe(true)
       await df4Tool(); const p = await df4Put(s)
-      const at = await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return { x: a.items[0].x + a.dx, y: a.items[0].y + a.dy, w: a.items[0].columnW || S.getState().gridSize || 40, h: a.items[0].columnH || S.getState().gridSize || 40 } })')
-      const d = await df6Dims(), X = d.find(q => q.axis === 'x'), Y = d.find(q => q.axis === 'y')
-      expect([d.length, !!X, !!Y]).toEqual([2, true, true])
-      const near = (a, b) => Math.abs(a - b) < 0.6
-      /* each: on the column's centre line — or, something lying on it (a rack, a label), moved off it with two extension lines
-         that start on it; one end on this column's face; the text just above (across) or just beside (down); the length shown the
-         length drawn, face to face */
-      const onLine = (q, k, v) => (q.ext.length === 0 ? near(q.p[k], v) : q.ext.length === 2 && q.ext.every(e => near(e[k], v)) && !near(q.p[k], v))
-      const rule = (q) => {
-        const A = q.axis === 'x'
-        return [onLine(q, A ? 1 : 0, A ? at.y : at.x), (A ? [q.p[0], q.p[2]] : [q.p[1], q.p[3]]).some(v => near(Math.abs(v - (A ? at.x : at.y)), (A ? at.w : at.h) / 2)),
-          A ? q.tb.y + q.tb.h <= q.p[1] + 1e-6 && near(q.tb.x + q.tb.w / 2, (q.p[0] + q.p[2]) / 2) : q.tb.x >= q.p[0], Math.abs(df6Ft(q.t) - Math.hypot(q.p[2] - q.p[0], q.p[3] - q.p[1]) / gs) < 0.1]
-      }
-      expect([rule(X), rule(Y)]).toEqual([[true, true, true, true], [true, true, true, true]])
-      // nothing on the lines (the plan cleared to its building and its grid): both right on the centre lines
-      await L.S('S.setState({ objects: S.getState().objects.filter(o => /^fp_/.test(o.type) || o.type === "column_grid") })')
-      await L.page.mouse.move(p.x + 1, p.y); await L.page.mouse.move(p.x, p.y); await L.page.waitForTimeout(250)
-      const C = await df6Dims(), CX = C.find(q => q.axis === 'x'), CY = C.find(q => q.axis === 'y')
-      expect([rule(CX), rule(CY), CX.ext.length, CY.ext.length, near(CX.p[1], at.y), near(CY.p[0], at.x)]).toEqual([[true, true, true, true], [true, true, true, true], 0, 0, true, true])
-      // something on the across line: a box between the two faces, across the centre line — the line moved off it, extension lines
-      const lo = Math.min(CX.p[0], CX.p[2]), hi = Math.max(CX.p[0], CX.p[2]), bw = Math.min(gs / 2, (hi - lo) / 3)
-      await L.S('const o = { id: "df6box", type: "rectangle", x: arg.x, y: arg.y, width: arg.w, height: arg.h, stroke: "#333", fill: "#fff", strokeWidth: 2, layerId: S.getState().activeLayerId }; S.setState({ objects: [...S.getState().objects, o] })', { x: (lo + hi) / 2 - bw / 2, y: at.y - gs / 4, w: bw, h: gs / 2 })
-      await L.page.mouse.move(p.x + 1, p.y); await L.page.mouse.move(p.x, p.y); await L.page.waitForTimeout(250)
-      const X2 = (await df6Dims()).find(q => q.axis === 'x')
-      expect([!!X2, X2 && rule(X2), X2 && X2.ext.length, X2 && Math.abs(X2.p[1] - at.y) > gs / 4]).toEqual([true, [true, true, true, true], 2, true])
+      const k = g0.xs.filter(v => v < s.x - 0.5).length, bays = (x) => [x - g0.xs[k - 1], g0.xs[k] - x].map(v => v / gs)
+      const has = (chain, ws) => ws.filter(Number.isFinite).every(w => chain.some(t => Math.abs(df7Ft(t) - w) < 0.1))
+      const A = await df7Look()
+      const ax = await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return a.items[0].x + a.dx })')   // where it sits (snapped)
+      // (the wider bay beside it: a value too long for a narrow bay is left out of the chain — render/dimChain.js)
+      const wide = (x) => [Math.max(...bays(x).filter(Number.isFinite))]
+      expect([A.dims, A.snap <= 2, A.bub.length, has(A.chain, wide(ax))]).toEqual([0, true, 1, true])
+      // 1 ft on (Alt: no snap): both bays beside it change by a foot, live
+      const q = await L.toScreen({ x: s.x + gs, y: s.y })
+      await L.page.keyboard.down('Alt'); await L.page.mouse.move(q.x, q.y, { steps: 3 }); await L.page.waitForTimeout(250)
+      const B2 = await df7Look()
+      await L.page.keyboard.up('Alt')
+      const x2 = await L.S('return import("/src/utils/placement.js").then(P => { const a = P.usePlacement.getState().active; return a.items[0].x + a.dx })')
+      expect([B2.dims, has(B2.chain, wide(x2)), JSON.stringify(B2.chain) !== JSON.stringify(A.chain)]).toEqual([0, true, true])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
+      // nothing placed: the chain gone with the placement
+      expect([(await df7Look()).chain.length, await df4Grid()]).toEqual([0, g0])
+      void p
     }, T)
 
     onceIt('REG-df6-move (click): every column selection moves freely, any way, from a column or from empty space inside it — a row sideways and diagonally, a line diagonally and down, a box of columns, the whole grid diagonally; the moved columns join the lines they land on or start new ones (a line left empty goes); one distance each way while moving; one undo; snap onto the lines (Alt: none, the spacing kept)', async () => {
@@ -13748,10 +13740,12 @@ describe('REG — the hand check by real clicks', () => {
       const move = async (pick, from, d, { alt = true } = {}) => {
         await pick()
         const ps = await picked(), before = await df6Cents(), h0 = await hist7()
+        const chain0 = (await df7Look()).chain
         const a = await L.toScreen(from), b = await L.toScreen({ x: from.x + d.x, y: from.y + d.y })
         if (alt) await L.page.keyboard.down('Alt')
         await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 6 }); await L.page.waitForTimeout(200)
-        const live = (await df6Dims()).map(q => q.axis).sort()
+        // (round 7, item 1 — was: one distance each way inside) the grid's chains, changing as they move; nothing inside
+        const L7 = await df7Look(), live = [L7.dims, L7.chain.length > 0 && JSON.stringify(L7.chain) !== JSON.stringify(chain0)]
         await L.page.mouse.up(); if (alt) await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(350)
         const after = await df6Cents(), g1 = await df4Grid()
         // (the pointer lands on whole screen pixels: within an inch and a pixel of the move asked)
@@ -13765,7 +13759,7 @@ describe('REG — the hand check by real clicks', () => {
       // the columns next to it: along its row (right) and down its line (below) — empty space is between them
       const c0 = await df6Cents(), right = c0.filter(q => Math.abs(q[1] - c.y) < 0.5 && q[0] > c.x + 0.5).sort((a, b) => a[0] - b[0])[0], below = c0.filter(q => Math.abs(q[0] - c.x) < 0.5 && q[1] > c.y + 0.5).sort((a, b) => a[1] - b[1])[0]
       const check = async (r, label) => {
-        expect([label, r.live, r.hist, r.n[1], r.stayed, r.went]).toEqual([label, ['x', 'y'], 1, r.n[0], true, true])
+        expect([label, r.live, r.hist, r.n[1], r.stayed, r.went]).toEqual([label, [0, true], 1, r.n[0], true, true])
         await dfUndo(); expect(await df4Grid()).toEqual(g0)
       }
       // a row: sideways (PP: three in a row could only go up and down), by a column; diagonally from empty space between two of them
@@ -13786,7 +13780,7 @@ describe('REG — the hand check by real clicks', () => {
       // the whole grid: diagonally by a column and from empty space inside it — every line moved by the drag (a column pushed past a
       // wall is not drawn), one distance each way
       const gridCheck = async (r, d, label) => {
-        expect([label, r.live, r.hist, r.g1.xs.every((v, k) => Math.abs(v - g0.xs[k] - d.x) < tolW), r.g1.ys.every((v, k) => Math.abs(v - g0.ys[k] - d.y) < tolW)]).toEqual([label, ['x', 'y'], 1, true, true])
+        expect([label, r.live, r.hist, r.g1.xs.every((v, k) => Math.abs(v - g0.xs[k] - d.x) < tolW), r.g1.ys.every((v, k) => Math.abs(v - g0.ys[k] - d.y) < tolW)]).toEqual([label, [0, true], 1, true, true])
         await dfUndo(); expect(await df4Grid()).toEqual(g0)
       }
       r = await move(pickLevel('Whole grid'), c, { x: 2 * gs, y: 3 * gs })
@@ -13808,6 +13802,44 @@ describe('REG — the hand check by real clicks', () => {
         expect([r.hist, shift.every(v => Math.abs(v - shift[0]) < 0.6), Math.abs(shift[0] - sp) < 13 / (await L.S('return S.getState().zoom')), r.ps.some(q => g0.xs.some(v => Math.abs(v - q[0] - shift[0]) < 0.6))]).toEqual([1, true, true, true])
         await dfUndo(); expect(await df4Grid()).toEqual(g0)
       }
+    }, T)
+
+    onceIt('REG-df7-edit-format (click): a dimension edit box shows its value in the project\'s format — feet and inches in Imperial (was: decimal feet, 20.71), metres in Metric — and reads any format typed (20\' 8 1/2"); Enter on the value unchanged changes nothing', async () => {
+      await open()
+      await L.S('const st = S.getState(); st.updateLayer("columns", { locked: false, lockedByHand: false })')
+      const gs = await gs7(), xsNow = async () => (await df4Grid()).xs, x0 = await xsNow()
+      const box = L.page.getByRole('textbox', { name: 'Column bay length (ft)' })
+      // the chain value of the bay between the first two lines, clicked
+      const openBay = async () => {
+        await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await pickGrid(); await bigLabels()
+        const cv = await L.page.locator('#canvas2-container').boundingBox(), xs = await xsNow()
+        const a = (await L.toScreen({ x: xs[0], y: 0 })).x - cv.x, b = (await L.toScreen({ x: xs[1], y: 0 })).x - cv.x
+        const v = await L.page.evaluate(({ a, b }) => { const r = window.Konva.stages[0].find('.column-chain-text').filter(n => n.text()).map(n => n.getClientRect()).filter(r => r.x + r.width / 2 > a && r.x + r.width / 2 < b).sort((p, q) => p.y - q.y)[0]; return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null }, { a, b })
+        expect(!!v).toBe(true)
+        await L.page.mouse.click(cv.x + v.x, cv.y + v.y); await L.page.waitForTimeout(250)
+        expect(await box.count()).toBe(1)
+        return box.inputValue()
+      }
+      const t0 = await openBay()
+      // feet and inches, the bay it is
+      expect([/^\d+′-\d+(?: \d+\/\d+|½)?″$/.test(t0), Math.abs((await ftIn7(t0)) - (x0[1] - x0[0]) / gs) <= 1 / 24 + 1e-6]).toEqual([true, true])
+      // Enter on it unchanged: nothing moves, no undo step
+      const h0 = await hist7()
+      await box.press('Enter'); await L.page.waitForTimeout(250)
+      expect([await xsNow(), (await hist7()) - h0]).toEqual([x0, 0])
+      // typed in feet, inches and a fraction: that bay, one undo step; shown again in feet and inches
+      await openBay(); await box.fill('20\' 8 1/2"'); await box.press('Enter'); await L.page.waitForTimeout(300)
+      const x1 = await xsNow()
+      expect([Math.abs((x1[1] - x1[0]) / gs - (20 + 8.5 / 12)) < 0.01, (await hist7()) - h0]).toEqual([true, 1])
+      expect(await openBay()).toMatch(/^20′-(8|8 1\/2|8½|9)″$/)   // (the line lands on a whole drawing px)
+      await box.press('Escape')
+      // Metric: metres
+      await L.S('return import("/src/utils/units.js").then(U => { U.useUnits.setState({ metric: true }); return 1 })')
+      const tm = await openBay()
+      await box.press('Escape')
+      await L.S('return import("/src/utils/units.js").then(U => { U.useUnits.setState({ metric: false }); return 1 })')
+      expect([/^\d+\.\d\d m$/.test(tm), Math.abs(parseFloat(tm) - (x1[1] - x1[0]) / gs * 0.3048) < 0.01]).toEqual([true, true])
+      await dfUndo(); expect(await xsNow()).toEqual(x0)
     }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {

@@ -16,6 +16,7 @@ import { useLiveObjects, useView } from './live'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { wallLengthUpdate, setBuildingSize } from '../utils/buildingSize'
 import { textLz } from '../utils/textSizes'
+import { parseLength, editLength } from '../utils/units'
 
 /** The label being typed: { fpId, wallIdx } or null. */
 export const useDimEdit = create(() => ({ edit: null }))
@@ -34,7 +35,8 @@ export function fpDimHit(fp, w, gridSize = 40, zoom = 1) {
   return b ? b.wallIdx : null
 }
 
-const feetOf = (t) => parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"').replace(/\s*ft\s*/g, "'").replace(/\s*in\s*/g, '"'))
+// (round 7, item 3) every length form through the units parser first (metres, mm, 20′-8½″ …), then the old feet-inches reader
+const feetOf = (t) => parseLength(t) ?? parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"').replace(/\s*ft\s*/g, "'").replace(/\s*in\s*/g, '"'))
 
 export function FpDimEdit() {
   const edit = useDimEdit(s => s.edit)
@@ -43,12 +45,14 @@ export function FpDimEdit() {
   const box = fp ? fpDimBoxes(fp, gs).find(b => b.wallIdx === edit.wallIdx) || null : null
   const [text, setText] = useState('')
   const ref = useRef(null)
-  useEffect(() => { if (box) { setText(String(+box.lenFt.toFixed(2))); requestAnimationFrame(() => ref.current?.select()) } }, [edit?.fpId, edit?.wallIdx])   // eslint-disable-line react-hooks/exhaustive-deps
+  // (round 7, item 3) in the project's format (was: decimal feet)
+  useEffect(() => { if (box) { setText(editLength(box.lenFt)); requestAnimationFrame(() => ref.current?.select()) } }, [edit?.fpId, edit?.wallIdx])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!fp || !box) return null
   const done = (save) => {
     const e = useDimEdit.getState().edit
     useDimEdit.setState({ edit: null })
     if (!save || !e) return
+    if (text.trim() === editLength(box.lenFt)) return   // unchanged: the rounded text never resizes it
     const ft = feetOf(text)
     if (!(ft > 0) || Math.abs(ft - box.lenFt) < 1e-6) return
     const cur = useCanvasStore.getState().objects.find(o => o.id === e.fpId)

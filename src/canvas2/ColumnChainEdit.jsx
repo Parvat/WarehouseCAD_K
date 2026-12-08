@@ -13,6 +13,7 @@ import { useView } from './live'
 import { chainSpot } from './ColumnGridAnnot'
 import { chainEdit, gridBuilding, gridLines, lineName } from '../utils/columnGrid'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
+import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 import { columnMoveMode } from '../utils/columnMove'
 
@@ -43,17 +44,19 @@ export function ColumnChainEdit() {
   const view = useView(), gs = useCanvasStore(s => s.gridSize) || 40
   const spot = edit ? chainSpot(edit.gridId, edit.axis, edit.lo) : null
   const [text, setText] = useState('')
-  const ref = useRef(null)
+  const ref = useRef(null), seed = useRef('')
   useEffect(() => {
     if (!edit) return
-    setText(String(+((edit.hi - edit.lo) / gs).toFixed(2)))
+    // (round 7, item 3) in the project's format (was: decimal feet, 20.71)
+    seed.current = editLength((edit.hi - edit.lo) / gs)
+    setText(seed.current)
     requestAnimationFrame(() => ref.current?.select())
   }, [edit?.gridId, edit?.axis, edit?.lo])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!edit || !spot) return null
   const done = (save) => {
     const e = useChainEdit.getState().edit
     useChainEdit.setState({ edit: null })
-    if (save && e) applyChainEdit(useCanvasStore, e, feetOf(text))
+    if (save && e && text.trim() !== seed.current) applyChainEdit(useCanvasStore, e, feetOf(text))   // (unchanged: the rounded text never moves it)
   }
   const px = Math.max(12, spot.fs * view.zoom), w = Math.max(72, spot.tw * view.zoom + 24), h = px * 1.4 + 6
   const cx = (spot.x + spot.w / 2) * view.zoom + view.panX, cy = (spot.y + spot.h / 2) * view.zoom + view.panY

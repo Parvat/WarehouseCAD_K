@@ -18,6 +18,35 @@ import { aisleLabelBoxes } from '../render/labelOps'
 import { lineNamer } from '../utils/lineNames'
 import { useViewPrefs } from '../studio/viewPrefs'
 import { useTextSizes, textLz } from '../utils/textSizes'
+import { usePlacement, SNAP_PX } from '../utils/placement'
+import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
+import { absorbSingles } from '../utils/gridJoin'
+import { isOneColumn, oneColumn } from '../utils/oneColumn'
+import { gridLines } from '../utils/columnGrid'
+
+/** (dealer-fixes-a, round 7, item 1) While columns are placed (the Column tool, its Row, a paste, Repeat) or a column selection is
+ *  dragged: the layout as it will be when they drop — each joined to its building's grid (utils/gridJoin.js, the drop's own rule
+ *  and snap) — so the grid's full chains and bubbles draw live, every bay changing as they move, a new line in the chain with
+ *  its bubble faint, a line left with no column gone (the moving columns are already off it). → { objects, ids (the grids
+ *  shown), before (each grid's lines now: { xs, ys } by id) } or null. */
+function previewOf(objects, active, rep, gs, zoom) {
+  let singles = null, tol = 0.5
+  if (active && active.items?.length && active.items.every(isOneColumn)) {
+    singles = active.items.map(o => ({ ...o, x: o.x + (active.dx || 0), y: o.y + (active.dy || 0) }))
+    tol = active.noSnap ? 0.5 : Math.min(SNAP_PX / (active.lastZoom || zoom || 1), gs)
+  } else if (rep && rep.on) {
+    const plan = repeatPlan(useCanvasStore.getState(), rep), g = plan && objects.find(o => o.id === plan.gridId)
+    if (plan && !plan.out && g) singles = plan.copies.map((c, k) => ({ id: 'preview-rep-' + k, ...oneColumn(c.x, c.y, c.w, c.h, { fill: g.fill, stroke: g.stroke }) }))
+  }
+  if (!singles || !singles.length) return null
+  const ids = new Set(singles.map(o => o.id))
+  const r = absorbSingles([...objects.filter(o => !ids.has(o.id)), ...singles], { tol, gridSize: gs, ids })
+  const shown = new Set(r.joined.map(j => j.gridId))
+  if (!shown.size) return null
+  const before = {}
+  for (const id of shown) { const g0 = objects.find(o => o.id === id); before[id] = g0 ? gridLines(g0) : { xs: [], ys: [] } }
+  return { objects: r.objects, ids: shown, before }
+}
 
 const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 
@@ -64,6 +93,9 @@ export const bubbleRadius = (b) => b.r
 
 export function ColumnGridAnnot() {
   const objects = useLiveObjects()
+  const active = usePlacement(s => s.active)
+  const rep = useColumnRepeat(useShallow(s => s))
+  const zoom = useCanvasStore(s => s.zoom)
   const { selectedIds, gs, layers, T } = useCanvasStore(useShallow(s => ({ selectedIds: s.selectedIds, gs: s.gridSize || 40, layers: s.layers, T: s.elevations })))
   const labelSize = useLabelPrefs(s => s.labelSize)
   const rowsShown = useViewPrefs(s => s.rowLabels || s.bomFull)
@@ -71,7 +103,10 @@ export function ColumnGridAnnot() {
   // own Text size if set); the row numbers it keeps clear of at theirs (utils/textSizes.js)
   const sizes = useTextSizes(s => s.sizes)
   const lzOf = (g) => textLz('column', gs, g.labelSizeIn, sizes), rowFs = rowLabelFs(textLz('row', gs, null, sizes))
-  const grids = layerShown(layers, 'columns') ? objects.filter(o => o.type === 'column_grid' && !o.single && o.showGrid !== false && selectedIds.includes(o.id)) : []
+  const preview = useMemo(() => (layerShown(layers, 'columns') ? previewOf(objects, active, rep, gs, zoom) : null), [objects, active, rep, gs, zoom, layers])
+  // the grids drawn: the selected ones — and, while columns are placed or moved, the grid they will join, as it will be
+  const selGrids = layerShown(layers, 'columns') ? objects.filter(o => o.type === 'column_grid' && !o.single && o.showGrid !== false && selectedIds.includes(o.id) && !(preview && preview.ids.has(o.id))) : []
+  const grids = [...selGrids, ...(preview ? preview.objects.filter(o => preview.ids.has(o.id) && o.type === 'column_grid' && o.showGrid !== false) : [])]
   // the row numbers where they are drawn (only worked out while a grid is selected)
   const places = useMemo(() => {
     if (!grids.length || !rowsShown || !layerShown(layers, 'racking')) return []
@@ -88,7 +123,31 @@ export function ColumnGridAnnot() {
   return (
     <Group name="column-annot" listening={false}>
       {grids.map(g => {
-        const a = columnAnnot(g, objects, gs, lzOf(g), rowClear(g, objects, places))
+        const pv = preview && preview.ids.has(g.id), objs = pv ? preview.objects : objects
+        const a = columnAnnot(g, objs, gs, lzOf(g), rowClear(g, objs, places))
+        // (round 7) a line that is not there yet: its bubble faint
+        const L1 = pv ? gridLines(g) : null, B0 = pv ? preview.before[g.id] : null
+        const isNew = (b) => pv && !(b.axis === 'x' ? B0.xs : B0.ys).some(v => Math.abs(v - (b.axis === 'x' ? L1.xs : L1.ys)[b.i]) < 0.5)
+        if (pv) {
+          if (!a) return null
+          return (
+            <Group key={'pv' + g.id} name={'column-annot-preview:' + g.id} listening={false}>
+              {a.chain.map((c, i) => (
+                <Group key={'c' + i} listening={false}>
+                  {[...c.segs, ...c.ticks].map((l, k) => <Line key={k} points={l} stroke={ANNOT.ink} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+                  <Text name="column-chain-text label-pill" text={c.text} x={c.tx} y={c.ty} width={c.tw + a.fs * 0.4} align="center" wrap="none" offsetX={(c.tw + a.fs * 0.4) / 2} offsetY={a.fs / 2}
+                    fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.ink} listening={false} />
+                </Group>
+              ))}
+              {a.bubbles.map((b, i) => (
+                <Group key={'b' + i} name={isNew(b) ? 'column-new-bubble' : 'column-bubble label-pill'} opacity={isNew(b) ? 0.4 : 1} listening={false}>
+                  <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ANNOT.bubble} strokeWidth={1} strokeScaleEnabled={false} listening={false} />
+                  <Text name={isNew(b) ? 'column-new-bubble-text' : 'column-bubble-text'} text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fontFamily={FONT} fill={ANNOT.bubble} listening={false} />
+                </Group>
+              ))}
+            </Group>
+          )
+        }
         if (a) for (const l of a.lines) lineSpots.push({ gridId: g.id, axis: l.axis, i: l.i, x1: l.x1, y1: l.y1, x2: l.x2, y2: l.y2 })
         if (a) for (const b of a.bubbles) spots.push({ gridId: g.id, axis: b.axis, i: b.i, x: b.x, y: b.y, r: b.r, fs: b.fs })
         if (a) for (const c of a.chain) { const w = c.tw + a.fs * 0.4, h = a.fs * 1.3; chainSpots.push({ gridId: g.id, axis: c.axis, lo: c.lo, hi: c.hi, x: c.tx - w / 2, y: c.ty - h / 2, w, h, fs: a.fs, tw: c.tw, text: c.text }) }
