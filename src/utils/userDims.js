@@ -53,7 +53,10 @@ export const endIds = (e) => (e && e.kind !== 'pt' && e.id ? [e.id] : [])
 
 /** Dimension `d` laid out in `objects` → { lo, hi (along its axis), bAfter (b past a), at (the line, across — moved aside
  *  off any rack it would cross), ext: [[x1, y1, x2, y2]] (extension lines), text, L (aisleLabelOps' shape) } or null. */
-export function userDimGeom(d, objects, gs = 40, fs = 0) {
+/* `avoid`: world boxes of the other labels and dimensions (PP: your own dimensions keep clear of them too, not only of racks) —
+   the line, its value with it, steps past each one it would cross, the side it was put on; its extension lines stay as short
+   as that allows. Laid out in drawing units, so the same at every zoom. */
+export function userDimGeom(d, objects, gs = 40, fs = 0, avoid = null, dimsTaken = null) {
   const A = endBox(objects, d.a, gs), B = endBox(objects, d.b, gs)
   if (!A || !B) return null
   const X = d.axis !== 'y'
@@ -70,10 +73,22 @@ export function userDimGeom(d, objects, gs = 40, fs = 0) {
   const ends = [A, B], mid = (Math.min(...ends.map(acrossLo)) + Math.max(...ends.map(acrossHi))) / 2
   let at = X ? d.y : d.x
   const gap = Math.max(fs * 1.2, gs * 0.75), up = at < mid
-  for (let k = 0; k < 40; k++) {
-    const hit = racks.find(f => at > acrossLo(f) - gap * 0.5 && at < acrossHi(f) + gap * 0.5)
+  // a label or another dimension: the line clears it by its value's half height and a little (the value sits on the line)
+  const text = fmtPx(Math.max(0, hi - lo), gs, 'plan', 'plain'), va = valueAcross(text, X, fs)
+  const clr = Math.max(va / 2 + fs * 0.3, gs * 0.2)
+  // its value (in the middle; past an end where the line is shorter than it) keeps clear of every label; its whole line keeps
+  // clear of your other dimensions; where the line itself crosses a label it is broken behind it (cuts) — so it steps aside
+  // only as far as its value needs: short extension lines
+  const vh = valueAlong(text, X, fs) / 2, m0 = (lo + hi) / 2, fitsIn = vh * 2 <= hi - lo
+  const vLo = fitsIn ? m0 - vh : Math.min(lo, m0 - vh), vHi = fitsIn ? m0 + vh : Math.max(hi, m0 + vh)
+  const alongOf = (b, a0, a1) => Math.min(a1, X ? b.x + b.w : b.y + b.h) - Math.max(a0, X ? b.x : b.y) > 1e-6
+  const labels = (avoid || []).filter(b => b && alongOf(b, vLo, vHi))
+  const dimsIn = (dimsTaken || []).filter(b => b && alongOf(b, Math.min(lo, vLo), Math.max(hi, vHi)))
+  const obst = [...racks.map(f => ({ f, c: gap * 0.5, step: gap })), ...labels.map(f => ({ f, c: clr, step: clr })), ...dimsIn.map(f => ({ f, c: clr, step: clr }))]
+  for (let k = 0; k < 80; k++) {
+    const hit = obst.find(({ f, c }) => at > acrossLo(f) - c && at < acrossHi(f) + c)
     if (!hit) break
-    at = up ? acrossLo(hit) - gap : acrossHi(hit) + gap
+    at = up ? acrossLo(hit.f) - hit.step : acrossHi(hit.f) + hit.step
   }
   // extension lines: from each end's near edge to the line (a little past it)
   const ext = []
@@ -84,8 +99,42 @@ export function userDimGeom(d, objects, gs = 40, fs = 0) {
     const from = at < e0 ? e0 : e1, to = at < e0 ? at - over : at + over
     ext.push(X ? [v, from, v, to] : [from, v, to, v])
   }
-  const text = fmtPx(Math.max(0, hi - lo), gs, 'plan', 'plain')
-  return { lo, hi, bAfter, at, ext, text, L: { key: 'user:' + d.id, isHoriz: !X, gapLo: lo, gapHi: hi, labelMid: (lo + hi) / 2, positions: [at], text, level: 3 } }
+  const cuts = (avoid || []).filter(b => b && alongOf(b, lo, hi) && at > acrossLo(b) && at < acrossHi(b))
+  return { lo, hi, bAfter, at, ext, text, cuts, L: { key: 'user:' + d.id, isHoriz: !X, gapLo: lo, gapHi: hi, labelMid: (lo + hi) / 2, positions: [at], text, level: 3 } }
+}
+
+/** Every dimension in `dims` laid out in turn (userDimGeom): each clear of `avoid` (the other labels, world boxes) and of the
+ *  ones laid out before it → [{ d, g }] (g null: an end is gone). The screen (DimensionLabels.jsx UserDims, DimToolPreview)
+ *  and the PDF lay them out the same. */
+export function layoutUserDims(dims, objects, gs = 40, fs = 0, avoid = null) {
+  const taken = [], out = []
+  for (const d of dims) {
+    const g = userDimGeom(d, objects, gs, fs, avoid, taken)
+    out.push({ d, g })
+    if (g) taken.push(userDimBand(g, d, fs))
+  }
+  return out
+}
+/** The labels drawn from the objects themselves that a dimension keeps clear of (world boxes): the doors with their tags and
+ *  chain along the wall (as the automatic dimensions keep off them — DimensionLabels.jsx GapDims), and text on the plan. */
+export function objectLabelBoxes(objects, fs = 0, isDoorFn = null) {
+  const out = []
+  for (const o of objects || []) {
+    if (isDoorFn && isDoorFn(o)) out.push({ x: o.x - fs * 4, y: o.y - fs * 4, w: (o.width || 0) + fs * 8, h: (o.height || 0) + fs * 8 })
+    else if (o && o.type === 'text') { const b = getObjectBounds(o); if (b) out.push({ x: b.x, y: b.y, w: b.width, h: b.height }) }
+  }
+  return out
+}
+/* its value's box as labelOps lays it (aisleLabelOps: the text lies level — across an up-and-down line, along a level one; 1.5
+   times the text high; a character 0.62 of it wide, padded 0.35 of it each side) */
+const textW = (text, fs) => text.length * fs * 0.62 + fs * 0.7
+const valueAcross = (text, X, fs) => (X ? fs * 1.5 : textW(text, fs))
+const valueAlong = (text, X, fs) => (X ? textW(text, fs) : fs * 1.5)
+/** Dimension `d`'s line with its value (laid out as `g`), as a world box. */
+export function userDimBand(g, d, fs = 0) {
+  const X = d.axis !== 'y', h = Math.max(valueAcross(g.text, X, fs), 1), tw = valueAlong(g.text, X, fs), mid = (g.lo + g.hi) / 2
+  const a0 = Math.min(g.lo, mid - tw / 2), a1 = Math.max(g.hi, mid + tw / 2)
+  return X ? { x: a0, y: g.at - h / 2, w: a1 - a0, h } : { x: g.at - h / 2, y: a0, w: h, h: a1 - a0 }
 }
 
 /** Typing `ft` into dimension `d`: its second end (b) moves, the first stays → { ok, ids, dx, dy } | { ok, dimPatch } |

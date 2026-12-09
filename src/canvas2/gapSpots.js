@@ -3,11 +3,18 @@
 // exactly what is on the screen.
 //   spot: { key, kind: 'aisle' | 'wall-lo' | 'wall-hi' | 'flue', aisleId?, rowIds?, rackId?, isHoriz, gapLo, gapHi, runLo,
 //           runLen, box: { x, y, w, h } (world px) }
+import { create } from 'zustand'
 const GROUPS = new Map()
+/* (PP) a counter bumped whenever what is drawn changes: your own dimensions keep clear of the values drawn (DimensionLabels.jsx) */
+export const useGapSpotsVersion = create(() => ({ v: 0 }))
+let pending = false
+const bump = () => { if (pending) return; pending = true; queueMicrotask(() => { pending = false; useGapSpotsVersion.setState(s => ({ v: s.v + 1 })) }) }
 
 /** The spots drawn under `group` now (replacing what it drew before); [] or null clears it. */
 export function setGapSpots(group, list) {
+  const had = GROUPS.get(group) || null
   if (!list || !list.length) GROUPS.delete(group); else GROUPS.set(group, list)
+  if (group !== 'user' && JSON.stringify(had) !== JSON.stringify(list && list.length ? list : null)) bump()
 }
 /** Every spot, in reading order (top to bottom, left to right) — Tab's order. */
 export function gapSpotsAll() {

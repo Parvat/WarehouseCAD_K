@@ -22,9 +22,9 @@ import { crossAisleLabels } from './crossAisles'
 import { gapDims, dragGaps } from '../render/gapDims'   // (dimensions B, D)
 import { isDoor } from '../utils/doorTool'
 import { crossAisleAt } from '../utils/crossAisleTool'
-import { setGapSpots, setUserDimLines } from './gapSpots'   // (dimensions D) what a click types
-import { isUserDim, userDimGeom, useDimTool as useDimToolState, endBox as endBoxOf, axisOf as axisOfEnds } from '../utils/userDims'   // (dimensions E)
-import { DIM_BLUE } from '../render/labelOps'
+import { setGapSpots, setUserDimLines, gapSpotsAll, useGapSpotsVersion } from './gapSpots'   // (dimensions D) what a click types
+import { isUserDim, layoutUserDims, objectLabelBoxes, useDimTool as useDimToolState, endBox as endBoxOf, axisOf as axisOfEnds } from '../utils/userDims'   // (dimensions E)
+import { DIM_BLUE, userDimOps } from '../render/labelOps'
 import { AISLE_LABEL_FONT_PX } from './hitTest'
 import { useEffect } from 'react'
 import { faceAisleLabels } from '../generate/faceAisles'
@@ -417,15 +417,22 @@ export const DragGapDims = memo(function DragGapDims({ objects, before, ids, lz,
 /* (dimensions E; panels 5 and 7) your own dimensions: each measured live between its two ends (utils/userDims.js), drawn as the
    automatic ones are, with short extension lines to its ends; selected — a thicker line under it. Its value clickable to type
    (GapEdit.jsx), its line to pick and drag to a new offset. */
-export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, selectedIds = EMPTY }) {
+/* (PP) clear of the other labels and of one another, not only of the racks: `labels` — the aisle, cross-aisle and gap values,
+   the problem chips (Overlays.jsx), with the row numbers, the doors and their chain and text on the plan added here */
+export function useUserDimAvoid(objects, lz, labels = EMPTY) {
+  const rows = useRowPlaces(true)
+  // every automatic value exactly where it is drawn (gapSpots.js — the aisles', the gaps'), not your own
+  const v = useGapSpotsVersion(s => s.v)
+  const drawnKey = useMemo(() => JSON.stringify(gapSpotsAll().filter(q => q.kind !== 'user').map(q => q.box)), [v])   // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => [...JSON.parse(drawnKey), ...(labels || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...objectLabelBoxes(objects, AISLE_LABEL_FONT_PX / lz, isDoor)], [drawnKey, labels, rows, objects, lz])
+}
+export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, selectedIds = EMPTY, labels = EMPTY }) {
   useUnits()
-  const drawn = useMemo(() => objects.filter(isUserDim).map(d => {
-    const g = userDimGeom(d, objects, gridSize, AISLE_LABEL_FONT_PX / lz)
+  const avoid = useUserDimAvoid(objects, lz, labels)
+  const drawn = useMemo(() => layoutUserDims(objects.filter(isUserDim), objects, gridSize, AISLE_LABEL_FONT_PX / lz, avoid).map(({ d, g }) => {
     if (!g) return null
-    const ops = aisleLabelOps(g.L, lz)
-    for (const e of g.ext) ops.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
-    return { d, g, ops }
-  }).filter(Boolean), [objects, gridSize, lz])
+    return { d, g, ops: userDimOps(g, lz) }
+  }).filter(Boolean), [objects, gridSize, lz, avoid])
   useEffect(() => {
     setGapSpots('user', drawn.map(({ d, g, ops }) => { const b = ops.find(o => o.op === 'rect'); return b ? { key: 'user:' + d.id, kind: 'user', dimId: d.id, isHoriz: g.L.isHoriz, gapLo: g.lo, gapHi: g.hi, box: { x: b.x, y: b.y, w: b.w, h: b.h } } : null }).filter(Boolean))
     setUserDimLines(drawn.map(({ d, g }) => ({ id: d.id, axis: d.axis === 'y' ? 'y' : 'x', lo: g.lo, hi: g.hi, at: g.at })))
@@ -544,18 +551,18 @@ export function ColumnClearanceLabels({ aisleBlocks, columns, objects, lz: lzSiz
 
 /* (dimensions E; panel 5) the Dimension tool at work: the ends picked so far outlined, and once both are, the dimension where
    the pointer would put its line */
-export function DimToolPreview({ objects, lz, gridSize = 40 }) {
+export function DimToolPreview({ objects, lz, gridSize = 40, labels = EMPTY }) {
   const t = useDimToolState()
   const ends = [t.a, t.b].filter(Boolean).map(e => endBoxOf(objects, e, gridSize)).filter(Boolean)
+  const avoid = useUserDimAvoid(objects, lz, labels)
   const ops = useMemo(() => {
     if (!t.a || !t.b || !t.hover) return []
     const d = { id: 'preview', type: 'annot_dim', a: t.a, b: t.b, axis: axisOfEnds(objects, t.a, t.b, gridSize), x: t.hover.x, y: t.hover.y }
-    const g = userDimGeom(d, objects, gridSize, AISLE_LABEL_FONT_PX / lz)
+    // where it will be drawn: after the ones already there (layoutUserDims — it is laid out last)
+    const g = layoutUserDims([...objects.filter(isUserDim), d], objects, gridSize, AISLE_LABEL_FONT_PX / lz, avoid).pop().g
     if (!g) return []
-    const o = aisleLabelOps(g.L, lz)
-    for (const e of g.ext) o.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
-    return o
-  }, [t.a, t.b, t.hover, objects, gridSize, lz])
+    return userDimOps(g, lz)
+  }, [t.a, t.b, t.hover, objects, gridSize, lz, avoid])
   if (!t.a) return null
   const r = 4 / lz
   return (

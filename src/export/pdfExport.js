@@ -48,9 +48,9 @@ import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { expandColumnGrid } from '../generate/columnCheck'
 import { rackDrawOps, PORTED_RACK_TYPES, uprightDrawRects, arrowGeom } from '../render/rackOps'
 import { gapDims } from '../render/gapDims'   // (dimensions B)
-import { isUserDim, userDimGeom } from '../utils/userDims'   // (dimensions E)
+import { isUserDim, layoutUserDims, objectLabelBoxes } from '../utils/userDims'   // (dimensions E)
 import { AISLE_LABEL_FONT_PX } from '../canvas2/hitTest'
-import { aisleLabelOps, aisleLabelBoxes, clearanceOpsAll, clearanceSolids, blockedFaceOps, uprightOps, oversizedOps, chipSolids } from '../render/labelOps'
+import { aisleLabelOps, aisleLabelBoxes, clearanceOpsAll, clearanceSolids, blockedFaceOps, uprightOps, oversizedOps, chipSolids, userDimOps } from '../render/labelOps'
 import { labelScale, autoPdfLabelInches, aisleLabelScale } from '../render/labelSize'
 import { sectionLegend } from '../utils/sectionLegend'
 import { columnAnnot, ANNOT } from '../render/columnAnnot'
@@ -420,12 +420,14 @@ export function labelsSVG(objects, gridSize, opts) {
       for (const L of gapDims(objects, gridSize)) ops.push(...fitted(aisleLabelOps(L, aLz, { solids }))) }
   }
   // (dimensions E) your own dimensions, as on screen (canvas2/DimensionLabels.jsx UserDims)
-  { const dLz = textLz('aisle', gridSize)
-    for (const d of objects.filter(isUserDim)) {
-      const g = userDimGeom(d, objects, gridSize, AISLE_LABEL_FONT_PX / dLz)
+  { const dLz = textLz('aisle', gridSize), dFs = AISLE_LABEL_FONT_PX / dLz
+    // (PP) clear of every label printed above (their values' boxes), the doors and text — and of one another, as on screen
+    const printed = ops.filter(o => o.op === 'rect' || o.op === 'text').map(o => ({ x: o.x, y: o.y, w: o.w, h: o.h }))
+    let rowsP = []; try { rowsP = rowNumberPlaces(objects, gridSize, opts.elevations).map(q => ({ x: q.x, y: q.y, w: q.w, h: q.h })) } catch { /* none */ }
+    printed.push(...rowsP)
+    for (const { g } of layoutUserDims(objects.filter(isUserDim), objects, gridSize, dFs, [...printed, ...objectLabelBoxes(objects, dFs, isDoor)])) {
       if (!g) continue
-      ops.push(...fitted(aisleLabelOps(g.L, dLz)))
-      for (const e of g.ext) ops.push({ op: 'line', name: 'dim-ext', points: e, stroke: '#2F6FD6', strokeWidth: 1 / dLz })
+      ops.push(...fitted(userDimOps(g, dLz)))
     } }
   if (opts.showMarks || opts.showAisles) {
     const racks = objects.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_'))

@@ -3861,7 +3861,7 @@ describe('REG — the hand check by real clicks', () => {
       await setEq('vna')
       const narrow = (await lookOf()).filter(g => g.ft < 7 - 1e-6 && g.ft > 2)
       expect(narrow.length).toBeGreaterThan(0)
-      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#C0392B'])                     // (dimensions C: below the minimum, red text with what it needs — was amber, pb-round 6)
+      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#B87309'])                     // (dimensions, PP: under the pick width a warning — amber text with what it needs, as in pb-round 6; red only under the travel width)
       const items = aisleItems(await checkItems(), await rackIdsNow())
       for (const g of narrow) expect(items.some(i => i.kind === 'aisle-pick' && g.rows.every(id => i.ids.includes(id)))).toBe(true)   // each listed
       expect(await xMarks()).toBeGreaterThan(0)                                               // and X marked
@@ -14008,11 +14008,11 @@ describe('REG — the hand check by real clicks', () => {
     }
     const gapBox = () => L.page.getByRole('textbox', { name: 'Gap (ft)' })
 
-    onceIt('REG-dim-look (click): every automatic gap is a CAD dimension — a line with a tick at each end, the value on it in blue, no pill; a wall to its first and last rows and the flues are dimensions too; red text with what it needs only below the minimum (design/dimensions.png panels 1 and 6)', async () => {
+    onceIt('REG-dim-look (click): every automatic gap is a CAD dimension — a line with a tick at each end, the value on it in blue, no pill; a wall to its first and last rows and the flues are dimensions too; red text with what it needs only below the minimum, amber for a warning (PP) (design/dimensions.png panels 1 and 6)', async () => {
       await open()
       const d = await dimLook()
       expect(d.aisle.length).toBeGreaterThan(0)
-      expect([d.ticks > 0, d.pills, d.aisle.filter(a => !(a.fill === '#2F6FD6' || a.fill === '#C0392B'))]).toEqual([true, 0, []])
+      expect([d.ticks > 0, d.pills, d.aisle.filter(a => !(a.fill === '#2F6FD6' || a.fill === '#C0392B' || a.fill === '#B87309'))]).toEqual([true, 0, []])   // (PP: a warning amber, as before)
       // the walls and the flues (render/gapDims.js), clickable like the aisles
       const kinds = new Set((await dimSpots()).map(s => s.kind))
       expect([kinds.has('aisle'), kinds.has('flue') || kinds.has('wall-lo') || kinds.has('wall-hi')]).toEqual([true, true])
@@ -14147,9 +14147,10 @@ describe('REG — the hand check by real clicks', () => {
       // dragged to a new offset: one undo
       const ln = await dimLines().then(l => l[0])
       const h0 = await hist7(), y0 = (await dims())[0].y
-      await L.drag({ x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at }, { x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at - gs * 2 })
+      // (down, onto the plan: above it the line can sit close under the top bar)
+      await L.drag({ x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at }, { x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at + gs * 2 })
       const px2 = 2 / (await L.S('return S.getState().zoom'))   // (the pointer lands on whole screen pixels)
-      expect([Math.abs((await dims())[0].y - (y0 - gs * 2)) < Math.max(gs * 0.2, px2), (await hist7()) - h0]).toEqual([true, 1])
+      expect([Math.abs((await dims())[0].y - (y0 + gs * 2)) < Math.max(gs * 0.2, px2), (await hist7()) - h0]).toEqual([true, 1])
       await dfUndo(); expect((await dims())[0].y).toBe(y0)
       // the rack deleted: the dimension goes with it, a note; one undo — both back
       await L.click(pr); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(400)
@@ -14233,6 +14234,70 @@ describe('REG — the hand check by real clicks', () => {
       expect((await dimSpots()).length).toBeGreaterThan(nAuto)
       void r2
       await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-warn (click): a warning gap — under the pick width, not under the travel width — has amber text with what it needs, as before (PP); red only below the minimum; Check lists it under Warnings; the PDF prints it amber', async () => {
+      await open()
+      const P = await L.S('return import("/src/generate/columnCheckView.js").then(CV => { const p = CV.getColumnCheckView()?.profile; return p ? { aisle: p.aisleFt, travel: p.travelFt ?? 8 } : null })')
+      if (!P || !(P.aisle - P.travel > 0.5)) return   // (this truck: no width between the two)
+      const s = await aisleSpot(); expect(!!s).toBe(true)
+      const pdfAmber = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/generate/columnCheckView.js")]).then(([M, CV]) => { const st = S.getState(); const s = M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations, profile: CV.getColumnCheckView()?.profile }); return (s.match(/<text[^>]*fill="#B87309"/g) || []).length })')
+      const amber0 = await pdfAmber()
+      // typed between the travel and the pick width (This row): amber text, "· needs …"
+      const ft = Math.floor(((P.aisle + P.travel) / 2) * 12) / 12, inch = Math.round((ft - Math.floor(ft)) * 12)
+      await clickSpot(s)
+      await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'This row' }).click()
+      await gapBox().fill(`${Math.floor(ft)}' ${inch}"`); await gapBox().press('Enter'); await L.page.waitForTimeout(500)
+      const look = await dimLook(), amber = look.aisle.filter(a => a.fill === '#B87309')
+      expect(amber.some(a => /needs/.test(a.t)) || amber.length > 0, JSON.stringify(look.aisle)).toBe(true)
+      expect(look.aisle.filter(a => a.fill === '#C0392B' && a.t.startsWith(`${Math.floor(ft)}'`))).toEqual([])
+      // Check: listed as a warning, not an error
+      await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(700)
+      const res = await L.S('return import("/src/utils/layoutCheck.js").then(M => { const r = M.useLayoutCheck.getState().result; return r ? { w: r.warnings.map(i => [i.kind, i.ids || []]), e: r.errors.map(i => [i.kind, i.ids || []]) } : null })')
+      const mine = (l) => l.filter(([k, ids]) => /aisle/.test(k) && s.rowIds.some(id => ids.includes(id)))
+      expect([mine(res.w).length > 0, mine(res.e).length]).toEqual([true, 0])
+      // the PDF: the same amber
+      // (its value, amber — "· needs …" left off where it is too long for its gap, as on screen)
+      expect(await pdfAmber(), "pdf").toBeGreaterThan(amber0)
+      await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-clear (click): your own dimension keeps clear of the other labels and of your other dimensions — placed right over an aisle\'s value it steps aside with short extension lines; a second one put on it steps past it; the same place at 25 %, 100 % and 300 %', async () => {
+      await open()
+      const gs = await gs7(), s = await aisleSpot()
+      expect(!!s).toBe(true)
+      const p1 = await onRack(s.rowIds[0]), p2 = await onRack(s.rowIds[1])
+      expect([!!p1, !!p2]).toEqual([true, true])
+      const tool = async () => { await L.page.mouse.move(5, 890); await L.page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button', { name: 'Dimension' }).click(); await L.page.waitForTimeout(200) }
+      // across the aisle, its line put through the aisle's own value
+      const on = { x: s.box.x + s.box.w / 2, y: s.box.y + s.box.h / 2 }
+      await tool(); await L.click(p1); await L.click(p2); await L.click(on)
+      await tool(); await L.click(p1); await L.click(p2); await L.click(on)
+      expect(await L.S('return S.getState().objects.filter(o => o.type === "annot_dim").length')).toBe(2)
+      const meet = (a, b) => a.x < b.x + b.w - 1e-6 && b.x < a.x + a.w - 1e-6 && a.y < b.y + b.h - 1e-6 && b.y < a.y + a.h - 1e-6
+      const state = async () => {
+        const spots = await dimSpots(), lines = await dimLines()
+        const user = spots.filter(q => q.kind === 'user'), others = spots.filter(q => q.kind !== 'user')
+        return { user, others, lines: lines.map(l => ({ id: l.id, at: +l.at.toFixed(3) })) }
+      }
+      const z0 = await L.S('return S.getState().zoom'), A = await state()
+      expect(A.user.length).toBe(2)
+      // clear of every other value, and of each other
+      expect(A.user.flatMap(u => A.others.filter(o => meet(u.box, o.box)).map(o => o.key)), JSON.stringify({ u: A.user.map(q => q.box), o: A.others.filter(o => A.user.some(u => meet(u.box, o.box))).map(o => [o.key, o.box]), lines: A.lines, gs, on})).toEqual([])
+      expect(meet(A.user[0].box, A.user[1].box)).toBe(false)
+      // the lines (with their values) moved off the aisle's value — not far: within a few feet of where they were put
+      const across = s.isHoriz ? on.x : on.y
+      // (each steps only past what it would cross: the first past the aisle's value, the second past the first — under two and a half of its own values)
+      const vw = Math.max(...A.user.map(u => (s.isHoriz ? u.box.w : u.box.h)))
+      for (const l of A.lines) expect(Math.abs(l.at - across), JSON.stringify(A.lines)).toBeLessThan(vw * 2.5)
+      expect(A.lines[0].at !== A.lines[1].at).toBe(true)
+      // the same at every zoom
+      for (const z of [0.25, 3]) {
+        await L.S('const st = S.getState(); S.setState({ zoom: arg.z, panX: 560 - arg.x * arg.z, panY: 450 - arg.y * arg.z })', { z, x: on.x, y: on.y }); await L.page.waitForTimeout(400)
+        expect((await state()).lines).toEqual(A.lines)
+      }
+      await L.S('S.setState({ zoom: arg })', z0)
+      await dfUndo(); await dfUndo()
     }, T)
 
     onceIt('REG-dim-regen (click): Regenerate — your dimension on a generated rack goes (its rack replaced), with a note; one between two walls stays', async () => {

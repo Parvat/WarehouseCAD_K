@@ -70,8 +70,13 @@ const AISLE_LOOK = {
 export const DIM_BLUE = '#2F6FD6', DIM_RED = '#C0392B'
 const DIM_LOOK = { clr: DIM_BLUE, text: DIM_BLUE, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
 const DIM_LOOK_SHORT = { clr: DIM_BLUE, text: DIM_RED, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+/* (dimensions, PP) a WARNING gap — under the pick width (level 2), or a chip whose Check item is a warning (`L.warn`) — keeps
+   amber text, as before (pb-round 6); red only below the minimum (level 1). Check lists it under Warnings; the PDF draws the same. */
+export const DIM_AMBER = AISLE_PICK_COLOR
+const DIM_LOOK_WARN = { clr: DIM_BLUE, text: DIM_AMBER, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+const dimLook = L => !(L.level < 3) ? DIM_LOOK : (L.level === 2 || L.warn) ? DIM_LOOK_WARN : DIM_LOOK_SHORT
 /** `line` [x1, y1, x2, y2] (level, or upright) with the stretch under `box` cut out: 0, 1 or 2 pieces. */
-function breakLine(p, box) {
+export function breakLine(p, box) {
   const [x1, y1, x2, y2] = p, horiz = Math.abs(y1 - y2) < 1e-6
   const lo = horiz ? Math.min(x1, x2) : Math.min(y1, y2), hi = horiz ? Math.max(x1, x2) : Math.max(y1, y2), at = horiz ? y1 : x1
   const across = horiz ? [box.y, box.y + box.h] : [box.x, box.x + box.w], along = horiz ? [box.x, box.x + box.w] : [box.y, box.y + box.h]
@@ -98,7 +103,7 @@ export function aisleLabelOps(L, lz, { solids = null, reject = null, dropIfNone 
    off (the line and its ticks stay) rather than drawn over something (dimensions C: never over another label) */
 function aisleLabelOpsRaw(L, lz, { solids = null, reject = null, dropIfNone = false } = {}) {
   const { isHoriz, gapLo, gapHi, labelMid, positions } = L
-  const look = (L.level < 3 ? DIM_LOOK_SHORT : DIM_LOOK)
+  const look = dimLook(L)
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
   // its words, and whether it sits centred in its aisle — turned along it when it is too long to lie across (hitTest.js aisleChip)
   const { text, turned, centred } = aisleChip(L, lz)
@@ -451,5 +456,20 @@ export function oversizedOps(obj, gridSize, lz) {
   if (!bad.length) return []
   const T = turner(obj), out = []
   for (const b of bad) for (const [s, raw] of bayRectForIndex(obj, gridSize, b).entries()) if (!isEmptySide(obj, b, s)) out.push(...crossOps(grow(raw, lz), T, RED, 2 / lz))
+  return out
+}
+
+/** (dimensions E; PP) your own dimension laid out (utils/userDims.js userDimGeom → g) as drawing ops: drawn as the automatic
+ *  ones are, its line broken behind any label it crosses (g.cuts — never over a label), short extension lines to its ends. The
+ *  screen (DimensionLabels.jsx) and the PDF draw it the same. */
+export function userDimOps(g, lz) {
+  const ops = aisleLabelOps(g.L, lz), out = []
+  for (const o of ops) {
+    if (o.op !== 'line' || o.name || !(g.cuts && g.cuts.length)) { out.push(o); continue }
+    let pieces = [o.points]
+    for (const b of g.cuts) pieces = pieces.flatMap(p => breakLine(p, b))
+    for (const p of pieces) out.push({ ...o, points: p })
+  }
+  for (const e of g.ext) out.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
   return out
 }

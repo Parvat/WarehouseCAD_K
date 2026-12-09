@@ -55,7 +55,8 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 |---|---|---|
 | Line, polyline, rectangle, polygon, circle, arc | 1 | Partial — Line, Polyline, Rectangle, Circle, Polygon done (D1: the Draw bar, live lengths, typed lengths, Shift, snap, PDF); Arc and Arrow not drawn yet |
 | Text with font size, style, colour | 1 | Done — D1: the Text tool places text; Size (real height), bold, italic, colour, alignment; resize scales it; PDF |
-| Dimension tool (linear, chained) and leader / callout | 1 | Partial — automatic building and column-grid chains; Dimension tool not drawn in canvas2; no leader |
+| Dimension tool (linear, chained) and leader / callout | 1 | Partial — branch dimensions: automatic gap dimensions (aisles, wall to rows, flues, neighbour rows, cross-aisles; typed, live while dragging) and the Dimension tool (linear, attached, kept clear of racks, labels and other dimensions); no leader |
+| Dimensions on angled rows; aligned and chain dimensions | 2 | Parked (PP, dimensions) — angled rows get no automatic gap dimensions; built together with aligned (measured along a slope) and chain dimensions |
 | Freehand pen | 2 | Partial — pen options UI and saved strokes draw; no stroke capture in canvas2 |
 | Hand-drawn shape recognition (rect, circle, line, arrow) | 2 | Todo |
 | Symmetry drawing | 3 | Todo |

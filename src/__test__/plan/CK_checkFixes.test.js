@@ -171,7 +171,7 @@ describe('(bom-setups B1) every warning type draws its marker; Mark as OK hides 
     const ops = m.PM.problemMarkOps(ms[0], 1)
     expect(ops.some(o => o.op === 'line')).toBe(true)                                              // the arrow
     expect(ops.find(o => o.op === 'text').text).toBe(`6" · needs 3'`)                               // the chip
-    expect([ops.find(o => o.op === 'line').stroke, ops.find(o => o.op === 'text').fill]).toEqual(['#2F6FD6', '#C0392B'])   // (dimensions C) the line blue, the text red below the minimum (was: an amber arrow)
+    expect([ops.find(o => o.op === 'line').stroke, ops.find(o => o.op === 'text').fill]).toEqual(['#2F6FD6', '#B87309'])   // (dimensions, PP) the line blue; a landing is a Check warning: its text amber, as before
   })
   it('a rack in a door\'s clear space: an arrow from the door with the clear and the depth it needs', async () => {
     const { doorAt, doorObject, doorTypes } = await import('../../utils/doorTool')

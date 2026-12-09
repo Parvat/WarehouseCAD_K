@@ -63,7 +63,7 @@ const CASES = [
   // (10.49 ft was a Check layout warning, 'aisle-pick'; under the pick width its faces now lose their positions instead)
   // (bom-setups B1) a failing label is a problem marker: "<actual> · needs <required>", red at either grade (was: "10' 5"" amber)
   // (pb-round 6, PP: the old colours back) a warning's chip amber, an error's red — the needs text kept
-  [10.49, 2, 'aisle-pick', `10' 5" · needs 10' 6"`, AISLE_DRIVE_COLOR],   // (dimensions C) red text below the minimum at either grade      // listed again as ONE warning (zone-flags), its faces' positions lost
+  [10.49, 2, 'aisle-pick', `10' 5" · needs 10' 6"`, AISLE_PICK_COLOR],   // (dimensions, PP) a warning's text amber, as before; red only below the minimum      // listed again as ONE warning (zone-flags), its faces' positions lost
   [10.5, 3, null, `10' 6"`, '#2F6FD6'],
   [7.99, 1, 'aisle-drive', `7' 11" · needs 8'`, AISLE_DRIVE_COLOR],
 ]

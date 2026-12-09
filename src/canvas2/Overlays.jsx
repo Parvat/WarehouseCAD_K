@@ -267,6 +267,9 @@ function OverlaysView({
     const ox = aisleRigid ? dx : 0, oy = aisleRigid ? dy : 0
     return [...(ox || oy ? ownBoxes.map(r => ({ ...r, x: r.x + ox, y: r.y + oy })) : ownBoxes), ...crossBoxes]
   }, [ownBoxes, crossBoxes, aisleRigid, dx, dy])
+  /* (PP) your own dimensions keep clear of every other label: the cross-aisle values and the problem chips here; UserDims adds
+     the aisle and gap values as drawn, the row numbers, the doors and text */
+  const dimLabels = useMemo(() => [...crossBoxes, ...markBoxes], [crossBoxes, markBoxes])
   /* One selection rule (STUDIO.md §7): rows selected — the 2px outline; bays picked — their rows (whole sections)
      outlined thin and dashed. The dimension labels: one row (one section — sections.js, drawn as one rack) shows its
      own; several rows show none (the selection bar carries the count). */
@@ -316,8 +319,8 @@ function OverlaysView({
       {aislesOn && placeLive ? <DragGapDims objects={placeLive.objects} before={null} ids={placeLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
       {aislesOn && dragLive ? <DragGapDims objects={dragLive.objects} before={liveObjects} ids={dragLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
       {/* (dimensions E) your own dimensions — the Notes layer, the View card's Your dimensions */}
-      {marksPart && userDimsOn && layerShown(layers, 'notes') && <UserDims objects={liveObjects} lz={aisleLz} gridSize={gridSize} selectedIds={selIds} />}
-      {marksPart && <DimToolPreview objects={liveObjects} lz={aisleLz} gridSize={gridSize} />}
+      {marksPart && userDimsOn && layerShown(layers, 'notes') && <UserDims objects={liveObjects} lz={aisleLz} gridSize={gridSize} selectedIds={selIds} labels={dimLabels} />}
+      {marksPart && <DimToolPreview objects={liveObjects} lz={aisleLz} gridSize={gridSize} labels={dimLabels} />}
       {/* (dimensions D) while a gap is typed: the rows that will move */}
       {marksPart && <GapEditMarks />}
       {/* the Checks layer: clearance arrows and distances, red "under travel"
