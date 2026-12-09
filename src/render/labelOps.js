@@ -81,8 +81,8 @@ function breakLine(p, box) {
   if (along[1] < hi) out.push(horiz ? [along[1], at, hi, at] : [at, along[1], at, hi])
   return out
 }
-export function aisleLabelOps(L, lz, { solids = null } = {}) {
-  const ops = aisleLabelOpsRaw(L, lz, { solids })
+export function aisleLabelOps(L, lz, { solids = null, reject = null, dropIfNone = false } = {}) {
+  const ops = aisleLabelOpsRaw(L, lz, { solids, reject, dropIfNone })
   // the line broken behind each value it carries (the value's box over it)
   const boxes = ops.filter(o => o.op === 'rect')
   const out = []
@@ -94,7 +94,9 @@ export function aisleLabelOps(L, lz, { solids = null } = {}) {
   }
   return out
 }
-function aisleLabelOpsRaw(L, lz, { solids = null } = {}) {
+/* `reject(box)`: a spot the value may not take besides `solids` (a cross-aisle); `dropIfNone`: no free spot — the value is left
+   off (the line and its ticks stay) rather than drawn over something (dimensions C: never over another label) */
+function aisleLabelOpsRaw(L, lz, { solids = null, reject = null, dropIfNone = false } = {}) {
   const { isHoriz, gapLo, gapHi, labelMid, positions } = L
   const look = (L.level < 3 ? DIM_LOOK_SHORT : DIM_LOOK)
   const fs = AISLE_LABEL_FONT_PX / lz, aw = 5 / lz, sw = 1 / lz, clr = look.clr
@@ -131,7 +133,7 @@ function aisleLabelOpsRaw(L, lz, { solids = null } = {}) {
          another chip: `solids` grows as they are laid out) is not taken. None free: as before (past the far end). */
       const pw = text.length * fs * 0.62 + padX * 2, ph = fs * 1.5, half = isHoriz ? ph / 2 : pw / 2, runHalf = isHoriz ? pw / 2 : ph / 2
       const boxAt = (cx, cy) => ({ x: cx - pw / 2, y: cy - ph / 2, w: pw, h: ph })
-      const free = (b) => !solids.some(q => Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x) > 0.5 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 0.5)
+      const free = (b) => !solids.some(q => Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x) > 0.5 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 0.5) && !(reject && reject(b))
       const at = (u, v) => (isHoriz ? [u, v] : [v, u])                 // (along the run, across the gap) → world
       const cands = []
       if (fits) cands.push({ p: at(pos, labelMid), lead: null })
@@ -159,6 +161,7 @@ function aisleLabelOpsRaw(L, lz, { solids = null } = {}) {
         out.push(...pillOps(px, py, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95 }))
         continue
       }
+      if (dropIfNone) continue
     }
     if (!fits) {
       const c = a2 + off + along / 2

@@ -20,6 +20,8 @@ import { useRowPlaces } from './RackLineLabels'
 import { aisleLabelOps, clearanceOpsAll, clearanceSolids, chipSolids } from '../render/labelOps'
 import { crossAisleLabels } from './crossAisles'
 import { gapDims, dragGaps } from '../render/gapDims'   // (dimensions B, D)
+import { isDoor } from '../utils/doorTool'
+import { crossAisleAt } from '../utils/crossAisleTool'
 import { setGapSpots, setUserDimLines } from './gapSpots'   // (dimensions D) what a click types
 import { isUserDim, userDimGeom, useDimTool as useDimToolState, endBox as endBoxOf, axisOf as axisOfEnds } from '../utils/userDims'   // (dimensions E)
 import { DIM_BLUE } from '../render/labelOps'
@@ -438,20 +440,25 @@ export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, sel
   ))
 })
 
-export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null }) {
+export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null, marks = EMPTY }) {
   useUnits()
   const rows = useRowPlaces(true)
   const ops = useMemo(() => {
-    const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))]
+    /* (dimensions C) clear of every other label too: the problem chips (`marks`), the doors and their chain along their walls,
+       and off the cross-aisles (a press there is the cross-aisle's); no free spot — the value is left off, never drawn over one */
+    const fsW = AISLE_LABEL_FONT_PX / lz, doors = objects.filter(isDoor)
+    const doorBoxes = doors.map(d => ({ x: d.x - fsW * 4, y: d.y - fsW * 4, w: (d.width || 0) + fsW * 8, h: (d.height || 0) + fsW * 8 }))
+    const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...(marks || []), ...doorBoxes]
+    const reject = (b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h / 2]].some(([x, y]) => crossAisleAt(objects, { x, y }))
     const spots = [], all = []
     for (const L of gapDims(objects, gridSize)) {
       if (skip && (skip.has(L.rackId) || (L.rackIds || []).some(id => skip.has(id)))) continue   // (a moving row: its gaps are the drag's, DragGapDims)
-      const o = aisleLabelOps(L, lz, { solids }), box = o.find(q => q.op === 'rect')
+      const o = aisleLabelOps(L, lz, { solids, reject, dropIfNone: true }), box = o.find(q => q.op === 'rect')
       all.push(...o)
       if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, rowIds: L.rowIds, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
     }
     return { all, spots }
-  }, [objects, gridSize, lz, avoid, rows, skip])
+  }, [objects, gridSize, lz, avoid, rows, skip, marks])
   // (dimensions D) each value clickable to type (GapEdit.jsx)
   useEffect(() => { setGapSpots('gaps', ops.spots); return () => setGapSpots('gaps', null) }, [ops])
   return <LabelOps ops={ops.all} name="gap-dims" cover />

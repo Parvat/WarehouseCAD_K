@@ -2543,7 +2543,7 @@ describe('REG — the hand check by real clicks', () => {
       // View: the display switches only
       await island.getByRole('button', { name: 'View', exact: true }).click(); await L.page.waitForTimeout(150)
       const vc = L.page.getByRole('dialog', { name: 'View card' })
-      expect([await vc.getByRole('switch').evaluateAll(ss => ss.map(x => x.getAttribute('aria-label'))), await vc.locator('[data-layer]').count()]).toEqual([['Aisle labels', 'Column clearances', 'Checks', 'Elevation colours', 'Section names', 'Row numbers'], 0])   // (col-card round: Column clearances under Aisle labels)
+      expect([await vc.getByRole('switch').evaluateAll(ss => ss.map(x => x.getAttribute('aria-label'))), await vc.locator('[data-layer]').count()]).toEqual([['Automatic dimensions', 'Your dimensions', 'Column clearances', 'Checks', 'Elevation colours', 'Section names', 'Row numbers'], 0])   // (dimensions C: Aisle labels → Automatic dimensions, + Your dimensions)   // (col-card round: Column clearances under Aisle labels)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await btn.click(); await L.page.waitForTimeout(150)
       const card = layersCard()
@@ -3765,7 +3765,7 @@ describe('REG — the hand check by real clicks', () => {
       await sectionTool('Rectangle')
       await sectionWith({ x: x0 - 3 * gs, y: y0 - 6 * gs }, { x: x0 + 2 * w + 5 * gs + 3 * gs, y: y0 + h + 6 * gs }, 'custom')
       const card = L.page.getByRole('tabpanel', { name: 'Properties' })
-      for (const [name, v] of [['Aisle to pick (ft)', '7'], ['Space to move (ft)', '5']]) { const f = card.getByRole('textbox', { name }); await f.click(); await f.fill(v); await f.press('Enter'); await L.page.waitForTimeout(100) }
+      for (const [name, v] of [['Aisle to pick (ft)', '7'], ['Space to move (ft)', '5']]) { const f = card.getByRole('spinbutton', { name }); await f.click(); await f.fill(v)   /* (dimensions H: a length field) */; await f.press('Enter'); await L.page.waitForTimeout(100) }
       expect(await L.S('const s = S.getState().objects.find(o => o.type === "section_area"); return [s.equipment, s.custom]')).toEqual(['custom', { pickFt: 7, moveFt: 5 }])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const cross = (items) => items.filter(i => i.kind === 'cross-aisle' && i.ids.includes('xa') && i.ids.includes('xb'))
@@ -3826,9 +3826,9 @@ describe('REG — the hand check by real clicks', () => {
       const aisles = () => L.page.evaluate(() => {
         const st = window.Konva.stages[0], S = window.__hc.S.getState(), byId = new Map(S.objects.map(o => [o.id, o]))
         return S.objects.filter(o => o.type === 'aisle').map(a => {
-          const g = st.findOne(n => n.name() === 'aisle:' + a.id), r = g && g.findOne('Rect')
+          const g = st.findOne(n => n.name() === 'aisle:' + a.id), r = g && g.findOne('Text')   // (dimensions C: its value's colour — no pill)
           const r1 = byId.get(a.row1Id), r2 = byId.get(a.row2Id)
-          return { id: a.id, rows: [a.row1Id, a.row2Id], stroke: r ? r.stroke() : null, ok: !!(r1 && r2) }
+          return { id: a.id, rows: [a.row1Id, a.row2Id], stroke: r ? r.fill() : null, ok: !!(r1 && r2) }
         }).filter(a => a.ok)
       })
       const gapsFt = () => L.S('return import("/src/generate/rowAisles.js").then(RA => RA.rowAisleGaps(S.getState().objects.filter(o => /^rack_/.test(o.type))).map(g => ({ rows: [g.top.id, g.bot.id], ft: g.gapLen / (S.getState().gridSize || 40) })))')
@@ -3841,7 +3841,7 @@ describe('REG — the hand check by real clicks', () => {
       await fill(null)
       const seven = (await lookOf()).filter(g => Math.abs(g.ft - 7) < 1e-6)
       expect(seven.length).toBeGreaterThan(0)
-      expect([...new Set(seven.map(g => g.stroke))]).toEqual(['#f0b429'])                     // the plain label: it passes
+      expect([...new Set(seven.map(g => g.stroke))]).toEqual(['#2F6FD6'])                     // the plain label: it passes (dimensions C: blue — was the amber pill)
       const racks7 = await rackIdsNow()
       expect(aisleItems((await checkItems()), racks7)).toEqual([])                           // nothing listed
       expect(await xMarks()).toBe(0)                                                          // no X marks
@@ -3853,7 +3853,7 @@ describe('REG — the hand check by real clicks', () => {
         await L.click(await grip(sec.id))
         const card = L.page.getByRole('tabpanel', { name: 'Properties' })
         await card.getByRole('combobox', { name: 'Section equipment' }).selectOption(v); await L.page.waitForTimeout(150)
-        if (custom) for (const [name, val] of [['Aisle to pick (ft)', custom.pick], ['Space to move (ft)', custom.move]]) { const f = card.getByRole('textbox', { name }); await f.click(); await f.fill(val); await f.press('Enter'); await L.page.waitForTimeout(100) }
+        if (custom) for (const [name, val] of [['Aisle to pick (ft)', custom.pick], ['Space to move (ft)', custom.move]]) { const f = card.getByRole('spinbutton', { name }); await f.click(); await f.fill(val)   /* (dimensions H) */; await f.press('Enter'); await L.page.waitForTimeout(100) }
         await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       }
       await setEq('custom', { pick: String(6 + 11 / 12), move: '6' })
@@ -3861,7 +3861,7 @@ describe('REG — the hand check by real clicks', () => {
       await setEq('vna')
       const narrow = (await lookOf()).filter(g => g.ft < 7 - 1e-6 && g.ft > 2)
       expect(narrow.length).toBeGreaterThan(0)
-      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#B87309'])                     // (pb-round 6, PP: a warning amber again — bom-setups B1 had it red)
+      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#C0392B'])                     // (dimensions C: below the minimum, red text with what it needs — was amber, pb-round 6)
       const items = aisleItems(await checkItems(), await rackIdsNow())
       for (const g of narrow) expect(items.some(i => i.kind === 'aisle-pick' && g.rows.every(id => i.ids.includes(id)))).toBe(true)   // each listed
       expect(await xMarks()).toBeGreaterThan(0)                                               // and X marked
@@ -4552,7 +4552,8 @@ describe('REG — the hand check by real clicks', () => {
       // the arrows: it and its racks, one step
       await L.click(await grip(s.id))
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('ArrowRight'); await L.page.waitForTimeout(150)
-      expect([Math.round((await secObj(s.id)).x - s.x), (await posOf(mine)).map(q => q[0] - p0[mine.indexOf(mine[0])][0])[0]]).toEqual([4, 4])
+      // (dimensions D) the nudge is 1 in now (3.33 px; was 4 px)
+      expect([Math.round((await secObj(s.id)).x - s.x), (await posOf(mine)).map(q => q[0] - p0[mine.indexOf(mine[0])][0])[0]].map(v => Math.round(v))).toEqual([3, 3])
       // Shift+click a rack: both selected
       const rid = mine[0], r = await obj7(rid)
       await L.shiftClick(rackAt(r, -0.3, -0.25))
@@ -5000,7 +5001,9 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.mouse.move(5, 890); await L.page.waitForTimeout(200)
       expect([await L.S('return S.getState().activeTool'), await drawn()]).toEqual(['pan', false])   // Esc: back to Pan
       // hovered on its edge: drawn; away: not; picked on its edge: drawn
-      const edge = await L.toScreen({ x: area.x + area.width / 2, y: area.y })
+      // (dimensions D: a click on a dimension's value types it — so a spot on the edge with no value on it)
+      const ex = await L.S('return import("/src/canvas2/gapSpots.js").then(G => { for (const f of [0.5, 0.3, 0.7, 0.2, 0.8, 0.4, 0.6]) { const p = { x: arg.x + arg.width * f, y: arg.y }; if (!G.gapSpotAt(p, S.getState().zoom)) return p.x } return arg.x + arg.width / 2 })', area)
+      const edge = await L.toScreen({ x: ex, y: area.y })
       await L.page.mouse.move(edge.x, edge.y); await L.page.waitForTimeout(200)
       const onHover = await drawn()
       await L.page.mouse.move(5, 890); await L.page.waitForTimeout(200)
@@ -8122,7 +8125,7 @@ describe('REG — the hand check by real clicks', () => {
       for (const [v, ft] of [["12'6", 12.5], ['30', 30], ['12 ft 6 in', 12.5], ['31', 31], ['150 in', 12.5], ['32', 32], ['3.8 m', 3.8 * M], ['33', 33], ['3800 mm', 3.8 * M], ['20', 20]]) {
         await typeW(v); expect([v, Math.round(await width() * 1e4) / 1e4]).toEqual([v, Math.round(ft * 1e4) / 1e4])
       }
-      expect(await card.getByRole('spinbutton', { name: 'Width (ft)' }).inputValue()).toBe('20')   // Imperial 1″: feet, as before
+      expect(await card.getByRole('spinbutton', { name: 'Width (ft)' }).inputValue()).toBe('20′ 0″')   // (dimensions H) Imperial: feet and inches (was: a plain 20)
       const geom = () => L.S('return S.getState().objects.map(o => [o.id, o.x, o.y, o.width, o.height]).sort()')
       const before = await geom()
       const pdf = () => L.S('return import("/src/export/pdfExport.js").then(M => M.buildLayoutSVG(S.getState().objects, S.getState().layers, S.getState().gridSize || 40, { title: "t", elevations: S.getState().elevations }).svg)')
@@ -8544,9 +8547,9 @@ describe('REG — the hand check by real clicks', () => {
       let h0 = await hist7()
       const rf = card.getByRole('spinbutton', { name: 'Radius (ft)' }), df = card.getByRole('spinbutton', { name: 'Diameter (ft)' })
       await rf.fill('6'); await rf.press('Enter'); await wait()
-      expect([await df.inputValue(), (await objNow(r.c.id)).r / gs, (await hist7()) - h0]).toEqual(['12', 6, 1])
+      expect([await df.inputValue(), (await objNow(r.c.id)).r / gs, (await hist7()) - h0]).toEqual(['12′ 0″', 6, 1])   // (dimensions H: feet and inches)
       await df.fill('20'); await df.press('Enter'); await wait()
-      expect([await rf.inputValue(), (await objNow(r.c.id)).rx / gs]).toEqual(['10', 10])
+      expect([await rf.inputValue(), (await objNow(r.c.id)).rx / gs]).toEqual(['10′ 0″', 10])   // (dimensions H)
       // under 3″ radius: at 200 %, a 16 px drag (2″), no snap — refused, a notice
       await L.page.keyboard.press('Escape')
       await L.S('S.setState({ zoom: 2 })'); await wait(200)
@@ -9062,7 +9065,7 @@ describe('REG — the hand check by real clicks', () => {
       let o = await objNow(r.id), f = await firstCut(r.id)
       expect([o.corners, f.q, Math.round(Math.hypot(f.m[1] - o.x, f.m[2] - o.y) / gs * 100) / 100]).toEqual(['round', 4, 1])
       // the card's radius 3 ft — one undo; 40 ft is held to half the shortest side (5 ft)
-      expect(await card.getByRole('spinbutton', { name: 'Corner radius (ft)' }).inputValue()).toBe('1')
+      expect(await card.getByRole('spinbutton', { name: 'Corner radius (ft)' }).inputValue()).toBe('1′ 0″')   // (dimensions H: feet and inches)
       expect(await once(async () => { const fld = card.getByRole('spinbutton', { name: 'Corner radius (ft)' }); await fld.fill('3'); await fld.press('Enter') })).toBe(1)
       f = await firstCut(r.id); o = await objNow(r.id)
       expect(Math.round(Math.hypot(f.m[1] - o.x, f.m[2] - o.y) / gs * 100) / 100).toBe(3)
@@ -9539,7 +9542,9 @@ describe('REG — the hand check by real clicks', () => {
         } else if (!(await f.count()) && o && (o.type === 'polyline' || o.type === 'polygon')) rec('edit: typed value', 'n/a', 'edited by its points — no typed value applies')
         else if (!(await f.count())) rec('edit: typed value', false, 'no number field in its card')
         else {
-          const j0 = await json(id), v = Number(await f.inputValue())
+          // (dimensions H) a length field reads 30′ 0″ now: its feet read back (a plain number as before)
+          const ftNum = (t) => { const m = /^(\d+(?:\.\d+)?)′(?: (\d+(?:\.\d+)?)″)?$/.exec(String(t).trim()); return m ? +m[1] + (m[2] ? +m[2] / 12 : 0) : Number(t) }
+          const j0 = await json(id), v = ftNum(await f.inputValue())
           await f.fill(String(Number.isFinite(v) ? Math.round((v + 1) * 100) / 100 : 1)); await f.press('Enter'); await wait(250)
           rec('edit: typed value', (await json(id)) !== j0, (await f.getAttribute('aria-label')) || 'its first number field')
           await p.mouse.move(5, 890); await p.keyboard.press('Control+z'); await wait(200)
@@ -11347,7 +11352,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(marks.length / 2).toBe(15)                              // 20 slots, the zone's lane (5) X'd by the zone already
       expect(marks.every(m => Math.abs(m.sw - 1.5) < 0.2 && m.stroke === '#C0392B')).toBe(true)
       // its chip red: the level-1 look (labelOps AISLE_LOOK[1] — the pink pill)
-      const red = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne(n => /^lane-face:di-4:/.test(n.name())); return !!g && g.find(n => typeof n.fill === 'function' && /254,\s*226,\s*226/.test(String(n.fill()))).length > 0 })
+      const red = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne(n => /^lane-face:di-4:/.test(n.name())); return !!g && g.find(n => n.getClassName() === 'Text' && n.fill() === '#C0392B').length > 0 })   // (dimensions C: its value red — was the pink pill)
       expect(red).toBe(true)
       // dragged 30 ft left and up, clear of the zone: no X, no chip
       const a = await L.toScreen({ x: d0.x + d0.width * 0.3, y: d0.y + d0.height * 0.4 })
@@ -12439,7 +12444,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.S('const o = S.getState().objects.find(q => q.id === "lane-1"); S.getState().commitObjectUpdate("lane-1", { x: -2700, y: 2390 - 360 - o.height })')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.3)
-      expect(await pbStroke('lane-face:lane-1')).toContain('#B87309')                             // (pb-round 6) a warning: amber
+      expect(await pbStroke('lane-face:lane-1')).toContain('#2F6FD6')                             // (dimensions C: the line blue, its text red — was an amber arrow)
       await ckOpen()
       const fi = ckItem(/LOAD · PICK faces a wall/)
       expect((await fi.innerText()).replace(/\s+/g, ' ')).toMatch(/P1 LOAD · PICK faces a wall: 9' clear, needs 10' 6" Fix: move P1 1' 6" up, or flip the LOAD · PICK face\./)
@@ -12502,15 +12507,15 @@ describe('REG — the hand check by real clicks', () => {
     onceIt('REG-pb-amber (click): (pb-round 6, PP: the old behaviour back) a warning\'s arrow and chip are amber, an error\'s red — a mezzanine\'s pallet gate and stair landing (warnings) amber; a drive-in inside a zone (an error) red, its ENTRY 0" in front (an error) red; which items are warnings and which errors is unchanged', async () => {
       await lnOpen('mezzanine')
       await lnView(await lnObj('mezz-1'), 0.3)
-      expect([...new Set(await pbStroke('problem-mark:mezz-gate'))]).toEqual(['#B87309'])
-      expect([...new Set(await pbStroke('problem-mark:mezz-landing'))]).toEqual(['#B87309'])
+      expect([...new Set(await pbStroke('problem-mark:mezz-gate'))]).toEqual(['#2F6FD6'])   // (dimensions C: the line blue, the text red)
+      expect([...new Set(await pbStroke('problem-mark:mezz-landing'))]).toEqual(['#2F6FD6'])
       await ckOpen()
       expect(await L.S('return LC.checkLayout(S.getState().objects, { gridSize: 40 }).warnings.map(w => w.kind).filter(k => /^mezz-/.test(k)).sort()')).toEqual(['mezz-gate', 'mezz-landing'])   // still warnings
       await lnOpen('zone-lane')
       await lnView(await lnObj('di-4'), 0.35)
       const zoneChip = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => /^problem-mark:zone:/.test(n.name() || '')).flatMap(g => g.find('Rect').map(r => r.fill())) })
       expect(zoneChip).toContain('#C0392B')
-      expect([...new Set(await pbStroke('lane-face:di-4'))]).toEqual(['#C0392B'])
+      expect([...new Set(await pbStroke('lane-face:di-4'))]).toEqual(['#2F6FD6'])   // (dimensions C: the line blue, its text red — was a red arrow)
     }, 3 * T)
 
     /* ── (pb-round2) the push-back's own elevation in the Elevations tab and the card's panel; the setups editor on the right type ── */

@@ -242,6 +242,16 @@ function OverlaysView({
   // memoised: the drag re-renders this every frame, and a new list would redraw every mark (drag-perf)
   const xMarksShown = useMemo(() => (gone ? xMarks.filter(c => !gone.has(c.rackId)) : xMarks), [gone, xMarks])
   const uprightShown = useMemo(() => (gone ? uprightHits.filter(c => !gone.has(c.rackId)) : uprightHits), [gone, uprightHits])
+  /* (dimensions C) the problem chips' boxes (as ProblemMarks draws them): the gap values keep off them */
+  // (laid out as ProblemMarks lays them: clear of the racks, walls, columns and the row numbers)
+  const markRows = useRowPlaces(!!overlapSrc)
+  const markBoxes = useMemo(() => {
+    if (!overlapSrc) return EMPTY_MARKS
+    const list = problemMarkers(overlapSrc, { gridSize, profile: mhe || undefined, uprightHits: uprightShown, marks, T: elevations })
+    if (!list.length) return EMPTY_MARKS
+    const solids = [...chipSolids(overlapSrc, gridSize), ...markRows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))]
+    return problemMarksOps(list, { objects: overlapSrc, gridSize, profile: mhe || undefined, marks, lz: aisleLz, chipLz: clearLz, solids }).flatMap(m => m.ops || []).filter(q => q.op === 'rect').map(q => ({ x: q.x, y: q.y, w: q.w, h: q.h }))
+  }, [overlapSrc, gridSize, mhe, uprightShown, marks, elevations, aisleLz, clearLz, markRows])
   const aisles = useMemo(() => (aislesOn ? aisleSrc.filter(o => o.type === 'aisle' && notMoving(o.row1Id) && notMoving(o.row2Id) && aisleGapShown(o, aisleSrc, gridSize, gapR.pair(o.row1Id, o.row2Id))) : []), [aislesOn, aisleSrc, gridSize, gapR, gone])   // eslint-disable-line react-hooks/exhaustive-deps
   // the column squares the aisle labels slide off (hitTest.js aisleLabelStation) — from the same layout as the labels
   const aisleCols = useSteadyColumns(aislesOn ? columnRectsOf(aisleSrc, gridSize) : EMPTY_COLS)
@@ -301,7 +311,7 @@ function OverlaysView({
       {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {/* (dimensions B) a wall to the first and last rows, the flues */}
-      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} skip={dragMoved} />}
+      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} skip={dragMoved} marks={markBoxes} />}
       {/* (dimensions D; panel 2) dragging rows: the gaps on both sides, live; a faint outline where they were */}
       {aislesOn && placeLive ? <DragGapDims objects={placeLive.objects} before={null} ids={placeLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
       {aislesOn && dragLive ? <DragGapDims objects={dragLive.objects} before={liveObjects} ids={dragLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
@@ -357,6 +367,7 @@ function OverlaysView({
   )
 }
 
+const EMPTY_MARKS = []   // (dimensions C)
 const EMPTY_COLS = []
 
 

@@ -122,6 +122,23 @@ This file holds the rules; `CODEBASE.md` holds the map.
    grid's that way, else 25 ft), Count (1); faint copies and the grid's chains as it will be (round 7 — was: one spacing dimension); Enter or Done places them (one undo, they
    join the grid), Esc cancels; copies outside the building refused, red, with the reason (`utils/columnRepeat.js`).
 
+13. **Dimensions (branch dimensions; design/dimensions.png, 7 panels).** Every gap on the plan is a CAD dimension — a thin
+   line with a tick at each end, the value on it with the line broken behind it, blue; below the minimum the text is red with
+   what it needs (9′ 2″ · needs 10′ 6″); no pills, no arrowheads (render/labelOps.js aisleLabelOps). **Automatic**: the aisles
+   (aisle objects, as before — every label where it was), a wall to the first and last rows, the flues, the next row across of
+   any type where no aisle pairs them, measured where they overlap (render/gapDims.js), the cross-aisles. **Typed**: a click on
+   any value opens one box (GapEdit.jsx; the project's format, any form read): Move All after (default) | This row — the row
+   past the gap and every row after it in its run, or that row; the rows that will move blue with an arrow before Enter; one
+   undo; through a wall refused with the most that fits, a locked row named, 0 refused (utils/gapType.js). **Live**: dragging
+   rows (a double row's flue drag too) — both gaps live, a faint outline where they were; placing / pasting racks — the gaps to
+   the nearest row and the wall; Esc during a drag puts everything back; arrow nudge 1″, Shift 1′. **Your own** (the Dimension
+   tool in the pill; `annot_dim`, utils/userDims.js): two ends (a rack, door, zone, equipment's faces; a wall; a column's
+   centre; a point), then where its line goes; attached and live; moved aside off any rack it would cross (its value kept);
+   typed — the second end moves (a wall or column refused); selected, dragged to a new offset, deleted, copied (and with a
+   building or rows); its end's object gone — it goes too, folded into that action (one undo brings both back), with a note.
+   View: Automatic dimensions, Your dimensions. The PDF prints both. Not yet: angled rows (no automatic dimensions), your own
+   dimensions kept off other labels (only off racks).
+
 ---
 
 ## Open blocker — needs approval to touch a protected file
