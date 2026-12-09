@@ -208,7 +208,7 @@ export function aisleLabelBoxes(objects, gridSize = 40, labelSize, { aisles = tr
 /** One column standing in an aisle: the red aisle shade when pinched (with `warnings` — the Checks layer
  *  shown), and the clearance arrows + distance pills on BOTH sides, always (only the red "under travel"
  *  ones when the Column labels switch is off). */
-export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, avoid = [], { warnings = true, solids = [] } = {}) {
+export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, avoid = [], { warnings = true, solids = [], reject = null } = {}) {
   if (!col || !block.axis) return []
   /* only the aisle labels a pill could reach (the PDF hands every label on the sheet) */
   if (avoid.length) {
@@ -240,7 +240,9 @@ export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, a
   })
   const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   const onSolid = (p) => solids.some(r => hit(p, r))
-  const clashes = (p) => avoid.some(r => hit(p, r)) || onSolid(p)
+  // (PP) a number never outside the building, nor on its edge (`reject`)
+  const outside = (p) => !!(reject && reject(p))
+  const clashes = (p) => avoid.some(r => hit(p, r)) || onSolid(p) || outside(p)
   const rectAt = (k, x, y) => ({ x: x - k.w / 2, y: y - k.h / 2, w: k.w, h: k.h })
   const place = (k, lx, ly) => { k.lx = lx; k.ly = ly; k.pill = rectAt(k, lx, ly) }
   /* Where each label may go, nearest its own place first: along its arrow (column edge to what stands on that
@@ -303,22 +305,44 @@ export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, a
     const others = marks.filter(q => q !== k && (q.inGap || q.placedOut)).map(q => q.pill)
     // off the line (one to six steps either side), and slid along it (up to three of its own lengths) — nearest first
     const len = vertArrow ? k.h : k.w, cands = []
-    for (let n = -10; n <= 10; n++) for (let sl = -6; sl <= 6; sl++) {
-      if (!n && !sl) continue
-      const o = n * k.step, d = sl * len, x = vertArrow ? line + o : c + d, y = vertArrow ? c + d : line - o
-      cands.push({ x, y, d: Math.hypot(o, d) })
+    // (PP) within its own aisle only (block.gapStart … gapEnd along the line): never slid into the next aisle; wider than the
+    // aisle — centred in it, under the column
+    const A0 = Number.isFinite(block.gapStart) ? block.gapStart : -Infinity, A1 = Number.isFinite(block.gapEnd) ? block.gapEnd : Infinity
+    const inAisle = (cc) => (A1 - A0 >= len ? cc - len / 2 >= A0 - 1e-6 && cc + len / 2 <= A1 + 1e-6 : Math.abs(cc - (A0 + A1) / 2) < 1e-6)
+    const centres = []
+    for (let sl = -6; sl <= 6; sl++) centres.push(c + sl * len)
+    // (a number not well inside its aisle — its text far larger than the aisle it measures: placed as before, nearest first)
+    const wide = !(A1 - A0 >= len * 2)
+    if (!wide && Number.isFinite(A0) && Number.isFinite(A1)) centres.push((A0 + A1) / 2, A0 + len / 2, A1 - len / 2)
+    // (every spot in its own aisle on another label — the text far larger than the aisle: as before, anywhere near inside)
+    const spots = (own) => {
+      const cs = []
+      for (let n = -10; n <= 10; n++) for (const cc of centres) {
+        if (!n && cc === c) continue
+        if (own && !inAisle(cc)) continue
+        const o = n * k.step, d = cc - c, x = vertArrow ? line + o : cc, y = vertArrow ? cc : line - o
+        cs.push({ x, y, d: Math.hypot(o, d), on: !n })
+      }
+      // (PP) slid along its own line first, nearest its own place; then off it — never outside the building or on its edge
+      // (the wider search: nearest first, as before)
+      return own ? cs.sort((p, q) => (p.on === q.on ? p.d - q.d : p.on ? -1 : 1)) : cs.sort((p, q) => p.d - q.d)
     }
-    cands.sort((p, q) => p.d - q.d)
+    if (!wide) cands.push(...spots(true))
     let best = null
-    for (const q of cands) {
+    const all = wide ? spots(false) : [...cands, null, ...spots(false)]
+    for (const q of all) {
+      // (its own aisle had a spot off every label: kept — a number wider than its aisle (text far larger than drawn): as before)
+      if (q === null) { if (best && best.bad < 4) break; continue }
       // over a label (an aisle label, the other number) is worse than over a rack or column (CLAUDE.md Rule 8: labels never
       // overlap); with no spot clear of all of them, the number still shows — at the least bad spot, never hidden
-      const r = rectAt(k, q.x, q.y), bad = (avoid.some(p => hit(p, r)) ? 4 : 0) + (others.some(p => hit(p, r)) ? 4 : 0) + (onSolid(r) ? 1 : 0)
+      const r = rectAt(k, q.x, q.y), bad = (avoid.some(p => hit(p, r)) ? 4 : 0) + (others.some(p => hit(p, r)) ? 4 : 0) + (outside(r) ? 8 : 0) + (onSolid(r) ? 1 : 0)
       if (!best || bad < best.bad) best = { x: q.x, y: q.y, bad }
       if (!bad) break
     }
     return best
   }
+  // (PP) its line broken behind a label in its way (an aisle value, another number)
+  const behind = (ls) => ls.flatMap(o => { let ps = [o.points]; for (const r of avoid) ps = ps.flatMap(p => breakLine(p, r)); return ps.map(p => ({ ...o, points: p })) })
   for (const k of marks) {
     const { m } = k
     const a = m.stub ? null : { x0: m.shaft[0].x, y0: m.shaft[0].y, x1: m.arrowhead[0].x, y1: m.arrowhead[0].y }
@@ -350,10 +374,10 @@ export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, a
         // the line, broken round the number (where it was placed along the line)
         const c = vertArrow ? ly : lx, lo = Math.min(vertArrow ? a.y0 : a.x0, vertArrow ? a.y1 : a.x1), hi = Math.max(vertArrow ? a.y0 : a.x0, vertArrow ? a.y1 : a.x1)
         const b0 = Math.max(lo, c - along / 2 - 2 / lz), b1 = Math.min(hi, c + along / 2 + 2 / lz)
-        const seg = (p, q) => (q - p > 1e-6 ? [{ op: 'line', points: vertArrow ? [a.x0, p, a.x0, q] : [p, a.y0, q, a.y0], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] }] : [])
+        const seg = (p, q) => (q - p > 1e-6 ? behind([{ op: 'line', points: vertArrow ? [a.x0, p, a.x0, q] : [p, a.y0, q, a.y0], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] }]) : [])
         out.push(...seg(lo, b0), ...seg(b1, hi))
       } else {
-        out.push({ op: 'line', points: [a.x0, a.y0, a.x1, a.y1], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] })
+        out.push(...behind([{ op: 'line', points: [a.x0, a.y0, a.x1, a.y1], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] }]))
       }
     }
     if (leader) out.push({ op: 'line', name: 'clearance-leader', points: leader, stroke: line, strokeWidth: 0.8 / lz })
@@ -472,4 +496,35 @@ export function userDimOps(g, lz) {
   }
   for (const e of g.ext) out.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
   return out
+}
+
+/** (PP) A selected dimension: its line (and ticks) slightly thicker, in the same blue — no box, nothing else. Names the line
+ *  `dim-selected`. */
+export function selectedDim(ops, on) {
+  if (!on) return ops
+  return ops.map(o => (o.op === 'line' && (!o.name || o.name === 'dim-tick') ? { ...o, strokeWidth: (o.strokeWidth || 1) * 2, name: o.name || 'dim-selected' } : o))
+}
+
+/** (PP) A dimension whose value would land on something (`solids`, `reject`): its station slid along the run — the value
+ *  and its line with it — to the nearest free spot, as near its own place as can be, inside the run. A value that does not
+ *  fit its gap, or with no free spot on the run: `L` as it was (aisleLabelOps then places it past an end). */
+export function slideToFree(L, lz, solids = [], reject = null) {
+  const pos = L.positions && L.positions[0]
+  if (!Number.isFinite(pos) || !Number.isFinite(L.runLo) || !Number.isFinite(L.runLen)) return L
+  const { text, turned, centred } = aisleChip(L, lz)
+  if (turned) return L
+  const fs = AISLE_LABEL_FONT_PX / lz, padX = AISLE_LABEL_PADX_PX / lz, pw = text.length * fs * 0.62 + padX * 2, ph = fs * 1.5
+  const along = L.isHoriz ? ph : pw
+  const runHalf = L.isHoriz ? pw / 2 : ph / 2, lo = L.runLo + runHalf + 2 / lz, hi = L.runLo + L.runLen - runHalf - 2 / lz
+  // (PP) a value too wide for its gap (a flue): its station kept far enough in from the run's ends for the value to sit on the run
+  if (!centred && along > L.gapHi - L.gapLo - 6 / lz + 1e-6) return lo <= hi && (pos < lo || pos > hi) ? { ...L, positions: [Math.min(hi, Math.max(lo, pos))] } : L
+  const boxAt = (p) => (L.isHoriz ? { x: p - pw / 2, y: L.labelMid - ph / 2, w: pw, h: ph } : { x: L.labelMid - pw / 2, y: p - ph / 2, w: pw, h: ph })
+  const free = (b) => !(solids || []).some(q => Math.min(b.x + b.w, q.x + q.w) - Math.max(b.x, q.x) > 0.5 && Math.min(b.y + b.h, q.y + q.h) - Math.max(b.y, q.y) > 0.5) && !(reject && reject(b))
+  if (free(boxAt(pos))) return L
+  const step = Math.max(runHalf / 2, 1 / lz)
+  for (let k = 1; k * step <= L.runLen; k++) for (const p of [pos - k * step, pos + k * step]) {
+    if (p < lo - 1e-9 || p > hi + 1e-9) continue
+    if (free(boxAt(p))) return { ...L, positions: [p] }
+  }
+  return L
 }

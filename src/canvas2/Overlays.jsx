@@ -286,7 +286,8 @@ function OverlaysView({
     }
     if (onlyCol) return [onlyCol, ...colExtra].map((c, i) => ({ id: c.gridId + (i ? ':' + i : ''), type: 'column', x: c.x, y: c.y, width: c.w, height: c.h }))
     // a section draws its own selected look (SectionShape.jsx)
-    if (!bayLevel) return selectedObjects.filter(o => o.type !== 'section_area')
+    // (PP) an aisle selected: no box over the aisle — its dimension's line drawn thicker (DimensionLabels.jsx AisleLabel)
+    if (!bayLevel) return selectedObjects.filter(o => o.type !== 'section_area' && o.type !== 'aisle')
     const ids = withSections(objects, selectedObjects.map(o => o.id), gridSize)
     return objects.filter(o => ids.includes(o.id))
   }, [bayLevel, selectedObjects, objects, gridSize, onlyCol, colExtra, colLevel])
@@ -308,7 +309,7 @@ function OverlaysView({
       <Group x={aisleRigid ? dx : 0} y={aisleRigid ? dy : 0} listening={false}>
       {/* each label graded against its own rows' equipment, resolved on the whole layout (its sections — utils/equipment.js):
           a label is drawn from its two rows alone, which hold no section */}
-      {aisles.map(a => <AisleLabelItem key={'ai:' + a.id} aisle={a} row1={aisleById.get(a.row1Id)} row2={aisleById.get(a.row2Id)} lz={textLz('aisle', gridSize, a.labelSizeIn, sizes)} gridSize={gridSize} profile={warnProfile && equipR.pair(a.row1Id, a.row2Id)} columns={aisleCols} marks={marks} />)}
+      {aisles.map(a => <AisleLabelItem key={'ai:' + a.id} aisle={a} row1={aisleById.get(a.row1Id)} row2={aisleById.get(a.row2Id)} lz={textLz('aisle', gridSize, a.labelSizeIn, sizes)} gridSize={gridSize} profile={warnProfile && equipR.pair(a.row1Id, a.row2Id)} columns={aisleCols} marks={marks} selected={selIds.includes(a.id)} />)}
       </Group>
       {/* one width label per cross-aisle; few, so drawn from the previewed layout every drag frame */}
       {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}

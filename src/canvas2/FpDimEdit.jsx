@@ -17,6 +17,7 @@ import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { wallLengthUpdate, setBuildingSize } from '../utils/buildingSize'
 import { textLz } from '../utils/textSizes'
 import { parseLength, editLength } from '../utils/units'
+import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
 
 /** The label being typed: { fpId, wallIdx } or null. */
 export const useDimEdit = create(() => ({ edit: null }))
@@ -46,7 +47,8 @@ export function FpDimEdit() {
   const [text, setText] = useState('')
   const ref = useRef(null)
   // (round 7, item 3) in the project's format (was: decimal feet)
-  useEffect(() => { if (box) { setText(editLength(box.lenFt)); requestAnimationFrame(() => ref.current?.select()) } }, [edit?.fpId, edit?.wallIdx])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (box) setText(editLength(box.lenFt)) }, [edit?.fpId, edit?.wallIdx])   // eslint-disable-line react-hooks/exhaustive-deps
+  useSelectOnOpen(ref, box ? edit.fpId + '|' + edit.wallIdx : null, () => editLength(box.lenFt))
   if (!fp || !box) return null
   const done = (save) => {
     const e = useDimEdit.getState().edit

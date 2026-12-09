@@ -41,6 +41,9 @@ export const useViewPrefs = create((set, get) => ({
   // (dimensions C) the View card's Your dimensions: the dimensions placed with the Dimension tool (on by default)
   userDims: readFlag('trace.studio.userDims', true),
   setUserDims: (on) => { saveFlag('trace.studio.userDims', !!on); set({ userDims: !!on }) },
+  // (PP) the flues' dimensions: off by default — a flue shows only below its minimum, or with its row selected
+  flueDims: readFlag('trace.studio.flueDims', false),
+  setFlueDims: (on) => { saveFlag('trace.studio.flueDims', !!on); set({ flueDims: !!on }) },
   setRowLabels: (on) => { saveFlag(ROWS_KEY, !!on); set({ rowLabels: !!on }) },
   bomFull: false,
   setBomFull: (on) => set({ bomFull: !!on }),

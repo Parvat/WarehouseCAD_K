@@ -225,7 +225,7 @@ function BottomRight() {
   const { showMarks, setShowMarks } = useColumnCheck()
   const showColors = useElevView(s => s.showColors)
   const colClear = useClearanceView(s => s.show)
-  const { userDims, setUserDims } = useViewPrefs(useShallow(s => ({ userDims: s.userDims, setUserDims: s.setUserDims })))   // (dimensions C)
+  const { userDims, setUserDims, flueDims, setFlueDims } = useViewPrefs(useShallow(s => ({ userDims: s.userDims, setUserDims: s.setUserDims, flueDims: s.flueDims, setFlueDims: s.setFlueDims })))   // (dimensions C; PP: flues)
   const { sectionNames, setSectionNames, rowLabels, setRowLabels } = useViewPrefs(useShallow(s => ({ sectionNames: s.sectionNames, setSectionNames: s.setSectionNames, rowLabels: s.rowLabels, setRowLabels: s.setRowLabels })))
   const [view, setView] = useState(false), [layers, setLayers] = useState(false), [text, setText] = useState(false)
   const numbering = useCanvasStore(s => lineNumbering(s.elevations))
@@ -251,6 +251,7 @@ function BottomRight() {
             {/* (dimensions C) every automatic dimension — aisles, walls to rows, flues, cross-aisles (was: Aisle labels) */}
             {sw('Automatic dimensions', showAisles, toggleAisles, 'The gaps between rows, from the walls, the flues and the cross-aisles')}
             {sw('Your dimensions', userDims, () => setUserDims(!userDims), 'The dimensions placed with the Dimension tool')}
+            {sw('Flue dimensions', flueDims, () => setFlueDims(!flueDims), 'Every flue between back-to-back rows (off: only a flue below its minimum, or the selected row’s)')}
             {sw('Column clearances', colClear, () => setShowClearances(!colClear), "Every column's clear distance from its faces to the nearest rack")}
             {sw('Checks', showMarks, () => setShowMarks(!showMarks))}
             {sw('Elevation colours', showColors, () => setShowColors(!showColors))}

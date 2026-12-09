@@ -7,6 +7,7 @@ import { SECTION_RECT_TOOL, SECTION_PEN_TOOL, cancelSection, useSectionRename, u
 import { nameColor, LABEL, polygonOf } from '../utils/sectionAreas'
 import { useShownNames } from './sectionNameShown'
 import { useLiveObjects, useView } from './live'
+import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
 
 /* The Section tool's mode bar (STUDIO.md §7a Sections; the mode bars' look): "Section", Rectangle · Custom shape, the
    hint, ✕ (Esc too) back to Pan. */
@@ -42,9 +43,10 @@ export function SectionRename() {
   const obj = id ? objects.find(o => o.id === id) || null : null
   const [text, setText] = useState('')
   const ref = useRef(null)
-  useEffect(() => { if (obj) { setText(obj.label || ''); requestAnimationFrame(() => ref.current?.select()) } }, [id])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (obj) setText(obj.label || '') }, [id])   // eslint-disable-line react-hooks/exhaustive-deps
   // over its name, where it is drawn (SectionNames.jsx publishes it); not placed yet: the section's middle
   const placed = useShownNames(st => (id ? st.boxes[id] : null))
+  useSelectOnOpen(ref, obj ? id : null, () => obj.label || '')
   if (!obj) return null
   const b = placed || (() => { const p = polygonOf(obj), xs = p.map(q => q[0]), ys = p.map(q => q[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; return { x: cx - 60 / view.zoom, y: cy - 10 / view.zoom, w: 120 / view.zoom, h: 20 / view.zoom, fs: 14 / view.zoom } })()
   const px = Math.max(12, b.fs * view.zoom)

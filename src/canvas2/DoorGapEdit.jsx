@@ -15,6 +15,7 @@ import { gapEdit, wallGaps, widthEdit } from '../utils/doorWall'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
+import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
 
 /** The value being typed: { key (its wall), w, kind: 'gap', after (the door after it; null — the far corner's), before }
  *  or { key, w, kind: 'door', id } — or null. */
@@ -63,8 +64,8 @@ export function DoorGapEdit() {
     // (round 7, item 3) in the project's format (was: decimal feet)
     seed.current = editLength((spot.stop.hi - spot.stop.lo) / gs)
     setText(seed.current)
-    requestAnimationFrame(() => ref.current?.select())
   }, [edit?.key, edit?.after, edit?.id, edit?.kind])   // eslint-disable-line react-hooks/exhaustive-deps
+  useSelectOnOpen(ref, edit && spot ? [edit.key, edit.after, edit.id, edit.kind].join('|') : null, () => seed.current)
   if (!edit || !spot) return null
   const done = (save) => {
     const e = useDoorGapEdit.getState().edit

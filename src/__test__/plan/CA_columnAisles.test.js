@@ -274,7 +274,7 @@ describe.each([['vertical', true, 'medium'], ['horizontal', false, 60]])('CA-lab
   it('CA-labels-wire: the canvas (Overlays.jsx) and the PDF pass the aisle labels\' boxes to the clearance labels', () => {
     expect(readFileSync('src/canvas2/Overlays.jsx', 'utf8')).toMatch(/<ColumnClearanceLabels [^>]*avoid=\{avoid\}/)
     // (doors-edit fixes: every block in one pass — clearanceOpsAll — so two columns' numbers never overlap)
-    expect(readFileSync('src/export/pdfExport.js', 'utf8').includes("b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids })")).toBe(true)   // (labels-cad: the clearances at their real text height)
+    expect(readFileSync('src/export/pdfExport.js', 'utf8').includes("b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids, reject: outsideFloors(objects, gridSize) })")).toBe(true)   // (labels-cad: the clearances at their real text height; PP: never outside the building)
   })
 })
 

@@ -609,8 +609,8 @@ describe('REG — the hand check by real clicks', () => {
       const sel = (await levelOf()).ids
       expect([sel, (await L.bar())?.kind, await L.page.locator('[data-selection-bar]').count()]).toEqual([(await pieces()).sort(), 'rack', 1])
       // one label set, as before (labels-cad: at the rack labels' real height a bay's beam label fits its bay — the emptied
-      // side's is gone, so the set may have one fewer)
-      expect([one0 - 1, one0]).toContain((await L.pills()).length - base1)
+      // side's is gone, so the set may have one fewer; PP: one label for a row's bays, the emptied side's bays their own — one more)
+      expect([one0 - 1, one0, one0 + 1]).toContain((await L.pills()).length - base1)
       // the facing bay too: the pair splits — two sections
       await L.click(other)
       expect((await levelOf()).one.length + (await levelOf()).multi).toBe(1)
@@ -2543,7 +2543,7 @@ describe('REG — the hand check by real clicks', () => {
       // View: the display switches only
       await island.getByRole('button', { name: 'View', exact: true }).click(); await L.page.waitForTimeout(150)
       const vc = L.page.getByRole('dialog', { name: 'View card' })
-      expect([await vc.getByRole('switch').evaluateAll(ss => ss.map(x => x.getAttribute('aria-label'))), await vc.locator('[data-layer]').count()]).toEqual([['Automatic dimensions', 'Your dimensions', 'Column clearances', 'Checks', 'Elevation colours', 'Section names', 'Row numbers'], 0])   // (dimensions C: Aisle labels → Automatic dimensions, + Your dimensions)   // (col-card round: Column clearances under Aisle labels)
+      expect([await vc.getByRole('switch').evaluateAll(ss => ss.map(x => x.getAttribute('aria-label'))), await vc.locator('[data-layer]').count()]).toEqual([['Automatic dimensions', 'Your dimensions', 'Flue dimensions', 'Column clearances', 'Checks', 'Elevation colours', 'Section names', 'Row numbers'], 0])   // (dimensions C: Aisle labels → Automatic dimensions, + Your dimensions)   // (col-card round: Column clearances under Aisle labels)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await btn.click(); await L.page.waitForTimeout(150)
       const card = layersCard()
@@ -4388,7 +4388,8 @@ describe('REG — the hand check by real clicks', () => {
       const inA = await racksIn(A.id), inB = await racksIn(Bs.id)
       expect([inA.includes(real.r1) || inA.includes(real.r2), inB.includes(real.r1) || inB.includes(real.r2)]).toEqual([true, true])
       expect(now).toContain('aisle:' + real.id)
-      // a pair inside C deleted (a click selects the row, Delete): the gap left is over 3 × the travel width — no label
+      // a pair inside C deleted (a click selects the row, Delete): the gap left is over 3 × the travel width — (PP, dimensions 7:
+      // every gap has its dimension, however wide; was: no label)
       const pairs = await L.S('const st = S.getState(); return st.objects.filter(o => o.type === "rack_double_row").map(o => ({ id: o.id, x: o.x + o.width / 2, y: o.y + o.height / 2 }))')
       // (the section holding the most pairs: C, else the larger of A and B)
       const inS = async (id) => pairs.filter(p => (await0[id] || []).includes(p.id))
@@ -4403,7 +4404,7 @@ describe('REG — the hand check by real clicks', () => {
         return st.objects.filter(o => o.type === 'aisle').map(a => { const L = H.aisleLabelLayout(a, [by.get(a.row1Id), by.get(a.row2Id)].filter(Boolean), gs); return L ? { id: a.id, ft: (L.gapHi - L.gapLo) / gs } : null }).filter(Boolean).filter(a => a.ft > 24) })`)
       expect(wide.length).toBeGreaterThan(0)
       const after = await labelsNow()
-      expect(wide.filter(a => after.includes('aisle:' + a.id)).map(a => a.ft)).toEqual([])
+      expect(wide.filter(a => !after.includes('aisle:' + a.id)).map(a => a.ft)).toEqual([])
       // View card: Section names — the legend, a line for every section, its name only (legend round — was: every section's
       // tag, its size on it); no tag on the floor
       await viewSwitch('Section names').click()
@@ -14173,7 +14174,9 @@ describe('REG — the hand check by real clicks', () => {
       await open()
       const r = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row")')
       if (!r) return
+      await L.S('S.getState().selectObject(arg, false)', r.id); await L.page.waitForTimeout(300)   // (PP: a flue shows while its pair is selected)
       const before = (await dimSpots()).filter(s => s.kind === 'flue' && s.key === 'flue:' + r.id)
+      expect(before.length).toBe(1)
       await L.S('S.getState().commitObjectUpdate(arg, { rotation: ((S.getState().objects.find(o => o.id === arg).rotation || 0) + 90) % 360 }); return 1', r.id)
       await L.page.waitForTimeout(500)
       const after = (await dimSpots()).filter(s => s.kind === 'flue' && s.key === 'flue:' + r.id)
@@ -14319,6 +14322,152 @@ describe('REG — the hand check by real clicks', () => {
       await expect.poll(() => L.S('return S.getState().objects.filter(o => o.type === "annot_dim").length'), { timeout: 60000 }).toBeLessThan(2)
       expect(await kinds()).toEqual(['wall-wall'])
       await expect.poll(() => L.page.locator('[aria-label="Notice"]').textContent().catch(() => ''), { timeout: 8000 }).toMatch(/1 dimension removed/)
+    }, T)
+
+    /* ── dimensions 7 (PP): flues hidden, no aisle box, every gap, never on the building edge, select-all, bay labels ── */
+    const flueSpots = async () => (await dimSpots()).filter(s => s.kind === 'flue')
+    const dimSwitch = async (name) => {
+      const vb = L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'View', exact: true })
+      await vb.click(); await L.page.waitForTimeout(200)
+      await L.page.getByRole('dialog', { name: 'View card' }).getByRole('switch', { name }).click(); await L.page.waitForTimeout(400)
+      await vb.click(); await L.page.waitForTimeout(150)
+    }
+    onceIt('REG-dim-flue (click): the flue dimensions are hidden by default; the View card\'s Flue dimensions (off by default) shows every one; a double row clicked shows its own; a flue below its minimum shows amber with what it needs', async () => {
+      await open()
+      const pair = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row")')
+      if (!pair) return
+      expect(await flueSpots()).toEqual([])
+      // the View card: off by default, on shows every flue
+      const vb = L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'View', exact: true })
+      await vb.click(); await L.page.waitForTimeout(200)
+      expect(await L.page.getByRole('dialog', { name: 'View card' }).getByRole('switch', { name: 'Flue dimensions' }).getAttribute('aria-checked')).toBe('false')
+      await vb.click(); await L.page.waitForTimeout(150)
+      await dimSwitch('Flue dimensions')
+      expect((await flueSpots()).length).toBeGreaterThan(0)
+      await dimSwitch('Flue dimensions')
+      expect(await flueSpots()).toEqual([])
+      // the pair clicked: its flue only
+      const p = await onRack(pair.id); expect(!!p).toBe(true)
+      await L.click(p); await L.page.waitForTimeout(300)
+      const sel = await L.S('return S.getState().selectedIds')
+      if (sel.includes(pair.id)) expect((await flueSpots()).map(s => s.key)).toEqual(['flue:' + pair.id])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      expect(await flueSpots()).toEqual([])
+      // below its minimum (the project's flue: more than any drawn): amber, "· needs …", with nothing selected
+      const T0 = await L.S('return S.getState().elevations')
+      await L.S('const T = S.getState().elevations || {}; S.setState({ elevations: { ...T, project: { ...(T.project || {}), advanced: { ...((T.project || {}).advanced || {}), flueIn: 60 } } } })')
+      await L.page.waitForTimeout(500)
+      const under = await flueSpots()
+      expect(under.length).toBeGreaterThan(0)
+      expect((await dimLook()).gaps.filter(g => /needs/.test(g.t)).every(g => g.fill === '#B87309')).toBe(true)
+      await L.S('S.setState({ elevations: arg })', T0)
+    }, T)
+
+    onceIt('REG-dim-select (click): an aisle selected — no box over the aisle; its dimension\'s line a little thicker in the same blue, nothing else', async () => {
+      await open()
+      const s = await aisleSpot(); expect(!!s).toBe(true)
+      const lines = () => L.page.evaluate((id) => window.Konva.stages[0].find('Line').filter(n => n.isVisible() && n.findAncestor(a => a.name() === 'aisle:' + id)).map(n => ({ w: n.strokeWidth(), c: n.stroke() })), s.aisleId)
+      const w0 = await lines()
+      expect(w0.length).toBeGreaterThan(0)
+      // a click on its dimension: the aisle selected, its edit box open
+      await clickSpot(s)
+      expect(await gapBox().count()).toBe(1)
+      const sel = await L.S('return S.getState().selectedIds')
+      expect(sel).toEqual([s.aisleId])
+      // no outline over it (no selection box for an aisle)
+      const outline = await L.page.evaluate((id) => window.Konva.stages[0].find(n => n.isVisible() && (n.name() || '').split(' ').some(q => q === 'sel:' + id)).length, s.aisleId)   // (shapes.jsx SelectionOutline: sel:<id>)
+      expect(outline).toBe(0)
+      const w1 = await lines()
+      expect(w1.every(l => l.c === '#2F6FD6' || l.c === '#C0392B' || l.c === '#B87309')).toBe(true)
+      expect(Math.max(...w1.map(l => l.w))).toBeGreaterThan(Math.max(...w0.map(l => l.w)))
+      // Esc: the box closes (the aisle still selected); Esc again: nothing selected, the line as it was
+      await gapBox().press('Escape'); await L.page.waitForTimeout(200)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([s.aisleId])
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      expect(await lines()).toEqual(w0)
+    }, T)
+
+    onceIt('REG-dim-wide (click): every gap between neighbouring rows has its dimension at the normal size, however wide — a row deleted, the wide gap it leaves is measured', async () => {
+      await open()
+      const s = await aisleSpot(); expect(!!s).toBe(true)
+      const size = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return st.find('Text').filter(t => t.isVisible() && (t.findAncestor('.gap-dims') || t.findAncestor(a => /^aisle:/.test(a.name() || '')))).map(t => +t.fontSize().toFixed(4)) })
+      const f0 = Math.max(...(await size()))
+      // the row past the aisle deleted (clicked, Delete): the rows either side of it are now far apart
+      const gone = s.rowIds[1], p = await onRack(gone); expect(!!p).toBe(true)
+      await L.click(p); await L.page.waitForTimeout(200)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([gone])
+      await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(600)
+      const spots = await dimSpots()
+      const wide = spots.filter(q => q.kind !== 'user' && q.isHoriz === s.isHoriz && q.gapLo <= s.gapLo + 1 && q.gapHi > s.gapHi + 10)
+      expect(wide.length, JSON.stringify(spots.map(q => [q.kind, q.gapLo, q.gapHi]))).toBeGreaterThan(0)
+      // the same text size as every other dimension
+      expect(Math.max(...(await size()))).toBeCloseTo(f0, 3)
+      await dfUndo()
+    }, T)
+
+    onceIt('REG-dim-inside (click): no dimension value outside the building or on its edge — every gap value and every column clearance number inside the walls', async () => {
+      await open()
+      const fp = await fpOf()
+      const spots = (await dimSpots()).filter(q => q.kind !== 'user')
+      expect(spots.length).toBeGreaterThan(0)
+      const out = spots.filter(q => !(q.box.x > fp.x && q.box.y > fp.y && q.box.x + q.box.w < fp.x + fp.width && q.box.y + q.box.h < fp.y + fp.height))
+      expect(out.map(q => [q.key, q.box])).toEqual([])
+      // the column clearances shown (View card): each number inside the walls
+      await dimSwitch('Column clearances').catch(() => {})
+      // (on screen, the stage's own pixels: the building's walls there too)
+      const boxes = await L.page.evaluate(() => { const st = window.Konva.stages[0], g = st.findOne('.clearance-numbers'); if (!g) return []; return g.find('Text').filter(t => t.isVisible() && t.text()).map(t => t.getClientRect()) })
+      const v = await L.S('const s = S.getState(); return { z: s.zoom, x: s.panX, y: s.panY }'), W = { x: fp.x * v.z + v.x, y: fp.y * v.z + v.y, w: fp.width * v.z, h: fp.height * v.z }
+      const bad = boxes.filter(b => !(b.x > W.x && b.y > W.y && b.x + b.width < W.x + W.w && b.y + b.height < W.y + W.h))
+      expect(bad).toEqual([])
+    }, T)
+
+    onceIt('REG-edit-selectall (click): an edit box — a thin 1 px border in the dimension blue; every click into it selects all of its text, so typing replaces it; the same in a card\'s field', async () => {
+      await open()
+      const s = await aisleSpot(); expect(!!s).toBe(true)
+      await clickSpot(s)
+      const box = gapBox()
+      const all = (loc) => loc.evaluate(el => [el.selectionStart, el.selectionEnd, el.value.length])
+      expect(await box.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('1px')
+      let [a, b, n] = await all(box); expect([a, b]).toEqual([0, n])
+      // a click into it (the caret would land mid-text): all selected again
+      const r = await box.boundingBox()
+      await L.page.mouse.click(r.x + r.width * 0.5, r.y + r.height / 2); await L.page.waitForTimeout(120)
+      ;[a, b, n] = await all(box); expect([a, b]).toEqual([0, n])
+      await L.page.mouse.click(r.x + r.width * 0.8, r.y + r.height / 2); await L.page.waitForTimeout(120)
+      ;[a, b, n] = await all(box); expect([a, b]).toEqual([0, n])
+      await box.press('Escape'); await L.page.waitForTimeout(200)
+      // a card's field: the building's Width
+      const fp = await fpOf()
+      await L.click({ x: fp.x + fp.width / 2, y: fp.y })
+      const f = L.page.locator('[data-island="right-card"]').locator('input[type="text"], input:not([type])').first()
+      if (await f.count()) {
+        const q = await f.boundingBox()
+        for (const k of [0.3, 0.7]) {
+          await L.page.mouse.click(q.x + q.width * k, q.y + q.height / 2); await L.page.waitForTimeout(120)
+          ;[a, b, n] = await all(f); expect([a, b]).toEqual([0, n])
+        }
+        await f.press('Escape')
+      }
+    }, T)
+
+    onceIt('REG-row-bays (click): a selected row shows no dark badges — its bays as plain blue dimension text, one label for the row (13 bays × 96″) when every bay is the same, a bay that differs its own', async () => {
+      await open()
+      const row = await L.S('const st = S.getState(); return st.objects.filter(o => o.type === "rack_row" || o.type === "rack_double_row").sort((a, b) => (b.beams || []).length - (a.beams || []).length)[0]')
+      expect(!!row).toBe(true)
+      const p = await onRack(row.id); expect(!!p).toBe(true)
+      await L.click(p); await L.page.waitForTimeout(300)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([row.id])
+      const look = await L.page.evaluate(() => { const st = window.Konva.stages[0]
+        return { dark: st.find('.label-pill').filter(n => n.getClassName() === 'Rect' && n.isVisible() && n.fill() && n.fill() !== 'rgba(0,0,0,0)' && !n.findAncestor(a => /^problem-mark/.test(a.name() || ''))).length,   // (a problem chip, red, is not a bay badge)
+          bays: st.find('Text').filter(t => t.isVisible() && / bays × \d+"$|^\d+"$/.test(t.text())).map(t => ({ t: t.text(), fill: t.fill() })) } })
+      expect(look.dark).toBe(0)
+      const beams = row.beams || [96], same = beams.every(b => b === beams[0])
+      if (same && beams.length > 1) expect(look.bays.filter(q => / bays × /.test(q.t)).map(q => q.t)).toContain(`${beams.length} bays × ${beams[0]}"`)
+      expect(look.bays.every(q => q.fill === '#2F6FD6')).toBe(true)
+      // bays that differ: the common length once, the odd one its own (DimensionLabels.jsx bayLabels)
+      const L2 = await L.S('return import("/src/canvas2/DimensionLabels.jsx").then(M => M.bayLabels([96, 96, 144, 96, 96], 0, 3, 40, 1, 1).map(q => q.text))')
+      expect(L2).toEqual(['4 bays × 96"', '144"'])
+      await L.page.keyboard.press('Escape')
     }, T)
 
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {

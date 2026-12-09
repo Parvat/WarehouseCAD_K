@@ -140,6 +140,17 @@ This file holds the rules; `CODEBASE.md` holds the map.
    building or rows); its end's object gone — it goes too, folded into that action (one undo brings both back), with a note.
    View: Automatic dimensions, Your dimensions. The PDF prints both. Parked (PP): angled rows (no automatic dimensions), with
    aligned and chain dimensions (docs/FEATURES.md).
+   **Round 7 (PP):** the **flues** are hidden by default — one shows only below its minimum (Project settings → Advanced → Flue,
+   6″ default; amber with what it needs), while its pair is selected, or with the View card's **Flue dimensions** (off by
+   default); it sits at the pair's end frame, its value over its own pair. A **selected dimension**: no box over the aisle — its
+   line a little thicker in the same blue, and its edit box when clicked. **Every gap** between neighbouring rows (and wall to
+   row) has its dimension at the normal size, however wide. A value on a column line or another label **slides along its own
+   line** to the nearest free spot — never outside the building or on its edge (the column clearances too, within their own
+   aisle); none free: its line broken behind the label in the way. **Edit boxes**: a thin 1 px border in the dimension blue;
+   opened or clicked into, all of its text selected so typing replaces it — every edit box in the app
+   (utils/fieldFocus.js). A **selected row**: no dark badges — its bays as plain blue dimension text, one label for the row
+   (13 bays × 96″) when every bay is the same, a bay that differs its own (DimensionLabels.jsx bayLabels).
+   Tests: REG-dim-flue, -select, -wide, -inside, REG-edit-selectall, REG-row-bays.
 
 ---
 

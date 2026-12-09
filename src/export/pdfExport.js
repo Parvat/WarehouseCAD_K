@@ -47,10 +47,10 @@ import { getFpVertices, insetPolygon } from '../utils/canvas'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { expandColumnGrid } from '../generate/columnCheck'
 import { rackDrawOps, PORTED_RACK_TYPES, uprightDrawRects, arrowGeom } from '../render/rackOps'
-import { gapDims } from '../render/gapDims'   // (dimensions B)
+import { gapDims, flueMinIn, flueShown, outsideFloors } from '../render/gapDims'   // (dimensions B)
 import { isUserDim, layoutUserDims, objectLabelBoxes } from '../utils/userDims'   // (dimensions E)
 import { AISLE_LABEL_FONT_PX } from '../canvas2/hitTest'
-import { aisleLabelOps, aisleLabelBoxes, clearanceOpsAll, clearanceSolids, blockedFaceOps, uprightOps, oversizedOps, chipSolids, userDimOps } from '../render/labelOps'
+import { aisleLabelOps, aisleLabelBoxes, clearanceOpsAll, clearanceSolids, blockedFaceOps, uprightOps, oversizedOps, chipSolids, userDimOps, slideToFree } from '../render/labelOps'
 import { labelScale, autoPdfLabelInches, aisleLabelScale } from '../render/labelSize'
 import { sectionLegend } from '../utils/sectionLegend'
 import { columnAnnot, ANNOT } from '../render/columnAnnot'
@@ -417,7 +417,10 @@ export function labelsSVG(objects, gridSize, opts) {
     if (warnProfile) for (const L of faceAisleLabels(objects, gridSize, { profile: warnProfile, marks })) if (gapShown(L, objects, gridSize, gapR.of(L.rackId), false)) ops.push(...fitted(aisleLabelOps(L, aLz)))
     // (dimensions B) the walls to the first and last rows, the flues — clear of everything above, as on screen (GapDims)
     { const solids = [...chipSolids(objects, gridSize), ...aisleLabelBoxes(objects, gridSize, opts.labelSize, { profile: warnProfile })]
-      for (const L of gapDims(objects, gridSize)) ops.push(...fitted(aisleLabelOps(L, aLz, { solids }))) }
+      // (PP) a flue printed only below its minimum, or with the View card's Flue dimensions on
+      let flueDims = false; try { flueDims = !!useViewPrefs.getState().flueDims } catch { /* outside the app */ }
+      const out = outsideFloors(objects, gridSize)
+      for (const L of gapDims(objects, gridSize, { flueMin: flueMinIn(opts.elevations) })) if (flueShown(L, { flueDims })) ops.push(...fitted(aisleLabelOps(slideToFree(L, aLz, solids, out), aLz, { solids, reject: out }))) }
   }
   // (dimensions E) your own dimensions, as on screen (canvas2/DimensionLabels.jsx UserDims)
   { const dLz = textLz('aisle', gridSize), dFs = AISLE_LABEL_FONT_PX / dLz
@@ -445,7 +448,7 @@ export function labelsSVG(objects, gridSize, opts) {
          side (withFaceBlocks), whenever the aisle labels or the marks are printed, as on screen; the red
          pinched shade only with the marks */
       // (doors-edit fixes) laid out in one pass, so two columns' numbers never land on each other
-      for (const o of clearanceOpsAll(withFaceBlocks(res.aisleBlocks, columns, objects, { gridSize, profile: opts.profile }).map(b => ({ ...b, travelFt: opts.profile?.travelFt ?? 8 })), b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids })) ops.push(...o)
+      for (const o of clearanceOpsAll(withFaceBlocks(res.aisleBlocks, columns, objects, { gridSize, profile: opts.profile }).map(b => ({ ...b, travelFt: opts.profile?.travelFt ?? 8 })), b => columns[b.columnIndex], textLz('clearance', gridSize), gridSize, opts.showColumnLabels, avoid, { warnings: !!opts.showMarks, solids, reject: outsideFloors(objects, gridSize) })) ops.push(...o)
     }
     if (opts.showMarks) {
       if (res) {

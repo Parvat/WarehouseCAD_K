@@ -16,6 +16,7 @@ import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 import { columnMoveMode } from '../utils/columnMove'
+import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
 
 /** The value being typed: { gridId, axis, lo, hi } (world px — the segment as it was clicked) or null. */
 export const useChainEdit = create(() => ({ edit: null }))
@@ -50,8 +51,8 @@ export function ColumnChainEdit() {
     // (round 7, item 3) in the project's format (was: decimal feet, 20.71)
     seed.current = editLength((edit.hi - edit.lo) / gs)
     setText(seed.current)
-    requestAnimationFrame(() => ref.current?.select())
   }, [edit?.gridId, edit?.axis, edit?.lo])   // eslint-disable-line react-hooks/exhaustive-deps
+  useSelectOnOpen(ref, edit ? [edit.gridId, edit.axis, edit.lo].join('|') : null, () => seed.current)
   if (!edit || !spot) return null
   const done = (save) => {
     const e = useChainEdit.getState().edit

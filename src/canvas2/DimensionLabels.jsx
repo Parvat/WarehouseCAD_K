@@ -19,12 +19,13 @@ import { floorUnit } from './minText'
 import { useRowPlaces } from './RackLineLabels'
 import { aisleLabelOps, clearanceOpsAll, clearanceSolids, chipSolids } from '../render/labelOps'
 import { crossAisleLabels } from './crossAisles'
-import { gapDims, dragGaps } from '../render/gapDims'   // (dimensions B, D)
+import { gapDims, dragGaps, flueMinIn, flueShown, outsideFloors } from '../render/gapDims'   // (dimensions B, D)
+import { useViewPrefs } from '../studio/viewPrefs'   // (PP) Flue dimensions
 import { isDoor } from '../utils/doorTool'
 import { crossAisleAt } from '../utils/crossAisleTool'
 import { setGapSpots, setUserDimLines, gapSpotsAll, useGapSpotsVersion } from './gapSpots'   // (dimensions D) what a click types
 import { isUserDim, layoutUserDims, objectLabelBoxes, useDimTool as useDimToolState, endBox as endBoxOf, axisOf as axisOfEnds } from '../utils/userDims'   // (dimensions E)
-import { DIM_BLUE, userDimOps } from '../render/labelOps'
+import { DIM_BLUE, userDimOps, selectedDim, slideToFree } from '../render/labelOps'
 import { AISLE_LABEL_FONT_PX } from './hitTest'
 import { useEffect } from 'react'
 import { faceAisleLabels } from '../generate/faceAisles'
@@ -88,8 +89,10 @@ export function rackLabelsEligible(type) {
  *  verticalAlign are no-ops without one — same fix BUG 10 needed for the
  *  rotate handle's glyph). (cx, cy) is the pill's own centre, matching every
  *  call site's own dmx/dmy-style centre math. */
-export function LabelPill({ cx, cy, text, fontSize, zoom, color = '#4a9eff', bg = '#0a0d16',
-  padX = 4 / zoom, heightScale = 1.5, rx = 2 / zoom, stroke, strokeWidth, opacity = 0.85 }) {
+export function LabelPill({ cx, cy, text, fontSize, zoom, color = '#4a9eff', bg: bg0 = '#0a0d16',
+  padX = 4 / zoom, heightScale = 1.5, rx = 2 / zoom, stroke, strokeWidth, opacity: op0 = 0.85, plain = false }) {
+  // (PP) `plain`: dimension text in the CAD style — no badge (the box kept, unfilled: what other labels keep off)
+  const bg = plain ? 'rgba(0,0,0,0)' : bg0, opacity = plain ? 1 : op0
   const w = text.length * fontSize * 0.62 + padX * 2
   const h = fontSize * heightScale
   return (
@@ -110,6 +113,27 @@ function PushbackBadge({ id, words, cap, ...pill }) {
   return <LabelPill text={words + palWords(cap, useRackLost(id))} {...pill} />
 }
 
+/** (PP) A row's bay lengths as labels: every bay the same — one, "13 bays × 96″", over the middle of its bays; else that one
+ *  over the longest run of the most common length, and each bay that differs its own length over it (a bay too short for its
+ *  words: left out). `beams`: inches per bay, null for a bay not to count (an empty side). → [{ key, cx, text }] (local px). */
+export function bayLabels(beams, bx, upW, gridSize, fs, zoom) {
+  const at = [], out = []
+  let cursor = bx + upW
+  beams.forEach((b, i) => { const w = ((b ?? beams.find(v => v != null) ?? 96) / 12) * gridSize; at.push({ b, cx: cursor + w / 2, w }); cursor += w + upW })
+  const real = at.filter(q => q.b != null)
+  if (!real.length) return out
+  const count = new Map(); for (const q of real) count.set(q.b, (count.get(q.b) || 0) + 1)
+  const mode = [...count.entries()].sort((a, c) => c[1] - a[1] || c[0] - a[0])[0][0]
+  const fits = (q, text) => q.w > text.length * fs * 0.62 + (4 / zoom) * 2
+  // the longest run of bays of the common length: where its one label goes
+  let best = null, run = null
+  at.forEach((q, i) => { if (q.b === mode) { run = run ? { ...run, i1: i } : { i0: i, i1: i }; if (!best || run.i1 - run.i0 > best.i1 - best.i0) best = { ...run } } else run = null })
+  const n = count.get(mode), text = n > 1 ? `${n} bays × ${mode}"` : `${mode}"`
+  out.push({ key: 'bays', cx: (at[best.i0].cx - at[best.i0].w / 2 + at[best.i1].cx + at[best.i1].w / 2) / 2, text })
+  at.forEach((q, i) => { if (q.b != null && q.b !== mode && fits(q, `${q.b}"`)) out.push({ key: 'b' + i, cx: q.cx, text: `${q.b}"` }) })
+  return out
+}
+
 /* ── Rack dimension labels — beam/bay lengths, total length, depth, arm/lane
    specs. Shown only while the rack is selected (or printing, which canvas2
    has no equivalent of yet — the caller gates this on `selected`). */
@@ -122,7 +146,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
   const b = getObjectBounds(obj)
   const bx = b.x, by = b.y, bw = b.width, bh = b.height
   const fs = 11 / zoom
-  const clr = '#4a9eff'
+  const clr = DIM_BLUE   // (PP) the dimensions' blue, plain text (was: a dark badge)
   const fmtIn = (px) => pxToFtIn(px, gridSize)
   const nodes = []
   /* An END label (a depth at the rack's end, a double row's front / back, a cantilever's arm): at its end unless that is
@@ -143,7 +167,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
       const bb = drawnBox(x, cy, text)
       if (chips.some(c => meets(c, bb)) || ends.some(e => meets(e, bb))) continue
       ends.push(bb)
-      nodes.push(<LabelPill key={key} cx={x} cy={cy} text={text} fontSize={fs} zoom={zoom} color={clr} />)
+      nodes.push(<LabelPill plain key={key} cx={x} cy={cy} text={text} fontSize={fs} zoom={zoom} color={clr} />)
       return
     }
   }
@@ -152,17 +176,9 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
   if (obj.type === 'rack_row') {
     const beams = obj.beams || [96]
     const upW = ((obj.uprightWidth || 3) / 12) * gridSize
-    let cursor = bx + upW
-    beams.forEach((beamIn, i) => {
-      const beamPx = (beamIn / 12) * gridSize
-      const cx = cursor + beamPx / 2
-      if (beamPx > fs * 3.5 + (4 / zoom) * 2) {
-        nodes.push(<LabelPill key={'b' + i} cx={cx} cy={by + bh / 2} text={`${beamIn}"`} fontSize={fs} zoom={zoom} color={clr} />)
-      }
-      cursor += beamPx + upW
-    })
+    for (const q of bayLabels(beams, bx, upW, gridSize, fs, zoom)) nodes.push(<LabelPill plain key={q.key} cx={q.cx} cy={by + bh / 2} text={q.text} fontSize={fs} zoom={zoom} color={clr} />)
     const totY = by + bh + 14 / zoom
-    nodes.push(<LabelPill key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
+    nodes.push(<LabelPill plain key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
     const dx = bx + bw + 6 / zoom + (fmtIn(bh).length * fs * 0.62 + (4 / zoom) * 2) / 2
     endPill('depth', dx, by + bh / 2, fmtIn(bh), mirror(dx, bx + bw / 2))
   }
@@ -172,21 +188,14 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
     const upW = ((obj.uprightWidth || 3) / 12) * gridSize
     const flueH = ((obj.flueSpaceIn || 9) / 12) * gridSize
     const rowH = (bh - flueH) / 2
-    let cursor = bx + upW
-    beams.forEach((beamIn, i) => {
-      const beamPx = (beamIn / 12) * gridSize
-      const cx = cursor + beamPx / 2
-      if (beamPx > fs * 3.5 + (4 / zoom) * 2) {
-        const txt = `${beamIn}"`
-        // an empty bay side has no beam to measure (utils/bayEmpty.js)
-        if (!isEmptySide(obj, i, 0)) nodes.push(<LabelPill key={'b' + i} cx={cx} cy={by + rowH / 2} text={txt} fontSize={fs} zoom={zoom} color={clr} />)
-        const backY = by + rowH + flueH + rowH / 2
-        if (!isEmptySide(obj, i, 1)) nodes.push(<LabelPill key={'bb' + i} cx={cx} cy={backY} text={txt} fontSize={fs} zoom={zoom} color={clr} />)
-      }
-      cursor += beamPx + upW
-    })
+    // (PP) one label for the pair's bays (its front row); a bay that differs, its own (an empty bay side has no beam to
+    // measure — utils/bayEmpty.js: left out of the count)
+    const sides = [0, 1].map(k => beams.map((b, i) => (isEmptySide(obj, i, k) ? null : b)))
+    for (const q of bayLabels(sides[0], bx, upW, gridSize, fs, zoom)) nodes.push(<LabelPill plain key={q.key} cx={q.cx} cy={by + rowH / 2} text={q.text} fontSize={fs} zoom={zoom} color={clr} />)
+    // the back row: only where it differs from the front (an empty side, or a bay of its own)
+    if (sides[1].some((b, i) => b !== sides[0][i])) for (const q of bayLabels(sides[1], bx, upW, gridSize, fs, zoom)) nodes.push(<LabelPill plain key={'k' + q.key} cx={q.cx} cy={by + rowH + flueH + rowH / 2} text={q.text} fontSize={fs} zoom={zoom} color={clr} />)
     const totY = by + bh + 14 / zoom
-    nodes.push(<LabelPill key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
+    nodes.push(<LabelPill plain key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
     const frontTxt = fmtIn(rowH), frontTw = frontTxt.length * fs * 0.62 + (4 / zoom) * 2
     const fx = bx - 6 / zoom - frontTw / 2
     endPill('front', fx, by + rowH / 2, frontTxt, mirror(fx, bx + bw / 2))
@@ -194,10 +203,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
     const backRowMidY = by + rowH + flueH + rowH / 2
     const kx = bx + bw + 6 / zoom + backTw / 2
     endPill('back', kx, backRowMidY, backTxt, mirror(kx, bx + bw / 2))
-    if (flueH > fs * 2) {
-      const flueTxt = `${obj.flueSpaceIn || 9}" flue`
-      nodes.push(<LabelPill key="flue" cx={bx + bw / 2} cy={by + rowH + flueH / 2} text={flueTxt} fontSize={fs} zoom={zoom} color="#888" />)
-    }
+    // (PP) its flue: the flue's own dimension, shown while the pair is selected (render/gapDims.js) — was a grey "9" flue" badge
   }
 
   if (obj.type === 'rack_cantilever') {
@@ -211,16 +217,16 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
     const spTxt = `${spIn}" spacing`, spTw = spTxt.length * fs * 0.62 + (4 / zoom) * 2
     const tSpPx = (spIn / 12) * gridSize
     if (tSpPx > spTw && bw > tSpPx) {
-      nodes.push(<LabelPill key="spacing" cx={bx + tSpPx / 2} cy={by - 14 / zoom} text={spTxt} fontSize={fs} zoom={zoom} color={clr} />)
+      nodes.push(<LabelPill plain key="spacing" cx={bx + tSpPx / 2} cy={by - 14 / zoom} text={spTxt} fontSize={fs} zoom={zoom} color={clr} />)
     }
     const totY = by + bh + 14 / zoom
-    nodes.push(<LabelPill key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
+    nodes.push(<LabelPill plain key="total" cx={bx + bw / 2} cy={totY} text={fmtIn(bw)} fontSize={fs} zoom={zoom} color={clr} />)
   }
 
   /* (rack-round3 6) a shelving unit selected: its size label under it (as the other racks' sizes; the rotate handle is over it) — "S1 · 4 units · 48×24 · 5 shelves" */
   if (obj.type === 'rack_shelving') {
     const st = useCanvasStore.getState()
-    nodes.push(<LabelPill key="shelving" cx={bx + bw / 2} cy={by + bh + 14 / zoom} text={shelvingLabel(obj, gridSize, shelvingTag(st.objects, obj, gridSize, st.elevations))} fontSize={fs} zoom={zoom} color={clr} />)
+    nodes.push(<LabelPill plain key="shelving" cx={bx + bw / 2} cy={by + bh + 14 / zoom} text={shelvingLabel(obj, gridSize, shelvingTag(st.objects, obj, gridSize, st.elevations))} fontSize={fs} zoom={zoom} color={clr} />)
   }
 
   if (LANE_RACK_TYPES.has(obj.type)) {
@@ -236,7 +242,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
 
     // (rack-design) past the face's words (ENTRY, LOAD, PICK), never over them
     const wY = by + bh + faceWordsReach(obj, 'bottom', gridSize) + 14 / zoom
-    nodes.push(<LabelPill key="width" cx={bx + derivedW / 2} cy={wY} text={fmtIn(derivedW)} fontSize={fs} zoom={zoom} color={clr} />)
+    nodes.push(<LabelPill plain key="width" cx={bx + derivedW / 2} cy={wY} text={fmtIn(derivedW)} fontSize={fs} zoom={zoom} color={clr} />)
     const dTxt = fmtIn(bh), dTw = dTxt.length * fs * 0.62 + (4 / zoom) * 2
     const lx = bx + derivedW + 6 / zoom + dTw / 2
     endPill('depth', lx, by + bh / 2, dTxt, mirror(lx, bx + derivedW / 2))
@@ -245,7 +251,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
     const lTxt = `${lanes}L × ${palletDeep}D × ${capR?.levels ?? 1} · `
     // (pb-round6 2) past a push-back's overhanging pallets
     const pill = { cx: bx + derivedW / 2, cy: by - pbOverhangPx(obj, gridSize) - faceWordsReach(obj, 'top', gridSize) - 14 / zoom, fontSize: fs, zoom, color: clr }
-    nodes.push(obj.type === 'rack_pushback' ? <PushbackBadge key="lanes" id={obj.id} words={lTxt} cap={cap} {...pill} /> : <LabelPill key="lanes" text={`${lTxt}${cap} PAL`} {...pill} />)
+    nodes.push(obj.type === 'rack_pushback' ? <PushbackBadge plain key="lanes" id={obj.id} words={lTxt} cap={cap} {...pill} /> : <LabelPill plain key="lanes" text={`${lTxt}${cap} PAL`} {...pill} />)
   }
 
   if (!nodes.length) return null
@@ -352,14 +358,14 @@ function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
 /* An aisle's label depends on the aisle and its two rows only, so it is a
    memoised item fed exactly those: a drag redraws only the labels of aisles
    beside a moved rack, a selection change redraws none. */
-export const AisleLabelItem = memo(function AisleLabelItem({ aisle, row1, row2, lz, gridSize, profile = null, columns = EMPTY, marks = null }) {
+export const AisleLabelItem = memo(function AisleLabelItem({ aisle, row1, row2, lz, gridSize, profile = null, columns = EMPTY, marks = null, selected = false }) {
   useUnits()   // (units) redrawn in the new units when the project's change
-  return <AisleLabel aisle={aisle} objects={[row1, row2].filter(Boolean)} lz={lz} gridSize={gridSize} profile={profile} columns={columns} marks={marks} />
+  return <AisleLabel aisle={aisle} objects={[row1, row2].filter(Boolean)} lz={lz} gridSize={gridSize} profile={profile} columns={columns} marks={marks} selected={selected} />
 })
 
 /* Drawing size: `lz` is the Label size scale (render/labelSize.js), never
    the view zoom — a label is a fixed size in feet, like CAD text. */
-export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, columns, marks = null }) {
+export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, columns, marks = null, selected = false }) {
   /* Geometry from aisleLabelLayout (hitTest.js) — the same stations the pick
      tests against, so a label is exactly as clickable as it is visible.
      rackFootprint-based (BUG 45) through aisleRect, so a 90°-rotated pair
@@ -378,16 +384,17 @@ export function AisleLabel({ aisle, objects, lz, gridSize, profile = null, colum
     return () => setGapSpots('aisle:' + aisle.id, null)
   }, [L, lz, solids, aisle.id, aisle.row1Id, aisle.row2Id])
   if (!L) return null
-  return <AisleLabelView L={L} name={'aisle:' + aisle.id} lz={lz} solids={solids} />
+  return <AisleLabelView L={L} name={'aisle:' + aisle.id} lz={lz} solids={solids} selected={selected} />
 }
 
 /* A width label drawn from a layout ({ isHoriz, gapLo, gapHi, labelMid,
    positions, text }): an arrow across the gap at each station with the width
    in a pill. Aisle labels and cross-aisle labels both draw through this, so
    they look the same. */
-export function AisleLabelView({ L, name, lz, solids = null }) {
+export function AisleLabelView({ L, name, lz, solids = null, selected = false, reject = null }) {
   // (rack-round2 8) `solids`: what the chip keeps off (labelOps chipSolids) — a copy, so each chip is laid out on its own
-  const ops = useMemo(() => aisleLabelOps(L, lz, { solids: solids ? solids.slice() : null }), [L, lz, solids])
+  // (PP) selected: its line slightly thicker, in the same blue — nothing else
+  const ops = useMemo(() => selectedDim(aisleLabelOps(L, lz, { solids: solids ? solids.slice() : null, reject }), selected), [L, lz, solids, selected, reject])
   // (Rule 8) a width shows only when it fits its gap at 11 px or more, off the racks and columns (labels-final)
   return <LabelOps ops={ops} name={name} cover />
 }
@@ -441,8 +448,7 @@ export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, sel
   const sel = new Set(selectedIds)
   return drawn.map(({ d, g, ops }) => (
     <Group key={d.id} name={'user-dim:' + d.id} listening={false}>
-      {sel.has(d.id) && <Line name="user-dim-selected" points={d.axis === 'y' ? [g.at, g.lo, g.at, g.hi] : [g.lo, g.at, g.hi, g.at]} stroke={DIM_BLUE} strokeWidth={4} opacity={0.35} strokeScaleEnabled={false} listening={false} />}
-      <LabelOps ops={ops} name="user-dim" cover />
+      <LabelOps ops={selectedDim(ops, sel.has(d.id))} name={sel.has(d.id) ? 'user-dim user-dim-selected' : 'user-dim'} cover />
     </Group>
   ))
 })
@@ -450,22 +456,39 @@ export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, sel
 export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null, marks = EMPTY }) {
   useUnits()
   const rows = useRowPlaces(true)
+  // (PP) a flue: only below its minimum, with the View card's Flue dimensions on, or its row selected
+  const flueDims = useViewPrefs(s => s.flueDims), selKey = useCanvasStore(s => s.selectedIds.join('|')), T = useCanvasStore(s => s.elevations)
   const ops = useMemo(() => {
+    // (a flue shows for its pair selected alone — several rows selected show no per-row tags)
+    const selected = new Set(selKey && !selKey.includes('|') ? [selKey] : [])
     /* (dimensions C) clear of every other label too: the problem chips (`marks`), the doors and their chain along their walls,
        and off the cross-aisles (a press there is the cross-aisle's); no free spot — the value is left off, never drawn over one */
     const fsW = AISLE_LABEL_FONT_PX / lz, doors = objects.filter(isDoor)
     const doorBoxes = doors.map(d => ({ x: d.x - fsW * 4, y: d.y - fsW * 4, w: (d.width || 0) + fsW * 8, h: (d.height || 0) + fsW * 8 }))
     const solids = [...chipSolids(objects, gridSize), ...(avoid || []), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h })), ...(marks || []), ...doorBoxes]
-    const reject = (b) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h / 2]].some(([x, y]) => crossAisleAt(objects, { x, y }))
+    // (PP) never outside the building, nor on its edge (the walls are in chipSolids)
+    const out = outsideFloors(objects, gridSize)
+    const reject = (b) => out(b) || [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h / 2]].some(([x, y]) => crossAisleAt(objects, { x, y }))
     const spots = [], all = []
-    for (const L of gapDims(objects, gridSize)) {
+    for (const L0 of gapDims(objects, gridSize, { flueMin: flueMinIn(T) })) {
+      if (!flueShown(L0, { flueDims, selected })) continue
+      // (PP) on something: slid along its run to the nearest free spot (its line with it), before going past an end
+      // (PP) a flue's value may sit over its own pair, beside the flue: a flue has no room of its own and its ends are rows
+      let sol = solids
+      if (L0.kind === 'flue') {
+        const own = objects.filter(q => q.id === L0.rackId || (L0.rowIds || []).includes(q.id)).map(rackFootprint).filter(Boolean)
+        const same = (s, f) => Math.abs(s.x - f.x) < 0.5 && Math.abs(s.y - f.y) < 0.5 && Math.abs(s.w - f.w) < 0.5 && Math.abs(s.h - f.h) < 0.5
+        sol = solids.filter(s => !own.some(f => same(s, f)))
+      }
+      const L = slideToFree(L0, lz, sol, reject)
       if (skip && (skip.has(L.rackId) || (L.rackIds || []).some(id => skip.has(id)))) continue   // (a moving row: its gaps are the drag's, DragGapDims)
-      const o = aisleLabelOps(L, lz, { solids, reject, dropIfNone: true }), box = o.find(q => q.op === 'rect')
+      const o = aisleLabelOps(L, lz, { solids: sol, reject, dropIfNone: true }), box = o.find(q => q.op === 'rect')
+      if (sol !== solids && box) solids.push({ x: box.x, y: box.y, w: box.w, h: box.h })
       all.push(...o)
       if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, rowIds: L.rowIds, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
     }
     return { all, spots }
-  }, [objects, gridSize, lz, avoid, rows, skip, marks])
+  }, [objects, gridSize, lz, avoid, rows, skip, marks, flueDims, selKey, T])
   // (dimensions D) each value clickable to type (GapEdit.jsx)
   useEffect(() => { setGapSpots('gaps', ops.spots); return () => setGapSpots('gaps', null) }, [ops])
   return <LabelOps ops={ops.all} name="gap-dims" cover />
@@ -494,7 +517,8 @@ export const FaceAisleLabels = memo(function FaceAisleLabels({ objects, lz, grid
     return all.filter(L => gapShown(L, objects, gridSize, R.of(L.rackId), false))
   }, [objects, gridSize, profile, marks])
   const solids = useMemo(() => chipSolids(objects, gridSize), [objects, gridSize])   // (rack-round2 8)
-  return <>{list.map((L, i) => <AisleLabelView key={L.rackId + ':' + i} L={L} name={'face-aisle:' + L.rackId + ':' + i} lz={lz} solids={solids} />)}</>
+  const reject = useMemo(() => outsideFloors(objects, gridSize), [objects, gridSize])   // (PP) never outside the building
+  return <>{list.map((L, i) => <AisleLabelView key={L.rackId + ':' + i} L={L} name={'face-aisle:' + L.rackId + ':' + i} lz={lz} solids={solids} reject={reject} />)}</>
 })
 
 const EMPTY = []
@@ -539,8 +563,10 @@ export function ColumnClearanceLabels({ aisleBlocks, columns, objects, lz: lzSiz
   const all = useMemo(() => {
     // (bom-setups B1) an under-travel side reads "<actual> · needs <the travel width>" — the truck's travel width on each block
     const bs = (src.blocks || []).filter(mine).map(b => ({ ...b, travelFt: profile?.travelFt ?? 8 }))
-    return src.cols?.length ? clearanceOpsAll(bs, (a) => src.cols[a.columnIndex], lz, gridSize, showLabels, local, { warnings, solids }) : []
-  }, [src, lz, gridSize, showLabels, local, warnings, solids, only])   // eslint-disable-line react-hooks/exhaustive-deps
+    // (PP) never outside the building (this group's frame is offset by the drag)
+    const out = outsideFloors(objects, gridSize), ox = src.x || 0, oy = src.y || 0, reject = (b) => out({ ...b, x: b.x + ox, y: b.y + oy })
+    return src.cols?.length ? clearanceOpsAll(bs, (a) => src.cols[a.columnIndex], lz, gridSize, showLabels, local, { warnings, solids, reject }) : []
+  }, [src, lz, gridSize, showLabels, local, warnings, solids, only, objects])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!src.blocks?.length || !src.cols?.length) return null
   return (
     <Group name="column-clearance-labels" listening={false} x={src.x} y={src.y}>

@@ -28,14 +28,20 @@ export function GapEdit() {
   const view = useView(), U = useUnits(), mode = useGapMove(s => s.mode)
   const objects = useLiveObjects(), gs = useCanvasStore(s => s.gridSize) || 40, layers = useCanvasStore(s => s.layers), T = useCanvasStore(s => s.elevations)
   const [text, setText] = useState('')
-  const seed = useRef(''), ref = useRef(null)
+  const seed = useRef(''), ref = useRef(null), pick = useRef(false)
   const ft = edit ? (edit.gapHi - edit.gapLo) / gs : 0
   useEffect(() => {
     if (!edit) return
     seed.current = editLength((edit.gapHi - edit.gapLo) / gs)
     setText(seed.current)
-    requestAnimationFrame(() => { ref.current?.focus(); ref.current?.select() })
+    pick.current = true
   }, [edit?.key])   // eslint-disable-line react-hooks/exhaustive-deps
+  // (PP) opened: its value all selected, so typing replaces it — once the value is in the box (was: selected before it was)
+  useEffect(() => {
+    if (!edit || !pick.current || text !== seed.current || !ref.current) return
+    pick.current = false
+    ref.current.focus(); ref.current.select()
+  }, [edit?.key, text])   // eslint-disable-line react-hooks/exhaustive-deps
   const plan = useMemo(() => {
     if (!edit) return null
     const t = text.trim()
@@ -84,7 +90,7 @@ export function GapEdit() {
     <div data-gap-edit style={{ position: 'absolute', zIndex: 146, left: cx - w / 2, top: cy - h / 2, width: w }}>
       <input ref={ref} aria-label="Gap (ft)" value={text} onChange={e => setText(e.target.value)} onKeyDown={onKey}
         onBlur={(e) => { if (e.relatedTarget && e.currentTarget.parentElement.contains(e.relatedTarget)) return; closeGapEdit() }}
-        style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '2px solid ' + (bad ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
+        style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '1px solid ' + (bad ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
           background: '#FFFFFF', color: '#1B1F1C', textAlign: 'center', fontFamily: FONT, fontWeight: 700, fontSize: px }} />
       {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: 12, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
       {edit.kind !== 'flue' && edit.kind !== 'wall-hi' && edit.kind !== 'user' && (

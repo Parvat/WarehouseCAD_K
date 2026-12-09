@@ -224,7 +224,9 @@ export function gapShown(L, objects, gridSize = 40, profile = null, facing = fal
   if (!L) return false
   const travel = (profile && Number.isFinite(profile.travelFt) && profile.travelFt > 0 ? profile.travelFt : (MHE_PROFILES.reach.travelFt || 8)) * gridSize
   const w = L.gapHi - L.gapLo
-  if (w > GAP_TRAVEL_TIMES * travel + 1e-6) return false
+  // (PP) every gap between neighbouring rows shows its dimension, whatever its width (was: none past GAP_TRAVEL_TIMES × the
+  // travel width — "open floor")
+  void travel
   const secs = (objects || []).filter(isSection)
   if (!secs.length) return true
   const pos = L.pos ?? (L.positions && L.positions[0])

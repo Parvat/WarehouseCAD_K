@@ -161,7 +161,7 @@ describe('HF — wiring', () => {
     // a selected rack shows its outline, squares and grip — no dimension line under it (its labels stay)
     const dl = src('src/canvas2/DimensionLabels.jsx')
     expect(dl).not.toMatch(/key="(totline|wline)"/)
-    expect(dl).toMatch(/<LabelPill key="total"/)
+    expect(dl).toMatch(/<LabelPill (plain )?key="total"/)   // (PP: plain dimension text, no badge)
     expect(src('src/canvas2/DimensionLabels.jsx')).toMatch(/<Group name="column-clearance-labels" listening=\{false\} x=\{src\.x\} y=\{src\.y\}>/)
   })
 })

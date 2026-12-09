@@ -23,8 +23,16 @@ function innerBox(fp, gs) {
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
 }
 
-/** Every wall gap and flue in `objects` → layouts (aisleLabelOps' shape) with a `key` and the rack they measure (`rackId`). */
-export function gapDims(objects, gs = 40) {
+/** (PP) The smallest flue the project allows (Project settings → Advanced → Flue, inches; 6 by default) from the elevations
+ *  table `T`. */
+export const flueMinIn = (T) => { const v = T?.project?.advanced?.flueIn; return Number.isFinite(v) && v > 0 ? v : 6 }
+/** (PP) Whether flue dimension `L` is drawn: below its minimum always; else only with the View card's Flue dimensions on, or
+ *  its row selected (`selected`: a Set of ids). Every other dimension: always. */
+export const flueShown = (L, { flueDims = false, selected = null } = {}) => L.kind !== 'flue' || flueDims || L.level < 3 || !!(selected && selected.has(L.rackId))
+
+/** Every wall gap and flue in `objects` → layouts (aisleLabelOps' shape) with a `key` and the rack they measure (`rackId`).
+ *  `flueMin`: the smallest flue, inches (flueMinIn) — a flue under it graded a warning, saying what it needs. */
+export function gapDims(objects, gs = 40, { flueMin = 6 } = {}) {
   const out = []
   const all = objects || []
   for (const fp of all.filter(o => o && FP.test(o.type || ''))) {
@@ -66,7 +74,13 @@ export function gapDims(objects, gs = 40) {
       // a double row's flue
       if (r.type === 'rack_double_row') {
         const flue = ((r.flueSpaceIn ?? 9) / 12) * gs, half = (hi - lo - flue) / 2
-        if (flue > 0.5 && half > 0) add('flue', lo + half, lo + half + flue)
+        if (flue > 0.5 && half > 0) {
+          add('flue', lo + half, lo + half + flue)
+          // (PP) at the pair's end frame, not across its middle bay — a click on a bay still picks the bay
+          out[out.length - 1].positions = [runLo + ((r.uprightWidth || 3) / 12) * gs / 2]
+          const need = (flueMin / 12) * gs
+          if (flue < need - 0.5) Object.assign(out[out.length - 1], { level: 2, warn: true, text: fmtPx(flue, gs, 'plan', 'plain') + ' · needs ' + fmtPx(need, gs, 'plan', 'plain') })
+        }
       }
     }
   }
@@ -98,4 +112,13 @@ export function dragGaps(objects, ids, gs = 40) {
   }
   mk('drag-before', before, lo); mk('drag-after', hi, after)
   return out
+}
+
+/** (PP) A dimension's value never outside the building, nor on its edge: → reject(box) — true for a box (world px) not wholly
+ *  on some building's floor (inside its walls). With no building: nothing rejected. */
+export function outsideFloors(objects, gs = 40) {
+  const polys = (objects || []).filter(o => o && FP.test(o.type || '')).map(fp => innerOutline(fp, gs)).filter(p => p && p.length >= 3)
+  if (!polys.length) return () => false
+  const inPoly = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c } return c }
+  return (b) => !polys.some(p => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].every(([x, y]) => inPoly(p, x, y)))
 }
