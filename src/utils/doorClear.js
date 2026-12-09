@@ -12,6 +12,7 @@
 import { innerOutline } from './floorGeom'
 import { isDoor } from './doorTool'
 import { fillEquipment } from './fillTool'
+import { ruleIn, valueOf } from '../rules/checkRules'   // (rules) Door clear space depth: typed — every door's
 
 export const DOCK_DOORS = new Set(['struct_loading_dock', 'struct_drive_in'])
 export const DOCK_SIDE_FT = 2
@@ -35,13 +36,13 @@ const inside = (poly, x, y) => {
   return c
 }
 /** The travel width (px) of the equipment in force at world point `p`. */
-const travelAt = (objects, p, gridSize) => (fillEquipment(objects, p)?.travelFt || 8) * gridSize
+const travelAt = (objects, p, gridSize) => (valueOf('doorClear') > 0 ? (valueOf('doorClear') / 12) * gridSize : (fillEquipment(objects, p)?.travelFt || 8) * gridSize)
 
 /** Door `d`'s clear spaces (world px): [{ x, y, w, h, doorId, dock }] — none when no wall is found behind it. */
 export function doorClearOf(d, objects, gridSize = 40) {
   if (!isDoor(d)) return []
   const f = footOf(d), dock = DOCK_DOORS.has(d.type), r = { doorId: d.id, dock }
-  const side = (dock ? DOCK_SIDE_FT : MAN_SIDE_FT) * gridSize, man = (MAN_DEPTH_IN / 12) * gridSize
+  const side = (dock ? DOCK_SIDE_FT : MAN_SIDE_FT) * gridSize, man = (ruleIn('doorClear', MAN_DEPTH_IN) / 12) * gridSize
   const along = ((((d.rotation || 0) % 180) + 180) % 180) !== 90           // the door runs along x (a horizontal wall)
   if (d.sectionId) {
     // in a section's edge: centred on the edge line — a clear space each side, each side's own depth

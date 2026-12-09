@@ -11,6 +11,7 @@
 import { rackFootprint } from '../generate/rackFootprint'
 import { innerOutline } from '../utils/floorGeom'
 import { fmtPx } from '../utils/units'
+import { ruleIn, levelOf, atStandard } from '../rules/checkRules'   // (rules) the Flue between back-to-back rows
 
 const FP = /^fp_/, RACK = /^rack_/
 const square = (r) => (((r.rotation || 0) % 90) + 90) % 90 === 0
@@ -25,7 +26,7 @@ function innerBox(fp, gs) {
 
 /** (PP) The smallest flue the project allows (Project settings → Advanced → Flue, inches; 6 by default) from the elevations
  *  table `T`. */
-export const flueMinIn = (T) => { const v = T?.project?.advanced?.flueIn; return Number.isFinite(v) && v > 0 ? v : 6 }
+export const flueMinIn = (T) => { const v = T?.project?.advanced?.flueIn; return ruleIn('flue', Number.isFinite(v) && v > 0 ? v : 6, T) }
 /** (PP) Whether flue dimension `L` is drawn: below its minimum always; else only with the View card's Flue dimensions on, or
  *  its row selected (`selected`: a Set of ids). Every other dimension: always. */
 export const flueShown = (L, { flueDims = false, selected = null } = {}) => L.kind !== 'flue' || flueDims || L.level < 3 || !!(selected && selected.has(L.rackId))
@@ -79,7 +80,9 @@ export function gapDims(objects, gs = 40, { flueMin = 6 } = {}) {
           // (PP) at the pair's end frame, not across its middle bay — a click on a bay still picks the bay
           out[out.length - 1].positions = [runLo + ((r.uprightWidth || 3) / 12) * gs / 2]
           const need = (flueMin / 12) * gs
-          if (flue < need - 0.5) Object.assign(out[out.length - 1], { level: 2, warn: true, text: fmtPx(flue, gs, 'plan', 'plain') + ' · needs ' + fmtPx(need, gs, 'plan', 'plain') })
+          // (rules) its level: Off — not graded; Error — red; Warning (its Standard) — amber, as always
+          const lv = levelOf('flue')
+          if (flue < need - 0.5 && lv !== 'off') Object.assign(out[out.length - 1], { level: atStandard('flue') || lv === 'warning' ? 2 : 1, warn: lv !== 'error', text: fmtPx(flue, gs, 'plan', 'plain') + ' · needs ' + fmtPx(need, gs, 'plan', 'plain') })
         }
       }
     }

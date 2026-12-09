@@ -22,6 +22,7 @@ import { useView } from './live'
 import { aisleLabelLayout, labelBlockersOf as columnRectsOf, aisleGapShown } from './hitTest'   // (d2-labels) columns + drawn objects
 import { useLabelPrefs } from './labelPrefs'
 import { useCanvasStore } from '../store/useCanvasStore'
+import { isOff } from '../rules/checkRules'   // (rules)
 import { layerShown } from '../utils/layers'
 import { useViewPrefs } from '../studio/viewPrefs'   // (dimensions C)
 import { labelScale } from '../render/labelSize'
@@ -87,6 +88,7 @@ const feedsOverlays = (o) => o && ((typeof o.type === 'string' && o.type.startsW
  *  inside each covered slot. Its own component, so a zoom redraws only it (the widths are screen px). */
 const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gridSize, profile, aisleLz, marks: okMarks = null }) {
   const z = useView().zoom || 1
+  const T = useCanvasStore(s => s.elevations)   // (rules) the job's rules: Rack overlap, Push-back depth chain
   /* (rack-round2 5) a zone being placed (its ghost follows the mouse): the racks it would cover show red as it moves */
   const placing = usePlacement(st => st.active)
   const placedZones = useMemo(() => (placing ? placedItems(placing.items, src0, placing.dx, placing.dy).filter(o => typeof o.type === 'string' && o.type.startsWith('zone_')) : null), [placing, src0])
@@ -103,10 +105,11 @@ const OverlapMarks = memo(function OverlapMarks({ src: src0, dragging: drag0, gr
   const solids = useMemo(() => (faces.length ? chipSolids(src, gridSize) : null), [faces.length, src, gridSize])   // (rack-round2 8)
   const marks = useMemo(() => (dragging ? null : overlapMarks(src, gridSize)), [src, gridSize, dragging])
   // (pb-round5 1) a push-back pallet past its chain's back: the same red X inside its slot, live while dragging too
-  const chainOps = useMemo(() => overlapOps(chainShortMarks(src, gridSize), 1.5 / z), [src, gridSize, z])
+  const chainOps = useMemo(() => (isOff('pbChain', T || undefined) ? [] : overlapOps(chainShortMarks(src, gridSize), 1.5 / z)), [src, gridSize, z, T])
   const moving = useDragPreview(st => st.ids)
   const placeIds = useMemo(() => (placedZones && placedZones.length ? new Set(placedZones.map(o => o.id)) : null), [placedZones])
-  const ops = useMemo(() => (dragging ? overlapDragOps(src, gridSize, 2 / z, placeIds || moving || null) : overlapOps(marks, 1.5 / z)), [dragging, src, gridSize, marks, z, moving, placeIds])
+  const ovOff = isOff('rackOverlap', T || undefined)   // (rules) Rack overlap Off: no X
+  const ops = useMemo(() => (ovOff ? [] : dragging ? overlapDragOps(src, gridSize, 2 / z, placeIds || moving || null) : overlapOps(marks, 1.5 / z)), [ovOff, dragging, src, gridSize, marks, z, moving, placeIds])
   return (
     <>
       {ops.length > 0 && <LabelOps ops={ops} name="rack-overlap" fit={false} />}

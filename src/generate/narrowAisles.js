@@ -23,6 +23,7 @@ import { faceObstacleGaps, positionRunSpans, faceIndex } from './faceAisles'
 import { levelsResolver } from '../utils/elevations'
 import { isEmptySide } from '../utils/bayEmpty'
 import { equipmentResolver } from '../utils/equipment'
+import { isOff, ruleProfile } from '../rules/checkRules'   // (rules)
 
 const E = 1e-6
 const BEAM = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
@@ -30,8 +31,8 @@ const BEAM = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
    `profile`): with every rack on `profile` this is one pass; otherwise one pass per equipment in use, each block kept
    from the pass of the equipment that governs it (its rack's, and across a rack-to-rack aisle the stricter of the two). */
 export function narrowAisleBlocks(objects, opts = {}) {
-  const profile = opts.profile === undefined ? MHE_PROFILES.reach : opts.profile
-  if (!profile) return []
+  const profile = ruleProfile(opts.profile === undefined ? MHE_PROFILES.reach : opts.profile)
+  if (!profile || isOff('pickAisle')) return []   // (rules) the Pick aisle minimum Off: no face is short
   const R = equipmentResolver(objects, profile)
   if (R.single) return narrowAisleBlocksOne(objects, { ...opts, profile })
   const out = []

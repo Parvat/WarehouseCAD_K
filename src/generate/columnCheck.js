@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { BEAM_TYPES } from '../utils/rackTypes'
+import { isOff } from '../rules/checkRules'   // (rules) a rule Off: not graded
 import { bayAtPoint, uprightXs } from '../render/rackOps'
 import { positionsPerBeam, blockedPositionIndices, positionFootprintIn } from '../utils/capacity'
 import { rackFootprint } from './rackFootprint'
@@ -48,9 +49,17 @@ const FLOAT_PX = 1e-6
 export const TRAVEL_TOL_FT = 0.001
 /** Under the travel width, to within TRAVEL_TOL_FT. */
 export const underTravel = (clearPx, travelPx, gridSize = GS) => clearPx + TRAVEL_TOL_FT * gridSize < travelPx
-export function aisleLevel(clearPx, profile, gridSize = GS, slackPx = 0) {
+export function aisleLevelRaw(clearPx, profile, gridSize = GS, slackPx = 0) {
   if (underTravel(clearPx, (profile.travelFt ?? TRAVEL_FT_DEFAULT) * gridSize, gridSize)) return 1
   if (clearPx + slackPx + FLOAT_PX < profile.aisleFt * gridSize) return 2
+  return 3
+}
+/** (rules) aisleLevelRaw through the layout's rules: the Forklift aisle minimum Off — no red (amber if the Pick aisle minimum is
+ *  on); the Pick aisle minimum Off — no amber. Both on (Standard): as always. */
+export function aisleLevel(clearPx, profile, gridSize = GS, slackPx = 0) {
+  const l = aisleLevelRaw(clearPx, profile, gridSize, slackPx)
+  if (l === 1 && !isOff('forkliftAisle')) return 1
+  if (l <= 2 && !isOff('pickAisle')) return 2
   return 3
 }
 

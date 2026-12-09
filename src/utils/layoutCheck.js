@@ -83,6 +83,8 @@ import { checkNames, rowIds, moveFits, firstFit, dirWord, upInch, tagOrder, door
 import { planSlideOff } from './slideOffColumn'
 import { innerOutline } from './floorGeom'
 import { setMezzPart } from '../racks/mezzPart'
+import { ruleProfile, applyRuleLevels, ruleIn } from '../rules/checkRules'   // (rules) the job's rule set
+import { ruleItems } from '../rules/customRules'
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const TYPE_NAMES = namesFor('check')   // utils/rackTypes.js (R1)
@@ -130,6 +132,16 @@ const union = (boxes) => {
  *  one pass; otherwise one pass per equipment in use, each item kept from the pass of the equipment that governs it —
  *  its racks' (the stricter of them), or the project's forklift for an item with no rack. */
 export function checkLayout(objects, opts = {}) {
+  // (rules) measured with the widths the job's rules type, the rules' own items added (custom, column and wall
+  // clearance), then every item at its rule's level (Off: gone). Standard (an old file): exactly as before.
+  const T = opts.elevations || undefined
+  const res = checkLayoutAll(objects, { ...opts, profile: ruleProfile(opts.profile || MHE_PROFILES.reach, T) })
+  let extra = []
+  try { extra = ruleItems(objects, opts.gridSize ?? 40, T, T?.project?.rules?.wallClearIn ?? 3) } catch { extra = [] }
+  const out = extra.length ? { ...res, errors: [...res.errors, ...extra.filter(i => i.severity === 'error')].sort(byKind), warnings: [...res.warnings, ...extra.filter(i => i.severity !== 'error')].sort(byKind) } : res
+  return applyRuleLevels(out, T)
+}
+function checkLayoutAll(objects, opts = {}) {
   const profile = opts.profile || MHE_PROFILES.reach
   const R = equipmentResolver(objects, profile)
   if (R.single) return checkLayoutOne(objects, { ...opts, profile })
@@ -632,7 +644,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       const area = l.ids.map(id => byId.get(id)).find(o => o?.areaId)?.areaId
       const a = area ? byId.get(area) : null
       if (!a || a.settings?.autoCross || seen.has(l.ids.join(','))) continue                 // a Fill's rows only (not Generate's area)
-      const maxRunFt = Number(a.settings?.maxRunFt) || DEFAULT_FILL_SETTINGS.maxRunFt
+      const maxRunFt = ruleIn('maxRun', (Number(a.settings?.maxRunFt) || DEFAULT_FILL_SETTINGS.maxRunFt) * 12, elevations || undefined) / 12   // (rules) a Max rack run typed
       const ft = (l.r1 - l.r0) / gridSize
       if (!(ft > maxRunFt + 1e-6)) continue
       seen.add(l.ids.join(','))
@@ -667,7 +679,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
   return { errors: errors.sort(byKind), warnings: warnings.sort(byKind), ...(reminders.length ? { reminders } : {}) }
 }
 
-const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'pb-height', 'pb-fit', 'pb-chain', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate']
+const KIND_ORDER = ['aisle-drive', 'aisle-face', 'cross-aisle', 'no-way-in', 'overlap', 'section-overlap', 'door', 'outside', 'outside-item', 'elev-height', 'elev-load-clear', 'elev-sprinkler', 'pb-height', 'pb-fit', 'pb-chain', 'elev-fit', 'upright', 'unreachable', 'aisle-pick', 'zone-no-way-in', 'zone-face', 'zone-closed', 'wall-face', 'columns-lost', 'oversized', 'elev-frame-depth', 'angled', 'section-aisle', 'max-run', 'mezz-landing', 'mezz-gate', 'column-clear', 'wall-clear', 'custom']
 function byKind(a, b) { return KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) }
 
 /** (small-bugs) Do polygons A and B overlap — an edge of one crossing an edge of the other, or a point of one strictly

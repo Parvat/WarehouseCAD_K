@@ -23,6 +23,7 @@ import { rackFootprint } from '../generate/columnCheck'
 import { sharesFrame, beamsUpdate } from '../utils/bayBeam'
 import { ELEV_FIELDS, effectiveRef, sidesOf } from '../utils/elevations'
 import { hasEmpty, isEmptySide, normEmpty } from '../utils/bayEmpty'
+import { autoOn } from '../rules/checkRules'   // (rules D)
 
 const BEAM = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
 const EPS = 1e-6
@@ -163,13 +164,14 @@ export function planInlineDrop(objects, ids, grabbedId, dx, dy, gridSize) {
   if (!isBeamRack(grabbed)) return { dx, dy, join: null }
   const at = (o, ddx, ddy) => ({ ...o, x: o.x + ddx, y: o.y + ddy })
   const others = objects.filter(o => !moving.has(o.id))
-  const s = settleAlong(at(grabbed, dx, dy), others, gridSize)
+  // (rules D) Draw freely (or Rack overlap Off): dropped where it is let go — no settling off a rack, never sent back
+  const s = autoOn('rackOverlap') ? settleAlong(at(grabbed, dx, dy), others, gridSize) : { dAlong: 0 }
   if (!s) return null
   const vert = lineOf(grabbed).vert
   const ndx = dx + (vert ? 0 : s.dAlong), ndy = dy + (vert ? s.dAlong : 0)
   for (const id of ids) {
     const o = objects.find(x => x.id === id)
-    if (!isBeamRack(o)) continue
+    if (!isBeamRack(o) || !autoOn('rackOverlap')) continue
     const r = settleAlong(at(o, ndx, ndy), others, gridSize)
     if (!r || Math.abs(r.dAlong) > EPS) return null
   }

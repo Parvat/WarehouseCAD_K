@@ -14,6 +14,7 @@ import { innerOutline, floorSection } from '../utils/floorGeom'
 import { fmtLenDown, fmtLen } from '../utils/copyChange'
 import { doorClearRects } from '../utils/doorClear'
 import { layoutColumns } from './usableCapacity'
+import { isOff, ruleProfile } from '../rules/checkRules'   // (rules)
 
 const E = 1e-3
 const MEZZ = 'rack_mezzanine'
@@ -68,7 +69,8 @@ export function clearInFront(fl, look, { boxes, poly }) {   // (r9-mezzanine) ex
  *  isHoriz, gapLo, gapHi, labelMid, positions, text — the aisle chip's shape (aisleLabelOps) }]. `walkwayIn`: the
  *  shelving pick side's minimum. */
 export function laneFaceGaps(objects, { gridSize = 40, profile = MHE_PROFILES.reach, walkwayIn = 44 } = {}) {
-  if (!Array.isArray(objects) || !profile) return []
+  if (!Array.isArray(objects) || !profile || isOff('pickAisle')) return []   // (rules) the Pick aisle minimum Off: no face is short
+  profile = ruleProfile(profile)
   const racks = objects.filter(o => isRack(o) && !BEAM_TYPES.has(o.type) && o.type !== MEZZ && norm(o.rotation) % 90 === 0)
   if (!racks.length) return []
   const polys = new Map(), polyOf = (r) => {

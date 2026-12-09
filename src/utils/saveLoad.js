@@ -11,6 +11,7 @@ import { absorbSingles } from './gridJoin'
 import { isDrawn, hasCorners } from '../render/drawnShapes'
 import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
 import { pbDefaultsForFile, loadPbDefaults } from '../racks/pbDefaults'   // (pb-round4)
+import { withRulesForFile, loadFileRules } from '../rules/checkRules'   // (rules F)
 // ─── Scene serialization / deserialization ────────────────────────────────────
 // Format version — bump when breaking changes are made to the schema
 const SCHEMA_VERSION = 2      // 2: the elevation types as their own field (`elevations`)
@@ -24,7 +25,7 @@ export function serializeScene(s) {
     appName:      'WarehouseCAD',
     // Canvas content
     objects:      s.objects,
-    elevations:   s.elevations ?? null,   // the layout's elevation types (utils/elevations.js)
+    elevations:   withRulesForFile(s.elevations ?? null),   // (rules F) a My rules set copied in   // the layout's elevation types (utils/elevations.js)
     textSizes:    getTextSizes(),         // the label types' text heights, inches (utils/textSizes.js — labels-cad)
     drawStyles:   getDrawStyles(),        // (d1-polish) each drawing kind's last used style (utils/drawStyles.js)
     setups:       setupsForFile(s.objects), // (bom-setups) a copy of each BOM setup its racks use, and the defaults they read
@@ -76,7 +77,7 @@ export function deserializeScene(json, s) {
   { const gone = new Set(orphanGrids(s.objects)); if (gone.size) s.objects = s.objects.filter(o => !gone.has(o.id)) }
   // (dealer-fixes-a, round 4, item B) every column is part of the grid: a single column saved before joins its building's grid (within 3 in)
   s.objects = absorbSingles(s.objects, { tol: (data.gridSize || s.gridSize || 40) / 4, gridSize: data.gridSize || s.gridSize || 40 }).objects
-  s.elevations   = data.elevations ?? legacy.table ?? null
+  s.elevations   = loadFileRules(data.elevations ?? legacy.table ?? null)   // (rules F) its set into My rules (the clash rule)
   // (bom-setups) its BOM setups into this browser's My setups (the clash rule), its racks re-pointed where one was renamed
   s.objects      = loadFileSetups(data.setups || null, s.objects)
   loadPbDefaults(data.pbDefaults || null)   // (pb-round4) its push-back defaults (none: this browser's)

@@ -89,6 +89,7 @@ import { fitInset } from '../studio/fitInset'
 import { stackHintAfterClick, hideStackHint } from './StackHint'   // (stacking)
 import { nearTargets } from './snapIndex'   // (drag-perf-bar)
 import { liftDragNodes, dropLift } from './dragLift'   // (gen-lock)
+import { autoOn } from '../rules/checkRules'   // (rules D)
 
 /* Beam/lane racks whose applyResize branch handles its own snapping
    internally (bay/tower/lane counts, not raw pixels) — ported verbatim from
@@ -451,7 +452,8 @@ export function useCanvasInteraction({
        together) height/flueSpaceIn pair — and the genuine base height
        rebuilt from THAT depth plus the protected base flue, not read off
        the object directly at all. */
-    const flueBase = (ids.length === 1 && grabbed.type === 'rack_double_row')
+    // (rules D) the live flue widening over a column is an automatic adjustment: Draw freely (or Rack on a column Off) — none
+    const flueBase = (ids.length === 1 && grabbed.type === 'rack_double_row' && autoOn('rackOnColumn'))
       ? resolveFlueBase(grabbed, st.gridSize)
       : null
 

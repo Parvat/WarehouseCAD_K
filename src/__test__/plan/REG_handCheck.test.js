@@ -14542,6 +14542,181 @@ describe('REG — the hand check by real clicks', () => {
       expect(checked).toBeGreaterThan(0)
     }, T)
 
+    /* (rules) the Rules tab, the sets, custom rules and the Check header switch — real clicks */
+    const ruDlg = () => L.page.getByRole('dialog', { name: 'Project setup' })
+    const ruOpen = async () => {
+      await L.page.keyboard.press('Escape')
+      await L.page.getByRole('button', { name: 'Project settings' }).first().click(); await L.page.waitForTimeout(300)
+      await ruDlg().getByRole('tab', { name: 'Rules' }).click(); await L.page.waitForTimeout(200)
+      return ruDlg()
+    }
+    const ruSave = async () => { await ruDlg().getByRole('button', { name: 'Save', exact: true }).click(); await L.page.waitForTimeout(400) }
+    const ruType = async (aria, text) => { const f = ruDlg().getByLabel(aria, { exact: true }); await f.click(); await f.fill(text); await f.press('Enter'); await L.page.waitForTimeout(150) }
+    const ruCheck = async () => {
+      if (!(await L.page.locator('[aria-label="Layout check"]').count())) await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check layout/ }).click()
+      await L.page.waitForTimeout(400)
+      return L.S('const r = LC.useLayoutCheck.getState().result; return r ? [...r.errors, ...r.warnings].map(i => ({ kind: i.kind, severity: i.severity, text: i.text || "", key: LC.issueKey(i) })) : []')
+    }
+    const ruMarks = (kind) => L.page.evaluate((k) => new Set(window.Konva.stages[0].find(n => (n.name() || '').startsWith('problem-mark:' + k + ':')).map(n => n.name().split('#')[0])).size, kind)
+    const ruJob = () => L.S('return S.getState().elevations?.project?.checkRules || null')
+
+    onceIt('REG-rules-new (click): a new project (Layout menu → New, Draw it myself) starts in Draw freely — the Check header says so', async () => {
+      await open()
+      L.page.once('dialog', d => d.accept())   // "Start a new scene? Unsaved changes will be lost."
+      await L.page.getByRole('button', { name: 'Layout menu' }).click(); await L.page.getByRole('menuitem').filter({ hasText: 'Ctrl+N' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: /Draw it myself/ }).click(); await L.page.waitForTimeout(400)
+      expect((await ruJob())?.setId).toBe('draw-freely')
+      await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(400)
+      expect(await L.page.locator('[data-rules-switch]').getAttribute('data-rules-switch')).toBe('draw-freely')
+      expect(await L.page.locator('[data-rules-switch]').innerText()).toMatch(/Rules:\s*Draw freely/)
+    }, T)
+
+    onceIt('REG-rules-column-clear (click): Column clearance typed 8 ft lists the racks nearer a column than that, with their plan markers; 6 ft — fewer (the marks change)', async () => {
+      await open()
+      await ruOpen(); await ruType('Column clearance (rack to column) value', "8'"); await ruSave()
+      const i8 = (await ruCheck()).filter(i => i.kind === 'column-clear'), m8 = await ruMarks('column-clear')
+      expect(i8.length).toBeGreaterThan(0)
+      expect(i8[0].text).toMatch(/needs 8' 0"|needs 8'/)
+      expect(m8).toBe(new Set(i8.map(i => i.key)).size)   // one marker per item key (a rack by several columns: one)
+      await ruOpen(); await ruType('Column clearance (rack to column) value', "6'"); await ruSave()
+      const i6 = (await ruCheck()).filter(i => i.kind === 'column-clear'), m6 = await ruMarks('column-clear')
+      expect(i6.length).toBeLessThanOrEqual(i8.length)   // a rack seated on a column (gap 0) is under both
+      expect(m6).toBe(new Set(i6.map(i => i.key)).size)
+      expect(i6.every(i => /needs 6'/.test(i.text))).toBe(true)
+      // the marks change: every chip on the plan now reads "· needs 6'", none "needs 8'"
+      const chips = await L.page.evaluate(() => window.Konva.stages[0].find('Text').filter(t => /^problem-mark:column-clear:/.test(t.findAncestor(n => /^problem-mark:/.test(n.name() || ''))?.name() || '')).map(t => t.text()))
+      expect([chips.length > 0, chips.some(t => /needs 8'/.test(t)), chips.every(t => /needs 6'/.test(t))]).toEqual([true, false, true])
+    }, T)
+
+    onceIt('REG-rules-off (click): Rack on a column set Off — its Check items and its plan markers go; back to Error — they are back', async () => {
+      await open()
+      const before = (await ruCheck()).filter(i => i.kind === 'upright')
+      expect(before.length).toBeGreaterThan(0)
+      expect(await ruMarks('upright')).toBeGreaterThan(0)
+      await ruOpen(); await ruDlg().getByRole('group', { name: 'Rack on a column level' }).getByRole('button', { name: 'Off' }).click(); await ruSave()
+      expect((await ruCheck()).filter(i => i.kind === 'upright').length).toBe(0)
+      expect(await ruMarks('upright')).toBe(0)
+      await ruOpen(); await ruDlg().getByRole('group', { name: 'Rack on a column level' }).getByRole('button', { name: 'Error' }).click(); await ruSave()
+      expect((await ruCheck()).filter(i => i.kind === 'upright').length).toBe(before.length)
+    }, T)
+
+    onceIt('REG-rules-switch-undo (click): the Check header switch — Draw freely picked: Check runs again at once (the column-loss warnings go); one Ctrl+Z brings Standard back', async () => {
+      await open()
+      const std = await ruCheck(), h0 = await L.S('return S.getState().historyIndex')
+      expect(await L.page.locator('[data-rules-switch]').getAttribute('data-rules-switch')).toBe('standard')
+      await L.page.locator('[data-rules-switch]').click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-rules-option="draw-freely"]').click(); await L.page.waitForTimeout(500)
+      const free = await L.S('const r = LC.useLayoutCheck.getState().result; return [...r.errors, ...r.warnings].map(i => i.kind)')
+      expect(free.length).toBeLessThan(std.length)
+      expect(free.filter(k => k === 'columns-lost').length).toBe(0)
+      expect(await L.S('return S.getState().historyIndex')).toBe(h0 + 1)
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
+      expect(await L.S('return S.getState().historyIndex')).toBe(h0)
+      expect((await ruJob())?.setId ?? 'standard').toBe('standard')
+    }, T)
+
+    onceIt('REG-rules-free-keeps-red (click): in Draw freely a rack on a column and an overlap stay red errors with their X marks, and a double row dragged over a column keeps its flue (no widening)', async () => {
+      await open()
+      await ruCheck()
+      await L.page.locator('[data-rules-switch]').click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-rules-option="draw-freely"]').click(); await L.page.waitForTimeout(500)
+      const items = await ruCheck()
+      expect(items.filter(i => i.kind === 'upright').every(i => i.severity === 'error')).toBe(true)
+      expect(items.some(i => i.kind === 'upright')).toBe(true)
+      // a double row dragged so its flue lands on a column: Standard widens it live; Draw freely leaves it as it was
+      const plan = await L.S(`return Promise.all([import('/src/generate/usableCapacity.js'), import('/src/generate/columnCheck.js')]).then(([U, C]) => { const st = S.getState(), gs = st.gridSize || 40, cols = U.layoutColumns(st.objects, gs)
+        for (const r of st.objects.filter(o => o.type === 'rack_double_row' && !(o.rotation % 90))) {
+          const f = C.rackFootprint(r), hz = f.w >= f.h
+          const c = cols.find(c => hz ? (c.x > f.x + gs && c.x + c.w < f.x + f.w - gs) : (c.y > f.y + gs && c.y + c.h < f.y + f.h - gs)); if (!c) continue
+          const from = hz ? { x: c.x + c.w / 2, y: f.y + f.h * 0.15 } : { x: f.x + f.w * 0.15, y: c.y + c.h / 2 }
+          const d = hz ? (c.y + c.h / 2) - (f.y + f.h / 2) : (c.x + c.w / 2) - (f.x + f.w / 2)
+          return { id: r.id, flue: r.flueSpaceIn ?? null, h: r.height, from, dx: hz ? 0 : d, dy: hz ? d : 0 } }
+        return null })`)
+      expect(plan).not.toBeNull()
+      await L.click(plan.from); await L.page.waitForTimeout(150)
+      const a = await L.toScreen(plan.from), b = await L.toScreen({ x: plan.from.x + plan.dx, y: plan.from.y + plan.dy })
+      await L.page.keyboard.down('Alt'); await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(b.x, b.y, { steps: 8 }); await L.page.mouse.up(); await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(400)
+      const after = await L.S('const r = S.getState().objects.find(o => o.id === arg); return { flue: r.flueSpaceIn ?? null, h: r.height, y: r.y }', plan.id)
+      expect([after.flue, Math.round(after.h)]).toEqual([plan.flue, Math.round(plan.h)])
+      const red = await ruCheck()
+      expect(red.filter(i => i.kind === 'upright' || i.kind === 'overlap').length).toBeGreaterThan(0)
+      expect(red.filter(i => i.kind === 'upright' || i.kind === 'overlap').every(i => i.severity === 'error')).toBe(true)
+    }, T)
+
+    onceIt('REG-rules-custom (click): + Add rule — Rack to Dock door, 3 ft more than the nearest rack stands: Check lists it with the fix ("… needs …"), a plan marker; Off — gone; delete — gone (one rule)', async () => {
+      await open()
+      const fp = await L.S('return S.getState().objects.find(o => /^fp_/.test(o.type))')
+      const gs = await L.S('return S.getState().gridSize || 40'), wt = (fp.wallThicknessFt || 0.25) * gs
+      const d0 = await L.S('return S.getState().objects.filter(o => /^struct_/.test(o.type)).map(o => o.id)')
+      await L.click({ x: fp.x + fp.width * 0.3, y: fp.y + fp.height })
+      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Add door' }).click(); await L.page.waitForTimeout(150)
+      const p = await L.toScreen({ x: fp.x + fp.width * 0.5, y: fp.y + fp.height - wt * 0.5 })
+      await L.page.mouse.move(p.x, p.y); await L.page.waitForTimeout(150); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(250)
+      await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
+      const door = await L.S('return S.getState().objects.find(o => /^struct_/.test(o.type) && !arg.includes(o.id)) || null', d0)
+      expect(door).not.toBeNull()
+      const dock = door.type === 'struct_loading_dock'
+      const gap = await L.S(`return import('/src/rules/customRules.js').then(C => { const st = S.getState(), gs = st.gridSize || 40
+        const v = C.customViolations({ id: 'x', from: { type: 'rack' }, to: { type: arg }, valueIn: 100000, level: 'error' }, st.objects, gs); return Math.min(...v.map(q => q.d)) / gs })`, dock ? 'dock' : 'mandoor')
+      const need = Math.ceil(gap) + 3
+      await ruOpen()
+      await ruDlg().getByRole('button', { name: 'Add rule' }).click()
+      await ruDlg().getByLabel('From type').selectOption('rack')
+      await ruDlg().getByLabel('To type').selectOption(dock ? 'dock' : 'mandoor')
+      const v = ruDlg().getByLabel('New rule value'); await v.click(); await v.fill(need + "'")
+      await ruDlg().getByLabel('New rule level').selectOption('error')
+      await ruDlg().getByRole('button', { name: 'Add', exact: true }).click(); await L.page.waitForTimeout(200)
+      await ruSave()
+      const it = (await ruCheck()).filter(i => i.kind === 'custom')
+      expect(it.length).toBeGreaterThan(0)
+      expect(it[0].severity).toBe('error')
+      expect(it[0].text).toMatch(new RegExp(`from ${dock ? 'dock' : 'man'} door.*needs ${need}' .*Fix: move R`))
+      expect(await ruMarks('custom')).toBeGreaterThan(0)
+      const name = `Rack to ${dock ? 'Dock' : 'Man'} door`
+      await ruOpen(); await ruDlg().getByRole('group', { name: `${name} level` }).getByRole('button', { name: 'Off' }).click(); await ruSave()
+      expect((await ruCheck()).filter(i => i.kind === 'custom').length).toBe(0)
+      await ruOpen(); await ruDlg().getByRole('button', { name: `Delete rule ${name}` }).click(); await ruSave()
+      expect(((await ruJob())?.custom || []).length).toBe(0)
+    }, T)
+
+    onceIt('REG-rules-override (click): a value changed on a read-only set is this project\'s own — marked, with a reset ×; it stays after Save; the reset puts the set\'s value back', async () => {
+      await open()
+      await ruOpen(); await ruType('Column clearance (rack to column) value', "7'")
+      const row = ruDlg().locator('[data-rule="columnClear"]')
+      expect(await row.locator('[data-rule-changed]').count()).toBe(1)
+      await ruSave()
+      expect((await ruJob()).overrides.columnClear).toEqual({ value: 84 })
+      await ruOpen()
+      expect(await ruDlg().locator('[data-rule="columnClear"] [data-rule-changed]').count()).toBe(1)
+      await ruDlg().getByRole('button', { name: 'Reset Column clearance (rack to column)' }).click(); await L.page.waitForTimeout(150)
+      expect(await ruDlg().locator('[data-rule="columnClear"] [data-rule-changed]').count()).toBe(0)
+      expect(await ruDlg().getByLabel('Column clearance (rack to column) value', { exact: true }).inputValue()).toBe('')
+      await ruSave()
+      expect((await ruJob()).overrides.columnClear).toBeUndefined()
+      // a bad value says so under its field and is not taken
+      await ruOpen(); const f = ruDlg().getByLabel('Column clearance (rack to column) value', { exact: true }); await f.click(); await f.fill('abc')
+      expect(await ruDlg().locator('[data-rule-error]').first().innerText()).toBe('Not a length')
+      await L.page.keyboard.press('Escape')
+    }, T)
+
+    onceIt('REG-rules-file (click): a My rules set (Duplicate, named, a value) saved with the file opens in a fresh browser with the same rules', async () => {
+      await open()
+      await ruOpen(); await ruType('Column clearance (rack to column) value', "7'")
+      await ruDlg().getByRole('button', { name: 'Duplicate' }).click()
+      const nm = ruDlg().getByLabel('New set name'); await nm.fill('Dealer A'); await ruDlg().getByRole('button', { name: 'Make set' }).click(); await L.page.waitForTimeout(150)
+      await ruSave()
+      const job = await ruJob()
+      expect(job.setId).not.toBe('standard')
+      const saved = await L.S('return SL.serializeScene(S.getState())')
+      expect(JSON.parse(saved).elevations.project.checkRules.set.name).toBe('Dealer A')
+      const B = await import('./handCheck/browser.js')
+      L = await B.openLayout(app, saved)                                  // localStorage cleared: a fresh browser
+      const eff = await L.S('return import("/src/rules/checkRules.js").then(R => { const e = R.rulesOf(S.getState().elevations); return { name: e.setName, col: e.rules.columnClear.value, mine: R.useRuleSets.getState().mine.map(s => s.name) } })')
+      expect(eff).toEqual({ name: 'Dealer A', col: 84, mine: ['Dealer A'] })
+      await ruCheck()
+      expect(await L.page.locator('[data-rules-switch]').innerText()).toMatch(/Dealer A/)
+    }, T)
+
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {
       await open()
       const [a, b] = await dfCopy()

@@ -16,6 +16,7 @@ import { checkColumns, expandColumnGrid, MHE_PROFILES } from './columnCheck'
 import { DEFAULT_RULES } from '../rules/defaults'
 import { levelsResolver } from '../utils/elevations'
 import { coverLost } from './coverLost'   // (rack-round2 7)
+import { isOff, ruleProfile } from '../rules/checkRules'   // (rules)
 import { walkwayInNow } from '../utils/zoneCheck'
 
 const GS = 40
@@ -51,7 +52,13 @@ export function runColumnCheck(objects, { profile = MHE_PROFILES.reach, gridSize
   const columns = layoutColumns(objects, gridSize)
   if (!racks.length || !columns.length) return null
   // each rack held to its own aisle equipment (utils/equipment.js)
-  return checkColumnsFor(objects, { racks, columns, profile, gridSize, pickBothSides, floors: layoutFloors(objects), levelsAt: levelsResolver(elevations) })
+  const res = checkColumnsFor(objects, { racks, columns, profile: ruleProfile(profile), gridSize, pickBothSides, floors: layoutFloors(objects), levelsAt: levelsResolver(elevations) })
+  /* (rules) a rule Off: its findings gone everywhere they show — Check, the X marks, usable. Column clearance: the columns in a
+     pick zone; Rack on a column: the columns in a rack and on its frames; the Forklift aisle minimum: the columns in an aisle */
+  if (!res) return res
+  const offPick = isOff('columnClear'), offRack = isOff('rackOnColumn'), offAisle = isOff('forkliftAisle')
+  if (!offPick && !offRack && !offAisle) return res
+  return { ...res, ...(offPick ? { pickBlocks: [] } : {}), ...(offRack ? { rackConflicts: [], uprightHits: [] } : {}), ...(offAisle ? { aisleBlocks: (res.aisleBlocks || []).filter(b => b.level !== 1) } : {}) }
 }
 
 /** usable = gross − in-rack losses − pick-zone losses − narrow-aisle losses (a face with less than the pick width

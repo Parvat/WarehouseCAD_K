@@ -11,7 +11,8 @@
 //    'wall' | 'column' | 'rack' | 'zone' | 'door' | 'stair'), byId (the blocking object's id, when one), from: { x, y } (the
 //    stair's foot, the gate's middle), dir: [nx, ny] (outward) }]. Pure.
 import { mezzSpec, mezzStairs, mezzGates } from './mezzanine'
-import { rackFootprint, MHE_PROFILES, aisleLevel } from '../generate/columnCheck'
+import { rackFootprint, MHE_PROFILES, aisleLevelRaw as aisleLevel } from '../generate/columnCheck'   // (rules) the gate is its own rule (Pallet gate aisle)
+import { ruleIn } from '../rules/checkRules'
 import { equipmentResolver } from '../utils/equipment'
 import { layoutColumns } from '../generate/usableCapacity'
 import { doorClearRects } from '../utils/doorClear'
@@ -59,7 +60,7 @@ export function mezzWarnings(objects, gridSize = 40, profile = MHE_PROFILES.reac
   for (const m of mezzes) {
     const fp = objects.find(o => o.id === m.parentId && typeof o.type === 'string' && o.type.startsWith('fp_'))
     const poly = fp ? innerOutline(fp, gridSize) : null
-    const stairs = mezzStairs(m, gridSize), land = (LANDING_IN / 12) * gridSize
+    const stairs = mezzStairs(m, gridSize), land = (ruleIn('stairLanding', LANDING_IN) / 12) * gridSize   // (rules) Stair landing depth
     for (const st of stairs) {
       const hit = fixed.find(b => overlaps(b, st.foot))
       const out1 = !inside(poly, st.foot) || !inside(poly, st.box)
@@ -74,7 +75,8 @@ export function mezzWarnings(objects, gridSize = 40, profile = MHE_PROFILES.reac
       out.push({ id: m.id, kind: 'landing', i: st.i, n: stairs.length, box: st.foot, clear, need: land, by, byId: blk?.id || null, byCol: blk?.col || null, from, dir: e,
         text: `Stair ${st.i + 1}: needs a 3 ft clear landing at its foot (${by === 'wall' ? 'a wall' : 'a ' + by} is there)` })
     }
-    const pf = R.of(m.id), need = (pf?.aisleFt || 10) * gridSize
+    const pf0 = R.of(m.id), gateFt = ruleIn('palletGate', (pf0?.aisleFt || 10) * 12) / 12   // (rules) Pallet gate aisle: typed, else the truck's
+    const pf = pf0 ? { ...pf0, aisleFt: gateFt } : pf0, need = gateFt * gridSize
     const gates = mezzGates(m, gridSize)
     for (const g of gates) {
       const horiz = g.edge === 'top' || g.edge === 'bottom'

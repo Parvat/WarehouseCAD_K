@@ -35,6 +35,16 @@ import { clearGroup, skipNextAction } from '../utils/rowGroupTool'
 import { buildingsOf } from '../utils/buildings'
 import { regenBuilding, planRegenerateSteps, genPlacedOf } from './regenerate'
 import { runSteps, drainSteps } from '../utils/busyJob'
+import { isOff, valueOf } from '../rules/checkRules'   // (rules D)
+
+/** (rules D) Generate's brief with the values typed for the rules that are on (Pick aisle minimum → the aisle, Wall to row
+ *  clearance → the wall clearance). Nothing typed, or the rule Off: the brief as it is. */
+export function ruleBrief(brief) {
+  const rv = (k) => (isOff(k) ? null : valueOf(k))
+  const a = rv('pickAisle'), w = rv('wallClear')
+  if (!(a > 0) && !(w > 0)) return brief
+  return { ...brief, ...(a > 0 ? { aisleFt: a / 12 } : {}), ...(w > 0 ? { wallClearIn: w } : {}) }
+}
 
 const GS      = 40   // px per foot — v16b convention (store.gridSize)
 const FLUE_IN = 9    // back-to-back flue gap for double rows
@@ -268,9 +278,10 @@ const drain = drainSteps   // utils/busyJob.js
 /* (gen-lock) Generate as steps: each `yield` is a progress point (0…1) the locked job pauses at (utils/busyJob.js) —
    the store shows the layout as it was and Cancel can stop it there. Nothing is placed until the last step: the whole
    queue goes in with ONE store write (the store's addObject defaults on each object), one undo step. */
-function* generateSteps(brief, { generateLayout = sizingSheetLayout, rules = DEFAULT_RULES, before = null } = {}) {
+function* generateSteps(brief0, { generateLayout = sizingSheetLayout, rules = DEFAULT_RULES, before = null } = {}) {
   const kept = beginOneStep({ group: false })
   before?.()
+  const brief = ruleBrief(brief0)
   const { queue, ...picked } = yield* buildQueueSteps(brief, generateLayout, rules)
   yield 0.95
   clearGroup()

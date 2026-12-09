@@ -27,8 +27,10 @@ import { overhangBox, overhangWords } from '../racks/pbOverhang'
 import { laneFaceGaps } from '../generate/laneFaces'
 import { walkwayInNow } from '../utils/zoneCheck'
 import { otherAvoid } from '../canvas2/rowLabelPlace'
-import { chipSolids, aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR } from './labelOps'
+import { chipSolids, aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR, AISLE_PICK_COLOR } from './labelOps'
 import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX } from '../canvas2/hitTest'
+import { markerByRule, rulesOf } from '../rules/checkRules'
+import { ruleItems } from '../rules/customRules'
 
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0
 const isZone = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && o.height > 0
@@ -39,7 +41,24 @@ const mid = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
 
 /** The markers: [{ key, kind: 'dim', from, dir: [ux, uy], clear (px), text } | { key, kind: 'chip', at: { x, y }, text }].
  *  `uprightHits`: the column check's (a column on an upright frame); `marks`: Check's items marked as OK (their keys). */
-export function problemMarkers(objects, { gridSize = 40, profile = MHE_PROFILES.reach, uprightHits = [], marks = null, T = null } = {}) {
+export function problemMarkers(objects, opts = {}) {
+  // (rules) each marker through its rule (Off: none; Warning: amber), and the rules' own (custom, column and wall clearance)
+  if (!Array.isArray(objects)) return []
+  const T = opts.T || undefined
+  const base = problemMarkersStd(objects, opts)
+  if (!rulesOf(T)) return base
+  const out = base.map(m => markerByRule(m, T)).filter(Boolean)
+  let extra = []
+  try { extra = ruleItems(objects, opts.gridSize ?? 40, T, T?.project?.rules?.wallClearIn ?? 3) } catch { extra = [] }
+  for (const it of extra) {
+    if (!it.marker) continue
+    const k = it.kind + ':' + [...it.ids].sort().join(',')
+    if (opts.marks && opts.marks.has(k)) continue
+    out.push({ key: k, ...it.marker, warn: it.severity !== 'error' })
+  }
+  return out
+}
+function problemMarkersStd(objects, { gridSize = 40, profile = MHE_PROFILES.reach, uprightHits = [], marks = null, T = null } = {}) {
   if (!Array.isArray(objects)) return []
   const racks = objects.filter(isRack)
   if (!racks.length) return []
@@ -156,6 +175,6 @@ export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
     if (pick) { at.x = pick.x; at.y = pick.y }
     solids.push(box(at))
   }
-  return pillOps(at.x, at.y, m.text, fs, z, { color: '#FFFFFF', bg: AISLE_DRIVE_COLOR, padX, heightScale: 1.5, rx: 2 / z, opacity: 0.95 })
+  return pillOps(at.x, at.y, m.text, fs, z, { color: '#FFFFFF', bg: m.warn ? AISLE_PICK_COLOR : AISLE_DRIVE_COLOR, padX, heightScale: 1.5, rx: 2 / z, opacity: 0.95 })
 }
 void LABEL_FONT

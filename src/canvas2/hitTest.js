@@ -29,6 +29,7 @@ import { nameShown } from './sectionNameShown'
 import { equipmentResolver } from '../utils/equipment'
 import { onTop } from '../utils/stacking'   // (stacking)
 import { onOverhang } from '../racks/pbOverhang'   // (pb-round6 2)
+import { gradeByRule } from '../rules/checkRules'   // (rules)
 
 /** (dealer-fixes-a 2) The selected building a press on the floor at (wx, wy) takes hold of, or null: with two buildings or
  *  more, a selected, unlocked one is dragged by its floor as by its walls. With one building its floor is as ever (Select:
@@ -193,6 +194,7 @@ export function aisleLabelLayout(aisle, objects, gridSize = 40, { profile = null
   const pairKey = aisle.row1Id && aisle.row2Id ? [aisle.row1Id, aisle.row2Id].sort().join(',') : null
   if (level < 3 && marks && pairKey && (marks.has('aisle-drive:' + pairKey) || marks.has('aisle-pick:' + pairKey))) level = 3
   const need = level === 1 ? (P.travelFt ?? 8) : level === 2 ? P.aisleFt : 0
+  level = gradeByRule(level)   // (rules) red / amber / none by the Forklift and Pick aisle minimums' levels
   const text = `${userLabel}${level < 3 ? `${fmtLenDown(w, gridSize)} · needs ${fmtLen(need * gridSize, gridSize)}` : pxToFtIn(w, gridSize)}`
   const labelMid = (gapLo + gapHi) / 2
   /* The label sits mid-run unless a column is there: then its pill and arrow slide along the aisle to the

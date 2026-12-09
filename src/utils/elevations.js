@@ -20,6 +20,7 @@
 // `rack.levels`, exactly as before. Pure, except installElevationsKeeper.
 
 import { BEAM_TYPES } from './rackTypes'
+import { ruleIn } from '../rules/checkRules'   // (rules) Sprinkler clearance, Lift clearance above the pallet
 import { carryEmpty, EMPTY_FIELD, isEmptySide } from './bayEmpty'
 
 export const ELEV_TYPE = 'elevation_types'
@@ -82,8 +83,8 @@ export const palletOfType = (table, t) => { const pr = table?.project; return pr
 export const sprinklerClearance = (table) => {
   // the project's advanced setting (utils/project.js); a table from before the project: its own; else 18"
   const a = table?.project?.advanced?.sprinklerClearanceIn
-  if (Number.isFinite(a) && a >= 0) return a
-  return Number.isFinite(table?.sprinklerClearanceIn) && table.sprinklerClearanceIn >= 0 ? table.sprinklerClearanceIn : SPRINKLER_CLEARANCE_IN
+  if (Number.isFinite(a) && a >= 0) return ruleIn('sprinkler', a, table)
+  return ruleIn('sprinkler', Number.isFinite(table?.sprinklerClearanceIn) && table.sprinklerClearanceIn >= 0 ? table.sprinklerClearanceIn : SPRINKLER_CLEARANCE_IN, table)
 }
 /** The ceiling type `type` is checked and drawn against, from the project (utils/project.js) → { clearHeightIn,
  *  sprinklerIn, id, name, assumed } or null: its own ceiling entry, else the project's default. A clear height not set
@@ -495,11 +496,12 @@ export function elevationIssues(objects, T) {
     L.forEach((lv, k) => {
       if (k + 1 >= L.length) return
       const next = L[k + 1].beamIn - face
-      const need = (lv.palletHeightIn || 0) + (t.clearanceIn || 0)
+      const lift = ruleIn('liftClear', t.clearanceIn || 0, T)   // (rules) typed: every elevation; else its own
+      const need = (lv.palletHeightIn || 0) + lift
       if (next - lv.beamIn < need - 1e-6) {
         const from = lv.beamIn ? `the top of the beam at ${lv.beamIn}"` : 'the floor'
         const where = `between ${from} and the underside of the next at ${next}"`
-        out.push({ kind: 'elev-fit', typeId: t.id, level: k + 1, ids, text: `Elevation ${t.name}: level ${k + 1} pallet ${lv.palletHeightIn}" + ${t.clearanceIn}" clearance doesn't fit ${where}` })
+        out.push({ kind: 'elev-fit', typeId: t.id, level: k + 1, ids, text: `Elevation ${t.name}: level ${k + 1} pallet ${lv.palletHeightIn}" + ${lift}" clearance doesn't fit ${where}` })
       }
     })
     const floors = new Map()

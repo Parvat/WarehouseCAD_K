@@ -46,6 +46,7 @@ import { wallRun, WALL_REACH_FT, wallLineFor } from './wallRun'
 import { WALL_CLEAR_IN } from './wallClear'
 import { typeById } from '../utils/elevations'
 import { doorClearRects } from '../utils/doorClear'
+import { autoOn, ruleIn, isOff } from '../rules/checkRules'   // (rules D) Fill follows the rules that are on
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const EPS = 1e-6
@@ -310,12 +311,16 @@ export function areaPattern(objects, boxPx, settings = {}, { gridSize = 40, rule
   const elevDefault = typeById(elevations, elevations?.defaultId)
   if (elevDefault) settings = { ...settings, levels: elevDefault.levels.length }
   const P = fillParams(settings, rules)
-  const { set, aisleFt, travelFt, crossAisleFt, beamIn, depthIn, upIn, flueIn } = P
+  const { set, beamIn, depthIn, upIn } = P
+  // (rules D) a value typed for a rule that is on; a rule Off (or nothing typed): today's
+  const rv = (k, d) => (isOff(k) ? d : ruleIn(k, d))
+  const aisleFt = rv('pickAisle', P.aisleFt * 12) / 12, travelFt = P.travelFt == null ? P.travelFt : rv('forkliftAisle', P.travelFt * 12) / 12
+  const crossAisleFt = P.crossAisleFt == null ? P.crossAisleFt : rv('crossAisle', P.crossAisleFt * 12) / 12, flueIn = rv('flue', P.flueIn)
   const fp = withColumnFace(buildingForBox(objects, boxPx), objects, gridSize)
   if (!fp || !(boxPx.w > 0) || !(boxPx.h > 0)) return null
   // an edge across the rows within a rack's depth of a wall counts as on it: the pattern starts from the wall
   // the wall clearance (wallClear.js): the floor's walls along the rows moved in by it, the pattern holds it
-  const clearIn = Number.isFinite(set.wallClearIn) ? Math.max(0, set.wallClearIn) : WALL_CLEAR_IN
+  const clearIn = rv('wallClear', Number.isFinite(set.wallClearIn) ? Math.max(0, set.wallClearIn) : WALL_CLEAR_IN)
   boxPx = snapToWalls(boxPx, fp, gridSize, depthIn / 12, set.orientation === 'vertical', clearIn, true)
   const rackType = 'rack_double_row', colSizeIn = 12
   const { rects, vert } = fillRects(objects, fp, boxPx, { orientation: set.orientation, gridSize, clearIn, ends: true })
@@ -491,7 +496,8 @@ export function patternFill(objects, boxPx, pattern, { gridSize = 40, newId = na
     ...objects.filter(o => isRack(o) && o.width > 0 && o.height > 0).map(o => { const f = rackFootprint(o); return grow(rsRect(vert, gridSize, { x: f.x, y: f.y, w: f.w, h: f.h }), aisleFt, alongOf(o)) }),
     ...objects.filter(isZone).map(o => rsRect(vert, gridSize, { x: o.x, y: o.y, w: o.width, h: o.height })),
     // the doors' clear spaces (fill-doors round, utils/doorClear.js): a row breaks around one and carries on past it
-    ...doorClearRects(objects, gridSize).map(b => rsRect(vert, gridSize, b)),
+    // (rules D) Draw freely (or Door clear space Off): Fill does not keep them
+    ...(autoOn('doorClear') ? doorClearRects(objects, gridSize) : []).map(b => rsRect(vert, gridSize, b)),
     ...(endGap == null ? [] : sections).map(b => rsRect(vert, gridSize, b)),
     ...blocked.map(b => rsRect(vert, gridSize, b)),
   ].filter(q => q.r1 > box.r0 && q.r0 < box.r1 && q.s1 > box.s0 && q.s0 < box.s1)

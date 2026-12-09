@@ -39,6 +39,7 @@ import { getColumnCheckView } from '../generate/columnCheckView'
 import { innerOutline } from './floorGeom'
 import { buildingForBox } from '../generate/fillRacking'
 import { rackIssues } from './bayBeam'
+import { autoOn, ruleProfile } from '../rules/checkRules'   // (rules D) the automatic adjustments follow the rules
 
 const isZone = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_')
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
@@ -125,12 +126,13 @@ export function snapPlacement(items, objects, world, gridSize = 40, zoom = 1, pr
   const [r0] = run(f0), [c0] = cross(f0)
   const rLen = run(f0)[1] - r0, cLen = cross(f0)[1] - c0
   const dRun = rot ? dy : dx, dCross = rot ? dx : dy
-  const aisle = profile.aisleFt * gridSize
+  const aisle = ruleProfile(profile).aisleFt * gridSize, aisleSnap = autoOn('pickAisle')   // (rules D) Draw freely / Pick aisle Off: no aisle snap
   const runC = [], crossC = []
   for (const o of objects) {
     if (ids.has(o.id) || !isRow(o) || o.parentId !== fp.id || rackFootprint(o).rotated !== rot) continue
     const g = rackFootprint(o), [s0, s1] = run(g), [d0, d1] = cross(g)
-    crossC.push({ at: d1 + aisle, why: 'aisle' }, { at: d0 - aisle - cLen, why: 'aisle' }, { at: d1, why: 'back to back' }, { at: d0 - cLen, why: 'back to back' })
+    if (aisleSnap) crossC.push({ at: d1 + aisle, why: 'aisle' }, { at: d0 - aisle - cLen, why: 'aisle' })
+    crossC.push({ at: d1, why: 'back to back' }, { at: d0 - cLen, why: 'back to back' })
     runC.push({ at: s0, why: 'row start' }, { at: s1 - rLen, why: 'row end' })
   }
   for (const col of layoutColumns(objects, gridSize)) {
@@ -222,6 +224,8 @@ export function checkPlacement(placed, objects, gridSize = 40, profile = MHE_PRO
     const iss = rackIssues(r, world, gridSize)
     if (iss.overlaps.length) blocked = 'overlaps a rack'
   }
+  // (rules D) a refusal only while its rule's adjustment is on (Draw freely: placed anywhere — Check marks it)
+  if (blocked && !autoOn(/^outside/.test(blocked) ? 'rackPastWall' : /^in the cross-aisle/.test(blocked) ? 'crossAisle' : 'rackOverlap')) blocked = null
   return { blocked, warnings: [...warnings], crossAisle }
 }
 

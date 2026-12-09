@@ -89,6 +89,7 @@ import { lineNamer, lineSections, chipText } from '../utils/lineNames'
 import { RACK_NUMBER } from '../render/rackFamily'
 import { useViewPrefs } from '../studio/viewPrefs'
 import { gridBuilding } from '../utils/columnGrid'
+import { isOff } from '../rules/checkRules'   // (rules)
 import { buildPbElevationSheets, pbPrintOn } from './pbElevationSheet'   // (pb-round 5) the push-back elevations, with the Elevations switch
 
 /* (basics-fixes) An object with no symbol of its own (the Ops and Safety items, a column / pillar, a partition wall, a
@@ -459,12 +460,12 @@ export function labelsSVG(objects, gridSize, opts) {
       for (const c of narrowAisleBlocks(objects, { profile: opts.profile, gridSize, already: blockedKeys(res), elevations: opts.elevations })) ops.push(...blockedFaceOps(c, byId.get(c.rackId), gridSize, lz))
       for (const o of racks) if ((o.type === 'rack_row' || o.type === 'rack_double_row') && Array.isArray(o.beams) && o.beams.length) ops.push(...oversizedOps(o, gridSize, lz))
       // (rack-fixes 1) two racks overlapping, one not a beam rack: the red X on each covered position, as on screen
-      ops.push(...overlapOps(overlapMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pdf-parity) the canvas's 1.5 screen px
+      if (!isOff('rackOverlap', opts.elevations || undefined)) ops.push(...overlapOps(overlapMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pdf-parity) the canvas's 1.5 screen px
       // (rack-round2 1) a short face of a rack that is not a beam rack: red on it, and its aisle chip, as on screen
       { const faces = laneFaceGaps(objects, { gridSize, profile: opts.profile || undefined, walkwayIn: walkwayInNow() }), solids = chipSolids(objects, gridSize)
         // (rack-round3 4) the lost positions' red X (no line on the face), the chip red
         ops.push(...overlapOps(faceLostMarks(objects, { gridSize, profile: opts.profile || undefined, faces }), opts.px ? 1.5 * opts.px : 1.5 / lz))
-        ops.push(...overlapOps(chainShortMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pb-round5 1) past the chain
+        if (!isOff('pbChain', opts.elevations || undefined)) ops.push(...overlapOps(chainShortMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pb-round5 1) past the chain
         for (const g of faces) if (!marks.has(g.key)) ops.push(...aisleLabelOps({ ...g, level: g.warn ? 2 : 1 }, textLz('aisle', gridSize), { solids }))   // (pb-round 6) a warning amber
         // (bom-setups B1) the problem markers the width labels don't carry: a gate's, a stair's, a door's arrow and chip; one
         // chip on an overlap, a column on an upright frame, a rack in a zone (render/problemMarks.js) — as on screen

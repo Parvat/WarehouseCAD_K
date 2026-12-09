@@ -13,6 +13,7 @@ import { rackIssues } from './bayBeam'
 import { buildingSections } from './syncSections'
 import { uprightXs } from '../render/rackOps'
 import { isDefaultUnits, fmtLength, unitsNow } from './units'   // (units) the project's units
+import { isOff, ruleIn } from '../rules/checkRules'   // (rules)
 
 const BEAM = BEAM_TYPES   // the beam racks (utils/rackTypes.js — R1)
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
@@ -111,7 +112,8 @@ export function sectionCrossAisles(objects, fpId, rotated) {
  *  forklift's travel width, to 0.001 ft (underTravel). Check layout lists each as an error, and the cross-aisle
  *  width label is red over any of them — one rule, so the two can never disagree. */
 export function failingCrossAisles(objects, fpId, rotated, profile = MHE_PROFILES.reach, gridSize = 40) {
-  const travelPx = (profile.travelFt ?? 8) * gridSize
+  if (isOff('crossAisle')) return []   // (rules) the Cross-aisle minimum Off; a width typed: that, else the truck's travel width
+  const travelPx = (ruleIn('crossAisle', (profile.travelFt ?? 8) * 12) / 12) * gridSize
   return sectionCrossAisles(objects, fpId, rotated).filter(g => underTravel(g.hi - g.lo, travelPx, gridSize))
 }
 

@@ -158,6 +158,21 @@ This file holds the rules; `CODEBASE.md` holds the map.
    labels (bays, length, row numbers) hide during the drag and come back on release; a pasted ghost of rows shows no aisle values.
    A flue value never sits under its pair's red X marks or orange upright flags — it slides aside. Tests: REG-drag-clean,
    REG-drag-clean-place, REG-flue-marks.
+14. **Rules (branch rules).** Every check is a rule (`rules/checkRules.js` RULES — 13 named plus 14 other checks found):
+   a value (project units; blank = today's source: the truck, the door, the elevation, the project), and Error | Warning | Off.
+   **Sets:** Draw freely (the default for new projects — every rule Off except Rack on a column and Rack overlap, both Error,
+   and every automatic adjustment off), Standard (today exactly; a file without rules opens with it — Rule 7 table: identical
+   on the 4 fixtures and 5 more), My rules (Duplicate, then edit; named; one can be the default; browser `trace.rulesets.v1`,
+   copied into each file and imported by the clash rule, like BOM setups). Built-in sets are read-only; a change on a job is
+   its own override (a changed dot and a reset ×), saved with the file. **Custom rules:** Minimum distance from [type] to
+   [type] (`rules/customRules.js`), checked like a built-in one (Check with the fix, a dimension marker "12' · needs 15'",
+   the PDF); Not used yet when an end is missing. **What follows them:** Check (`applyRuleLevels`), the markers
+   (`markerByRule`), the aisle colours (`gradeByRule`), usable (Off: its losses back, except Rack on a column), the X marks,
+   Generate and Fill (a value typed for a rule that is on; Off: today's). **Automatic adjustments** (`autoOn`, off in Draw
+   freely and where the rule is Off): the aisle-width snap when placing, refusing a placement (overlap, outside, cross-aisle),
+   the drop settling off a rack in its line, the live flue widening over a column, Fill keeping door clear spaces.
+   **Where:** Project settings → Rules tab (the set, the rows, + Add rule); the Check card's "Rules: <set> ▾" (re-runs Check,
+   one undo). Tests: RU_rules, REG-rules-new, -column-clear, -off, -switch-undo, -free-keeps-red, -custom, -override, -file.
 
 ---
 

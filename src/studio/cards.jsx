@@ -15,6 +15,7 @@ import { zoneSized } from '../utils/floorClamp'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { BeamSelect, changeBayUpdate } from '../components/RightPanel/panels/RackRowPanelCore'
 import { BEAM_PRESETS_IN } from '../utils/bayBeam'
+import { RulesSwitch } from './RulesSwitch'   // (rules E) Rules: <set> ▾
 import { useLayoutCheck, goToIssue, issueKey, remindersLabel, shownCheck, markCheckItem } from '../utils/layoutCheck'
 import { getCanvasContainerSize } from '../utils/canvasContainer'
 import { openSetup, nameOf } from '../utils/project'
@@ -291,6 +292,7 @@ export function CheckCard() {
         {['error', 'warning', 'note'].map(l => counts[l] > 0 && <CountChip key={l} level={l} n={counts[l]} />)}
         <span style={{ marginLeft: 'auto' }}><IconBtn name="Close" label="Close layout check" onClick={close} size={26} color={C.muted} /></span>
       </div>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '0 16px 8px', flexShrink: 0 }}><RulesSwitch /></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 8px 8px', overflowY: 'auto', minHeight: 0 }}>
         {!items.length && <span style={{ padding: '0 8px 8px', color: C.muted, fontSize: 12 }}>{remindersLabel(result) || 'No issues found.'}</span>}
         {items.map(({ it, level, reminder, marked }, i) => {

@@ -29,6 +29,7 @@ import { installCrossAisleKeeper } from './utils/crossAisleTool'
 import { installTunnelKeeper } from './utils/tunnel'
 import { installToolKeeper } from './utils/toolSwitch'
 import { installProjectKeeper } from './utils/project'
+import { installRulesKeeper } from './rules/checkRules'   // (rules)
 import { useRackingSettings } from './utils/fillTool'
 import { ProjectSync } from './components/Project/ProjectSync'
 import { ProjectSetup } from './components/Project/ProjectSetup'
@@ -83,6 +84,9 @@ if (import.meta.hot) import.meta.hot.dispose(() => stopToolKeeper())
    elevations keeper, which gives a layout its types first. */
 const stopProjectKeeper = installProjectKeeper(useCanvasStore, () => { const r = useRackingSettings.getState(); return { mhe: r.mhe, wallClearIn: r.wallClearIn, palletWIn: r.palletWIn, palletDIn: r.palletDIn, units: useCanvasStore.getState().unit } })
 if (import.meta.hot) import.meta.hot.dispose(() => stopProjectKeeper())
+/* (rules) the checks read the open layout's rule set */
+const stopRulesKeeper = installRulesKeeper(useCanvasStore)
+if (import.meta.hot) import.meta.hot.dispose(() => stopRulesKeeper())
 /* Paste lands at the mouse cursor: remember where it last was over the canvas. */
 const stopPointer = trackCanvasPointer(window)
 if (import.meta.hot) import.meta.hot.dispose(() => stopPointer())

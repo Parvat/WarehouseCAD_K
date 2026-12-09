@@ -18,10 +18,13 @@ import { DEFAULT_RULES } from '../rules/defaults'
 import { innerOutline, boxOnFloor } from './floorGeom'
 import { loadConfig } from '../rules/storage'
 import { resolveActive } from '../rules/resolve'
+import { ruleIn } from '../rules/checkRules'   // (rules) Zone walkway
 
 /** The walkway a person zone needs (in): the active Rules', else the shipped 44". */
 export function walkwayInNow() {
-  try { const v = resolveActive(loadConfig())?.zones?.walkwayIn; return Number.isFinite(v) && v > 0 ? v : DEFAULT_RULES.zones.walkwayIn } catch { return DEFAULT_RULES.zones.walkwayIn }
+  let w = DEFAULT_RULES.zones.walkwayIn
+  try { const v = resolveActive(loadConfig())?.zones?.walkwayIn; if (Number.isFinite(v) && v > 0) w = v } catch { /* the shipped */ }
+  return ruleIn('zoneWayIn', w)
 }
 /** The width (ft) a zone's way in needs: staging the truck's travel width; an office, washroom or custom area the walkway. */
 export const wayInFt = (z, travelFt, walkwayIn) => (z.type === 'zone_staging' ? travelFt : walkwayIn / 12)

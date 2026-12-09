@@ -15,6 +15,10 @@ import { refreshNames } from '../../utils/elevTab'
 import { regenBuilding, regenSummary } from '../../generate/regenerate'
 import { regenerateRackingLocked, generateAndPlaceBatched } from '../../generate/traceGenerate'
 import { bomSettings } from '../../utils/bom'
+import { RulesTab } from './RulesTab'   // (rules A) the Rules tab
+import { newJobRules } from '../../rules/checkRules'
+import { walkwayInNow } from '../../utils/zoneCheck'
+import { runLayoutCheck, useLayoutCheck } from '../../utils/layoutCheck'
 
 /* ── The project screen (PROJECT_SETUP.md) ──────────────────────────────────────────────────────────────────────────
    Two states:
@@ -212,7 +216,7 @@ function StartCard() {
     const pr = newProject({ mhe, wallClearIn: wallClearIn ?? 0, units, pallet: { ...pal, name: palletName(pal) } })
     const c = { id: newId('ceil'), name: 'Main', clearHeightIn: inOf(b.clearFt), sprinklerIn: inOf(b.sprFt) }
     const { clearFt, sprFt, ...building } = b   // eslint-disable-line no-unused-vars
-    return { ...pr, ceilings: [c], defaultCeilingId: c.id, advanced: { ...adv }, building }
+    return { ...pr, ceilings: [c], defaultCeilingId: c.id, advanced: { ...adv }, building, checkRules: newJobRules() }   // (rules) a new project: the default set (Draw freely)
   }
   const write = (pr) => store.getState().commitElevations(withProject(store.getState().elevations, pr))
   const drawMyself = () => { if (busy) return; write(project()); closeSetup() }
@@ -404,6 +408,7 @@ function SettingsCard() {
     const fp = regenBuilding(st.objects, st.selectedIds), gen = fp ? regenSummary(st.objects, fp).racks.length : 0
     if (old && gen && layoutAffecting(old, pr)) { setAsk({ project: pr }); return }
     write(pr); closeSetup()
+    if (JSON.stringify(old?.checkRules ?? null) !== JSON.stringify(pr.checkRules ?? null) && useLayoutCheck.getState().open) runLayoutCheck(store)   // (rules) Check at once on the new rules
   }
   const regenerate = () => {
     const project = ask.project
@@ -415,6 +420,9 @@ function SettingsCard() {
   }
   const rulesMhe = useRules().mheOptions                  // the Rules' widths, under this project's own
   const aisle = pr.equipment?.trucks?.[pr.equipment?.mhe]?.aisleFt ?? rulesMhe[pr.equipment?.mhe]?.aisleFt
+  const travel = pr.equipment?.trucks?.[pr.equipment?.mhe]?.travelFt ?? rulesMhe[pr.equipment?.mhe]?.travelFt ?? 8
+  const [tab, setTab] = useState(() => (useProjectSetup.getState().tab === 'rules' ? 'rules' : 'project'))   // (rules A) Project | Rules
+  const tabBtn = (id, label) => <button type="button" role="tab" aria-selected={tab === id} data-settings-tab={id} onClick={() => setTab(id)} style={{ ...S.btn, ...(tab === id ? S.solid : null) }}>{label}</button>
   // an entry an elevation uses (saved layout) can't be deleted; a pallet keeps at least one
   const ceilUsed = (id) => ceilingInUse(T, id), palUsed = (id) => palletInUse(T, id)
   const addCeiling = () => setPr(p => { const c = { id: newId('ceil'), name: p.ceilings.length ? `Ceiling ${p.ceilings.length + 1}` : 'Main', clearHeightIn: null, sprinklerIn: null }; return { ...p, ceilings: [...p.ceilings, c], defaultCeilingId: p.defaultCeilingId || c.id } })
@@ -428,6 +436,12 @@ function SettingsCard() {
           <span style={S.note}>Used by Generate, Fill racking, the elevations and the checks.</span>
           <button type="button" aria-label="Close" onClick={closeSetup} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', display: 'flex' }}><Icon name="Close" size={16} color="currentColor" /></button>
         </div>
+        <div role="tablist" aria-label="Settings" style={{ display: 'flex', gap: 6, padding: '0 18px 10px' }}>{tabBtn('project', 'Project')}{tabBtn('rules', 'Rules')}</div>
+        {tab === 'rules' ? (
+          <div style={{ overflowY: 'auto' }}>
+            <RulesTab checkRules={pr.checkRules} onChange={cr => set({ checkRules: cr })} truck={{ aisleFt: aisle, travelFt: travel }} pr={pr} walkwayIn={walkwayInNow()} />
+          </div>
+        ) : (
         <div style={{ overflowY: 'auto' }}>
           {/* the building: ceiling heights */}
           <div style={S.sec} role="group" aria-label="Ceiling heights">
@@ -506,6 +520,7 @@ function SettingsCard() {
           <UnitsSettings rules={pr.rules || {}} onChange={r => set({ rules: r })} />
           <Advanced value={pr.advanced || {}} onChange={v => set({ advanced: v })} units={pr.rules?.units} onUnits={u => set({ rules: { ...pr.rules, units: u } })} />
         </div>
+        )}
 
         {/* the question when racks would move */}
         {ask && (

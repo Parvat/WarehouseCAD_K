@@ -22,6 +22,7 @@ import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN, pbFitDeep } from './
 import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX, ceilingKit, labelBox } from '../utils/elevationDrawing'
 import { unitsNow } from '../utils/units'
+import { ruleIn } from '../rules/checkRules'   // (rules) Lift clearance above the pallet
 import { pbOverhangIn, overhangWords } from './pbOverhang'   // (pb-round6 2)
 
 /** The rails rise toward the back about this much (in per ft) on a rack without its own (`risePerFtIn`). */
@@ -108,7 +109,7 @@ export function pbTopPallet(s, levels) {
 /** Every opening too low for its pallet — the gap less the beam under the pallet height plus the lift clearance — at any
  *  frame line: [{ k (the level the pallet stands on, 0 up), col (the frame line), open, need }] (the tightest per level). */
 export function pbFitIssues(s, levels) {
-  const ins = pbInstall(s, levels), need = s.palletHIn + PB_LIFT_IN, out = []
+  const ins = pbInstall(s, levels), need = s.palletHIn + ruleIn('liftClear', PB_LIFT_IN), out = []   // (rules) Lift clearance typed: it
   for (let k = 0; k + 1 < ins.rows.length; k++) {
     let worst = null
     ins.cols.forEach((c, i) => { const open = r3(ins.rows[k + 1].cells[i].value - ins.rows[k].cells[i].value - s.beamHIn); if (open < need - 1e-6 && (!worst || open < worst.open)) worst = { k, col: c.label, open, need } })

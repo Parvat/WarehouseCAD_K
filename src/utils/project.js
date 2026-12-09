@@ -271,9 +271,9 @@ export function addPallet(store, p) {
 
 /** The setup screen: open, and why — 'new' (the start screen of a new project) or 'settings' (Project settings).
  *  Presentation state. */
-export const useProjectSetup = create(() => ({ open: false, reason: null }))
-export const openSetup = (reason = 'settings') => useProjectSetup.setState({ open: true, reason })
-export const closeSetup = () => useProjectSetup.setState({ open: false, reason: null })
+export const useProjectSetup = create(() => ({ open: false, reason: null, tab: null }))
+export const openSetup = (reason = 'settings', tab = null) => useProjectSetup.setState({ open: true, reason, tab })   // (rules) tab 'rules': on the Rules tab
+export const closeSetup = () => useProjectSetup.setState({ open: false, reason: null, tab: null })
 /** Is the layout a NEW project — a pristine scene (no history at all: the app's first state, or File → New), nothing in
  *  it and no project? Undo never gets back here (it stops at the first entry, and the project is written into it), nor
  *  does deleting everything (the history and the project stay). */

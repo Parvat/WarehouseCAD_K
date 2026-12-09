@@ -17,6 +17,7 @@ import { MHE_PROFILES, checkColumns, aisleColumnBlocks } from '../generate/colum
 import { DEFAULT_RULES, MHE_LABELS } from '../rules/defaults'
 import { loadConfig } from '../rules/storage'
 import { resolveActive } from '../rules/resolve'
+import { ruleProfile } from '../rules/checkRules'   // (rules) the widths typed in the layout's rules
 import { isSection, membership } from './sectionAreas'
 
 /** The project's own widths per truck ({ key: { aisleFt, travelFt } }), kept by the app (installTruckKeeper). */
@@ -49,7 +50,7 @@ export function mheProfiles(rules = null, trucks = undefined) {
   const out = {}
   for (const [key, m] of Object.entries({ ...DEFAULT_RULES.mhe, ...(mhe || {}) })) {
     const ship = MHE_PROFILES[key] || {}
-    out[key] = withTruck({ ...ship, ...m, key, label: m.label || MHE_LABELS[key] || ship.label || key, retrievalFt: m.retrievalFt ?? ship.retrievalFt }, T?.[key])
+    out[key] = ruleProfile(withTruck({ ...ship, ...m, key, label: m.label || MHE_LABELS[key] || ship.label || key, retrievalFt: m.retrievalFt ?? ship.retrievalFt }, T?.[key]))
   }
   return out
 }
@@ -116,7 +117,7 @@ const cache = new WeakMap()
  *  other equipment), of(rackId) → profile, pair(...ids) → the stricter profile of those racks (none of them a rack: base),
  *  inUse: [profiles, base first] }. */
 export function equipmentResolver(objects, base, profiles = null) {
-  base = base || MHE_PROFILES.reach
+  base = ruleProfile(base || MHE_PROFILES.reach)   // (rules) a width typed in the layout's rules: every truck
   const list = objects || []
   const hit = cache.get(list)
   if (hit && hit.base === base && hit.trucks === projectTrucks) return hit.r
@@ -128,14 +129,14 @@ export function equipmentResolver(objects, base, profiles = null) {
   else {
     const P = profiles || mheProfiles(), m = membership(list), rackP = new Map()
     for (const s of secs) {
-      const p = sectionProfile(s, P)
+      const p = ruleProfile(sectionProfile(s, P))
       if (!p) continue
       for (const id of m.bySection.get(s.id) || []) rackP.set(id, p)
     }
     // a rack in no section: its racking area's stored equipment (a section always wins, its own or the project's)
     if (areas.length) {
       const inSec = new Set([...m.bySection.values()].flat())
-      const byArea = new Map(areas.map(a => [a.id, areaProfile(a, P)]))
+      const byArea = new Map(areas.map(a => [a.id, ruleProfile(areaProfile(a, P))]))
       for (const o of list) {
         if (!o || !o.areaId || inSec.has(o.id) || !/^rack_/.test(o.type || '')) continue
         const p = byArea.get(o.areaId)

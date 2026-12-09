@@ -26,6 +26,7 @@ import { fillEquipment, crossOf } from './fillTool'
 import { useCrossAislePick, crossAislesNow, runPiece, withEnd } from './crossAisleTool'
 import { runRoom } from './runRoom'
 import { wallSideOf } from './rackDepth'
+import { isOff, valueOf } from '../rules/checkRules'   // (rules D)
 
 export const CROSS_AISLE_TOOL = 'cross_aisle'
 const EPS = 1e-6
@@ -49,7 +50,8 @@ export function cutWidthFt(objects, at) {
   if (typed) return typed
   return defaultWidthFt(objects, at)
 }
-export const defaultWidthFt = (objects, at) => crossOf(fillEquipment(objects, at)) || 9
+// (rules D) a Cross-aisle minimum width typed (its rule on): the tool's width
+export const defaultWidthFt = (objects, at) => (!isOff('crossAisle') && valueOf('crossAisle') > 0 ? valueOf('crossAisle') / 12 : crossOf(fillEquipment(objects, at)) || 9)
 
 const rev = (o) => { const t = ((((o.rotation || 0) % 360) + 360) % 360); return t === 180 || t === 270 }
 const upPx = (o, gs) => ((o.uprightWidth || 3) / 12) * gs
