@@ -185,7 +185,9 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
           const diff = ma - oa
           if (Math.abs(diff) < WALL_THRESH) {
             if (snapX === null || Math.abs(diff) < Math.abs(snapX.diff)) snapX = { diff, isWall: true }
-            guides.push({ axis: 'x', val: oa, from: gridTop - 20, to: gridBottom + 20, isWall: true })
+            // (drag-clean) `tlo`/`thi`: the column on that line nearest the dragged object — what it lines up with
+            const ny = colYs.reduce((p, q) => (Math.abs(q - sb.cy) < Math.abs(p - sb.cy) ? q : p), colYs[0])
+            guides.push({ axis: 'x', val: oa, from: gridTop - 20, to: gridBottom + 20, isWall: true, tlo: ny - colH / 2, thi: ny + colH / 2 })
           }
         })
       })
@@ -199,7 +201,8 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
           const diff = ma - oa
           if (Math.abs(diff) < WALL_THRESH) {
             if (snapY === null || Math.abs(diff) < Math.abs(snapY.diff)) snapY = { diff, isWall: true }
-            guides.push({ axis: 'y', val: oa, from: gridLeft - 20, to: gridRight + 20, isWall: true })
+            const nx = colXs.reduce((p, q) => (Math.abs(q - sb.cx) < Math.abs(p - sb.cx) ? q : p), colXs[0])
+            guides.push({ axis: 'y', val: oa, from: gridLeft - 20, to: gridRight + 20, isWall: true, tlo: nx - colW / 2, thi: nx + colW / 2 })
           }
         })
       })
@@ -223,6 +226,7 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
             axis: 'x', val: oa,
             from: Math.min(sb.y, sb.b, ob.y, ob.b) - 20,
             to: Math.max(sb.y, sb.b, ob.y, ob.b) + 20,
+            tlo: ob.y, thi: ob.b,
           })
         }
       })
@@ -239,6 +243,7 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
             axis: 'y', val: oa,
             from: Math.min(sb.x, sb.r, ob.x, ob.r) - 20,
             to: Math.max(sb.x, sb.r, ob.x, ob.r) + 20,
+            tlo: ob.x, thi: ob.r,
           })
         }
       })
@@ -258,4 +263,24 @@ export function computeSmartGuides(selectedIds, objects, gridSize, zoom, dx, dy)
   const snapDy = snapY && Math.abs(snapY.diff) < (snapY.isWall ? WALL_SNAP : SNAP_DIST) ? dy - snapY.diff : null
 
   return { guides: uniq, snapDx, snapDy }
+}
+
+/** (drag-clean, PP) The guides a drag DRAWS: at most one per direction, only one the moving objects actually sit on (an edge or a
+ *  centre on its line — it is snapping), drawn short: from the moving objects to the thing they line up with (a wall: along
+ *  the moving objects only). `boxes`: the moving objects as drawn now ({ x, y, width, height }). A section's guides as they were.
+ *  The nearest target wins. */
+export function shownGuides(guides, boxes) {
+  const out = [], bs = (boxes || []).filter(b => b && Number.isFinite(b.x))
+  if (bs.length) for (const axis of ['x', 'y']) {
+    const on = bs.flatMap(b => (axis === 'x' ? [b.x, b.x + b.width / 2, b.x + b.width] : [b.y, b.y + b.height / 2, b.y + b.height]))
+    const lo = Math.min(...bs.map(b => (axis === 'x' ? b.y : b.x))), hi = Math.max(...bs.map(b => (axis === 'x' ? b.y + b.height : b.x + b.width)))
+    const spans = (guides || []).filter(g => g && g.axis === axis && !g.section && on.some(v => Math.abs(v - g.val) < 0.5)).map(g => {
+      // the target along the line: its own extent; an in-line rack end: the guide's own span; a wall: none (the moving objects only)
+      const t0 = Number.isFinite(g.tlo) ? g.tlo : g.isWall ? null : g.from + 20, t1 = Number.isFinite(g.thi) ? g.thi : g.isWall ? null : g.to - 20
+      return { g, from: t0 == null ? lo : Math.min(lo, t0), to: t1 == null ? hi : Math.max(hi, t1) }
+    })
+    const best = spans.sort((p, q) => (p.to - p.from) - (q.to - q.from))[0]
+    if (best) out.push({ axis, val: best.g.val, from: best.from, to: best.to, isWall: !!best.g.isWall })
+  }
+  return [...out, ...(guides || []).filter(g => g && g.section)]
 }

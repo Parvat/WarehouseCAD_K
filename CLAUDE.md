@@ -151,6 +151,13 @@ This file holds the rules; `CODEBASE.md` holds the map.
    (utils/fieldFocus.js). A **selected row**: no dark badges — its bays as plain blue dimension text, one label for the row
    (13 bays × 96″) when every bay is the same, a bay that differs its own (DimensionLabels.jsx bayLabels).
    Tests: REG-dim-flue, -select, -wide, -inside, REG-edit-selectall, REG-row-bays.
+   **While dragging (drag-clean):** dragging a rack, a row or rows, placing, pasting or duplicating shows only the gap to the
+   nearest neighbour each side (row, wall or object), offset a fixed 1 ft off the static dimensions and any snap line; the other
+   automatic dimensions stay where they sit. Snap lines: at most one per direction, only while snapping, short (the moving object
+   to what it lines up with), thin, one colour (SmartGuideLines.jsx SNAP_GUIDE; smartGuides.js shownGuides). The moving row's own
+   labels (bays, length, row numbers) hide during the drag and come back on release; a pasted ghost of rows shows no aisle values.
+   A flue value never sits under its pair's red X marks or orange upright flags — it slides aside. Tests: REG-drag-clean,
+   REG-drag-clean-place, REG-flue-marks.
 
 ---
 

@@ -463,6 +463,19 @@ export function blockedFaceOps(c, obj, gridSize, lz) {
   return out
 }
 
+/** (drag-clean 2) the boxes a set of mark ops covers (each X line, each flag polygon) — what a flue value slides off. */
+export function markOpBoxes(ops) {
+  const out = []
+  for (const q of ops || []) {
+    const p = q && q.points
+    if (!p || p.length < 4) continue
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (let i = 0; i + 1 < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]) }
+    out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+  }
+  return out
+}
+
 /** The orange flag on an upright frame a column overlaps. */
 export function uprightOps(h, obj, gridSize, lz) {
   if (!obj) return []

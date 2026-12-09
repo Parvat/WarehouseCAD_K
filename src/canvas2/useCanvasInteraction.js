@@ -22,7 +22,7 @@ import { cartonResize } from '../racks/cartonFlow'   // (r8-carton-flow)
 import { mezzPartAt, moveOnEdge } from '../racks/mezzanine'   // (r9-mezzanine)
 import { snapToGrid, objectContains, applyResize, applyFpWallDrag, getObjectBounds, getFpWallSegments, getWallDragAxis } from '../utils/canvas'
 import { PORTED_RACK_TYPES } from '../render/rackOps'
-import { computeSmartGuides } from './smartGuides'
+import { computeSmartGuides, shownGuides } from './smartGuides'
 import { zoneResizeBox, snapOffKey } from './zoneResizeSnap'
 import { computeLiveFlue, resolveFlueBase, flueCommitFields, flueDragCentre, flueDragPlacement } from './liveFlue'
 import { usePlacement, movePlacement, commitPlacement } from '../utils/placement'
@@ -1810,7 +1810,6 @@ export function useCanvasInteraction({
           }
           lock()
           d.delta = { dx, dy }
-          setSmartGuides(guides)
 
           /* Final position from the (possibly snap-nudged) dx/dy — height
              and flueSpaceIn stay whatever the RAW-position pass above
@@ -1820,6 +1819,8 @@ export function useCanvasInteraction({
              snapped position too would only risk the flue and the snap
              fighting each other frame to frame for no real benefit. */
           const at = flueDragPlacement(d.origin, d.size, dx, dy, liveFlue.targetHeight)
+          // (drag-clean) only the guide it snaps to each way, short (smartGuides.js shownGuides)
+          { const o = st.objects.find(q => q.id === d.ids[0]); setSmartGuides(shownGuides(guides, o ? [worldBoundsOf({ ...o, x: at.x, y: at.y, height: liveFlue.targetHeight, flueSpaceIn: liveFlue.targetFlueIn }, st.objects)] : [])) }
           // (gen-lock) held in the drag preview, written to the store once on the drop (dragPreview.js setFluePreview)
           setFluePreview({ id: d.ids[0], x: at.x, y: at.y, height: liveFlue.targetHeight, flueSpaceIn: liveFlue.targetFlueIn })
           if (d.lift) d.lift.draw(); else stage.batchDraw()
@@ -1905,7 +1906,8 @@ export function useCanvasInteraction({
           if (s.axis === 'x') { dx = c - c0; dy = 0 } else { dy = c - c0; dx = 0 }
         }
         d.delta = { dx, dy }
-        setSmartGuides(guides)
+        // (drag-clean) only the guide it snaps to each way, short (smartGuides.js shownGuides); a section's as before
+        setSmartGuides(shownGuides(guides, d.ids.map(id => st.objects.find(o => o.id === id)).filter(Boolean).map(o => { const b = worldBoundsOf(o, st.objects); return b ? { ...b, x: b.x + dx, y: b.y + dy } : null })))
 
         /* Preview by offsetting the nodes themselves: no store write and no
            React render per frame — the guide LINES themselves are the one

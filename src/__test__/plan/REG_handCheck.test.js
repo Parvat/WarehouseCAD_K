@@ -14470,6 +14470,78 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape')
     }, T)
 
+    /* ── drag-clean: less on screen while dragging ── */
+    // what a drag shows: the live gaps, the snap lines (vertical / horizontal), the row numbers and the selected row's own labels
+    const dragLook = () => L.page.evaluate(() => {
+      const st = window.Konva.stages[0], vis = (n) => n.isVisible() && (!n.getLayer() || n.getLayer().isVisible())
+      const snaps = st.find('.snap-guide').filter(vis).map(n => n.points())
+      return {
+        drag: st.find('Text').filter(t => vis(t) && t.findAncestor('.drag-gap-dims')).map(t => t.text()),
+        vSnap: snaps.filter(p => Math.abs(p[0] - p[2]) < 0.01).length, hSnap: snaps.filter(p => Math.abs(p[1] - p[3]) < 0.01).length,
+        rows: st.find('.rack-line-label').filter(vis).map(t => t.text()).sort(),
+        bays: st.find('Text').filter(t => vis(t) && / bays × \d+"$/.test(t.text())).length,
+        ghostAisles: st.find('Text').filter(t => vis(t) && t.findAncestor('.paste-ghost') && t.findAncestor(a => /^aisle:/.test(a.name() || ''))).length,
+      }
+    })
+
+    onceIt('REG-drag-clean (click): a row dragged sideways shows exactly 2 live dimensions (the nearest gap each side), at most 1 snap line per direction, and none of its own labels (bays, row numbers); all come back on release', async () => {
+      await open()
+      const gs = await gs7()
+      const row = await L.S('const rs = S.getState().objects.filter(o => o.type === "rack_double_row" && !o.locked).sort((a, b) => a.y - b.y || a.x - b.x); return rs[Math.floor(rs.length / 2)]')
+      expect(!!row).toBe(true)
+      const p = await onRack(row.id); expect(!!p).toBe(true)
+      await L.click(p); await L.page.waitForTimeout(300)
+      const before = await dragLook()
+      expect(before.bays).toBeGreaterThan(0)   // the selected row's own labels, before the drag
+      // across its run (sideways): a horizontal row moves up or down, a vertical one left or right
+      const across = (row.width || 0) >= (row.height || 0) ? { x: 0, y: gs * 2.3 } : { x: gs * 2.3, y: 0 }
+      const a = await L.toScreen(p), b = await L.toScreen({ x: p.x + across.x, y: p.y + across.y })
+      await L.page.mouse.move(a.x, a.y); await L.page.mouse.down(); await L.page.mouse.move(a.x + 6, a.y + 6, { steps: 3 }); await L.page.mouse.move(b.x, b.y, { steps: 8 }); await L.page.waitForTimeout(400)
+      const during = await dragLook()
+      expect([during.drag.length, during.vSnap <= 1, during.hSnap <= 1, during.bays]).toEqual([2, true, true, 0])
+      expect(during.rows.length).toBeLessThan(before.rows.length)   // its own row numbers hidden
+      await L.page.mouse.up(); await L.page.waitForTimeout(500)
+      const after = await dragLook()
+      // (the moved pair may number on its own once it no longer lines up with its run: R12–R13 — every number is back)
+      expect([after.drag.length, after.vSnap + after.hSnap, after.bays > 0, after.rows.length >= before.rows.length]).toEqual([0, 0, true, true])
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
+      await L.page.keyboard.press('Escape')
+    }, T)
+
+    onceIt('REG-drag-clean-place (click): a rack copied and pasted shows at most 2 live dimensions, no aisle values on the ghost, at most 1 snap line per direction', async () => {
+      await open()
+      const r = await L.S('const rs = S.getState().objects.filter(o => /^rack_/.test(o.type)).sort((a, b) => a.y - b.y || a.x - b.x); return rs[Math.floor(rs.length / 2)]')
+      const p = await onRack(r.id); expect(!!p).toBe(true)
+      await L.click(p); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+c')
+      const s = await L.toScreen(p)
+      await L.page.mouse.move(s.x, s.y + 30); await L.page.keyboard.press('Control+v'); await L.page.waitForTimeout(250)
+      await L.page.mouse.move(s.x + 4, s.y + 36, { steps: 3 }); await L.page.waitForTimeout(400)
+      const d = await dragLook()
+      expect([d.drag.length >= 1 && d.drag.length <= 2, d.ghostAisles, d.vSnap <= 1, d.hSnap <= 1]).toEqual([true, 0, true, true])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
+    }, T)
+
+    onceIt('REG-flue-marks (click): a double row clicked — its flue value never sits under one of its red X marks or orange upright flags', async () => {
+      await open()
+      const ids = await L.S('return S.getState().objects.filter(o => o.type === "rack_double_row").map(o => o.id)')
+      let checked = 0
+      for (const id of ids) {
+        const p = await onRack(id); if (!p) continue
+        await L.click(p); await L.page.waitForTimeout(250)
+        if ((await L.S('return S.getState().selectedIds')).join() !== id) continue
+        const hits = await L.page.evaluate((rid) => {
+          const st = window.Konva.stages[0], over = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+          const flue = st.find('Text').filter(t => t.isVisible() && t.findAncestor('.gap-dims')).map(t => t.getClientRect())
+          const marks = st.find(n => /^(blocked-face|upright)/.test(n.getParent()?.name() || '') && (n.getParent().name() || '').includes(rid)).map(n => n.getClientRect())
+          return flue.filter(a => marks.some(b => over(a, b))).length
+        }, id)
+        expect(hits).toBe(0)
+        checked++
+        await L.page.keyboard.press('Escape')
+      }
+      expect(checked).toBeGreaterThan(0)
+    }, T)
+
     onceIt('REG-df2-select-all (click): two buildings: with something of one selected Ctrl+A takes that building and all in it, and says so; again: the whole layout; nothing selected: the whole layout', async () => {
       await open()
       const [a, b] = await dfCopy()

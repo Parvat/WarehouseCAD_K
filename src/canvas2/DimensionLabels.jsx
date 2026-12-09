@@ -13,6 +13,7 @@ import { levelsResolver } from '../utils/elevations'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { useDragPreview } from './dragPreview'
+import { useSmartGuides } from './SmartGuideLines'   // (drag-clean) the live gaps keep off the snap guide
 import { clearanceSource } from './clearanceSource'
 import { LabelOps } from './LabelOps'
 import { floorUnit } from './minText'
@@ -141,6 +142,8 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
   const obj = useFlued(stored)   // (gen-lock) the pair dragged with its live flue: as drawn now
   // (Rule 8 — never over each other) the row numbers as drawn now: an end label (a depth, an arm) keeps off them
   const chips = useRowPlaces(true)
+  // (drag-clean, PP) hidden while it is dragged (its bays, length, depth) — back on the drop
+  const moving = useDragPreview(s => !!(s.ids && s.ids.has(stored.id)) || !!(s.flue && s.flue.id === stored.id))
   if (!RACK_LABEL_TYPES.has(obj.type)) return null
 
   const b = getObjectBounds(obj)
@@ -255,7 +258,7 @@ export function RackLabels({ obj: stored, zoom, gridSize }) {
   }
 
   if (!nodes.length) return null
-  return <Group name={'racklabels:' + obj.id} listening={false} {...spin(obj, gridSize)}>{nodes}</Group>
+  return <Group name={'racklabels:' + obj.id} listening={false} visible={!moving} {...spin(obj, gridSize)}>{nodes}</Group>
 }
 
 /* ── Floor plan per-wall dimension labels — always on while the shape is
@@ -406,11 +409,20 @@ export function AisleLabelView({ L, name, lz, solids = null, selected = false, r
 /* (dimensions D; panel 2) while rows are dragged: the gap on each side of them, live, as plain numbers; a faint outline where
    they were (`before`: the layout as the drag began) */
 export const DragGapDims = memo(function DragGapDims({ objects, before, ids, lz, gridSize = 40 }) {
+  const guides = useSmartGuides(s => s.guides), v = useGapSpotsVersion(s => s.v)
   const ops = useMemo(() => {
     if (!ids || !ids.size) return []
     const solids = chipSolids(objects, gridSize)
-    return dragGaps(objects, ids, gridSize).flatMap(L => aisleLabelOps(L, lz, { solids }))
-  }, [objects, ids, gridSize, lz])
+    // (drag-clean, PP) off the other dimensions' line and off a snap guide: the nearest station along the run with a fixed gap
+    // (1 ft) clear of every other value and every guide drawn — never on top of one
+    const others = gapSpotsAll().filter(q => q.kind !== 'user' && !(q.rowIds || []).some(id => ids.has(id)) && !ids.has(q.rackId))
+    // (both gaps on one line: the station worked out for the two together)
+    const Ls = dragGaps(objects, ids, gridSize)
+    if (!Ls.length) return []
+    const both = { ...Ls[0], gapLo: Math.min(...Ls.map(L => L.gapLo)), gapHi: Math.max(...Ls.map(L => L.gapHi)), text: Ls.map(L => String(L.text)).sort((a, b) => b.length - a.length)[0] }
+    const at = dragStation(both, lz, gridSize, others, guides).positions
+    return Ls.flatMap(L => aisleLabelOps({ ...L, positions: at }, lz, { solids }))
+  }, [objects, ids, gridSize, lz, guides, v])
   const was = useMemo(() => (ids && before ? before.filter(o => ids.has(o.id) && /^rack_/.test(o.type || '')).map(o => rackFootprint(o)) : []), [ids, before])
   if (!ids || !ids.size) return null
   return (
@@ -453,7 +465,7 @@ export const UserDims = memo(function UserDims({ objects, lz, gridSize = 40, sel
   ))
 })
 
-export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null, marks = EMPTY }) {
+export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid = EMPTY, skip = null, marks = EMPTY, flueAvoid = EMPTY }) {
   useUnits()
   const rows = useRowPlaces(true)
   // (PP) a flue: only below its minimum, with the View card's Flue dimensions on, or its row selected
@@ -478,7 +490,8 @@ export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid
       if (L0.kind === 'flue') {
         const own = objects.filter(q => q.id === L0.rackId || (L0.rowIds || []).includes(q.id)).map(rackFootprint).filter(Boolean)
         const same = (s, f) => Math.abs(s.x - f.x) < 0.5 && Math.abs(s.y - f.y) < 0.5 && Math.abs(s.w - f.w) < 0.5 && Math.abs(s.h - f.h) < 0.5
-        sol = solids.filter(s => !own.some(f => same(s, f)))
+        // (drag-clean 2) …but never under one of its red X marks or upright flags: it slides aside like every other label
+        sol = [...solids.filter(s => !own.some(f => same(s, f))), ...(flueAvoid || [])]
       }
       const L = slideToFree(L0, lz, sol, reject)
       if (skip && (skip.has(L.rackId) || (L.rackIds || []).some(id => skip.has(id)))) continue   // (a moving row: its gaps are the drag's, DragGapDims)
@@ -488,7 +501,7 @@ export const GapDims = memo(function GapDims({ objects, lz, gridSize = 40, avoid
       if (box) spots.push({ key: L.key, kind: L.kind, rackId: L.rackId, rowIds: L.rowIds, isHoriz: L.isHoriz, gapLo: L.gapLo, gapHi: L.gapHi, runLo: L.runLo, runLen: L.runLen, box: { x: box.x, y: box.y, w: box.w, h: box.h } })
     }
     return { all, spots }
-  }, [objects, gridSize, lz, avoid, rows, skip, marks, flueDims, selKey, T])
+  }, [objects, gridSize, lz, avoid, rows, skip, marks, flueAvoid, flueDims, selKey, T])
   // (dimensions D) each value clickable to type (GapEdit.jsx)
   useEffect(() => { setGapSpots('gaps', ops.spots); return () => setGapSpots('gaps', null) }, [ops])
   return <LabelOps ops={ops.all} name="gap-dims" cover />
@@ -599,4 +612,25 @@ export function DimToolPreview({ objects, lz, gridSize = 40, labels = EMPTY }) {
       {ops.length ? <LabelOps ops={ops} name="dim-tool-line" cover /> : null}
     </Group>
   )
+}
+
+/** (drag-clean) A live drag gap `L` moved along its run (its value and line with it) to the station nearest the middle whose value,
+ *  with a fixed gap (`gs`: 1 ft) each side, keeps off every other dimension's value (`others`: gap spots) and every snap guide
+ *  across the run. None free: where it was. */
+export function dragStation(L, lz, gs, others = [], guides = []) {
+  const fs = AISLE_LABEL_FONT_PX / lz, pw = String(L.text).length * fs * 0.62 + (7 / lz), ph = fs * 1.5
+  const half = (L.isHoriz ? pw : ph) / 2, gap = gs, lo = L.runLo + half, hi = L.runLo + L.runLen - half
+  const taken = [
+    // (the values on its line: of its direction, across within 20 ft of its gaps)
+    ...others.filter(q => q.box && q.isHoriz === L.isHoriz && (L.isHoriz ? q.box.y + q.box.h > L.gapLo - 20 * gs && q.box.y < L.gapHi + 20 * gs : q.box.x + q.box.w > L.gapLo - 20 * gs && q.box.x < L.gapHi + 20 * gs)).map(q => (L.isHoriz ? [q.box.x, q.box.x + q.box.w] : [q.box.y, q.box.y + q.box.h])),
+    ...(guides || []).filter(g => g && g.axis === (L.isHoriz ? 'x' : 'y')).map(g => [g.val, g.val]),
+  ]
+  const free = (c) => !taken.some(([a, b]) => c + half + gap > a && c - half - gap < b)
+  const c0 = L.positions[0], step = Math.max(gs / 4, 1)
+  if (!(hi >= lo)) return L
+  for (let k = 0; k * step <= L.runLen; k++) for (const c of k ? [c0 - k * step, c0 + k * step] : [c0]) {
+    if (c < lo || c > hi) continue
+    if (free(c)) return c === c0 ? L : { ...L, positions: [c] }
+  }
+  return L
 }

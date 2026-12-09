@@ -74,7 +74,9 @@ export function RackLineLabels() {
   const secOf = useMemo(() => lineSections(objects, T, gs), [objects, T, gs])
   // the Tally's tallied lines (studio/tally.js): a small green tick just before the label (every line it names checked)
   const checked = useMemo(() => checkedNos(objects, lines, T), [objects, lines, T])
-  const held = useLabelsHeld(), movingIds = useDragPreview(s => s.ids)
+  // (drag-clean) a pair dragged with its live flue moves too (its own drag path: the flue preview, no ids)
+  const held = useLabelsHeld(), dragIds = useDragPreview(s => s.ids), flueId = useDragPreview(s => s.flue?.id || null)
+  const movingIds = useMemo(() => (flueId ? new Set([...(dragIds || []), flueId]) : dragIds), [dragIds, flueId])
   if (!shown || !lines.length || !layerShown(layers, 'racking')) return null
   /* (rack-round2 4) nothing left behind: while the labels are held for a drag, the number of a rack that moves is not
      drawn (not at its old place) — it is placed again on the drop. (Riding the drag redrew this whole layer every frame:

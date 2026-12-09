@@ -9,7 +9,7 @@ import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rac
 import { walkwayInNow } from '../utils/zoneCheck'
 import { usePlacement, placedItems } from '../utils/placement'
 import { useMemo, useRef, memo } from 'react'
-import { aisleLabelBoxes, chipSolids } from '../render/labelOps'
+import { aisleLabelBoxes, chipSolids, blockedFaceOps, uprightOps, markOpBoxes } from '../render/labelOps'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { BlockedFaceMarks, firstById } from './BlockedFaceMarks'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
@@ -242,6 +242,12 @@ function OverlaysView({
   // memoised: the drag re-renders this every frame, and a new list would redraw every mark (drag-perf)
   const xMarksShown = useMemo(() => (gone ? xMarks.filter(c => !gone.has(c.rackId)) : xMarks), [gone, xMarks])
   const uprightShown = useMemo(() => (gone ? uprightHits.filter(c => !gone.has(c.rackId)) : uprightHits), [gone, uprightHits])
+  /* (drag-clean 2) the red X marks and orange upright flags as drawn: a flue value (which may sit over its own pair) slides off them */
+  const xBoxes = useMemo(() => {
+    if (!marksOn || !(xMarksShown.length || uprightShown.length)) return EMPTY_MARKS
+    const by = firstById(pObjects)
+    return markOpBoxes([...xMarksShown.flatMap(c => (by.get(c.rackId) ? blockedFaceOps(c, by.get(c.rackId), gridSize, lz) : [])), ...uprightShown.flatMap(h => uprightOps(h, by.get(h.rackId), gridSize, lz))])
+  }, [marksOn, xMarksShown, uprightShown, pObjects, gridSize, lz])
   /* (dimensions C) the problem chips' boxes (as ProblemMarks draws them): the gap values keep off them */
   // (laid out as ProblemMarks lays them: clear of the racks, walls, columns and the row numbers)
   const markRows = useRowPlaces(!!overlapSrc)
@@ -315,7 +321,7 @@ function OverlaysView({
       {aislesOn && <CrossAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {aislesOn && !gone && <FaceAisleLabels objects={shifted} lz={aisleLz} gridSize={gridSize} profile={warnProfile} marks={marks} />}
       {/* (dimensions B) a wall to the first and last rows, the flues */}
-      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} skip={dragMoved} marks={markBoxes} />}
+      {aislesOn && <GapDims objects={shifted} lz={aisleLz} gridSize={gridSize} avoid={avoid} skip={dragMoved} marks={markBoxes} flueAvoid={xBoxes} />}
       {/* (dimensions D; panel 2) dragging rows: the gaps on both sides, live; a faint outline where they were */}
       {aislesOn && placeLive ? <DragGapDims objects={placeLive.objects} before={null} ids={placeLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
       {aislesOn && dragLive ? <DragGapDims objects={dragLive.objects} before={liveObjects} ids={dragLive.ids} lz={aisleLz} gridSize={gridSize} /> : null}
