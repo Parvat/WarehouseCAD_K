@@ -2745,11 +2745,20 @@ describe('REG — the hand check by real clicks', () => {
 
     it('REG-rack-types-same (click): the rack type registry (R1 — utils/rackTypes.js, one place for what every rack type is) changes no number — on each fixture the Properties card (positions, usable, lost, lines, bays, frames, aisles), the Elevations tab, the BOM tab’s total parts, the Tally and Check layout read exactly as recorded before the registry (handCheck/rack-types-same-<fixture>.json, recorded on master d9f6984)', async () => {
       await open()
-      const card = L.page.locator('[data-island="right-card"]')
+      const file = new URL(`./handCheck/rack-types-same-${name}.json`, import.meta.url)
+      const rec = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null
       const snap = {}
-      snap.card = await card.innerText()
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
-      snap.elevations = await card.innerText()
+      /* (panels-simple) the old card (a tab of the right panel) is gone: the Summary card says the layout's positions, usable and
+         lost — they must read exactly the recorded card's; the Elevations tab is the Elevations window (the Summary's
+         Elevations), its text the recorded tab's without the old tab strip ("Properties Elevations BOM") */
+      const sum = L.page.getByRole('region', { name: 'Summary' }), dig = (s) => Number(String(s).replace(/[^\d]/g, ''))
+      const line = (await sum.locator('[data-summary-line]').innerText()).trim()
+      snap.card = { usable: dig(await sum.locator('[data-summary-big]').innerText()), positions: dig(/^of ([\d,]+)/.exec(line)?.[1]), lost: /none lost/.test(line) ? 0 : dig(/· ([\d,]+) /.exec(line)?.[1]) }
+      const wasCard = rec && { usable: dig(/\n([\d,]+)\nusable/.exec(rec.card)?.[1]), positions: dig(/\n([\d,]+)\npositions/.exec(rec.card)?.[1]), lost: dig(/\n([\d,]+)\nlost\n/.exec(rec.card)?.[1]) }
+      await sum.getByRole('button', { name: 'Elevations', exact: true }).click(); await L.page.waitForTimeout(400)
+      snap.elevations = await L.page.getByRole('dialog', { name: 'Elevations window' }).getByRole('tabpanel', { name: 'Elevations' }).innerText()
+      const wasElev = rec && rec.elevations.replace(/^Properties\nElevations\nBOM\n/, '')
+      await L.page.getByRole('button', { name: 'Close Elevations' }).click(); await L.page.waitForTimeout(200)
       await bomTab()
       snap.bom = await bomRows()
       await popOut()
@@ -2758,9 +2767,8 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(400)
       snap.check = await L.S('return import("/src/utils/layoutCheck.js").then(M => { const sh = M.shownCheck(M.useLayoutCheck.getState().result, S.getState().elevations); return [...sh.errors, ...sh.warnings, ...sh.marked].map(i => M.issueKey(i) + " " + (i.text || i.title || "")).sort() })')
       snap.positions = await L.S('return import("/src/utils/capacity.js").then(C => { const c = C.getLayoutCapacity(S.getState().objects); return { total: c.total, breakdown: c.breakdown, uncounted: c.uncountedBays } })')
-      const file = new URL(`./handCheck/rack-types-same-${name}.json`, import.meta.url)
-      if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(snap, null, 1) + '\n')     // recorded once, on master before the registry
-      expect(snap).toEqual(JSON.parse(fs.readFileSync(file, 'utf8')))
+      if (!rec) fs.writeFileSync(file, JSON.stringify(snap, null, 1) + '\n')     // recorded once, on master before the registry
+      else expect(snap).toEqual({ ...rec, card: wasCard, elevations: wasElev })   // (panels-simple) the card and the tab read as above
     }, T)
 
     it('REG-bom-tab (click): the BOM tab beside Properties and Elevations lists the parts grouped (part, size, qty) — frames, beams (one by one, their pairs beside: 2 beams a pair), pins, decks, spacers, anchors — the pins 4 per beam pair, the decks 2 per 96″ beam level, the anchors 2 per frame, the spacers 2 per frame pair (20′ frames, above 16′); Tally’s Pop out opens the same table wide and Esc closes it (BOM round 2 — was: beam pairs; 3 spacers above 16′; tally round — was: Full view)', async () => {
@@ -3542,6 +3550,7 @@ describe('REG — the hand check by real clicks', () => {
     const typeAisle = async (v) => { const a = fillBar().getByRole('textbox', { name: 'Aisle' }); await a.click(); await a.fill(v); await a.press('Enter'); await L.page.waitForTimeout(100) }
     /** Check layout pressed (the top-right island); → the items as listed: { open: [item], marked: [item] } with their racks */
     const checkNow = async () => {
+      if (await L.page.locator('[data-check-list]').count()) { await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150) }   // (panels-simple) Check toggles the list: an open one folded first, so Check runs again
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(300)
       return L.S('return import("/src/utils/layoutCheck.js").then(M => { const sh = M.shownCheck(M.useLayoutCheck.getState().result, S.getState().elevations); return { open: [...sh.errors, ...sh.warnings].map(i => ({ kind: i.kind, ids: i.ids, key: M.issueKey(i) })), marked: sh.marked.map(i => ({ kind: i.kind, key: M.issueKey(i) })) } })')
     }
@@ -3567,7 +3576,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await ask.count(), await placed.count()]).toEqual([0, 1])
       // Check: the 7 ft aisles are listed against the project's forklift
       expect(aisleItems((await checkNow()).open, racks).length).toBeGreaterThan(0)
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // Make section: a section of the fill's box on the project forklift, in the fill's own undo step
       await placed.getByRole('button', { name: 'Make section' }).click(); await L.page.waitForTimeout(250)
       const secs = await L.S('return S.getState().objects.filter(o => o.type === "section_area").map(o => o.equipment ?? null)')
@@ -3576,7 +3585,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([...inSec].sort()).toEqual([...racks].sort())                                        // every rack of the fill in it
       // Check still lists them: the section is on the project forklift
       expect(aisleItems((await checkNow()).open, racks).length).toBeGreaterThan(0)
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // one Ctrl+Z: the fill and the section together (back to the layout before the fill); Ctrl+Y: both back
       const fillGone = async () => { const now = await rackIdsNow(); return racks.filter(id => now.includes(id)).length }
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
@@ -3601,7 +3610,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(racks.length).toBeGreaterThan(1)
       expect(await L.page.getByRole('alertdialog', { name: 'Make this a section?' }).count()).toBe(0)   // inside a section: no question
       expect(aisleItems((await checkNow()).open, racks).filter(i => i.kind === 'aisle-drive')).toEqual([])
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // the section set to Reach truck in its card (its outline clicked)
       await L.click(await grip(s.id))
       await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
@@ -3664,6 +3673,7 @@ describe('REG — the hand check by real clicks', () => {
       return sec
     }
     const checkItems = async () => {
+      if (await L.page.locator('[data-check-list]').count()) { await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150) }   // (panels-simple) Check toggles the list: an open one folded first, so Check runs again
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(300)
       return L.S('return import("/src/utils/layoutCheck.js").then(M => { const sh = M.shownCheck(M.useLayoutCheck.getState().result, S.getState().elevations); return [...sh.errors, ...sh.warnings].map(i => ({ kind: i.kind, ids: i.ids, text: i.text })) })')
     }
@@ -3798,7 +3808,7 @@ describe('REG — the hand check by real clicks', () => {
       // on the project's reach truck (8 ft to move): the plan marks it and the list lists it
       const before = await checkItems()
       expect([await marks(), listed(before)]).toEqual([1, 1])
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // a Pallet jack section over both (5 ft to move): neither
       await sectionTool('Rectangle')
       await sectionWith({ x: xL - 3 * gs, y: yTop - 4 * gs }, { x: xL + w + 3 * gs, y: yTop + 2 * h + 8.5 * gs + 4 * gs }, 'pallet_jack')
@@ -3845,7 +3855,7 @@ describe('REG — the hand check by real clicks', () => {
       const racks7 = await rackIdsNow()
       expect(aisleItems((await checkItems()), racks7)).toEqual([])                           // nothing listed
       expect(await xMarks()).toBe(0)                                                          // no X marks
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // 6 ft 11 in: under the aisle to pick (drivable: VNA moves in 6 ft) — one source (ui-polish-3): the section filled on a
       // Custom 6 ft 11 in aisle, then set back to VNA in its card
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
@@ -4002,7 +4012,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await marks(proj)).toBeGreaterThan(0)
       await fillOff()
       expect(aisleItems((await checkNow()).open, proj).length).toBeGreaterThan(0)
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       expect(await L.page.locator('[data-design-note]').count()).toBe(0)
       // a reach-truck section: a fill inside it uses the section — the bar's Aisle typed 6 ft
       await clearRacks()
@@ -9315,7 +9325,8 @@ describe('REG — the hand check by real clicks', () => {
         expect([name, capCard]).toEqual([name, want])
         // its card shows it (Drive-In, Drive-Through, Pushback carry a Capacity line)
         // (r3-drive-in) the engine's card: in its head ("D1 · 4 lanes × 5 deep × 4 levels · 80 PAL")
-        if (!/Pallet flow/.test(name)) expect((await card.innerText()).replace(/\s+/g, ' ')).toMatch(new RegExp('(^| )' + want + ' PAL'))
+        // (panels-simple) the head is in its Details window (the Properties card's Details)
+        if (!/Pallet flow/.test(name)) { expect(await lnDText()).toMatch(new RegExp('(^| )' + want + ' PAL')); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150) }   // (the window closed: the next one is placed where it stood)
         n++
       }
       // the layout's total is the sum
@@ -11075,7 +11086,14 @@ describe('REG — the hand check by real clicks', () => {
       return async () => { await L.page.mouse.up(); if (alt) await L.page.keyboard.up('Alt'); await L.page.waitForTimeout(400) }
     }
     const r2View = async (c, z) => { await L.S('S.setState({ zoom: arg.z, panX: 560 - arg.c.x * arg.z, panY: 450 - arg.c.y * arg.z, selectedIds: [] })', { c, z }); await L.page.waitForTimeout(350) }
-    const r2Card = async () => { const t = await L.page.locator('[data-island="right-card"]').innerText(); const m = /(\d[\d,]*)\s*positions\s*(\d[\d,]*)\s*usable/.exec(t.replace(/\s+/g, ' ')); return m ? { positions: +m[1].replace(/,/g, ''), usable: +m[2].replace(/,/g, '') } : null }
+    /* (panels-simple — was: the card's "<n> positions <n> usable") the Summary card: the big number is the usable positions, the
+       grey line under it "of <positions> · …" */
+    const r2Card = async () => {
+      const s = L.page.getByRole('region', { name: 'Summary' })
+      if (!(await s.count())) return null
+      const big = (await s.locator('[data-summary-big]').innerText()).replace(/[^\d]/g, ''), m = /^of (\d[\d,]*)/.exec((await s.locator('[data-summary-line]').innerText()).trim())
+      return m && big ? { positions: +m[1].replace(/,/g, ''), usable: +big } : null
+    }
 
     onceIt('REG-r2-face-aisle (click): (rack-round2 1) a drive-through with its top ENTRY against the wall shows its 0″ chip in red — (rack-round3 4, was: a red line on that face) no line on the face; one end short it loses nothing, so no X marks; (rack-round3 2, was: an error) Check layout warns "… ENTRY face has 0″ in front … works as drive-in only"; the drive-in facing clear floor shows nothing; dragged until its ENTRY faces the drive-through, both chips show while dragging and after the drop; the lane sides may touch', async () => {
       await r2Lanes()
@@ -11521,6 +11539,21 @@ describe('REG — the hand check by real clicks', () => {
     const lnType = async (aria, v) => { const f = lnCard().getByRole('spinbutton', { name: aria, exact: true }); await f.click(); await f.fill(String(v)); await f.press('Enter'); await L.page.waitForTimeout(300) }
     const lnView = async (o, z = 0.3) => { await L.S('S.setState({ zoom: arg.z, panX: 560 - (arg.o.x + arg.o.width / 2) * arg.z, panY: 450 - (arg.o.y + arg.o.height / 2) * arg.z })', { o, z }); await L.page.waitForTimeout(300) }
     const lnSelect = async (o) => { await L.page.keyboard.press('Escape'); await L.click({ x: o.x + o.width * 0.5, y: o.y + o.height * 0.45 }); await L.page.waitForTimeout(300) }
+    /* (panels-simple) a lane rack's full card (its head, the push-back's depth chain, heights, Max deep, Setup, a drive-in's
+       Type, Flip, Floor guides …) lives in its Details window — the Properties card's Details button, clicked for the rack
+       selected now (kept open while it is still the one shown; after an undo clears the selection it still shows the rack) */
+    const lnDetWin = () => L.page.getByRole('dialog', { name: 'Details window' })
+    const lnDet = async () => {
+      const sel = await L.S('const s = S.getState(); return s.selectedIds.length === 1 ? s.selectedIds[0] : null')
+      const shown = (await lnDetWin().count()) ? await lnDetWin().locator('[data-details-window]').getAttribute('data-details-window') : null
+      const btn = L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Details', exact: true })
+      if (sel && shown !== sel && (await btn.count())) { await btn.click(); await L.page.waitForTimeout(300) }
+      return lnDetWin()
+    }
+    const lnDText = async () => (await (await lnDet()).innerText()).replace(/\s+/g, ' ')
+    /** A field of the Properties card's short lane card (Width, Lanes, Depth, Deep (pallets), Height, Levels, Pallet): typed, Enter. */
+    const lnShortType = async (aria, v) => { const f = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: aria, exact: true }); await f.click(); await f.fill(String(v)); await f.press('Enter'); await L.page.waitForTimeout(300) }
+    const lnDType = async (aria, v) => { const f = (await lnDet()).getByRole('spinbutton', { name: aria, exact: true }); await f.click(); await f.fill(String(v)); await f.press('Enter'); await L.page.waitForTimeout(300) }
     /** Drag handle `h` (mr, bc …) of rack `id` by (dx, dy) world px — a real press on the handle as drawn. */
     const lnHandle = async (id, h, dx, dy) => {
       const o = await lnObj(id)
@@ -11552,31 +11585,31 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       // the card
       await lnView(d1); await lnSelect(d1)
-      expect(await lnText()).toContain('D1 · 4 lanes × 5 deep × 4 levels · 80 PAL')
+      expect(await lnDText()).toContain('D1 · 4 lanes × 5 deep × 4 levels · 80 PAL')
       // Lanes 6: wider, the start corner kept, one undo
       let h0 = await lnHist()
-      await lnType('Lanes', 6)
+      await lnDType('Lanes', 6)
       let o = await lnObj('lane-1')
       expect([o.lanes, Math.round(o.width / 40 * 12), Math.round(o.x), Math.round(o.y), (await lnHist()) - h0]).toEqual([6, 6 * 46 + 7 * 3, Math.round(d1.x), Math.round(d1.y), 1])
       await lnBlurUndo(); expect((await lnObj('lane-1')).lanes).toBe(4)
       // Pallet width from its list (attached to its field): 48 → lane 54
       await lnSelect(d1)
-      await lnCard().getByRole('button', { name: 'Pallet width (in) sizes' }).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).getByRole('button', { name: 'Pallet width (in) sizes' }).click(); await L.page.waitForTimeout(200)
       const list = L.page.getByRole('listbox', { name: 'Pallet width (in) sizes' })
-      const fb = await lnCard().getByRole('combobox', { name: 'Pallet width (in)' }).boundingBox(), lb = await list.boundingBox()
+      const fb = await (await lnDet()).getByRole('combobox', { name: 'Pallet width (in)' }).boundingBox(), lb = await list.boundingBox()
       expect([Math.abs(lb.x - fb.x) <= 2, Math.abs(lb.y - (fb.y + fb.height)) <= 6 || Math.abs(lb.y + lb.height - fb.y) <= 6]).toEqual([true, true])
       await list.getByRole('option', { name: '48' }).click(); await L.page.waitForTimeout(300)
       expect(Math.round((await lnObj('lane-1')).width / 40 * 12)).toBe(4 * 54 + 5 * 3)
       await lnBlurUndo()
       // Type: drive-through, the size kept, one undo
       await lnSelect(d1); h0 = await lnHist()
-      await lnCard().getByRole('button', { name: 'Drive-through', exact: true }).click(); await L.page.waitForTimeout(300)
+      await (await lnDet()).getByRole('button', { name: 'Drive-through', exact: true }).click(); await L.page.waitForTimeout(300)
       o = await lnObj('lane-1')
       expect([o.type, o.width, o.height, o.x, o.y, (await lnHist()) - h0]).toEqual(['rack_drive_through', d1.width, d1.height, d1.x, d1.y, 1])
       await lnBlurUndo(); expect((await lnObj('lane-1')).type).toBe('rack_drive_in')
       // Flip: the ENTRY face to the other end, the footprint kept
       await lnSelect(d1)
-      await lnCard().getByRole('button', { name: 'Flip entry face' }).click(); await L.page.waitForTimeout(300)
+      await (await lnDet()).getByRole('button', { name: 'Flip entry face' }).click(); await L.page.waitForTimeout(300)
       o = await lnObj('lane-1')
       expect([o.rotation, o.x, o.y, o.width, o.height]).toEqual([180, d1.x, d1.y, d1.width, d1.height])
       expect(await L.S('return import("/src/generate/laneFaces.js").then(M => M.facesOf(arg))', o)).toEqual(['bottom'])
@@ -11592,10 +11625,10 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo(); await lnBlurUndo()
       expect([(await lnObj('lane-1')).lanes, (await lnObj('lane-1')).palletDeep]).toEqual([4, 5])
       // Levels 5 → 100 PAL
-      await lnSelect(d1); await lnType('Levels', 5)
-      expect(await lnText()).toContain('D1 · 4 lanes × 5 deep × 5 levels · 100 PAL')
+      await lnSelect(d1); await lnDType('Levels', 5)
+      expect(await lnDText()).toContain('D1 · 4 lanes × 5 deep × 5 levels · 100 PAL')
       // Floor guides off: out of the BOM
-      await lnCard().getByRole('switch', { name: 'Floor guides' }).click(); await L.page.waitForTimeout(300)
+      await (await lnDet()).getByRole('switch', { name: 'Floor guides' }).click(); await L.page.waitForTimeout(300)
       await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       // (bom-setups) the lane-BOM setting is gone: the drive-in's Standard section, its Floor guide line gone with the switch
       // off; nothing under "not in this BOM" (was: lane-fixes 0 — no section, both racks flagged)
@@ -11625,11 +11658,11 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().activeTool')).toBe('select')
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       await lnView(p1); await lnSelect(p1)
-      expect(await lnText()).toContain('P1 · 3 lanes × 4 deep × 3 levels · 36 PAL')
-      expect(await lnText()).toContain('Level 1 height (in)')   // (pb-round3 2) was "First beam height (in)" (pb-round 2), "First beam (in)" before
+      expect(await lnDText()).toContain('P1 · 3 lanes × 4 deep × 3 levels · 36 PAL')
+      expect(await lnDText()).toContain('Level 1 height (in)')   // (pb-round3 2) was "First beam height (in)" (pb-round 2), "First beam (in)" before
       // Deep 9 → 6 (2 to 6), one undo
       let h0 = await lnHist()
-      await lnType('Deep (pallets)', 9)
+      await lnDType('Deep (pallets)', 9)
       let o = await lnObj('lane-1')
       expect([o.palletDeep, Math.round(o.height / 40 * 12), Math.round(o.y), (await lnHist()) - h0]).toEqual([6, 6 * 48, Math.round(p1.y), 1])   // (pb-round6 1) a saved rack too: its chain rebuilt, 48 in a pallet (was 52)
       await lnBlurUndo(); expect((await lnObj('lane-1')).palletDeep).toBe(4)
@@ -11668,7 +11701,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().activeTool')).toBe('select')
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       await lnView(f1); await lnSelect(f1)
-      const t = await lnText()
+      const t = await lnDText()
       expect(t).toContain('F1 · 3 lanes × 4 deep × 3 levels · 36 PAL')
       expect(t).toMatch(/Pitch about 0\.375 in per ft/)
       expect(await L.S('return import("/src/generate/laneFaces.js").then(M => [M.facesOf(arg), M.FACE_WORD.rack_pallet_flow])', f1)).toEqual([['top', 'bottom'], { top: 'LOAD', bottom: 'PICK' }])
@@ -11676,7 +11709,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.evaluate(() => window.Konva.stages[0].find('Text').some(n => /pitch|in per ft/i.test(n.text())))).toBe(false)
       // Deep 6, one undo; a lane by the handle
       let h0 = await lnHist()
-      await lnType('Deep (pallets)', 6)
+      await lnDType('Deep (pallets)', 6)
       let o = await lnObj('lane-1')
       expect([o.palletDeep, Math.round(o.height / 40 * 12), Math.round(o.y), (await lnHist()) - h0]).toEqual([6, 6 * 52, Math.round(f1.y), 1])
       await lnBlurUndo()
@@ -11687,12 +11720,12 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo()
       // Level spacing from its attached list: 72 → overall height 3 × 72
       await lnSelect(f1)
-      await lnCard().getByRole('button', { name: 'Level spacing (in) sizes' }).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).getByRole('button', { name: 'Level spacing (in) sizes' }).click(); await L.page.waitForTimeout(200)
       const list = L.page.getByRole('listbox', { name: 'Level spacing (in) sizes' })
-      const fb = await lnCard().getByRole('combobox', { name: 'Level spacing (in)' }).boundingBox(), lb = await list.boundingBox()
+      const fb = await (await lnDet()).getByRole('combobox', { name: 'Level spacing (in)' }).boundingBox(), lb = await list.boundingBox()
       expect([Math.abs(lb.x - fb.x) <= 2, Math.abs(lb.y - (fb.y + fb.height)) <= 6 || Math.abs(lb.y + lb.height - fb.y) <= 6]).toEqual([true, true])
       await list.getByRole('option', { name: '72' }).click(); await L.page.waitForTimeout(300)
-      expect(await lnCard().getByRole('combobox', { name: 'Overall height (in)' }).inputValue()).toBe('216')
+      expect(await (await lnDet()).getByRole('combobox', { name: 'Overall height (in)' }).inputValue()).toBe('216')
       await lnBlurUndo()
       // the BOM
       await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
@@ -11760,9 +11793,9 @@ describe('REG — the hand check by real clicks', () => {
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
       expect([placed.type, placed.firstIn]).toEqual(['rack_pushback', 8])
       await lnView(placed); await lnSelect(placed)
-      expect(await lnCard().getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe('8')   // (pb-round3 2) the field's name (was First beam height)
+      expect(await (await lnDet()).getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe('8')   // (pb-round3 2) the field's name (was First beam height)
       await lnView(p1); await lnSelect(p1)
-      expect(await lnCard().getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe(String(saved ?? 0))
+      expect(await (await lnDet()).getByRole('combobox', { name: 'Level 1 height (in)' }).inputValue()).toBe(String(saved ?? 0))
       expect((await lnObj('lane-1')).firstIn).toBe(saved)
     }, 2 * T)
 
@@ -11771,7 +11804,7 @@ describe('REG — the hand check by real clicks', () => {
     const chainOf = async (id) => ((await lnObj(id)).depthChain || []).map(p => p.t[0].toUpperCase() + p.in + (p.auto ? '*' : '')).join(' ')
     const chipBox = (i) => L.page.locator(`[data-chain-box="${i}"]`)
     const chipType = async (i, name, v) => {
-      await lnCard().locator(`[data-chain-chip="${i}"]`).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).locator(`[data-chain-chip="${i}"]`).click(); await L.page.waitForTimeout(200)
       const f = chipBox(i).getByRole('combobox', { name }); await f.click(); await f.fill(String(v)); await f.press('Enter'); await L.page.waitForTimeout(300)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
     }
@@ -11782,20 +11815,20 @@ describe('REG — the hand check by real clicks', () => {
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
       expect([placed.type, placed.palletDeep, placed.spacersPerJoint, in12(placed.height), await chainOf(placed.id)]).toEqual(['rack_pushback', 3, 2, 144, 'F48 S48* F48'])
       await lnView(placed); await lnSelect(placed)
-      expect(await lnCard().locator('[data-chain-chip]').evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))).toEqual(['Frame 48″ A–B', 'Spacer 48″ auto', 'Frame 48″ C–D'])
-      expect(await lnCard().getByRole('spinbutton', { name: 'Spacers per joint', exact: true }).inputValue()).toBe('2')
+      expect(await (await lnDet()).locator('[data-chain-chip]').evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))).toEqual(['Frame 48″ A–B', 'Spacer 48″ auto', 'Frame 48″ C–D'])
+      expect(await (await lnDet()).getByRole('spinbutton', { name: 'Spacers per joint', exact: true }).inputValue()).toBe('2')
       // the spacer typed (1'): its auto off, the number kept; one undo
       const h0 = await lnHist()
       await chipType(1, 'Spacer length (in)', "1'")
       const a = await lnObj(placed.id)
       expect([await chainOf(placed.id), in12(a.height), Math.round(a.x), (await lnHist()) - h0]).toEqual(['F48 S12 F48', 108, Math.round(placed.x), 1])
-      expect(await lnCard().locator('[data-chain-issue="target"]').innerText()).toMatch(/^Chain is 108 in, needs 144 in for 3 pallets\. Fix: lengthen the last spacer to 48 in, or rebuild the chain\./)
+      expect(await (await lnDet()).locator('[data-chain-issue="target"]').innerText()).toMatch(/^Chain is 108 in, needs 144 in for 3 pallets\. Fix: lengthen the last spacer to 48 in, or rebuild the chain\./)
       await lnBlurUndo()
       expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height)]).toEqual(['F48 S48* F48', 144])
       // Spacers per joint: 3 — the size unchanged, one undo
       await lnSelect(placed)
       const h1 = await lnHist()
-      await lnType('Spacers per joint', 3)
+      await lnDType('Spacers per joint', 3)
       const b = await lnObj(placed.id)
       expect([b.spacersPerJoint, in12(b.height), (await lnHist()) - h1]).toEqual([3, 144, 1])
       // the BOM tab: the frames by depth, the spacers by length (4 post lines × 1 spacer × 3)
@@ -11806,7 +11839,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // 4 deep: the default chain rebuilt (not edited), ending on a mono-post
       await lnSelect(b)
-      await lnType('Deep (pallets)', 4)
+      await lnDType('Deep (pallets)', 4)
       const c = await lnObj(placed.id)
       expect([c.palletDeep, in12(c.height), await chainOf(placed.id)]).toEqual([4, 192, 'F48 S48 F48 S48* M0'])
       // the saved push-backs: their size exactly as saved
@@ -11819,39 +11852,39 @@ describe('REG — the hand check by real clicks', () => {
       await lnView(p1)
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
       await lnView(placed); await lnSelect(placed)
-      for (const f of ['Max pallets per frame', 'Row spacer length (in)']) expect([f, await lnCard().getByRole('spinbutton', { name: f }).or(lnCard().getByRole('combobox', { name: f })).count()]).toEqual([f, 0])
-      expect(await lnCard().getByRole('group', { name: 'Longer frame at' }).count()).toBe(0)
-      expect(await lnCard().locator('[data-depth-chain] [data-caption]').innerText()).toMatch(/^depth layout · front → back$/i)
+      for (const f of ['Max pallets per frame', 'Row spacer length (in)']) expect([f, await (await lnDet()).getByRole('spinbutton', { name: f }).or((await lnDet()).getByRole('combobox', { name: f })).count()]).toEqual([f, 0])
+      expect(await (await lnDet()).getByRole('group', { name: 'Longer frame at' }).count()).toBe(0)
+      expect(await (await lnDet()).locator('[data-depth-chain] [data-caption]').innerText()).toMatch(/^depth layout · front → back$/i)
       // 5 deep: rebuilt (not edited)
-      await lnType('Deep (pallets)', 5)
+      await lnDType('Deep (pallets)', 5)
       expect([in12((await lnObj(placed.id)).height), await chainOf(placed.id)]).toEqual([240, 'F48 S48 F48 S48* F48'])
       // the first frame 42: the auto spacer refills to 54 — over the max, said with its fix; one undo
       const h0 = await lnHist()
       await chipType(0, 'Frame depth (in)', 42)
       expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height), (await lnHist()) - h0]).toEqual(['F42 S48 F48 S54* F48', 240, 1])
-      expect(await lnCard().locator('[data-chain-issue="spacer-max"]').innerText()).toMatch(/^Spacer 54 in is longer than the 48 in max\. Fix: use 48 in frames, or add a mono-post or a frame\./)
+      expect(await (await lnDet()).locator('[data-chain-issue="spacer-max"]').innerText()).toMatch(/^Spacer 54 in is longer than the 48 in max\. Fix: use 48 in frames, or add a mono-post or a frame\./)
       // Deep 6 after an edit: (pb-round5 2) the chain rebuilt at once, said in one line (was: kept, with Rebuild chain)
-      await lnType('Deep (pallets)', 6)
+      await lnDType('Deep (pallets)', 6)
       expect([await chainOf(placed.id), in12((await lnObj(placed.id)).height)]).toEqual(['F48 S48 F48 S48 F48 S48* M0', 288])
-      expect([await lnCard().locator('[data-chain-rebuilt]').innerText(), await lnCard().locator('[data-chain-issue="target"]').count()]).toEqual(['Chain rebuilt for 6 deep.', 0])
+      expect([await (await lnDet()).locator('[data-chain-rebuilt]').innerText(), await (await lnDet()).locator('[data-chain-issue="target"]').count()]).toEqual(['Chain rebuilt for 6 deep.', 0])
       // + Spacer alone breaks a rule: not applied, the rule said; Discard; + Mono-post is applied (one undo)
-      await lnCard().locator('[data-chain-add="spacer"]').click(); await L.page.waitForTimeout(200)
-      expect([await lnCard().locator('[data-chain-rule]').innerText().then(t => /must end on a frame or a mono-post/.test(t)), await chainOf(placed.id)]).toEqual([true, 'F48 S48 F48 S48 F48 S48* M0'])
-      await lnCard().getByRole('button', { name: 'Discard the chain' }).click(); await L.page.waitForTimeout(200)
-      expect(await lnCard().locator('[data-chain-rule]').count()).toBe(0)
+      await (await lnDet()).locator('[data-chain-add="spacer"]').click(); await L.page.waitForTimeout(200)
+      expect([await (await lnDet()).locator('[data-chain-rule]').innerText().then(t => /must end on a frame or a mono-post/.test(t)), await chainOf(placed.id)]).toEqual([true, 'F48 S48 F48 S48 F48 S48* M0'])
+      await (await lnDet()).getByRole('button', { name: 'Discard the chain' }).click(); await L.page.waitForTimeout(200)
+      expect(await (await lnDet()).locator('[data-chain-rule]').count()).toBe(0)
       const h1 = await lnHist()
-      await lnCard().locator('[data-chain-add="mono"]').click(); await L.page.waitForTimeout(300)
+      await (await lnDet()).locator('[data-chain-add="mono"]').click(); await L.page.waitForTimeout(300)
       expect([await chainOf(placed.id), (await lnHist()) - h1]).toEqual(['F48 S48 F48 S48 F48 S48 M0 S0* M0', 1])
       await lnBlurUndo(); await lnSelect(await lnObj(placed.id))
       // the back frame made a mono-post (its chip box's Type)
-      await lnType('Deep (pallets)', 5)   // not edited (the undo took the edit back): rebuilt
+      await lnDType('Deep (pallets)', 5)   // not edited (the undo took the edit back): rebuilt
       const last = (await lnObj(placed.id)).depthChain.length - 1
-      await lnCard().locator(`[data-chain-chip="${last}"]`).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).locator(`[data-chain-chip="${last}"]`).click(); await L.page.waitForTimeout(200)
       await chipBox(last).getByRole('button', { name: 'Mono-post', exact: true }).click(); await L.page.waitForTimeout(300)
       expect((await chainOf(placed.id)).split(' ').slice(-1)[0]).toBe('M0')
       // a saved push-back: its chain read from its frames, nothing written, its size as saved
       await lnView(p1); await lnSelect(p1)
-      expect(await lnCard().locator('[data-chain-chip]').evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))).toEqual(['Frame 104″ A–B', 'Spacer 0″', 'Frame 104″ C–D'])
+      expect(await (await lnDet()).locator('[data-chain-chip]').evaluateAll(cs => cs.map(c => c.getAttribute('aria-label')))).toEqual(['Frame 104″ A–B', 'Spacer 0″', 'Frame 104″ C–D'])
       for (const id of ['lane-1', 'lane-2']) { const o = await lnObj(id); expect([o.maxPerFrame, o.depthChain, in12(o.height)]).toEqual([undefined, undefined, 4 * 52]) }
     }, 3 * T)
 
@@ -12315,7 +12348,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-flow')
       const f1 = await lnObj('lane-1')
       await lnView(f1); await lnSelect(f1)
-      expect(await lnText()).toMatch(/Pitch about 0\.375 in per ft/)
+      expect(await lnDText()).toMatch(/Pitch about 0\.375 in per ft/)
       const plan = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find('Text').map(t => t.text()).join(' | ') })
       expect(plan).not.toMatch(/pitch|0\.375|3\/8|per ft/i)
       const svg = await L.S('return import("/src/export/pdfExport.js").then(M => { const st = S.getState(); return M.buildLayoutSVG(st.objects, st.layers, st.gridSize, { elevations: st.elevations }).svg })')
@@ -12395,22 +12428,22 @@ describe('REG — the hand check by real clicks', () => {
       await lnView(p1)
       const placed = await lnPlace('Push-back', { x: p1.x + p1.width / 2, y: p1.y + p1.height + 500 })
       await lnView(placed); await lnSelect(placed)
-      expect(await lnText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 27 PAL/)   // (pb-round4 3) a new rack: 3 × 3 × 3
+      expect(await lnDText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 27 PAL/)   // (pb-round4 3) a new rack: 3 × 3 × 3
       // (pb-round4 2, 3 — the rule now) the size fields, then DEPTH LAYOUT · FRONT → BACK (it replaces Max pallets per frame,
       // Longer frame at and Row spacer length), then the heights; the head, the size fields and the chain on screen as it opens
-      const sec = lnCard().locator('[aria-label="Push-back"]'), hts = lnCard().locator('[aria-label="Heights"]')
+      const sec = (await lnDet()).locator('[aria-label="Push-back"]'), hts = (await lnDet()).locator('[aria-label="Heights"]')
       expect(await sec.locator('label > span:first-child').allInnerTexts()).toEqual(['Lanes', 'Deep (pallets)', 'Levels', 'Pallet size (in)'])
       expect(await hts.locator('label > span:first-child').allInnerTexts()).toEqual(['Lane clearance (in)', 'Level 1 height (in)', 'Gap to level 2 (in)', 'Gap to level 3 (in)', 'Pallet height (in)', 'Beam height (in)', 'Hole pitch (in)', 'Rise per ft (in)', 'Spacers per joint'])
-      const cb = await lnCard().boundingBox(), chips = await lnCard().locator('[data-chain-chips]').boundingBox(), total = await lnCard().locator('[data-chain-line="total"]').boundingBox()
+      const cb = await (await lnDet()).boundingBox(), chips = await (await lnDet()).locator('[data-chain-chips]').boundingBox(), total = await (await lnDet()).locator('[data-chain-line="total"]').boundingBox()
       expect([chips.y > cb.y, total.y + total.height <= cb.y + cb.height, total.y + total.height <= 900]).toEqual([true, true, true])
-      expect(await lnCard().evaluate(el => [el, ...el.querySelectorAll('*')].some(e => e.scrollTop > 0))).toBe(false)
+      expect(await (await lnDet()).evaluate(el => [el, ...el.querySelectorAll('*')].some(e => e.scrollTop > 0))).toBe(false)
       // Setup after the heights (reached by scrolling the card)
-      const setup = lnCard().getByRole('combobox', { name: 'Setup', exact: true }), sb = await setup.boundingBox(), last = await hts.getByRole('spinbutton', { name: 'Spacers per joint' }).boundingBox()
+      const setup = (await lnDet()).getByRole('combobox', { name: 'Setup', exact: true }), sb = await setup.boundingBox(), last = await hts.getByRole('spinbutton', { name: 'Spacers per joint' }).boundingBox()
       expect(sb.y > last.y).toBe(true)
       // Pallet size: its list attached to the field; 42 × 42 picked — one undo
-      const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
+      const ps = (await lnDet()).getByRole('combobox', { name: 'Pallet size (in)' })
       let h = await lnHist()
-      await lnCard().getByRole('button', { name: 'Pallet size (in) sizes' }).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).getByRole('button', { name: 'Pallet size (in) sizes' }).click(); await L.page.waitForTimeout(200)
       const list = L.page.getByRole('listbox', { name: 'Pallet size (in) sizes' }), fb = await ps.boundingBox(), lb = await list.boundingBox()
       expect([Math.abs(lb.x - fb.x) <= 2, Math.abs(lb.y - (fb.y + fb.height)) <= 6 || Math.abs(lb.y + lb.height - fb.y) <= 6]).toEqual([true, true])
       await list.getByRole('option', { name: '42 × 42' }).click(); await L.page.waitForTimeout(300)
@@ -12422,7 +12455,7 @@ describe('REG — the hand check by real clicks', () => {
       o = await lnObj(placed.id)
       expect([o.palletWIn, o.palletDIn, (await lnHist()) - h, await ps.inputValue()]).toEqual([40, 48, 1, '48 × 40'])
       // Pallet height: 48 shown; "4 ft 6 in" typed → 54, one undo, its size kept
-      const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' })
+      const ph = (await lnDet()).getByRole('combobox', { name: 'Pallet height (in)' })
       expect(await ph.inputValue()).toBe('48')
       h = await lnHist()
       await ph.click(); await ph.fill('4 ft 6 in'); await ph.press('Enter'); await L.page.waitForTimeout(300)
@@ -12470,8 +12503,12 @@ describe('REG — the hand check by real clicks', () => {
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.3)
       expect(await pbStroke('lane-face:lane-1')).toContain('#2F6FD6')                             // (dimensions C: the line blue, its text red — was an amber arrow)
-      await ckOpen()
-      const fi = ckItem(/LOAD · PICK faces a wall/)
+      // (panels-simple) Check toggles the problem list in the Summary card (folded if open, then opened: the check runs again);
+      // a line's actions show once the line is clicked
+      const ckFresh = async () => { if (await L.page.locator('[data-check-list]').count()) await ckOpen(); await ckOpen() }
+      const ckPick = async (re) => { const it = ckItem(re); await it.locator('button').first().click(); await L.page.waitForTimeout(300); return it }
+      await ckFresh()
+      const fi = await ckPick(/LOAD · PICK faces a wall/)
       expect((await fi.innerText()).replace(/\s+/g, ' ')).toMatch(/P1 LOAD · PICK faces a wall: 9' clear, needs 10' 6" Fix: move P1 1' 6" up, or flip the LOAD · PICK face\./)
       const h = await lnHist()
       await fi.locator('[data-fix]').click(); await L.page.waitForTimeout(800)
@@ -12479,18 +12516,19 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo()
       expect((await lnObj('lane-1')).y).toBe(p1.y)
       // no clear height set: no height warning; 13' 4" set (the project's ceiling): the warning with its numbers
-      await ckOpen()
-      expect(await lnCard().locator('[data-check-item]').filter({ hasText: /top pallet/ }).count()).toBe(0)
+      await ckFresh()
+      expect(await L.page.locator('[data-check-item]').filter({ hasText: /LOAD · PICK faces a wall/ }).count()).toBe(1)   // (the list open, checked again)
+      expect(await L.page.locator('[data-check-item]').filter({ hasText: /top pallet/ }).count()).toBe(0)
       await L.S('const s = S.getState(), T = s.elevations || {}; S.setState({ elevations: { ...T, project: { ...(T.project || {}), ceilings: [{ id: "c1", name: "Main", clearHeightIn: 160, sprinklerIn: null }], defaultCeilingId: "c1" } } })')
-      await L.page.keyboard.press('Escape'); await ckOpen()
-      expect((await ckItem(/top pallet/).innerText()).replace(/\s+/g, ' ')).toMatch(/P1 top pallet is at 14' 8", above the clear height 13' 4" Fix: lower the gaps to 4' 4" or less, or remove a level\./)
+      await ckFresh()
+      expect((await (await ckPick(/top pallet/)).innerText()).replace(/\s+/g, ' ')).toMatch(/P1 top pallet is at 14' 8", above the clear height 13' 4" Fix: lower the gaps to 4' 4" or less, or remove a level\./)
     }, 3 * T)
 
     onceIt('REG-pb-elevation (click): (pb-round 5) the card\'s Elevation opens the push-back\'s front and side views left of the card (its right edge 8 px before the card, never over it), titled "P1 · Push-back · Standard"; a card field changed redraws it at once (Levels 4: a pallet more per lane and per deep); the frame split as built (5 deep: 3 + 2 front to back; Rear: 2 + 3); the Text panel\'s Elevation labels size grows its text; Print in PDF on: the PDF has a sheet "PUSH-BACK ELEVATION" with its scale; off: none; Esc closes it', async () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await lnCard().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
+      await (await lnDet()).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       const pb = await pbPanel().boundingBox(), cb = await lnCard().boundingBox()
       expect([Math.abs(pb.x + pb.width - (cb.x - 8)) <= 1, Math.abs(pb.y - cb.y) <= 1]).toEqual([true, true])
       expect(await pbPanel().locator('[data-pb-elevation-title]').innerText()).toBe('P1 · Push-back · Standard')
@@ -12500,14 +12538,14 @@ describe('REG — the hand check by real clicks', () => {
       const letters = async () => (await pbTexts()).filter(t => /^[A-Z]$/.test(t))
       expect(await letters()).toEqual(['A', 'B', 'C', 'D'])
       // live: Levels 4
-      await lnType('Levels', 4)
+      await lnShortType('Levels', 4)   // (panels-simple) the Properties card's own Levels (the Details window would close the elevation)
       expect(await pbLoads()).toBe(3 * 4 + 4 * 4)
       // (pb-round4 — was: the frame split, Longer frame at) a saved rack: the chain it has (its two frames front to back), each
       // frame's depth under it in order; (pb-round6 1 — was: kept until Rebuild chain) 5 deep typed: the default chain, 48″, A–F
       const order = async () => pbPanel().locator('svg text').evaluateAll(ts => ts.filter(t => /^\d+″$/.test(t.textContent) && t.getBBox().y > 0).sort((a, b) => a.getBBox().x - b.getBBox().x).map(t => t.textContent))
       const frames = await L.S("return import('/src/racks/laneEngine.js').then(E => E.laneSpec(S.getState().objects.find(o => o.id === 'lane-1'), 40).chain.filter(p => p.t === 'frame').map(p => p.in + '″'))")
       expect([(await order()).filter(t => frames.includes(t)), frames.length]).toEqual([frames, 2])
-      await lnType('Deep (pallets)', 5)
+      await lnShortType('Deep (pallets)', 5)
       expect([await letters(), (await order()).filter(t => t === '48″').length]).toEqual([['A', 'B', 'C', 'D', 'E', 'F'], 5])
       // (pb-round2 2 — was: the Text panel's Elevation labels size) the beam elevation's label sizes: the labels 10 label units
       const sizes = await pbPanel().locator('svg text').evaluateAll(ts => [...new Set(ts.map(t => Math.round(Number(t.getAttribute('font-size')) * 100) / 100))])
@@ -12550,7 +12588,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(500)
       expect(await pbTab().count()).toBe(1)
       expect(await pbTab().locator('[data-pb-elevation-title]').innerText()).toBe('P1 · Push-back · Standard')
       // (pb-round3 1) one view at a time: Front (3 lanes × 3 levels), then Side (4 deep × 3 levels)
@@ -12564,15 +12602,15 @@ describe('REG — the hand check by real clicks', () => {
       expect([t.includes('Ceiling 24 ft (assumed)'), t.some(x => /- - - ceiling/.test(x))]).toEqual([true, false])   // (pb-round7 2) the beam racks' own label (was: in the caption)
       // the card: Pallet size 48 × 42, Pallet height 60 — the tab redrawn
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
-      const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
+      const ps = (await lnDet()).getByRole('combobox', { name: 'Pallet size (in)' })
       await ps.click(); await ps.fill('48 x 42'); await ps.press('Enter'); await L.page.waitForTimeout(250)
-      const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' })
+      const ph = (await lnDet()).getByRole('combobox', { name: 'Pallet height (in)' })
       await ph.click(); await ph.fill('52'); await ph.press('Enter'); await L.page.waitForTimeout(250)   // (pb-round3: 52 fits the 60 gap less the beam with 4 in lift)
       expect([(await lnObj('lane-1')).palletDIn, (await lnObj('lane-1')).palletWIn, (await lnObj('lane-1')).palletHIn]).toEqual([48, 42, 52])
-      await lnCard().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
+      await (await lnDet()).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       const panelTop = await pbPanel().locator('svg text').allTextContents()
       expect(panelTop.includes('Top of load 15′-0″')).toBe(true)   // (pb-round3) the rear beam 128 + 52
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       t = await tabTexts()
       expect([t.includes('Top of load 15′-0″'), t.some(x => /^Pallet 48 × 42 × 52 in/.test(x))]).toEqual([true, true])   // (pb-round3) plain inches, depth × width × height
       // the drawn pallets: as wide as the pallet (front), as tall (load + deck), in the drawing's own scale (the lane's posts)
@@ -12584,8 +12622,11 @@ describe('REG — the hand check by real clicks', () => {
       expect(front.length).toBeGreaterThanOrEqual(9)
       const ratio = (dims[0].h + 0) / dims[0].w                             // the load (less its deck) over its width
       expect(ratio).toBeGreaterThan(1.2); expect(ratio).toBeLessThan(1.27)  // 52 / 42 ≈ 1.24 (pb-round3: one rect, as the mockup)
-      // nothing selected: the beam racks' elevations, as before
-      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      // nothing selected: the beam racks' elevations, as before — (panels-simple) Esc closes the window, Esc again clears the
+      // selection, and the Summary card's Elevations opens the window with nothing selected
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([])
+      await L.page.getByRole('region', { name: 'Summary' }).getByRole('button', { name: 'Elevations', exact: true }).click(); await L.page.waitForTimeout(400)
       expect(await pbTab().count()).toBe(0)
       expect(await L.page.locator('[aria-label="Elevations"][data-pane="open"]').count()).toBe(1)
     }, 3 * T)
@@ -12595,7 +12636,7 @@ describe('REG — the hand check by real clicks', () => {
       const r = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row" || o.type === "rack_row")')
       await lnView(r, 0.2); await L.click({ x: r.x + r.width * 0.5, y: r.y + r.height * 0.5 }); await L.page.waitForTimeout(300)
       expect((await L.S('return S.getState().selectedIds')).length).toBeGreaterThan(0)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(500)
       expect(await pbTab().count()).toBe(0)
       expect(await L.page.locator('[aria-label="Elevations"][data-pane="open"] [data-drawing-box]').count()).toBe(1)
       expect((await L.page.locator('[aria-label="Elevations"][data-pane="open"]').innerText()).replace(/\s+/g, ' ')).toMatch(/IN THIS LAYOUT/i)
@@ -12642,7 +12683,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       expect(await L.page.locator('[data-pb-view="front"]').getAttribute('aria-selected')).toBe('true')
       let t = await pb3Texts()
       expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install]').count()]).toEqual([true, false, 0])
@@ -12653,7 +12694,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(wFront).toBeGreaterThan(200)                                   // the view across the panel's width
       // remembered: away and back, still Side
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-pb-view="side"]').getAttribute('aria-selected')).toBe('true')
       // Side by side: both views and the table
       await L.page.getByRole('button', { name: 'Side by side' }).click(); await L.page.waitForTimeout(400)
@@ -12665,7 +12706,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')                                      // a saved rack: levels 0, 60, 120 (equal gaps)
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(200)
       // Esc cancels
       await L.page.locator('[data-pb-edit="gap:1"]').click(); await L.page.waitForTimeout(150)
@@ -12680,14 +12721,14 @@ describe('REG — the hand check by real clicks', () => {
       expect([t.includes('6′-0″'), t.includes('5′-0″')]).toEqual([true, true])   // the gap to level 2 now 6′-0″; to level 3 still 5′-0″
       // the card: Level 1 height, Gap to level 2, Gap to level 3
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
-      expect(await lnCard().getByRole('combobox', { name: 'Gap to level 2 (in)' }).inputValue()).toBe('72')
-      const g3 = lnCard().getByRole('combobox', { name: 'Gap to level 3 (in)' })
+      expect(await (await lnDet()).getByRole('combobox', { name: 'Gap to level 2 (in)' }).inputValue()).toBe('72')
+      const g3 = (await lnDet()).getByRole('combobox', { name: 'Gap to level 3 (in)' })
       await g3.click(); await g3.fill('50'); await g3.press('Enter'); await L.page.waitForTimeout(300)
       expect((await lnObj('lane-1')).gapsIn).toEqual([72, 50])
       // Hole pitch 3: a height typed snaps to it
-      const hp = lnCard().getByRole('combobox', { name: 'Hole pitch (in)' })
+      const hp = (await lnDet()).getByRole('combobox', { name: 'Hole pitch (in)' })
       await hp.click(); await hp.fill('3'); await hp.press('Enter'); await L.page.waitForTimeout(250)
-      const l1 = lnCard().getByRole('combobox', { name: 'Level 1 height (in)' })
+      const l1 = (await lnDet()).getByRole('combobox', { name: 'Level 1 height (in)' })
       await l1.click(); await l1.fill('10'); await l1.press('Enter'); await L.page.waitForTimeout(250)
       expect([(await lnObj('lane-1')).holePitchIn, (await lnObj('lane-1')).firstIn]).toEqual([3, 9])
     }, 3 * T)
@@ -12696,7 +12737,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const tbl = L.page.locator('[data-pb-install]')
       // (pb-round7 1) the narrow panel: a row per upright line, a column per level (was: a row per level)
@@ -12724,7 +12765,7 @@ describe('REG — the hand check by real clicks', () => {
 
     onceIt('REG-pb3-styles (click): (pb-round3 5) nothing selected: the Elevations tab lists the layout\'s rack styles under the beam rows ("Push-back P1, P2"), shows the push-back in place of an elevation no rack uses; a beam row shows the beam racks\' drawing as before; a cantilever layout\'s row says its elevation is not drawn yet', async () => {
       await lnOpen('lane-push')
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('region', { name: 'Summary' }).getByRole('button', { name: 'Elevations', exact: true }).click(); await L.page.waitForTimeout(500)   // (panels-simple) the Summary card's Elevations, nothing selected
       const rows = await L.page.locator('[data-style-row]').allInnerTexts()
       expect(rows.map(r => r.split('\n')[0])).toEqual(['Push-back P1, P2'])
       expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
@@ -12735,7 +12776,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-style-row]').first().click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
       await lnOpen('cantilever')
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('region', { name: 'Summary' }).getByRole('button', { name: 'Elevations', exact: true }).click(); await L.page.waitForTimeout(500)
       const c = L.page.locator('[data-style-row]').filter({ hasText: /^Cantilever / })
       await c.click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-style-view]').innerText()).toMatch(/its elevation is not drawn yet/)
@@ -12762,35 +12803,36 @@ describe('REG — the hand check by real clicks', () => {
       expect([await L.S('return S.getState().objects.length') - before, await L.S('return S.getState().activeTool')]).toEqual([1, 'select'])
       expect([o.lanes, o.palletDeep, o.levels, o.palletDIn, o.palletWIn, o.holePitchIn, o.risePerFtIn, o.depthChain.map(p => p.t + p.in).join(' ')]).toEqual([3, 3, 3, 48, 40, 2, 0.5, 'frame48 spacer48 frame48'])
       await lnView(o); await lnSelect(o)
-      expect(await lnText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 27 PAL/)
-      const cb = await lnCard().boundingBox(), tb = await lnCard().locator('[data-chain-line="total"]').boundingBox()
+      expect(await lnDText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 27 PAL/)
+      const cb = await (await lnDet()).boundingBox(), tb = await (await lnDet()).locator('[data-chain-line="total"]').boundingBox()
       expect(tb.y + tb.height <= Math.min(cb.y + cb.height, 900)).toBe(true)
-      expect(await lnCard().locator('[data-chain-hint]').innerText()).toBe('Using 48 in frames and 48 in max spacer. Change and click Use as default.')
+      expect(await (await lnDet()).locator('[data-chain-hint]').innerText()).toBe('Using 48 in frames and 48 in max spacer. Change and click Use as default.')
       // the first frame 42, then Use as default: the next push-back is built that way
-      await lnCard().locator('[data-chain-chip="0"]').click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).locator('[data-chain-chip="0"]').click(); await L.page.waitForTimeout(200)
       const f = L.page.locator('[data-chain-box="0"]').getByRole('combobox', { name: 'Frame depth (in)' }); await f.click(); await f.fill('42'); await f.press('Enter'); await L.page.waitForTimeout(300)
       await L.page.keyboard.press('Escape')
-      await lnCard().getByRole('button', { name: 'Use as default for new push-backs' }).click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).getByRole('button', { name: 'Use as default for new push-backs' }).click(); await L.page.waitForTimeout(200)
       expect(await L.page.evaluate(() => JSON.parse(localStorage.getItem('trace.pbDefaults.v1')).pattern.map(p => p.in).join(' '))).toBe('42 54 48')
       expect(await L.S('return JSON.parse(SL.serializeScene(S.getState())).pbDefaults.pattern.length')).toBe(3)
       const next = await pb4Place(-900)   // beside the first one
       expect(next.depthChain.map(p => p.in + (p.auto ? '*' : '')).join(' ')).toBe('42 54* 48')
       await lnView(next); await lnSelect(next)
-      expect(await lnCard().locator('[data-chain-hint]').count()).toBe(0)                     // shown once, never again
+      expect(await (await lnDet()).locator('[data-chain-hint]').count()).toBe(0)                     // shown once, never again
     }, 3 * T)
 
     onceIt('REG-pb4-fit (click): (pb-round4 1) a 54 in pallet in a 60 in gap: Check says "P1 level 1 to 2: 56 in clear (60 in gap minus 4 in beam), needs 58 in (54 in pallet + 4 in lift)" with "Fix: raise level 2 to 70 in"; its Fix button raises level 2 to 70 (level 3 keeps its gap), one undo; the elevation says it in one line above the drawing, its pallets red on that level only', async () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await lnView(o); await lnSelect(o)
-      const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' }); await ph.click(); await ph.fill('54'); await ph.press('Enter'); await L.page.waitForTimeout(300)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      const ph = (await lnDet()).getByRole('combobox', { name: 'Pallet height (in)' }); await ph.click(); await ph.fill('54'); await ph.press('Enter'); await L.page.waitForTimeout(300)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(250)
       const msgs = (await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()).filter(t => /don't fit|doesn't fit|ceiling$/.test(t))
       expect([msgs.length, /Levels 1 to 2, 2 to 3 don't fit$/.test(msgs[0] || '')]).toEqual([1, true])   // one line
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       await ckOpen()
       const item = L.page.locator('[data-check-item]').filter({ hasText: 'level 1 to 2' }).first()
+      await item.locator('button').first().click(); await L.page.waitForTimeout(300)   // (panels-simple) a line's Fix shows once it is clicked
       expect((await item.innerText()).replace(/\s+/g, ' ')).toMatch(/level 1 to 2: 56 in clear \(60 in gap minus 4 in beam\), needs 58 in \(54 in pallet \+ 4 in lift\) Fix: raise level 2 to 70 in\./)
       const h = await lnHist()
       await item.getByRole('button', { name: 'Fix: raise level 2 to 70 in', exact: true }).click(); await L.page.waitForTimeout(400)
@@ -12804,7 +12846,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await lnView(o); await lnSelect(o)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const t = await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()
       expect(t.filter(x => /^[A-Z]$/.test(x))).toEqual(['A', 'B', 'C', 'D'])
@@ -12817,9 +12859,9 @@ describe('REG — the hand check by real clicks', () => {
       expect([(await lnObj(o.id)).depthChain.map(p => p.in + (p.auto ? '*' : '')).join(' '), (await lnHist()) - h]).toEqual(['42 54* 48', 1])
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       const h2 = await lnHist()
-      await lnCard().getByRole('button', { name: 'Beams at B' }).click(); await L.page.waitForTimeout(300)
+      await (await lnDet()).getByRole('button', { name: 'Beams at B' }).click(); await L.page.waitForTimeout(300)
       expect([(await lnObj(o.id)).beamsOff, (await lnHist()) - h2]).toEqual([['B'], 1])
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-pb-install] [data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')))).toEqual(['A', 'C', 'D'])
       const beams = await L.S('return import("/src/racks/laneBom.js").then(M => M.laneParts(arg, 3, 40).find(p => p.part === "Beam").qty)', await lnObj(o.id))
       expect(beams).toBe(3 * 3 * 3)
@@ -12832,7 +12874,7 @@ describe('REG — the hand check by real clicks', () => {
       const ops = (id) => L.S('return import("/src/render/rackOps.js").then(M => { const o = S.getState().objects.find(q => q.id === arg); const ops = M.rackPushbackOps(o, 40); const n = (k) => (ops.find(x => x.name === k) || {}); return [n("pb-posts").rects?.length, n("lane-posts").rects?.length, (n("pb-spacers").segs || []).length / 4] })', id)
       expect(await ops(o.id)).toEqual([16, 8, 4])
       expect(await L.page.evaluate(() => window.Konva.stages[0].find('Text').some(t => /^[A-D]$/.test(t.text())))).toBe(false)
-      await lnSelect(o); await lnType('Deep (pallets)', 4)
+      await lnSelect(o); await lnDType('Deep (pallets)', 4)
       expect(await ops(o.id)).toEqual([20, 8, 8])
     }, 3 * T)
 
@@ -12844,7 +12886,7 @@ describe('REG — the hand check by real clicks', () => {
       const o = await pb4Place()
       await lnView(o, 0.6); await lnSelect(o)
       // the spacer's Auto off in its chip box (it keeps 48), then the first frame 42: 138 in
-      await lnCard().locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
       await chipBox(1).getByRole('switch', { name: 'Auto spacer' }).click(); await L.page.waitForTimeout(250)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await chipType(0, 'Frame depth (in)', 42)
@@ -12852,8 +12894,8 @@ describe('REG — the hand check by real clicks', () => {
       expect([await chainOf(o.id), Math.round((t.height / 40) * 12)]).toEqual(['F42 S48 F48', 138])
       expect(await pb5Short(o.id)).toEqual([6, 3, [42]])   // 48 in less the 3 in slot inset each side
       expect(await pb5X()).toBe(3 * 2)
-      expect(await lnText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable/)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      expect(await lnDText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable/)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const red = await L.page.locator('[data-pb-tab-sheet] svg rect').evaluateAll(rs => rs.filter(r => (r.getAttribute('stroke') || '').toUpperCase() === '#C0452A').length)   // ELEV_PALETTE.red
       expect(red).toBeGreaterThanOrEqual(3)   // the short pallet on each of the 3 levels
@@ -12861,7 +12903,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo()
       expect([await chainOf(o.id), await pb5X()]).toEqual(['F48 S48 F48', 0])
       await lnSelect(await lnObj(o.id))
-      expect(await lnText()).toMatch(/3 lanes × 3 deep × 3 levels · 27 PAL/)
+      expect(await lnDText()).toMatch(/3 lanes × 3 deep × 3 levels · 27 PAL/)
     }, 3 * T)
 
     onceIt('REG-pb5-deep (click): (pb-round5 2, 3) an edited chain (first frame 42): Deep 6 typed rebuilds it at once to 288 in, "Chain rebuilt for 6 deep." under the chips; one Ctrl+Z brings back the old chain and Deep 3 together (the note gone); the next edit clears the note; Deep 7 typed: "Push-back goes up to 6 deep." under the field, the rack 6 deep', async () => {
@@ -12871,31 +12913,31 @@ describe('REG — the hand check by real clicks', () => {
       await chipType(0, 'Frame depth (in)', 42)
       expect(await chainOf(o.id)).toBe('F42 S54* F48')
       const h = await lnHist()
-      await lnType('Deep (pallets)', 6)
+      await lnDType('Deep (pallets)', 6)
       const t = await lnObj(o.id)
       expect([t.palletDeep, await chainOf(o.id), Math.round((t.height / 40) * 12), (await lnHist()) - h]).toEqual([6, 'F48 S48 F48 S48 F48 S48* M0', 288, 1])
-      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 6 deep.')
+      expect(await (await lnDet()).locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 6 deep.')
       await lnBlurUndo()
       const u = await lnObj(o.id)
       expect([u.palletDeep, await chainOf(o.id), Math.round((u.height / 40) * 12), u.chainRebuilt ?? null]).toEqual([3, 'F42 S54* F48', 144, null])
       await lnSelect(u)
-      expect(await lnCard().locator('[data-chain-rebuilt]').count()).toBe(0)
+      expect(await (await lnDet()).locator('[data-chain-rebuilt]').count()).toBe(0)
       // rebuilt again, then the next edit clears the note
-      await lnType('Deep (pallets)', 5)
-      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
-      await lnType('Levels', 4)
-      expect(await lnCard().locator('[data-chain-rebuilt]').count()).toBe(0)
+      await lnDType('Deep (pallets)', 5)
+      expect(await (await lnDet()).locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
+      await lnDType('Levels', 4)
+      expect(await (await lnDet()).locator('[data-chain-rebuilt]').count()).toBe(0)
       // Deep 7: said under the field, never silently — the rack goes to 6
-      await lnType('Deep (pallets)', 7)
-      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep]).toEqual(['Push-back is set to max 6 deep (change in Max deep).', 6])   // (pb-round6 4) the note's new words
-      await lnType('Deep (pallets)', 4)
-      expect(await lnCard().locator('[data-deep-note]').count()).toBe(0)
+      await lnDType('Deep (pallets)', 7)
+      expect([await (await lnDet()).locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep]).toEqual(['Push-back is set to max 6 deep (change in Max deep).', 6])   // (pb-round6 4) the note's new words
+      await lnDType('Deep (pallets)', 4)
+      expect(await (await lnDet()).locator('[data-deep-note]').count()).toBe(0)
     }, 3 * T)
 
     /* ── (pb-round6) old push-backs rebuild; a pallet that does not fit drawn whole; one usable number; Max deep ── */
     const pb6Short = async (o) => {   // the spacer's Auto off, the first frame 42: a 138 in chain with 3 pallets of 48 in
       await lnView(o, 0.6); await lnSelect(o)
-      await lnCard().locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
+      await (await lnDet()).locator('[data-chain-chip="1"]').click(); await L.page.waitForTimeout(200)
       await chipBox(1).getByRole('switch', { name: 'Auto spacer' }).click(); await L.page.waitForTimeout(250)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await chipType(0, 'Frame depth (in)', 42)
@@ -12907,10 +12949,10 @@ describe('REG — the hand check by real clicks', () => {
       expect(o.depthChain).toBeUndefined()
       await lnView(o); await lnSelect(o)
       const h = await lnHist()
-      await lnType('Deep (pallets)', 5)
+      await lnDType('Deep (pallets)', 5)
       const t = await lnObj('lane-1')
       expect([t.palletDeep, Math.round((t.height / 40) * 12), (await lnHist()) - h]).toEqual([5, 5 * (o.palletDIn || 48), 1])
-      expect(await lnCard().locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
+      expect(await (await lnDet()).locator('[data-chain-rebuilt]').innerText()).toBe('Chain rebuilt for 5 deep.')
       await lnBlurUndo()
       const u = await lnObj('lane-1')
       expect([u.palletDeep, u.height, u.depthChain ?? null]).toEqual([o.palletDeep, o.height, null])
@@ -12935,11 +12977,12 @@ describe('REG — the hand check by real clicks', () => {
       expect(note.length).toBe(1)
       const a = note[0].b
       expect(d.pills.filter(p => p !== note[0] && Math.min(a.x + a.width, p.b.x + p.b.width) - Math.max(a.x, p.b.x) > 0.5 && Math.min(a.y + a.height, p.b.y + p.b.height) - Math.max(a.y, p.b.y) > 0.5).map(p => p.t)).toEqual([])
+      if (await lnDetWin().count()) { await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150) }
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       expect(await L.S('return S.getState().selectedIds')).toEqual([])
       await L.click({ x: t.x + t.width * 0.5, y: t.y - 12 }); await L.page.waitForTimeout(300)
       expect(await L.S('return S.getState().selectedIds')).toEqual([o.id])
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       expect((await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()).filter(x => /^overhangs/.test(x))).toEqual(['overhangs 6"'])
       await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {})
@@ -12949,7 +12992,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await pb6Short(o)
-      const t = await lnObj(o.id), say = async () => [(await lnText()).match(/(\d+ of \d+) PAL usable/)?.[1], (await pb6Texts()).map(x => x.match(/^3L × 3D × 3 · (\d+ of \d+) PAL usable$/)?.[1]).find(Boolean)]
+      const t = await lnObj(o.id), say = async () => [(await lnDText()).match(/(\d+ of \d+) PAL usable/)?.[1], (await pb6Texts()).map(x => x.match(/^3L × 3D × 3 · (\d+ of \d+) PAL usable$/)?.[1]).find(Boolean)]
       expect(await say()).toEqual(['18 of 27', '18 of 27'])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await lnView(t, 0.3)
@@ -12973,14 +13016,14 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await lnView(o, 0.3); await lnSelect(o)
-      const boxes = await Promise.all(['Default frame depth (in)', 'Max spacer (in)', 'Max deep'].map(n => lnCard().locator(`input[aria-label="${n}"]`).boundingBox()))
+      const det = await lnDet(), boxes = await Promise.all(['Default frame depth (in)', 'Max spacer (in)', 'Max deep'].map(n => det.locator(`input[aria-label="${n}"]`).boundingBox()))
       expect(Math.max(...boxes.map(b => b.y + b.height / 2)) - Math.min(...boxes.map(b => b.y + b.height / 2))).toBeLessThan(3)   // side by side
-      await lnType('Max deep', 8); await lnType('Deep (pallets)', 8)
-      expect([(await lnObj(o.id)).palletDeep, Math.round((await lnObj(o.id)).height / 40 * 12), await lnCard().locator('[data-deep-note]').count()]).toEqual([8, 384, 0])
-      await lnType('Deep (pallets)', 9)
-      expect([await lnCard().locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep, await lnCard().getByRole('spinbutton', { name: 'Deep (pallets)', exact: true }).inputValue()]).toEqual(['Push-back is set to max 8 deep (change in Max deep).', 8, '8'])
-      await lnType('Deep (pallets)', 3)
-      await lnCard().getByRole('button', { name: 'Use as default for new push-backs' }).click(); await L.page.waitForTimeout(200)
+      await lnDType('Max deep', 8); await lnDType('Deep (pallets)', 8)
+      expect([(await lnObj(o.id)).palletDeep, Math.round((await lnObj(o.id)).height / 40 * 12), await (await lnDet()).locator('[data-deep-note]').count()]).toEqual([8, 384, 0])
+      await lnDType('Deep (pallets)', 9)
+      expect([await (await lnDet()).locator('[data-deep-note]').innerText(), (await lnObj(o.id)).palletDeep, await (await lnDet()).getByRole('spinbutton', { name: 'Deep (pallets)', exact: true }).inputValue()]).toEqual(['Push-back is set to max 8 deep (change in Max deep).', 8, '8'])
+      await lnDType('Deep (pallets)', 3)
+      await (await lnDet()).getByRole('button', { name: 'Use as default for new push-backs' }).click(); await L.page.waitForTimeout(200)
       await L.page.keyboard.press('Escape')
       const n = await pb4Place(1200)
       expect([n.id !== o.id, n.maxDeep, n.palletDeep]).toEqual([true, 8, 3])
@@ -12992,8 +13035,8 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await lnView(o, 0.3); await lnSelect(o)
-      await lnType('Max deep', 8); await lnType('Deep (pallets)', 8)
-      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
+      await lnDType('Max deep', 8); await lnDType('Deep (pallets)', 8)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const tbl = L.page.locator('[data-pb-install="narrow"]')
       expect(await tbl.locator('[data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')).join(''))).toBe('ABCDEFGHI')

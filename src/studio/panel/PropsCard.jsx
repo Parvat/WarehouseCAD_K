@@ -21,8 +21,10 @@ import { useColumnCheck } from '../../generate/useColumnCheck'
 import { useClearanceView, setShowClearances } from '../../canvas2/clearanceView'
 import { positionsPerBeam } from '../../utils/palletFit'
 import { blockedOf, setBlocked } from '../../utils/blockedBays'
+import { isDeep } from '../../utils/deep'
+import { DeepFields, RowGroupMain } from '../cards'
+import { RowsFields } from '../rowsCard'
 import { laneSpec, laneChange, laneSizeIn, LANE_NAMES, laneEngineOn } from '../../racks/laneEngine'
-import { openPbElevation } from '../PushbackElevation'
 import { SetupField } from '../SetupField'
 import { SETUP_TYPE_SET } from '../../racks/setups'
 import { buildingName, isBuilding } from '../../utils/buildings'
@@ -52,7 +54,7 @@ import { deleteSelectionWithAreas } from '../../utils/deleteSelection'
 import { PropertiesPanel } from '../../components/RightPanel/PropertiesPanel'
 import { useCrossAislePick } from '../../utils/crossAisleTool'
 import { useTunnelPick } from '../../utils/tunnel'
-import { useRowGroup } from '../../utils/rowGroupTool'
+import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 
 const S = () => useCanvasStore.getState()
 const same = (list, f) => { const v = list.map(f); return v.every(x => x === v[0]) ? v[0] : MIXED }
@@ -206,12 +208,17 @@ function RackCard({ racks }) {
   const depth = same(racks, r => r.depthIn ?? 42)
   const flue = same(racks, r => r.flueSpaceIn || 9)
   const up = same(racks, r => r.uprightWidth || 3)
+  /* several rows (or a row group): their shared fields — Bays, Levels (typed: the elevation with that many), Beam length
+     (every bay), Frame depth, Elevation — Mixed until one is typed, then every row's, one undo (studio/rowsCard.jsx; they
+     had no other click path) — in place of the one row's Bays, Beam, Depth and Levels */
+  const multi = racks.length > 1
   return (
     <>
+      {multi && <RowsFields ids={racks.map(r => r.id)} />}
       <Grid>
-        <Field label="Bays"><IntBox aria="Bays" value={bays} min={1} max={200} onCommit={n => setBaysOf(racks, n, newBeam, gs)} /></Field>
-        <BeamField racks={racks} newBeam={newBeam} setNewBeam={setNewBeam} />
-        <Field label="Depth"><LenBox aria="Rack depth" inch value={depth} onCommit={v => setRackDepths(useCanvasStore, racks.map(r => r.id), v)} /></Field>
+        {!multi && <Field label="Bays"><IntBox aria="Bays" value={bays} min={1} max={200} onCommit={n => setBaysOf(racks, n, newBeam, gs)} /></Field>}
+        {!multi && <BeamField racks={racks} newBeam={newBeam} setNewBeam={setNewBeam} />}
+        {!multi && <Field label="Depth"><LenBox aria="Rack depth" inch value={depth} onCommit={v => setRackDepths(useCanvasStore, racks.map(r => r.id), v)} /></Field>}
         {pairs ? (
           <Field label="Flue"><Select aria="Flue" value={flue === MIXED ? '__m' : String(flue)} onChange={v => v !== '__m' && setFlueOf(racks, Number(v))}>
             {flue === MIXED && <option value="__m">{MIXED}</option>}
@@ -226,9 +233,11 @@ function RackCard({ racks }) {
             commitMany(patches)
           }}>{up === MIXED && <option value="__m">{MIXED}</option>}{[3, 4].map(u => <option key={u} value={String(u)}>{u}″</option>)}</Select></Field>
         ) : <Field label="Flue"><Shown muted>{MIXED}</Shown></Field>}
-        <LevelsField />
+        {!multi && <LevelsField />}
         <Field label=" "><ElevationBtn /></Field>
       </Grid>
+      {/* a double-deep rack: Number deep, Deep spacing, Back-to-back (its old card's — they had no other click path) */}
+      {racks.length === 1 && isDeep(racks[0]) && <DeepFields obj={racks[0]} showLevels={false} />}
       <Look><Grid><LayerField objs={racks} /></Grid></Look>
       <Show>
         <RowNumberToggle />
@@ -337,8 +346,14 @@ function LaneCardNew({ obj }) {
             onCommit={([w, d]) => set({ palletWIn: w, palletDIn: d })} />
         </Field>
       </Grid>
-      <div style={{ marginTop: 8 }}>
-        <Btn aria-label="Details" title={pb ? 'Its front and side views, every part' : 'Every setting of this rack'} onClick={() => (pb ? openPbElevation(obj.id) : openWindow({ kind: 'details', id: obj.id }))} style={{ width: '100%' }}>Details</Btn>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+        {/* every lane rack: the Details window (its full card — a push-back's depth chain, Max deep, heights, Setup, and its
+            Elevation button for the front and side views); was: a push-back's opened the elevation, leaving its chain and
+            heights with no click path */}
+        <Btn aria-label="Details" title={pb ? 'Every setting of this push-back — its Elevation opens the front and side views' : 'Every setting of this rack'} onClick={() => openWindow({ kind: 'details', id: obj.id })} style={{ flex: 1 }}>Details</Btn>
+        {/* the Elevations window (its elevation, the saved elevations, the rack styles), as a beam rack's Elevation — without
+            it a layout of lane racks only had no way to it */}
+        <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation onClick={() => openWindow('elevation')} style={{ flex: 1 }}>Elevation</Btn>
       </div>
       <Look><Grid><LayerField objs={[obj]} /></Grid></Look>
       <Show><RowNumberToggle /></Show>
@@ -659,6 +674,12 @@ export function usePropsSelection() {
     const sel = st.selectedIds.map(id => byId.get(id)).filter(Boolean)
     if (!sel.length) return (cross || tunnel || groupKeys.length > 1) ? { kind: 'legacy', title: cross ? 'Cross-aisle' : tunnel ? 'Tunnel' : 'Row group', objs: [] } : null
     const bays = pickedBays(st)
+    // a row of a Row group (at most its one bay picked): the group's card — an edit goes to every row of it (C8, studio/cards.jsx
+    // RowGroupMain; it had no other click path)
+    if (groupKeys.length && sel.length === 1 && isBeamRack(sel[0]) && bays.length <= 1) {
+      const rows = groupRowsNow(st.objects)
+      if (rows.some(r => r.ids.includes(sel[0].id))) return { kind: 'group', title: 'Row group', objs: sel, rows }
+    }
     if (bays.length) {
       const owners = [...new Set(bays.map(e => e.objId))], r = byId.get(owners[0])
       const sideOnly = owners.length === 1 && r?.type === 'rack_double_row' && bays[0].side != null && bays.every(e => e.side === bays[0].side) && bays.length === r.beams.length
@@ -668,7 +689,7 @@ export function usePropsSelection() {
     const kinds = new Set(sel.map(kindKey))
     if (kinds.size > 1) return { kind: 'mixed', title: `${sel.length} items`, objs: sel }
     const o = sel[0]
-    if (sel.every(isBeamRack)) return { kind: 'rack', title: sel.length === 1 ? (o.type === 'rack_double_row' ? 'Back-to-back' : 'Rack row') : `${sel.length} rows`, objs: sel }
+    if (sel.every(isBeamRack)) return { kind: 'rack', title: sel.length === 1 ? (isDeep(o) ? 'Double-deep' : o.type === 'rack_double_row' ? 'Back-to-back' : 'Rack row') : `${sel.length} rows`, objs: sel }
     if (sel.length > 1) return { kind: 'legacy', title: `${sel.length} ${KIND_NAMES[kindKey(o)]?.toLowerCase() || 'items'}`, objs: sel }
     if (laneEngineOn(o)) return { kind: 'lane', title: LANE_NAMES[o.type] || 'Rack', objs: sel }
     if (isBuilding(o)) return { kind: 'building', title: 'Building', objs: sel }
@@ -705,8 +726,15 @@ export function PropsCard() {
     dim: () => <DimCard obj={o} />,
     text: () => <TextCard obj={o} />,
     mixed: () => <MixedCard sel={c.objs} />,
+    group: () => <GroupCard obj={o} rows={c.rows} />,
   }[c.kind]
   return <Shell title={c.title} objs={c.objs} kind={c.kind}>{body()}</Shell>
+}
+
+/** A row of a Row group: the group's fields (its old card C8 — Bays · Depth · Beam · Flue, each to every row of the group). */
+function GroupCard({ obj, rows }) {
+  const [newBeam, setNewBeam] = useState(() => { const b = obj.beams || [96]; return b[b.length - 1] || 96 })
+  return <div data-row-group-card style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}><RowGroupMain obj={obj} newBeam={newBeam} setNewBeam={setNewBeam} rows={rows} /></div>
 }
 
 /** The types the mockups do not draw: their own fields (PropertiesPanel), in the same card. */
