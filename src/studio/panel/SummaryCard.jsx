@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { useSettledStore } from '../../canvas2/settled'
-import { useSummaryBase } from '../summaryCards'
+import { useSummaryBase, showLostRacks } from '../summaryCards'
 import { panelScope, scopeProblems } from '../../utils/panelScope'
 import { checkLayout, shownCheck, useLayoutCheck, issueKey as checkKey, markCheckItem } from '../../utils/layoutCheck'
 /* a reminder (a note) has no ids: its key from its kind and text — layoutCheck's issueKey needs ids */
@@ -14,6 +14,7 @@ import { useRowGroup } from '../../utils/rowGroupTool'
 import { RulesSwitch } from '../RulesSwitch'
 import { usePanel, openList, closeList, flashIssue, selectIssue, goBack, openWindow, clearFlash } from './panelState'
 import { Card, P, FONT, Btn } from './parts'
+import { SectionsList } from '../sectionCards'
 
 /* (panels-simple) The Summary card — always shown, at the top of the right panel (design/checks.png, checks-open.png;
    full.png's titles): what the card counts (Layout / Building 1 / R2–R3 / Bay 29 / Selection) and its grey subtitle; the
@@ -71,6 +72,8 @@ export function SummaryCard() {
   const list = usePanel(s => s.open)
   const back = usePanel(s => s.back)
   const open = (filter = null) => openList(useCanvasStore, { filter, scope: sc })
+  const lostOn = useLayoutCheck(s => s.highlight?.kind === 'lost')
+  const lostIds = sc.figures?.lost > 0 && sc.figures.lostRacks?.length ? sc.figures.lostRacks : null
   return (
     <Card aria="Summary" data-summary-kind={sc.kind}>
       {back && (
@@ -85,7 +88,12 @@ export function SummaryCard() {
         <span data-summary-big style={{ fontSize: 28, lineHeight: '32px', fontWeight: 700, color: P.strong, letterSpacing: '-0.01em' }}>{n(sc.big)}</span>
         <span style={{ fontSize: 13, color: P.muted }}>positions</span>
       </div>
-      <span data-summary-line style={{ fontSize: 13, color: P.muted, marginTop: 2 }}>{sc.line}</span>
+      {/* (panels-simple fallout) positions lost: the line lights the racks that lose them on the plan; again, it clears
+          (the old summary's Lost figure — summaryCards.jsx showLostRacks) */}
+      {lostIds
+        ? <button type="button" className="st-hov" data-summary-line aria-label={lostOn ? 'Hide lost racks' : 'Show lost racks'} title={lostOn ? 'Hide lost racks' : 'Show lost racks'} onClick={() => showLostRacks(lostIds, st.objects)}
+            style={{ alignSelf: 'flex-start', fontSize: 13, color: P.muted, marginTop: 2, padding: '0 4px', marginLeft: -4, border: 0, borderRadius: 4, background: 'transparent', fontFamily: FONT, textAlign: 'left', cursor: 'pointer' }}>{sc.line}</button>
+        : <span data-summary-line style={{ fontSize: 13, color: P.muted, marginTop: 2 }}>{sc.line}</span>}
       {(sc.buildings || sc.totals) && (
         <div data-summary-buildings style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 10 }}>
           {(sc.buildings || []).map(b => (
@@ -94,6 +102,9 @@ export function SummaryCard() {
           {sc.totals && <div data-summary-totals style={{ display: 'flex', fontSize: 13, marginTop: sc.buildings ? 6 : 0 }}><span style={{ color: P.muted }}>{sc.totals.label}</span><span style={{ marginLeft: 'auto', color: P.strong }}>{sc.totals.value}</span></div>}
         </div>
       )}
+      {/* (panels-simple fallout) nothing selected, sections drawn: each section's rows and positions, then Unassigned — a
+          row hovered lights its section, a click selects it (the Sections list the old Layout summary held) */}
+      {sc.kind === 'layout' && <SectionsList style={{ margin: '12px -12px 0', padding: '10px 12px 0', borderBottom: 'none', borderTop: `1px solid ${P.line}` }} />}
       <div style={{ borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', color: P.muted }}>CHECKS</span>
@@ -146,7 +157,9 @@ function ProblemList({ name }) {
         {!items.length && <span data-all-clear style={{ color: P.green, fontSize: 13, fontWeight: 600, padding: '4px 0' }}>✓ All clear</span>}
         {items.map(({ it, level, reminder, marked }, i) => {
           const [title, rest] = split(it.text)
-          const where = it.where && it.where !== title ? it.where : rest
+          // (panels-simple fallout) the fix in words ("Fix: move D1 3′ 10″ left.") is kept under the problem — was lost
+          // when the item had a where; the where (row, bay) under it
+          const where = it.where && it.where !== title && it.where !== rest ? it.where : null
           const key = issueKey(it), on = picked === key || hiKey === key
           return (
             <div key={key + i} data-check-item={reminder ? undefined : key} data-check-level={level} data-check-marked={marked ? 'true' : undefined}
@@ -160,6 +173,7 @@ function ProblemList({ name }) {
                 <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: LV[level]?.bg, color: LV[level]?.fg, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{level === 'note' ? 'i' : '!'}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                   <span style={{ fontSize: 13, lineHeight: '18px', color: P.strong }}>{title}{marked && <span style={{ fontSize: 11, color: P.muted, marginLeft: 6 }}>Marked as OK</span>}</span>
+                  {rest && <span data-check-fix-text style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{rest}</span>}
                   {where && <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{where}</span>}
                 </span>
               </button>

@@ -5,6 +5,7 @@
 //   win     the window over the plan: 'bom' | 'elevation' (BOM, Elevation; closing it changes nothing)
 import { useLayoutCheck, runLayoutCheck, issueKey } from '../../utils/layoutCheck'
 import { selectRows, selectBays, pickedBays } from '../../canvas2/selectionLevel'
+import { setMezzPart } from '../../racks/mezzPart'
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 
 import { usePanel, panelActions } from './panelStore'
@@ -70,6 +71,10 @@ export function selectIssue(store, item, name) {
   if (!p.back) usePanel.setState({ back: { name, ids: [...st.selectedIds], bays: pickedBays(st), view: p.view || viewOf(st) } })
   const g = (st.groups || []).find(x => x.ids.includes(id))
   if (g) st.selectGroup(g.ids); else selectRows(store, [id])
+  // (panels-simple fallout) a pallet gate's or a stair's problem picks out that part of the mezzanine (racks/mezzPart.js —
+  // as Check's goToIssue did); any other: no part
+  const part = item.target?.id === id ? item.target.part : null
+  setMezzPart(part ? { id, ...part } : null)
   flashIssue(store, item)
 }
 export function goBack(store) {
