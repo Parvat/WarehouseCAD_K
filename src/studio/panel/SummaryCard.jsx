@@ -123,7 +123,13 @@ export function SummaryCard() {
             <Btn kind="fill" aria-label="Open layout check" data-check-open onClick={() => open(null)} style={{ marginLeft: 'auto', width: 56, padding: 0 }}>Open</Btn>
           </div>
         )}
-        <Btn aria-label="BOM" data-summary-bom onClick={() => openWindow('bom')} style={{ width: '100%', height: 30, marginTop: 2 }}>BOM</Btn>
+        <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
+          <Btn aria-label="BOM" data-summary-bom onClick={() => openWindow('bom')} style={{ flex: 1, height: 30 }}>BOM</Btn>
+          {/* the Elevations window with or without a selection (the saved elevations: New, Full edit, Delete, Apply; the rack
+              styles) — a rack card's Elevation is the only other way, and a layout of cantilevers, shelving or a mezzanine
+              has none */}
+          <Btn aria-label="Elevations" data-summary-elevations onClick={() => openWindow('elevation')} style={{ flex: 1, height: 30 }}>Elevations</Btn>
+        </div>
       </div>
     </Card>
   )
@@ -173,7 +179,9 @@ function ProblemList({ name }) {
                 <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: LV[level]?.bg, color: LV[level]?.fg, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{level === 'note' ? 'i' : '!'}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                   <span style={{ fontSize: 13, lineHeight: '18px', color: P.strong }}>{title}{marked && <span style={{ fontSize: 11, color: P.muted, marginLeft: 6 }}>Marked as OK</span>}</span>
-                  {rest && <span data-check-fix-text style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{rest}</span>}
+                  {/* what to do about it (its "Fix: …" — the Fix button does it when it is one move; otherwise these words are the
+                      only place it is said), under its title; not twice when it is also the where line */}
+                  {rest && rest !== where && <span data-check-fix-text data-check-detail style={{ fontSize: 12, lineHeight: '16px', color: on ? P.text : P.muted }}>{rest}</span>}
                   {where && <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{where}</span>}
                 </span>
               </button>

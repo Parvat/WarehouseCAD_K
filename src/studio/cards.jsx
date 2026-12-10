@@ -159,7 +159,7 @@ export function RackFields({ obj, newBeam, setNewBeam, group = false, rows = nul
 
 /** (r2-double-deep) A double-deep rack's own fields: Levels (its elevation's), Number deep (2 …), Deep spacing (in) and
  *  Back-to-back — each one undo step; the rack re-sized across about its centre (utils/deep.js acrossIn). */
-function DeepFields({ obj }) {
+export function DeepFields({ obj, showLevels = true }) {
   const { commitObjectUpdate, gridSize, elevations } = useCanvasStore(useShallow(s => ({ commitObjectUpdate: s.commitObjectUpdate, gridSize: s.gridSize || 40, elevations: s.elevations })))
   const lv = levelsResolver(elevations), levels = lv ? lv(obj, 0, 0) : (obj.levels || 1)
   const apply = (patch) => {
@@ -170,7 +170,7 @@ function DeepFields({ obj }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
       <Grid2>
-        <Field label="Levels" title="Set by its elevation (Elevations tab)"><span aria-label="Levels" style={{ fontFamily: 'var(--font-mono)', fontSize: 12, padding: '6px 0' }}>{levels}</span></Field>
+        {showLevels && <Field label="Levels" title="Set by its elevation (Elevations tab)"><span aria-label="Levels" style={{ fontFamily: 'var(--font-mono)', fontSize: 12, padding: '6px 0' }}>{levels}</span></Field>}
         <Field label="Number deep"><NumInput aria="Number deep" value={deepOf(obj)} min={2} step={1} onCommit={v => { const n = Math.max(2, Math.min(6, Math.round(v))); if (n !== deepOf(obj)) apply({ deep: n }) }} /></Field>
         <Field label="Deep spacing (in)"><NumInput aria="Deep spacing (in)" value={deepGapOf(obj)} min={0} step={1} onCommit={v => { if (v >= 0 && v !== deepGapOf(obj)) apply({ deepGapIn: v }) }} /></Field>
       </Grid2>

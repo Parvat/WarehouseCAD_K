@@ -6,6 +6,7 @@ import { P, FONT } from './parts'
 import { Icon } from '../Icon'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { LaneCard } from '../LaneCard'
+import { usePbElev, closePbElevation } from '../PushbackElevation'
 
 /* (panels-simple) BOM and Elevation open as a window over the plan, to the left of the right panel (its right edge 8 px
    before the panel's left edge, its top at the panel's), never over the panel; ✕ or Esc closes it. Neither opening nor
@@ -16,6 +17,11 @@ export function PanelWindow() {
   const raw = usePanel(s => s.win)
   const win = raw && typeof raw === 'object' ? raw.kind : raw
   const detailObj = useCanvasStore(s => (raw && raw.kind === 'details' ? s.objects.find(o => o.id === raw.id) : null))
+  // the push-back's wide elevation (studio/PushbackElevation.jsx) takes the same place: one of the two at a time — the
+  // newer one closes the other (a Details window's Elevation, the Elevations window's Side by side)
+  const pbId = usePbElev(s => s.id)
+  useEffect(() => { if (pbId) closeWindow() }, [pbId])
+  useEffect(() => { if (win) closePbElevation() }, [win, raw])
   useEffect(() => {
     if (!win) return
     // Esc closes it — taken before the canvas's keys, not while a field in it is being typed in or a list is open
@@ -45,7 +51,7 @@ export function PanelWindow() {
         </button>
       </div>
       <div style={{ flex: wide ? 1 : '0 1 auto', minHeight: 0, overflowY: wide ? 'hidden' : 'auto', display: 'flex', flexDirection: 'column' }}>
-        {win === 'details' ? <div data-details-window style={{ padding: '0 0 8px' }}><LaneCard obj={detailObj} /></div> : win === 'bom' ? <BomTab /> : <div role="tabpanel" aria-label="Elevations" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><ElevationsTab /></div>}
+        {win === 'details' ? <div data-details-window={detailObj.id} style={{ padding: '0 0 8px' }}><LaneCard obj={detailObj} /></div> : win === 'bom' ? <BomTab /> : <div role="tabpanel" aria-label="Elevations" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}><ElevationsTab /></div>}
       </div>
     </div>
   )
