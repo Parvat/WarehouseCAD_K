@@ -83,7 +83,7 @@ export function SectionMain({ obj }) {
   )
 }
 
-export function SectionsList() {
+export function SectionsList({ style } = {}) {
   const { objects, gs, elevations } = useCanvasStore(useShallow(s => ({ objects: s.objects, gs: s.gridSize || 40, elevations: s.elevations })))
   const ledger = useBayLedger(objects, gs)
   const rows = useMemo(() => {
@@ -96,7 +96,7 @@ export function SectionsList() {
   if (!rows.length) return null
   const cell = { padding: '6px 8px', fontSize: 12, borderTop: `1px solid ${C.divider}` }
   return (
-    <Sec aria-label="Sections" gap={8}>
+    <Sec aria-label="Sections" gap={8} style={style}>
       <Caption>Sections</Caption>
       <table aria-label="Sections list" style={{ width: '100%', borderCollapse: 'collapse' }}>
         <thead><tr>{['Section', 'Rows', 'Positions'].map((h, i) => <th key={h} style={{ ...cell, borderTop: 'none', color: C.muted, fontSize: 11, fontWeight: 500, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
