@@ -480,7 +480,9 @@ describe('REG — the hand check by real clicks', () => {
       b = await openNow(ids, a.r.id)
       await L.shiftClick(b.half)                                                        // a bay in another row
       expect([(await levelOf()).multi, (await levelOf()).ids, (await L.bar())?.kind]).toEqual([2, [a.r.id, b.r.id].sort(), 'bays'])
-      const fl = await L.floorPoint()
+      // (panels-simple: the narrower right panel fits the plan at another zoom — the first floor spot by the top-left corner now
+      // sits within the wall's press reach, a building click; the open floor nearest the building's middle instead)
+      const fpm = await fpOf(), fl = await L.floorPoint({ x: fpm.x + fpm.width / 2, y: fpm.y + fpm.height / 2 })
       await L.shiftClick(fl)                                                            // not a bay: nothing changes
       expect((await levelOf()).multi).toBe(2)
       await L.shiftClick(b.half)                                                        // again: out
@@ -1437,7 +1439,15 @@ describe('REG — the hand check by real clicks', () => {
       const snap = () => L.S('const st = S.getState(); return st.objects.filter(o => o.type !== "aisle").map(o => ({ id: o.id, type: o.type, x: o.x, y: o.y }))')
       const before = await snap()
       expect(before.some(o => o.type === 'column_grid') && before.some(o => o.id === z.id) && before.some(o => o.id === d.id)).toBe(true)
-      const wall = { x: f.x + f.width * 0.3, y: f.y + f.height }
+      /* (panels-simple: the narrower right panel fits the plan at another zoom — on older-vertical the wall at 0.3 now takes the
+         door chain's corner gap value drawn there, which opens its edit box: a spot on the wall clear of the door values (a gap's
+         middle, where its value sits) and of the columns) */
+      const fx = await L.S(`const st = S.getState(), f = st.objects.find(o => o.id === arg), gs = st.gridSize || 40
+        const stops = [f.x, ...st.objects.filter(o => /^struct_(loading_dock|egress|drive_in)$/.test(o.type)).flatMap(o => [o.x, o.x + o.width]), f.x + f.width].sort((a, b) => a - b)
+        const mids = stops.slice(1).map((s, i) => (s + stops[i]) / 2), cols = H.columnRectsOf(st.objects, gs)
+        for (const fx of [0.3, 0.45, 0.15, 0.7, 0.85]) { const x = f.x + f.width * fx; if (!mids.some(m => Math.abs(m - x) < 4 * gs) && !cols.some(c => x > c.x - 2 * gs && x < c.x + c.w + 2 * gs)) return fx }
+        return 0.3`, f.id)
+      const wall = { x: f.x + f.width * fx, y: f.y + f.height }
       await L.click(wall)
       expect(await L.selected()).toEqual([f.type])
       await L.drag(wall, { x: wall.x + 3 * gs, y: wall.y - 2 * gs })
@@ -2357,8 +2367,9 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('v'); await L.page.waitForTimeout(100)
       if ((await L.S('return S.getState().selectedIds')).join() !== id) await L.click(a.far)
       // a Properties field: Bays — disabled, 45 %, titled Locked; a click and typing change nothing
-      const bays = L.page.getByRole('spinbutton', { name: 'Bays' })
-      expect([await bays.isDisabled(), await bays.evaluate(el => el.closest('[title]')?.getAttribute('title')), await bays.evaluate(el => getComputedStyle(el).opacity)]).toEqual([true, 'Locked', '0.45'])
+      // (panels-simple: a text box in the Properties card; the locked card's fields greyed together — its fieldset at 45 %)
+      const bays = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Bays', exact: true })
+      expect([await bays.isDisabled(), await bays.evaluate(el => el.closest('[title]')?.getAttribute('title')), await bays.evaluate(el => getComputedStyle(el.closest('fieldset') || el).opacity)]).toEqual([true, 'Locked', '0.45'])
       const fb = await bays.boundingBox()
       await L.page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2)
       await L.page.keyboard.type('2'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(200)
@@ -2469,7 +2480,7 @@ describe('REG — the hand check by real clicks', () => {
         sel: await L.S('return S.getState().selectedIds'), nothing: await L.page.getByText('Nothing selected').count(),
         lock: await bar.getByRole('button', { name: /^(Lock|Unlock)$/ }).getAttribute('aria-label'),
         off: await Promise.all(['Rotate', 'Split', 'Row group'].map(n => bar.getByRole('button', { name: n, exact: true }).evaluate(el => [el.matches(':disabled'), getComputedStyle(el).opacity]))),
-        bays: await L.page.getByRole('spinbutton', { name: 'Bays' }).evaluate(el => [el.matches(':disabled'), getComputedStyle(el).opacity]),
+        bays: await L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Bays', exact: true }).evaluate(el => [el.matches(':disabled'), getComputedStyle(el.closest('fieldset') || el).opacity]),   // (panels-simple: a text box; the card's fieldset greyed)
       })
       const flip = async (how, to) => {
         if (how === 'bar') await bar.getByRole('button', { name: to }).click()
@@ -2565,10 +2576,10 @@ describe('REG — the hand check by real clicks', () => {
       expect(await card.count()).toBe(1)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       expect(await card.count()).toBe(0)
-      // the right card: no Layers block, with a rack selected and its More open
+      // the right card: no Layers block, with a rack selected (panels-simple: no More fold — every field of its card shown)
       const a = await pairPoints()
       await L.click(a.far)
-      await L.page.getByRole('group', { name: 'More properties' }).getByRole('button').first().click(); await L.page.waitForTimeout(150)
+      expect(await L.page.getByRole('region', { name: 'Properties' }).count()).toBe(1)
       expect(await L.page.locator('[data-island="right-card"] [data-layer]').count()).toBe(0)
     }, T)
 
@@ -2687,7 +2698,7 @@ describe('REG — the hand check by real clicks', () => {
         sel: await L.S('return S.getState().selectedIds'),
         lock: await bar.getByRole('button', { name: /^(Lock|Unlock)$/ }).getAttribute('aria-label'),
         rotate: await bar.getByRole('button', { name: 'Rotate', exact: true }).evaluate(el => [el.disabled, getComputedStyle(el).opacity, el.title]),
-        bays: await L.page.getByRole('spinbutton', { name: 'Bays' }).evaluate(el => [el.matches(':disabled'), getComputedStyle(el).opacity, el.closest('[title]')?.getAttribute('title') || null]),
+        bays: await L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Bays', exact: true }).evaluate(el => [el.matches(':disabled'), getComputedStyle(el.closest('fieldset') || el).opacity, el.closest('[title]')?.getAttribute('title') || null]),   // (panels-simple: a text box; the card's fieldset greyed, titled Locked)
       })
       const racking = () => L.S('return !!S.getState().layers.find(l => l.id === "racking").locked')
       await L.click(a.far)
@@ -5854,7 +5865,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(racksOf(await L.S('return S.getState().objects'))).toEqual(racksOf(saved.objects || saved.scene.objects))
       const items = await checkItems()
       expect(items.some(i => /Fix: re-run Fill or Generate on this area \(a wall column\)/.test(i.text))).toBe(true)   // (bom-setups B2 — was "— a wall column: re-run …")
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)   // (panels-simple: the Summary card's Close, beside CHECKS)
       // every wall column fully inside, its outer face on the inner face
       const inside = await L.S(`return Promise.all([import('/src/utils/floorGeom.js'), import('/src/utils/columnGrid.js')]).then(([G, CG]) => { const st = S.getState(), gs = st.gridSize || 40
         const fp = st.objects.find(o => /^fp_/.test(o.type)), p = G.innerOutline(fp, gs), x0 = Math.min(...p.map(v => v.x)), x1 = Math.max(...p.map(v => v.x)), y0 = Math.min(...p.map(v => v.y)), y1 = Math.max(...p.map(v => v.y))
@@ -5883,7 +5894,7 @@ describe('REG — the hand check by real clicks', () => {
       const narrow = () => L.S('return import("/src/generate/usableCapacity.js").then(U => U.lostPositions(S.getState().objects, { gridSize: S.getState().gridSize || 40 }).filter(l => l.reason === "narrow").length)')
       expect(await narrow()).toBe(0)
       expect((await checkItems()).filter(i => i.kind === 'aisle-pick' || i.kind === 'aisle-drive')).toEqual([])
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)   // (panels-simple: the Summary card's Close, beside CHECKS)
       // walls without columns: the card's Columns on the walls No (col-bubbles round — the grid centred, no line on a wall;
       // was: the X offset typed), then a Fill — the rows from the walls
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
@@ -6733,55 +6744,58 @@ describe('REG — the hand check by real clicks', () => {
       const card = L.page.getByRole('region', { name: 'Properties' })
       const unlock = card.getByRole('button', { name: 'Unlock' })
       if (await unlock.count()) { await unlock.click(); await L.page.waitForTimeout(150) }
-      for (const f of ['Column X spacing', 'Column Y spacing', 'Column width', 'Column depth']) expect([f, await card.getByLabel(f, { exact: true }).count()]).toEqual([f, 1])
+      // (panels-simple: the card per design/full.png — Across / Down spacing, Size (width × depth in one box), Count, Columns on
+      // the walls; was: Width and Depth boxes)
+      for (const f of ['Column X spacing', 'Column Y spacing', 'Column size']) expect([f, await card.getByLabel(f, { exact: true }).count()]).toEqual([f, 1])
       // (col-bubbles round) no offsets; Columns on the walls Yes / No — Yes on this layout (its lines on the walls)
       expect([await card.getByLabel('Column X offset', { exact: true }).count(), await card.getByRole('group', { name: 'Columns on the walls' }).getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed')]).toEqual([0, 'true'])
       const g0 = await gridNow(), gs = await gs7()
+      expect(await card.getByLabel('Column size', { exact: true }).inputValue()).toBe(`${Math.round(g0.w / gs * 1200) / 100} × ${Math.round(g0.h / gs * 1200) / 100}`)
       const drawn = () => L.S('const st = S.getState(); return H.columnRectsOf(st.objects, st.gridSize || 40).length')
-      const count = (t) => Number(String(t).split('=').pop().trim())   // '4 × 3 = 12' → 12 (or just '10' on an L)
+      // (panels-simple: one line — '50 columns · A–J · 1–5'; was: '10 × 5 = 50' and the gridlines on their own row)
+      const count = (t) => Number(String(t).split(' columns')[0].trim())
       expect(count(await card.locator('[data-column-count]').textContent())).toBe(await drawn())
       const nx = g0.sx.split(',').filter(Boolean).length + 1, ny = g0.sy.split(',').filter(Boolean).length + 1
       const name = (i) => { let t = '', n = i; do { t = String.fromCharCode(65 + (n % 26)) + t; n = Math.floor(n / 26) - 1 } while (n >= 0); return t }
-      expect(await card.locator('[data-column-range]').textContent()).toBe(`A–${name(nx - 1)} · 1–${ny}`)
-      // the last bay each way on its own row (col-card round: one row overflowed), the value right-aligned in the card
-      expect([await card.locator('[data-column-last-x]').count(), await card.locator('[data-column-last-y]').count()]).toEqual([1, 1])
-      const cr = await card.boundingBox()
-      for (const k of ['x', 'y']) { const b = await card.locator('[data-column-last-' + k + ']').boundingBox(); expect([k, b.x + b.width <= cr.x + cr.width, cr.x + cr.width - (b.x + b.width) < 24]).toEqual([k, true, true]) }
-      // as the colgrid mockup draws it: the head, the four blocks, across × down = total, the last bay in feet-inches
-      expect(await card.locator('[data-column-title]').textContent()).toBe('Column grid')
-      expect(await card.locator('[data-caption]').allTextContents()).toEqual(expect.arrayContaining(['Spacing', 'Column', 'Result']))
-      if (nx * ny === await drawn()) expect(await card.locator('[data-column-count]').textContent()).toBe(`${nx} × ${ny} = ${nx * ny}`)
-      for (const k of ['x', 'y']) expect(await card.locator('[data-column-last-' + k + ']').textContent()).toMatch(/^\d+′(-\d+″)?$/)
+      expect((await card.locator('[data-column-count]').textContent()).split(' · ').slice(1).join(' · ')).toBe(`A–${name(nx - 1)} · 1–${ny}`)
+      // across × down: the Count boxes
+      expect([await card.getByLabel('Column lines across', { exact: true }).inputValue(), await card.getByLabel('Column lines down', { exact: true }).inputValue()]).toEqual([String(nx), String(ny)])
+      // the head: its title, the lock at its right
+      expect(await card.locator('[data-card-title]').textContent()).toBe('Column grid')
       // the last bay: the last gridline to the far wall — the last gridline on the far wall: the bay between the last two
-      // (hand check: "Y 0′" shown with the last gridline on the bottom wall), never 0
+      // (hand check: "Y 0′" shown with the last gridline on the bottom wall), never 0. (panels-simple: no Last bay rows in the
+      // card — read on the plan, the last value of the grid's dimension chain each way, the grid selected)
       const lastBay = (sp, first, far) => { const v = [first]; for (const s of sp) v.push(v[v.length - 1] + s); const rest = far - v[v.length - 1]; return Math.round((rest <= 0.5 && v.length > 1 ? v[v.length - 1] - v[v.length - 2] : rest) / gs * 12) }
       const obc = await outlineBox(), sxs = g0.sx.split(',').filter(Boolean).map(Number), sys = g0.sy.split(',').filter(Boolean).map(Number)
-      const inch = (t) => { const m = t.match(/(\d+)′(?:-(\d+)″)?/); return Number(m[1]) * 12 + Number(m[2] || 0) }
-      const lx = inch(await card.locator('[data-column-last-x]').textContent()), ly = inch(await card.locator('[data-column-last-y]').textContent())
+      const ends = await L.page.evaluate(() => { const ts = window.Konva.stages[0].find('.column-chain-text').map(t => { const r = t.getClientRect(); return { text: t.text(), x: r.x + r.width / 2, y: r.y + r.height / 2 } })
+        const top = Math.min(...ts.map(t => t.y)), left = Math.min(...ts.map(t => t.x))
+        const tops = ts.filter(t => Math.abs(t.y - top) < 2).sort((a, b) => a.x - b.x), lefts = ts.filter(t => Math.abs(t.x - left) < 2).sort((a, b) => a.y - b.y)
+        return [tops[tops.length - 1]?.text, lefts[lefts.length - 1]?.text] })
+      const lx = Math.round((await ftIn7(ends[0])) * 12), ly = Math.round((await ftIn7(ends[1])) * 12)
       expect([lx, ly]).toEqual([lastBay(sxs, g0.x, obc.x1), lastBay(sys, g0.y, obc.y1)])
       expect([lx > 0, ly > 0]).toEqual([true, true])
-      // X spacing typed: the grid redrawn as typed, from the same first gridline, every spacing the typed one
+      // X spacing typed: the grid redrawn from the same first gridline, every spacing the typed one. (panels-simple: a box
+      // applies on Enter — was: redrawn live as typed, then Enter the undo step)
       const sp0 = Number(g0.sx.split(',')[0]) / gs, sp1 = Math.round(sp0) + 7
       const h0 = await hist7()
       const fx = card.getByLabel('Column X spacing', { exact: true })
       await fx.click(); await fx.fill(String(sp1)); await L.page.waitForTimeout(250)
+      expect([await gridNow(), (await hist7()) - h0]).toEqual([g0, 0])                    // typing: nothing yet
+      await fx.press('Enter'); await L.page.waitForTimeout(250)
       const live = await gridNow()
       // (col-bubbles fix: Yes — the far wall's own line, the last bay the remainder: every spacing but that one the typed one)
-      expect([live.x, new Set(live.sx.split(',').slice(0, -1).map(v => Math.round(Number(v) / gs * 100) / 100)).size, Math.round(Number(live.sx.split(',')[0]) / gs), (await hist7()) - h0]).toEqual([g0.x, 1, sp1, 0])
+      expect([live.x, new Set(live.sx.split(',').slice(0, -1).map(v => Math.round(Number(v) / gs * 100) / 100)).size, Math.round(Number(live.sx.split(',')[0]) / gs), (await hist7()) - h0]).toEqual([g0.x, 1, sp1, 1])
       expect(count(await card.locator('[data-column-count]').textContent())).toBe(await drawn())
-      await fx.press('Enter'); await L.page.waitForTimeout(250)
-      expect((await hist7()) - h0).toBe(1)
       await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       expect(await gridNow()).toEqual(g0)
       // a spacing typed, then Esc: the grid as it was, no undo step (col-bubbles round: no offset to type past the wall — was
       // the warning's case; with Yes / No a rectangle always keeps a column)
       await pickGrid()
       const h1 = await hist7()
-      const fe = card.getByLabel('Column X spacing', { exact: true })
+      const fe = card.getByLabel('Column X spacing', { exact: true }), shown0 = await fe.inputValue()
       await fe.click(); await fe.fill(String(sp1 + 9)); await L.page.waitForTimeout(250)
-      expect((await gridNow()).sx).not.toBe(g0.sx)
       await fe.press('Escape'); await L.page.waitForTimeout(250)
-      expect([await gridNow(), (await hist7()) - h1]).toEqual([g0, 0])
+      expect([await gridNow(), (await hist7()) - h1, await fe.inputValue()]).toEqual([g0, 0, shown0])
     }, T)
 
     it('REG-colgrid-annot (click): a column grid\'s gridline bubbles and dimension chains show only while it is selected — A, B, C … above the building, 1, 2, 3 … left of it, one per gridline — and are gone when it is not; the PDF always has them, and the building\'s size lines', async () => {
@@ -6844,7 +6858,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.selected()).toEqual(['column_grid'])
       // the lock: the Columns layer's padlock in the card's head (icon only, at the title's right — col-card round; no
       // Columns layer row), both ways
-      const tb = await card.locator('[data-column-title]').boundingBox(), lb = await card.getByRole('button', { name: /^(Lock|Unlock)$/ }).boundingBox()
+      const tb = await card.locator('[data-card-title]').boundingBox(), lb = await card.getByRole('button', { name: /^(Lock|Unlock)$/ }).boundingBox()   // (panels-simple: every card's title, data-card-title)
       expect([lb.x > tb.x + tb.width - 1, Math.abs((lb.y + lb.height / 2) - (tb.y + tb.height / 2)) < 8, await card.getByText('Columns layer', { exact: true }).count()]).toEqual([true, true, 0])
       const lockedNow = () => L.S('return !!S.getState().layers.find(l => l.id === "columns")?.locked')
       const was = await lockedNow()
@@ -6970,11 +6984,12 @@ describe('REG — the hand check by real clicks', () => {
       expect([beyondB, l1.ys.join(), Math.abs(dB - 6 * gs) <= 1 / z + gs / 12 + 1e-6 /* (the mouse lands on whole screen px) */, (q => Math.abs(q - Math.round(q)) < 1e-6)(dB / (gs / 12)), (await hist7()) - h0]).toEqual([true, l0.ys.join(), true, true, 1])
       // the card: X spacing Varies; a spacing typed: even again
       const card = L.page.getByRole('region', { name: 'Properties' }), fx = card.getByLabel('Column X spacing', { exact: true })
-      expect(await fx.inputValue()).toBe('Varies')
+      // (panels-simple: an uneven axis reads Mixed — the box empty, Mixed in it; was the text Varies)
+      expect([await fx.inputValue(), await fx.getAttribute('placeholder')]).toEqual(['', 'Mixed'])
       await fx.click(); await fx.fill('25'); await fx.press('Enter'); await L.page.waitForTimeout(250)
       const l2 = await lines()
-      // (col-bubbles fix: Yes — a line on the far wall too, the last bay the remainder)
-      expect([new Set(l2.xs.slice(1, -1).map((v, i) => Math.round(v - l2.xs[i]))).size, await fx.inputValue()]).toEqual([1, '25′'])
+      // (col-bubbles fix: Yes — a line on the far wall too, the last bay the remainder) (panels-simple: shown 25′-0″ — was 25′)
+      expect([new Set(l2.xs.slice(1, -1).map((v, i) => Math.round(v - l2.xs[i]))).size, await fx.inputValue()]).toEqual([1, '25′-0″'])
       // one undo each: the typed spacing, then the drag
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
       expect(await lines()).toEqual(l1)
@@ -7040,7 +7055,7 @@ describe('REG — the hand check by real clicks', () => {
       await typeAt(v0.top[1], String(bay + 5))
       const l1 = await lines(), j = l0.xs.findIndex(x => Math.abs(x - stops[2]) < 0.5)
       expect([l1.xs.map((x, i) => Math.round((x - l0.xs[i]) / gs)), l1.ys, (await hist7()) - h0]).toEqual([l0.xs.map((_, i) => (i >= j ? 5 : 0)), l0.ys, 1])
-      expect(await L.page.getByRole('region', { name: 'Properties' }).getByLabel('Column X spacing', { exact: true }).inputValue()).toBe('Varies')
+      { const fx = L.page.getByRole('region', { name: 'Properties' }).getByLabel('Column X spacing', { exact: true }); expect([await fx.inputValue(), await fx.getAttribute('placeholder')]).toEqual(['', 'Mixed']) }   // (panels-simple: Mixed — was the text Varies)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
       expect(await lines()).toEqual(l0)
       const reselect = async () => { if (!(await L.selected()).includes('column_grid')) await pickGrid() }   // (an undo leaves nothing selected)
@@ -7481,18 +7496,19 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.selected()).toEqual(['struct_loading_dock'])
       const card = L.page.getByRole('region', { name: 'Properties' })
       for (const f of ['Door type', 'Door width', 'Door height', 'From left corner']) expect([f, await card.getByLabel(f, { exact: true }).count()]).toEqual([f, 1])
-      expect([await card.getByLabel('Door width', { exact: true }).inputValue(), await card.getByLabel('Clear space').textContent()]).toEqual(['9′', '13′ × 8′'])
+      // (panels-simple: every length box reads feet-inches, 9′-0″ — was 9′)
+      expect([await card.getByLabel('Door width', { exact: true }).inputValue(), await card.getByLabel('Clear space').textContent()]).toEqual(['9′-0″', '13′-0″ × 8′-0″'])
       // (doors-edit fix) the height by type when none is typed: dock 10 ft; switched to drive-in 14 ft, to a man door 7 ft — one undo each
-      expect(await card.getByLabel('Door height', { exact: true }).inputValue()).toBe('10′')
+      expect(await card.getByLabel('Door height', { exact: true }).inputValue()).toBe('10′-0″')
       const hType = await hist7()
       await card.getByLabel('Door type', { exact: true }).selectOption('struct_drive_in'); await L.page.waitForTimeout(200)
-      expect(await card.getByLabel('Door height', { exact: true }).inputValue()).toBe('14′')
+      expect(await card.getByLabel('Door height', { exact: true }).inputValue()).toBe('14′-0″')
       await card.getByLabel('Door type', { exact: true }).selectOption('struct_egress'); await L.page.waitForTimeout(200)
-      expect([await card.getByLabel('Door height', { exact: true }).inputValue(), (await hist7()) - hType]).toEqual(['7′', 2])
+      expect([await card.getByLabel('Door height', { exact: true }).inputValue(), (await hist7()) - hType]).toEqual(['7′-0″', 2])
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       if (!(await L.selected()).length) await L.click(mid(d2))
-      expect([(await doors()).find(q => q.id === d2.id).type, await card.getByLabel('Door height', { exact: true }).inputValue()]).toEqual(['struct_loading_dock', '10′'])
-      expect(await card.locator('[data-door-gap="left"]').textContent()).toBe('12′')
+      expect([(await doors()).find(q => q.id === d2.id).type, await card.getByLabel('Door height', { exact: true }).inputValue()]).toEqual(['struct_loading_dock', '10′-0″'])
+      // (panels-simple: no gap rows in the card — the gap to the left, 12′, is read on the plan's door chain below)
       // (doors5 — was: a chain outside the building) the values INSIDE the building, drawing-scale: zoomed in to read them — the
       // corner to the first door, then each width (bold, on a short line inside its box) and the gap to the next (plain text);
       // nothing outside the wall (doors-real: at 100 % — each door's values sized to its box, a man door's 44 in box under 11 px at 50 %)
@@ -7543,7 +7559,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([Math.round((d.s[1] - d.s[0]) / gs), Math.round(d.s[0])]).toEqual([10, Math.round(D2.s[0])])
       const lo = await L.S('return import("/src/utils/doorWall.js").then(W => { const st = S.getState(); return W.doorWall(st.objects.find(o => o.id === arg), st.objects, st.gridSize || 40).lo })', d2.id)
       const from0 = Math.round((d.s[0] - lo) / gs * 12) / 12, inch = Math.round(from0 * 12)
-      expect(await card.getByLabel('From left corner', { exact: true }).inputValue()).toBe(inch % 12 ? `${Math.floor(inch / 12)}′ ${inch % 12}″` : `${inch / 12}′`)
+      expect(await card.getByLabel('From left corner', { exact: true }).inputValue()).toBe(`${Math.floor(inch / 12)}′-${inch % 12}″`)   // (panels-simple: feet-inches — was 20′ 6″ / 20′)
       const ff = card.getByLabel('From left corner', { exact: true }); await ff.fill(String(from0 + 5)); await ff.press('Enter'); await L.page.waitForTimeout(200)
       d = (await doors()).find(q => q.id === d2.id)
       expect(Math.abs((d.s[0] - lo) / gs - (from0 + 5)) < 1 / 24).toBe(true)
@@ -12250,7 +12266,10 @@ describe('REG — the hand check by real clicks', () => {
       expect(((await lnObj('mezz-1')).stairs || [{ edge: 'bottom' }])[0].edge).toBe('bottom')
       // Check layout: the rack on the landing — a warning; the rack under the deck — none
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
-      const txt = (await lnCard().innerText()).replace(/\s+/g, ' ')
+      // (panels-simple: the problem list in the Summary card — each line's level its dot (data-check-level), its whole text with
+      // the fix in its button's name, "… — Fix: …"; read as the Check card wrote them, "Warning <text> Fix: …")
+      const txt = (await lnCard().locator('[data-check-item]').evaluateAll(es => es.map(e => [e.getAttribute('data-check-level'), e.querySelector('button')?.getAttribute('aria-label') || ''])))
+        .map(([lv, t]) => `${({ error: 'Error', warning: 'Warning', note: 'Note' })[lv] || lv} ${t.replace(/ — Fix: /, ' Fix: ')}`).join(' ').replace(/\s+/g, ' ')
       // (bom-setups B2 — was "Mezzanine — Stair 1: needs a 3 ft clear landing …") what, where, the fix
       expect(txt).toMatch(/Stair on M1 is too close to R2: \d+" clear, needs 3' Fix: drag the stair to another edge, or move R2 [^.]+ away\./)   // (the deck now 12 ft: a longer stair)
       // the other warning is its pallet gate, which faces a building column here (a face aisle like a rack face); none for the rack under the deck
@@ -13220,7 +13239,8 @@ describe('REG — the hand check by real clicks', () => {
       expect(await cols()).toBe(n0)
       await L.click(c); await L.page.waitForTimeout(200)
       await lnCard().getByRole('button', { name: 'Unlock', exact: true }).first().click(); await L.page.waitForTimeout(200)
-      await lnCard().getByRole('button', { name: 'Delete column grid' }).click(); await L.page.waitForTimeout(300)
+      // (panels-simple: no Delete column grid button in the card — the whole grid from the selection bar's Whole grid, then Delete)
+      await colLevel('Whole grid'); await L.page.mouse.move(5, 890); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
       expect(await cols()).toBe(0)
       await dfUndo()
       expect(await cols()).toBe(n0)
@@ -14283,10 +14303,21 @@ describe('REG — the hand check by real clicks', () => {
       const ln = await dimLines().then(l => l[0])
       const h0 = await hist7(), y0 = (await dims())[0].y
       // (down, onto the plan: above it the line can sit close under the top bar)
-      await L.drag({ x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at }, { x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at + gs * 2 })
+      /* (panels-simple: the narrower right panel fits the plan at another zoom — on crowded-vertical the line, moved aside off
+         the racks, sits outside the top wall within the wall's press reach, so a press there is the wall's: zoomed in about
+         it (the wheel), as a user would, till it stands clear of the wall) */
+      const grab = { x: ln.lo + (ln.hi - ln.lo) * 0.12, y: ln.at }
+      for (let k = 0; k < 30; k++) {
+        const z = await L.S('return S.getState().zoom'), d = Math.min(Math.abs(ln.at - fp.y), Math.abs(ln.at - (fp.y + fp.height))) * z
+        if (d >= 20) break
+        const w = await L.toScreen(grab); await L.page.mouse.move(w.x, w.y); await L.page.mouse.wheel(0, -60); await L.page.waitForTimeout(60)
+      }
+      await L.page.waitForTimeout(200)
+      await L.drag(grab, { x: grab.x, y: ln.at + gs * 2 })
       const px2 = 2 / (await L.S('return S.getState().zoom'))   // (the pointer lands on whole screen pixels)
       expect([Math.abs((await dims())[0].y - (y0 + gs * 2)) < Math.max(gs * 0.2, px2), (await hist7()) - h0]).toEqual([true, 1])
       await dfUndo(); expect((await dims())[0].y).toBe(y0)
+      await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: 'Fit' }).click(); await L.page.waitForTimeout(300)   // (the whole plan again)
       // the rack deleted: the dimension goes with it, a note; one undo — both back
       await L.click(pr); await L.page.mouse.move(5, 300); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(400)
       expect((await dims()).length).toBe(0)
@@ -14901,7 +14932,10 @@ describe('REG — the hand check by real clicks', () => {
       await paste(b.id, 2); await paste(b.id, 3)
       expect(await names()).toEqual(['Building 1', 'Dock hall', 'Building 3', 'Dock hall (copy)', 'Dock hall (copy 2)'])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(400)
-      expect((await lnCard().locator('[data-building]').evaluateAll(r => r.map(x => x.getAttribute('data-building').split(' · ')[0])))).toEqual(['Building 1', 'Dock hall', 'Building 3', 'Dock hall (copy)', 'Dock hall (copy 2)', 'Total'])
+      // (panels-simple: the Summary card, nothing selected — one line per building by its name (data-summary-building), the
+      // layout's total the big number at its top — was a Total line under the buildings)
+      const sum = L.page.getByRole('region', { name: 'Summary' })
+      expect([...(await sum.locator('[data-summary-building]').evaluateAll(r => r.map(x => x.getAttribute('data-summary-building')))), ...((await sum.locator('[data-summary-big]').count()) ? ['Total'] : [])]).toEqual(['Building 1', 'Dock hall', 'Building 3', 'Dock hall (copy)', 'Dock hall (copy 2)', 'Total'])
     }, T)
 
     /* ── (panels-simple) the right panel: the Summary card always, a Properties card per selection (design/full.png) ── */
