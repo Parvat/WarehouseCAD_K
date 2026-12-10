@@ -325,6 +325,9 @@ function Shared({ rack, locked }) {
 }
 
 function More({ children, rack, locked }) {
+  // (panels-simple) the panel has no More fold: an object's own extra fields show in its card, the shared sections are gone
+  // (the order, lock, copy and delete: the right-click menu and the card's lock)
+  if (BARE.on) return <>{children}</>
   return (
     <Fold title="More" aria="More properties" last gap={10}>
       {children}
@@ -335,6 +338,10 @@ function More({ children, rack, locked }) {
 
 /* the object's order, lock and delete (the selection bar takes these in step 3) */
 function ObjectActions({ obj }) {
+  if (BARE.on) return null
+  return <ObjectActionsBody obj={obj} />
+}
+function ObjectActionsBody({ obj }) {
   const locked = useLocked(obj)
   const { deleteSelected, bringForward, sendBackward, bringToFront, sendToBack } = useCanvasStore(useShallow(s => ({ deleteSelected: s.deleteSelected, bringForward: s.bringForward, sendBackward: s.sendBackward, bringToFront: s.bringToFront, sendToBack: s.sendToBack })))
   const small = { height: 28, padding: '0 8px', fontSize: 12 }
@@ -361,7 +368,9 @@ function ObjectActions({ obj }) {
 /*  MAIN                                                                       */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
-export function PropertiesPanel() {
+const BARE = { on: false }
+export function PropertiesPanel({ bare = false } = {}) {
+  BARE.on = bare
   const { selectedIds, objects, groups, updateObject, commitObjectUpdate, deleteSelected, gridSize, createAisle } = useCanvasStore(useShallow(s => ({ selectedIds: s.selectedIds, objects: s.objects, groups: s.groups, updateObject: s.updateObject, commitObjectUpdate: s.commitObjectUpdate, deleteSelected: s.deleteSelected, gridSize: s.gridSize, createAisle: s.createAisle })))
   const selected = objects.filter(o => selectedIds.includes(o.id))
   const layers = useCanvasStore(s => s.layers)                 // a layer's padlock locks its objects' fields too

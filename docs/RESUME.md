@@ -2,6 +2,18 @@
 
 Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 
+**panels-simple (2026-12-10, PP away; branch from master ab64821):** the right panel replaced per design/full.png,
+checks.png, checks-open.png (1:1, 240 wide, src/studio/panel/): no tabs, no More; the Summary card always (title, the big
+usable number and its grey line, one line per building when nothing is selected, CHECKS dots for what is selected or All
+clear, Open, BOM); the Properties card only with a selection, one per type (rack, side, bay(s), lane rack, building, column
+grid, column, aisle, door, zone, dimension, text, mixed) with LOOK / SHOW / RULES and the lock top right. Check opens in
+place (hover or click: zoom and a 1.5 s flash, the selection kept; double-click selects, Back to; Close or Esc puts the
+view back; a dot filters to its colour); the top bar's Check shows the whole layout's dots. BOM, Elevation and Details open
+as windows over the plan, the selection kept. New data: Block this bay (an X, off usable, BOM unchanged), building Clear
+height and Sprinklers (stored), door Number (meta.doorNo). The order commands are in the right-click menu only. Also: the
+REG-gen-lock flake fixed (utils/busyJob.js one more pause after the last step; canvas2/fontReflow.js). Tests REG-panel-*.
+Fields with no data yet were left out — the questions in the run's final report.
+
 **2026-11-25 run:** rack-fixes and rack-followup are merged (master e5c7c4c), with the 2026-11-24 overnight rack-design work. **rack-round2** (branch, full suite 4558 / 4558) is done and waiting for PP's hand-check in [MORNING.md](MORNING.md): face aisles for every rack type, rack numbers placed clear and lettered per type (D, T, P, F, C, S, M), moving a rack leaves nothing behind, a zone no longer removes racks on its own (Remove racks / Keep), the text drag checked (it was the resize handle), usable for every type, aisle chips past the end when they do not fit.
 
 **PP's answers to the questions in MORNING.md (2026-11-25):**

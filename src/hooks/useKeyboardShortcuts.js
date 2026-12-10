@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { usePanel, panelActions } from '../studio/panel/panelStore'   // (panels-simple)
 import { useCanvasStore } from '../store/useCanvasStore'
 import { TOOLS } from '../constants'
 import { nanoid } from 'nanoid'
@@ -50,6 +51,8 @@ export function shortcutHandler(e) {
         if (useCanvasStore.getState().activeTool === CROSS_AISLE_TOOL) { useCanvasStore.getState().setActiveTool(HOME_TOOL); return }
         // a row being placed (paste, duplicate, left panel): Esc cancels it, nothing else
         if (cancelPlacement()) return
+        // (panels-simple) the Summary card's problem list open: Esc folds it and puts the view back — the selection kept
+        if (usePanel.getState().open && panelActions.closeList) { panelActions.closeList(useCanvasStore); return }
         // picked bays step up to their rows first, everywhere (STUDIO.md §7 — canvas2/selectionLevel.js)
         if (selectionLevel(useCanvasStore.getState()) === 'bays') { stepUp(useCanvasStore); return }
         /* (dealer-fixes-a, round 4, item D) a column selection steps back a level: the whole grid to its line, the line to its row, the

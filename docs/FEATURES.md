@@ -94,6 +94,13 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Door: width, height, swing, type | 1 | Partial — type and width; no height or swing |
 | Column: size, grid spacing, wall Yes/No | 1 | Done |
 | Per-bay beam length: pick a bay, 4′–16′ or custom; bays after it slide, pallets recomputed (from PANEL_FEATURES) | 1 | Done |
+| The right panel (panels-simple, design/full.png): no tabs; Summary card always (usable, per building, CHECKS dots, Open, BOM); Properties card per type with LOOK / SHOW / RULES and a lock; feet-and-inches fields, Mixed, one undo per edit | 1 | Done |
+| Check opens in place in the Summary card: hover or click zooms and flashes (selection kept), double-click selects with Back to, a dot filters | 1 | Done |
+| BOM, Elevation and Details as windows over the plan, the selection kept | 1 | Done |
+| Block this bay (an X, off usable, BOM unchanged) | 1 | Done |
+| Building Clear height and Sprinklers | 1 | Partial — stored and shown; the clear-height rule still reads the project ceiling |
+| Door number (unique per building, saved) | 1 | Done |
+| Panel fields with no data yet: rack Line / Fill / Pallet slots / Label size, beam-rack BOM setup, lane arrows, building outside sizes and name on plan, grid lines and letters, aisle width on plan, door clear area and number on plan, zone pattern / name on plan / area, dimension text size and colour | 1 | Todo — questions for PP (panels-simple) |
 
 ## 6. Layers
 

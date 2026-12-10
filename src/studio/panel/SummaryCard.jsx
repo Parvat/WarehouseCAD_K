@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCanvasStore } from '../../store/useCanvasStore'
+import { useSettledStore } from '../../canvas2/settled'
+import { useSummaryBase } from '../summaryCards'
+import { panelScope, scopeProblems } from '../../utils/panelScope'
+import { checkLayout, shownCheck, useLayoutCheck, issueKey as checkKey, markCheckItem } from '../../utils/layoutCheck'
+/* a reminder (a note) has no ids: its key from its kind and text — layoutCheck's issueKey needs ids */
+const issueKey = (it) => (Array.isArray(it?.ids) ? checkKey(it) : (it?.kind || 'note') + ':' + (it?.text || ''))
+import { walkwayInNow } from '../../utils/zoneCheck'
+import { openSetup } from '../../utils/project'
+import { doFix } from '../../utils/checkWords'
+import { slideOffColumn } from '../../utils/slideOffColumn'
+import { useRowGroup } from '../../utils/rowGroupTool'
+import { RulesSwitch } from '../RulesSwitch'
+import { usePanel, openList, closeList, flashIssue, selectIssue, goBack, openWindow, clearFlash } from './panelState'
+import { Card, P, FONT, Btn } from './parts'
+
+/* (panels-simple) The Summary card — always shown, at the top of the right panel (design/checks.png, checks-open.png;
+   full.png's titles): what the card counts (Layout / Building 1 / R2–R3 / Bay 29 / Selection) and its grey subtitle; the
+   big number, its usable pallet positions, and the grey line under it; nothing selected, one line per building and
+   Racks · bays · levels; CHECKS — a red dot for its errors, amber its warnings, blue its notes (the numbers inside; none:
+   All clear in green), Open; BOM, full width. Open unfolds the problem list right here (no tab, no panel swap; the
+   Properties card stays below; the selection is not touched): a line hovered or clicked zooms the plan to it and flashes
+   it 1.5 s; double-clicked, it selects what to fix and "Back to <name>" comes at the top. Close or Esc folds it and puts
+   the view back. A dot opens the list of its colour. */
+
+const LV = {
+  error: { bg: '#4A231B', fg: '#FF8A75', word: 'error' },
+  warning: { bg: '#4A3A17', fg: '#F2B84B', word: 'warning' },
+  note: { bg: '#1E2E4A', fg: '#8FB0FF', word: 'note' },
+}
+const n = (v) => (v ?? 0).toLocaleString('en-US')
+const plural = (k, w) => `${n(k)} ${w}${k === 1 ? '' : 's'}`
+const split = (text) => { const t = String(text || ''); const i = t.indexOf(' — '); return i > 0 ? [t.slice(0, i), t.slice(i + 3)] : [t, null] }
+
+function Dot({ level, count, onClick }) {
+  const c = LV[level]
+  return (
+    <button type="button" aria-label={`${plural(count, c.word)} — show them`} data-check-dot={level} title={plural(count, c.word)} onClick={onClick}
+      style={{ width: 22, height: 22, borderRadius: 11, border: 0, padding: 0, background: c.bg, color: c.fg, fontSize: 12, fontWeight: 600, fontFamily: FONT, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>{count}</button>
+  )
+}
+/** The dots of the problems `p` ({ errors, warnings, notes }), a click on one opening the list of its colour. */
+export function Dots({ p, onDot }) {
+  return (
+    <>
+      {p.errors.length > 0 && <Dot level="error" count={p.errors.length} onClick={() => onDot('error')} />}
+      {p.warnings.length > 0 && <Dot level="warning" count={p.warnings.length} onClick={() => onDot('warning')} />}
+      {p.notes.length > 0 && <Dot level="note" count={p.notes.length} onClick={() => onDot('note')} />}
+    </>
+  )
+}
+
+/** The whole layout's problems now (the same check as Check layout runs; held still while a drag runs). */
+export function useLiveProblems() {
+  const { objects, T, gs } = useSettledStore((s => ({ objects: s.objects, T: s.elevations, gs: s.gridSize || 40 })))
+  const { profile, pickBothSides } = useSummaryBase()
+  return useMemo(() => {
+    try { return shownCheck(checkLayout(objects, { profile, pickBothSides, walkwayIn: walkwayInNow(), gridSize: gs, elevations: T }), T) }
+    catch { return null }
+  }, [objects, T, gs, profile, pickBothSides])
+}
+
+export function SummaryCard() {
+  const { D } = useSummaryBase()
+  const st = useSettledStore((s => ({ objects: s.objects, selectedIds: s.selectedIds, activeBaySelection: s.activeBaySelection, elevations: s.elevations, gridSize: s.gridSize, groups: s.groups })))
+  const sc = useMemo(() => panelScope(st, D), [st, D])
+  const live = useLiveProblems()
+  const mine = useMemo(() => scopeProblems(live, sc), [live, sc])
+  const clear = !mine.errors.length && !mine.warnings.length && !mine.notes.length
+  const list = usePanel(s => s.open)
+  const back = usePanel(s => s.back)
+  const open = (filter = null) => openList(useCanvasStore, { filter, scope: sc })
+  return (
+    <Card aria="Summary" data-summary-kind={sc.kind}>
+      {back && (
+        <button type="button" data-panel-back onClick={() => goBack(useCanvasStore)} className="st-hov"
+          style={{ alignSelf: 'flex-start', margin: '-4px 0 8px -4px', height: 22, padding: '0 4px', border: 0, borderRadius: 4, background: 'transparent', color: P.accent, fontSize: 12, fontFamily: FONT, cursor: 'pointer' }}>← Back to {back.name}</button>
+      )}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+        <span data-summary-title style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: P.strong, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.title}</span>
+        {sc.sub && <span data-summary-sub style={{ fontSize: 13, color: P.muted, whiteSpace: 'nowrap' }}>{sc.sub}</span>}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
+        <span data-summary-big style={{ fontSize: 28, lineHeight: '32px', fontWeight: 700, color: P.strong, letterSpacing: '-0.01em' }}>{n(sc.big)}</span>
+        <span style={{ fontSize: 13, color: P.muted }}>positions</span>
+      </div>
+      <span data-summary-line style={{ fontSize: 13, color: P.muted, marginTop: 2 }}>{sc.line}</span>
+      {(sc.buildings || sc.totals) && (
+        <div data-summary-buildings style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 10 }}>
+          {(sc.buildings || []).map(b => (
+            <div key={b.name} data-summary-building={b.name} style={{ display: 'flex', fontSize: 13 }}><span style={{ color: P.text }}>{b.name}</span><span style={{ marginLeft: 'auto', color: P.strong, fontWeight: 600 }}>{n(b.n)}</span></div>
+          ))}
+          {sc.totals && <div data-summary-totals style={{ display: 'flex', fontSize: 13, marginTop: sc.buildings ? 6 : 0 }}><span style={{ color: P.muted }}>{sc.totals.label}</span><span style={{ marginLeft: 'auto', color: P.strong }}>{sc.totals.value}</span></div>}
+        </div>
+      )}
+      <div style={{ borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', color: P.muted }}>CHECKS</span>
+          {list && (
+            <button type="button" aria-label="Close layout check" data-check-close onClick={() => closeList(useCanvasStore)}
+              style={{ marginLeft: 'auto', border: 0, background: 'transparent', padding: 0, color: P.strong, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+              Close <span aria-hidden style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: `6px solid ${P.strong}` }} />
+            </button>
+          )}
+        </div>
+        {list ? <ProblemList name={sc.title} /> : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 28 }}>
+            {clear
+              ? <span data-all-clear style={{ display: 'flex', alignItems: 'center', gap: 6, color: P.green, fontSize: 13, fontWeight: 600 }}><span aria-hidden>✓</span>All clear</span>
+              : <Dots p={mine} onDot={open} />}
+            <Btn kind="fill" aria-label="Open layout check" data-check-open onClick={() => open(null)} style={{ marginLeft: 'auto', width: 56, padding: 0 }}>Open</Btn>
+          </div>
+        )}
+        <Btn aria-label="BOM" data-summary-bom onClick={() => openWindow('bom')} style={{ width: '100%', height: 30, marginTop: 2 }}>BOM</Btn>
+      </div>
+    </Card>
+  )
+}
+
+/** The problem list, unfolded in the card (design/checks-open.png): a coloured dot, the problem in plain words, where
+ *  (row, bay); it scrolls inside after about 6 lines. Each line keeps the check's own actions when it is the one picked:
+ *  Fix (one move), Slide off column, Mark as OK. The Rules switch heads it (rules E). */
+function ProblemList({ name }) {
+  const T = useCanvasStore(s => s.elevations)
+  const result = shownCheck(useLayoutCheck(s => s.result), T)
+  const { filter, scope, all } = usePanel()
+  const hiKey = useLayoutCheck(s => s.highlight?.key)
+  const [picked, setPicked] = useState(null)
+  const [said, setSaid] = useState({})
+  const hover = useRef(null)
+  useEffect(() => () => { clearTimeout(hover.current); clearFlash() }, [])
+  const p = useMemo(() => scopeProblems(result, all ? null : scope), [result, scope, all])
+  if (!result) return null
+  const items = [
+    ...(filter == null || filter === 'error' ? p.errors.map(it => ({ it, level: 'error' })) : []),
+    ...(filter == null || filter === 'warning' ? p.warnings.map(it => ({ it, level: 'warning' })) : []),
+    ...(filter == null || filter === 'note' ? p.notes.map(it => ({ it, level: 'note', reminder: true })) : []),
+    ...(filter == null ? (result.marked || []).filter(it => all || !scope?.ids || (it.ids || []).some(id => scope.ids.has(id))).map(it => ({ it, level: it.level, marked: true })) : []),
+  ]
+  const show = (it) => { setPicked(issueKey(it)); flashIssue(useCanvasStore, it) }
+  return (
+    <div aria-label="Layout check" data-check-list style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: 22 }}><RulesSwitch /></div>
+      <div data-check-scroll style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 6 * 48, overflowY: 'auto', margin: '0 -4px', padding: '0 4px', minWidth: 0 }}>
+        {!items.length && <span data-all-clear style={{ color: P.green, fontSize: 13, fontWeight: 600, padding: '4px 0' }}>✓ All clear</span>}
+        {items.map(({ it, level, reminder, marked }, i) => {
+          const [title, rest] = split(it.text)
+          const where = it.where && it.where !== title ? it.where : rest
+          const key = issueKey(it), on = picked === key || hiKey === key
+          return (
+            <div key={key + i} data-check-item={reminder ? undefined : key} data-check-level={level} data-check-marked={marked ? 'true' : undefined}
+              style={{ borderRadius: 8, background: on ? P.inset : 'transparent', opacity: marked ? 0.5 : 1, minWidth: 0 }}>
+              <button type="button" aria-label={it.text} title={reminder ? 'Open Project settings' : 'Show it on the plan · double-click to select it'}
+                onMouseEnter={() => { if (reminder || marked) return; clearTimeout(hover.current); hover.current = setTimeout(() => flashIssue(useCanvasStore, it), 180) }}
+                onMouseLeave={() => clearTimeout(hover.current)}
+                onClick={() => (reminder ? openSetup('settings') : show(it))}
+                onDoubleClick={() => { if (!reminder) selectIssue(useCanvasStore, it, name) }}
+                style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 9, padding: '6px 8px', border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', cursor: 'pointer', color: P.text, fontFamily: FONT, minWidth: 0 }}>
+                <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: LV[level]?.bg, color: LV[level]?.fg, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{level === 'note' ? 'i' : '!'}</span>
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                  <span style={{ fontSize: 13, lineHeight: '18px', color: P.strong }}>{title}{marked && <span style={{ fontSize: 11, color: P.muted, marginLeft: 6 }}>Marked as OK</span>}</span>
+                  {where && <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{where}</span>}
+                </span>
+              </button>
+              {on && !reminder && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '0 8px 6px 35px' }}>
+                  {!marked && it.fixAction && <MiniBtn aria-label={`Fix: ${it.fix}`} data-fix={key} title={`${it.fix} — Ctrl+Z puts it back`} onClick={() => doFix(useCanvasStore, it.fixAction)} strong>Fix</MiniBtn>}
+                  {!marked && it.kind === 'upright' && it.ids?.[0] && (
+                    <MiniBtn aria-label="Slide off column" data-slide-off={it.ids[0]} title={said[key] || 'Slide this row along its run, the least that clears the column — Ctrl+Z puts it back'}
+                      onClick={() => { const r = slideOffColumn(useCanvasStore, it.ids[0], useRowGroup.getState().keys); if (!r.ok) setSaid(s => ({ ...s, [key]: r.reason })) }}>{said[key] || 'Slide off column'}</MiniBtn>
+                  )}
+                  <MiniBtn aria-label={marked ? 'Undo mark' : 'Mark as OK'} title={marked ? 'Count it again' : 'Accept it: it stays listed, greyed, and no longer counts'} onClick={() => markCheckItem(useCanvasStore, it, !marked)}>{marked ? 'Undo mark' : 'Mark as OK'}</MiniBtn>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+const MiniBtn = ({ children, strong, ...rest }) => (
+  <button type="button" className="st-hov" {...rest}
+    style={{ height: 22, padding: '0 8px', border: 0, borderRadius: 5, background: strong ? P.accent : '#343A37', color: strong ? '#0F2A1F' : P.text, fontSize: 11, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</button>
+)

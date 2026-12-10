@@ -33,12 +33,14 @@ import { installRulesKeeper } from './rules/checkRules'   // (rules)
 import { useRackingSettings } from './utils/fillTool'
 import { ProjectSync } from './components/Project/ProjectSync'
 import { ProjectSetup } from './components/Project/ProjectSetup'
+import { installPanelKeeper } from './studio/panel/panelState'   // (panels-simple) — last: it loads the check
 
 /* Aisle labels only ever pair two directly facing rows: re-pairs them after
    deletes, pastes, undo/redo and every commit (utils/aisleKeeper.js). Once,
    for the life of the app (and once per hot reload of this module). */
 const stopAisleKeeper = installAisleKeeper(useCanvasStore, nanoid)
 const stopDimKeeper = installDimKeeper(useCanvasStore); void stopDimKeeper
+const stopPanelKeeper = installPanelKeeper(useCanvasStore); void stopPanelKeeper   // (panels-simple) the check closed: its list folds
 if (import.meta.hot) import.meta.hot.dispose(() => stopAisleKeeper())
 /* A copied row loses the row it was copied from's stamps (utils/rowEditKeeper.js). */
 const stopRowEditKeeper = installRowEditKeeper(useCanvasStore)

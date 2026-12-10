@@ -41,7 +41,9 @@ export function installFieldFocus(win = window) {
   const release = (e) => {
     const p = at; at = null
     if (!p || e.target !== p.t || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 3 || p.t.disabled || p.t.readOnly) return
-    win.setTimeout(() => { if (win.document.activeElement === p.t) selectAllOf(p.t) }, 0)
+    // (panels-simple) not once typing has begun — a late timer would select the first key typed and the next replace it
+    const v = p.t.value
+    win.setTimeout(() => { if (win.document.activeElement === p.t && p.t.value === v) selectAllOf(p.t) }, 0)
   }
   win.addEventListener('mousedown', down, true)
   win.addEventListener('mousedown', press, true)

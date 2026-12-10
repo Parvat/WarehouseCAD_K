@@ -69,6 +69,11 @@ export function runSteps(label, it, onProgress) {
     let r
     while (!(r = it.next()).done) { onProgress?.(r.value); await pause(r.value) }
     onProgress?.(1)
+    /* The last step (after the last pause) runs in one go — under load, seconds — and a Cancel or Esc pressed meanwhile
+       waits for it: without this it would land after the lock is gone and the finished layout would stay although
+       Cancel was pressed while the bar still showed. One more pause, at 100 %, straight after the last step (before
+       the plan draws the result): the layout as before on the plan, Cancel / Esc land, and the job ends there. */
+    await pause(1)
     return r.value
   })
 }

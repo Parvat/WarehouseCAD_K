@@ -85,9 +85,9 @@ export function scopeFigures(D, { rackIds = null, nos = null, lines = false, are
   let positions = 0
   if (lines) for (const x of sides) positions += x.positions
   else for (const [id, n] of D.pos) if (inR(id)) positions += n
-  const lostBy = { narrow: 0, column: 0, zone: 0, other: 0 }, lostRacks = new Set()
+  const lostBy = { narrow: 0, column: 0, zone: 0, other: 0, blocked: 0 }, lostRacks = new Set()
   for (const c of D.lost) if (inR(c.rackId)) { lostBy[c.reason] += c.n; lostRacks.add(c.rackId) }
-  const lost = lostBy.narrow + lostBy.column + lostBy.zone + lostBy.other
+  const lost = lostBy.narrow + lostBy.column + lostBy.zone + lostBy.other + lostBy.blocked
   const el = new Map()
   for (const x of sides) el.set(x.typeId, (el.get(x.typeId) || 0) + 1)
   const lv = sides.map(x => x.levels)

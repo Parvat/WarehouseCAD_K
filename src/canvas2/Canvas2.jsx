@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, memo } from 'rea
 import { Stage, Layer, Shape } from 'react-konva'
 import { Scene } from './Scene'
 import { useDevicePixelRatio } from './pixelRatio'
+import { useFontReflow } from './fontReflow'
 import { installMinText } from './minText'
 import { Overlays } from './Overlays'
 import { ResizeHandlesOverlay } from './ResizeHandlesOverlay'
@@ -197,6 +198,7 @@ export function Canvas2() {
   const stageRef = useRef(null)
   const size = useContainerSize(host)
   useDevicePixelRatio(stageRef, size.w > 0 && size.h > 0)   // (rack-design) drawn at the screen's density, kept in step
+  useFontReflow(stageRef, size.w > 0 && size.h > 0)         // the text measured again once the web fonts are in
 
   const gridSize = useCanvasStore(s => s.gridSize)
   const objects  = useCanvasStore(s => s.objects)

@@ -18,6 +18,7 @@ import { levelsResolver } from '../utils/elevations'
 import { coverLost } from './coverLost'   // (rack-round2 7)
 import { isOff, ruleProfile } from '../rules/checkRules'   // (rules)
 import { walkwayInNow } from '../utils/zoneCheck'
+import { blockedKeySet, blockedLost } from '../utils/blockedBays'   // (panels-simple) Block this bay
 
 const GS = 40
 
@@ -70,14 +71,17 @@ export function usableCapacity(objects, { profile, gridSize = GS, rules = DEFAUL
   const L = ledger || bayLedger(objects, gridSize, elevations)
   const gross = getLayoutCapacity(objects, rules, L, levelsResolver(elevations)).total   // (lane-positions: a lane rack's levels)
   const res = check !== undefined ? check : runColumnCheck(objects, { profile, gridSize, elevations })
-  const counts = (c) => { const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
+  // (panels-simple) a blocked bay is lost whole: nothing else is counted on it again
+  const blk = blockedKeySet(objects)
+  const counts = (c) => { if (c.bayIndex != null && blk.has(c.rackId + '|' + c.bayIndex)) return false; const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
   const inRackLost = res ? (res.rackConflicts || []).filter(counts).reduce((t, c) => t + (c.positionsLost || 0), 0) : 0
   const pickZoneLost = res ? (res.pickBlocks || []).filter(counts).reduce((t, c) => t + (c.positionsLost || 0), 0) : 0
   const prof = profile || MHE_PROFILES.reach
   const narrowLost = narrowAisleBlocks(objects, { profile: prof, gridSize, already: blockedKeys(res), elevations }).filter(counts).reduce((t, c) => t + c.positionsLost, 0)
   // (rack-round2 7) covered by a zone or an overlap with a rack that is not a beam rack, or behind a short face
   const cover = coverLost(objects, { gridSize, profile: prof, elevations, walkwayIn: walkwayInNow() })
-  return { gross, usable: Math.max(0, gross - inRackLost - pickZoneLost - narrowLost - cover.total), inRackLost, pickZoneLost, narrowLost, coverLost: cover.total }
+  const blockedN = blk.size ? blockedLost(objects, elevations, (id, b) => { const e = L.racks.get(id); return !e || e.counted[b] !== false }).reduce((t, c) => t + c.n, 0) : 0
+  return { gross, usable: Math.max(0, gross - inRackLost - pickZoneLost - narrowLost - cover.total - blockedN), inRackLost, pickZoneLost, narrowLost, coverLost: cover.total, blockedLost: blockedN }
 }
 
 /** One rack's positions lost to the same three causes as usableCapacity — in-rack columns, blocked pick zones,
@@ -85,12 +89,14 @@ export function usableCapacity(objects, { profile, gridSize = GS, rules = DEFAUL
 export function rackPositionsLost(rackId, objects, { profile, gridSize = GS, check, ledger, elevations = null } = {}) {
   const L = ledger || bayLedger(objects, gridSize, elevations)
   const res = check !== undefined ? check : runColumnCheck(objects, { profile, gridSize, elevations })
-  const mine = (c) => { if (c.rackId !== rackId) return false; const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
+  const blk = blockedKeySet(objects), cnt = (id, b) => { const e = L.racks.get(id); return !e || e.counted[b] !== false }
+  const mine = (c) => { if (c.rackId !== rackId) return false; if (c.bayIndex != null && blk.has(c.rackId + '|' + c.bayIndex)) return false; const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
   const sum = (list) => list.filter(mine).reduce((t, c) => t + (c.positionsLost || 0), 0)
   const prof = profile || MHE_PROFILES.reach
   return (res ? sum(res.rackConflicts || []) + sum(res.pickBlocks || []) : 0)
     + sum(narrowAisleBlocks(objects, { profile: prof, gridSize, already: blockedKeys(res), elevations }))
     + (coverLost(objects, { gridSize, profile: prof, elevations, walkwayIn: walkwayInNow() }).byRack.get(rackId) || 0)   // (rack-round2 7)
+    + (blk.size ? blockedLost(objects.filter(o => o.id === rackId), elevations, cnt).reduce((t, c) => t + c.n, 0) : 0)
 }
 
 /** The positions usableCapacity takes off, one entry per block, with its reason (the layout summary's "Lost to" —
@@ -100,8 +106,10 @@ export function rackPositionsLost(rackId, objects, { profile, gridSize = GS, che
 export function lostPositions(objects, { profile, gridSize = GS, check, ledger, elevations = null } = {}) {
   const L = ledger || bayLedger(objects, gridSize, elevations)
   const res = check !== undefined ? check : runColumnCheck(objects, { profile, gridSize, elevations })
-  const counts = (c) => { const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
+  const blk = blockedKeySet(objects)
+  const counts = (c) => { if (c.bayIndex != null && blk.has(c.rackId + '|' + c.bayIndex)) return false; const e = L.racks.get(c.rackId); return !e || c.bayIndex == null || e.counted[c.bayIndex] !== false }
   const out = []
+  if (blk.size) for (const c of blockedLost(objects, elevations, (id, b) => { const e = L.racks.get(id); return !e || e.counted[b] !== false })) out.push({ ...c, reason: 'blocked' })
   const take = (c, reason) => { if (counts(c) && c.positionsLost > 0) out.push({ rackId: c.rackId, bayIndex: c.bayIndex, faces: c.faces || [], n: c.positionsLost, reason }) }
   if (res) for (const c of [...(res.rackConflicts || []), ...(res.pickBlocks || [])]) take(c, 'column')
   const prof = profile || MHE_PROFILES.reach

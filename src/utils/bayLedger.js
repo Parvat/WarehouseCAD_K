@@ -173,3 +173,6 @@ export function bayLedger(objects, gridSize = 40, elevations = null) {
   cache = { objects, elevations, key, ledger }
   return ledger
 }
+
+/** (panels-simple) The positions bay `bi` of beam rack `r` holds (every face, every pallet deep) — Block this bay's loss. */
+export const bayPositionsAt = (r, bi, elevations = null) => (r && Array.isArray(r.beams) && r.beams[bi] != null ? bayPositions(r, r.beams[bi], bi, levelsResolver(elevations)) : 0)

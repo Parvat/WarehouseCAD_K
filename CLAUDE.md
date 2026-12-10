@@ -215,6 +215,11 @@ the mockup .dc.html files win over STUDIO.md; never invent a value — ask.** St
   TextInput / SelectField, Grid2, Toggle, Seg, Btn, IconBtn, Totals, Tag, CountChip, Note, Fold). The states drawn in
   the mockups are `src/studio/cards.jsx` (nothing selected C7, rack C1, zone C6, Check layout C5 — its own card
   state); everything else sits in Properties' one collapsed **More** fold. No light tokens and no Lucide in the card.
+- **The right panel (panels-simple; design/full.png, checks.png, checks-open.png — 1:1) replaces the card's tabs and More:**
+  240 wide (`PANEL_W`), `src/studio/panel/` — the Summary card always (`SummaryCard.jsx`: usable, per building, CHECKS dots
+  scoped to the selection, the problem list opening in place — `panelState.js`), the Properties card only with a selection
+  (`PropsCard.jsx`, one card per type, parts from `panel/parts.jsx`), BOM / Elevation / Details as windows over the plan
+  (`PanelWindow.jsx`). Generate keeps its 300 card. Tests REG-panel-*.
 - Later steps restyle the flyout rows, the selection bar, mode bars, notices and modals — the
   sections below still describe the pre-Studio panels those steps replace.
 

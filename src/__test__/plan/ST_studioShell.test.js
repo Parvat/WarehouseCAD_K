@@ -13,7 +13,8 @@ describe('ST — the frame', () => {
     const f = read('studio/StudioFrame.jsx'), t = read('studio/StudioTools.jsx'), css = read('studio/studio.css')
     expect(f).toMatch(/data-island="top-left" style=\{\{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' \}\}/)
     expect(f).toMatch(/data-island="top-right" style=\{\{ right: 16, top: 16, height: 44, gap: 4, padding: '0 6px' \}\}/)
-    expect(f).toMatch(/right: 16, top: 76, width: cardW, maxHeight: tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer — was: 152px only)
+    expect(f).toMatch(/right: 16, top: 76, width: PANEL_W, maxHeight,/)   // (panels-simple: 240 wide — was: the 300 card)
+    expect(f).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer)
     expect(f).toMatch(/data-island="bottom-left" style=\{\{ left: 16, bottom: 'calc\(20px \+ var\(--tally-lift, 0px\)\)', height: 40, gap: 2, padding: '0 4px' \}\}/)   // (tally round: above the open Tally drawer — was: bottom: 20)
     expect(f).toMatch(/data-island="bottom-right" style=\{\{ right: 16, bottom: 'calc\(20px \+ var\(--tally-island-lift, 0px\)\)', height: 40, gap: 2, padding: '0 4px' \}\}/)
     expect(t).toMatch(/data-island="rail" style=\{\{ left: 16, top: 76, width: 48, flexDirection: 'column', gap: 4, padding: '6px 0' \}\}/)
@@ -22,9 +23,9 @@ describe('ST — the frame', () => {
     // islands and pill: the mockup's surface, line, radius and shadow
     expect(css).toMatch(/\.st-island \{[\s\S]*?background:#1F2321; border:1px solid #323835; border-radius:10px; box-shadow:0 8px 24px rgba\(15,18,16,\.18\);/)
     expect(css).toMatch(/\.st-pill \{[\s\S]*?background:#1F2321; border:1px solid #323835; border-radius:12px; box-shadow:0 10px 28px rgba\(15,18,16,\.22\);/)
-    // the card's tabs: inset track, the neutral active segment
-    expect(f).toMatch(/display: 'flex', padding: 3, borderRadius: 8, background: '#2A2F2C'/)
-    expect(f).toMatch(/background: on \? '#3A403C' : 'transparent', fontSize: 13, fontWeight: on \? 500 : 400, color: on \? '#F2F4F1' : '#9AA29C'/)
+    // (panels-simple) no tabs: the Summary card, then the Properties card
+    expect(/role="tablist"/.test(f)).toBe(false)
+    expect(f).toMatch(/<SummaryCard \/>\r?\n\s+<PropsCard \/>/)
   })
   it('ST-canvas: the canvas fills the window on the ground colour with the 20px dot grid; the old top bar, library panel and right panel frame are gone', () => {
     const c2 = read('canvas2/Canvas2.jsx'), app = read('App.jsx')
@@ -37,7 +38,7 @@ describe('ST — the frame', () => {
   it('ST-labels: Generate on an empty plan, Regenerate once racks exist; Check carries the count chip; Export is the mint primary', () => {
     const f = read('studio/StudioFrame.jsx')
     expect(f).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)
-    expect(f).toMatch(/{ bg: '#5A2A20', fg: '#FFB4A3', n: e }/)
+    expect(f).toMatch(/<span data-check-dots[^>]*><Dots p=\{all\} onDot=\{onDot\} \/><\/span>/)   // (panels-simple: the Summary card's dots, the whole layout — was: one count chip)
     expect(f).toMatch(/background: '#7BD3A4', color: '#0F2A1F', fontSize: 13, fontWeight: 600 \}\}>Export</)
   })
   it('ST-scrollbars: one global scrollbar style — thin, 8px, the mockup\'s thumb and border; no other scrollbar rule', () => {

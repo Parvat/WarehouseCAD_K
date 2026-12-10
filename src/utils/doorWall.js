@@ -181,7 +181,13 @@ export function doorNumbers(objects, gs = 40) {
   const cmp = (a, b) => { for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; if (Math.abs(d) > 1e-6) return d } return 0 }
   const order = [...doors].sort((p, q) => cmp(keyOf.get(p.id), keyOf.get(q.id)))
   // (doors5) just the number — one sequence for every door, dock, drive-in and man doors alike
-  const out = new Map()
-  order.forEach((d, i) => out.set(d.id, String(i + 1)))
+  // (panels-simple) a door's own Number (meta.doorNo, typed on its card) is kept; the rest count on, skipping the numbers taken
+  const out = new Map(), taken = new Set(doors.map(d => d.meta?.doorNo).filter(Boolean).map(String))
+  let n = 0
+  for (const d of order) {
+    if (d.meta?.doorNo) { out.set(d.id, String(d.meta.doorNo)); continue }
+    do n++; while (taken.has(String(n)))
+    out.set(d.id, String(n))
+  }
   return out
 }

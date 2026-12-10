@@ -732,8 +732,10 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     expect(/useElevMode/.test(src('canvas2/Canvas2.jsx') + src('canvas2/Scene.jsx') + src('canvas2/useCanvasInteraction.js') + src('hooks/useKeyboardShortcuts.js') + src('canvas2/ElevationsCanvas.jsx'))).toBe(false)
     // Studio: the right card (300 wide, StudioFrame.jsx) holds the two tabs; their content is RightPanelTabs
     const rp = src('components/RightPanel/index.jsx'), card = src('studio/StudioFrame.jsx')
-    expect(card).toMatch(/>Properties<\/button>[\s\S]*>Elevations<\/button>/)
-    expect(card).toMatch(/right: 16, top: 76, width: cardW, maxHeight: tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer — was: 152px only)
+    // (panels-simple) no tabs: Elevations opens as a window over the plan (studio/panel/PanelWindow.jsx); the panel 240 wide
+    expect(/role="tablist"/.test(card)).toBe(false)
+    expect(src('studio/panel/PanelWindow.jsx')).toMatch(/<ElevationsTab \/>/)
+    expect(card).toMatch(/right: 16, top: 76, width: PANEL_W, maxHeight,/)
     expect(rp).toMatch(/<ElevationsTab \/>/)
     expect([RP.panelWidth({ tab: 'elevations', elevW: 520 }), RP.panelWidth({ tab: 'properties', elevW: 520 })]).toEqual([520, 272])
     RP.setRightPanel({ tab: 'elevations', elevW: 555 })

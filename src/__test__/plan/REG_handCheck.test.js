@@ -827,7 +827,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([ol.length, Math.abs(ol[0][0] - pick.w * z) < 3, Math.abs(ol[0][1] - pick.h * z) < 3]).toEqual([1, true, true])
       // no bar (col-grid round) and no Show clearances in the card (col-card round: Column clearances is in the View card) —
       // (col-bubbles round) no numbers for the picked column either: View > Column clearances alone draws them
-      expect([(await L.bar())?.kind, await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('switch', { name: 'Show clearances' }).count()]).toEqual(['column', 0])   // (dealer-fixes-a, round 2: a column's bar has its Move switch — was: no bar)
+      expect([(await L.bar())?.kind, await L.page.getByRole('region', { name: 'Properties' }).getByRole('switch', { name: 'Show clearances' }).count()]).toEqual(['column', 0])   // (dealer-fixes-a, round 2: a column's bar has its Move switch — was: no bar)
       await L.page.waitForTimeout(300)
       expect(await numberSpots()).toEqual([])
       // locked: a drag from it moves nothing; the arrows move nothing; Delete deletes nothing
@@ -2186,7 +2186,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await L.click(c)
       expect(await L.selected()).toEqual(['column_grid'])
-      const lockBtn = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
+      const lockBtn = L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
       expect(await lockBtn.getAttribute('aria-label')).toBe('Unlock')
       await lockBtn.click(); await L.page.waitForTimeout(150)
       expect((await gridOf()).locked).toBe(false)
@@ -2225,7 +2225,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(c).toBeTruthy()
       await L.click(c)
       expect(await L.selected()).toEqual(['column_grid'])
-      const lockBtn = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
+      const lockBtn = L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
       // the Columns layer opens locked as saved (Generate's lock): Ctrl+L unlocks it by hand first
       expect([await lockBtn.count(), await lockBtn.getAttribute('aria-label')]).toEqual([1, 'Unlock'])
       await L.page.keyboard.press('Control+l'); await L.page.waitForTimeout(150)
@@ -2378,7 +2378,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await L.click(c)
       // (col-grid round: the lock is in the column grid's card — no bar over a column)
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('button', { name: 'Unlock' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Unlock' }).click(); await L.page.waitForTimeout(150)
       const saved = await L.S('return SL.serializeScene(S.getState())')
       await L.page.close()
       L = await B.openLayout(app, saved)
@@ -2413,7 +2413,7 @@ describe('REG — the hand check by real clicks', () => {
     it('REG-load-paths (click): every way a layout is opened — the autosave restored on a refresh, Open… in the layout menu, Ctrl+O, and back from the Hub with Draw — has its Columns layer locked as saved, no lock on the grid object (Fix 6 round 6); a column clicked shows Unlock pressed in its card, a drag moves nothing, and one click unlocks and locks it again', async () => {
       const B = await import('./handCheck/browser.js'), os = await import('node:os'), path = await import('node:path'), fs = await import('node:fs')
       // (col-grid round: the padlock is in the column grid's card — no bar over a column)
-      const bar = () => L.page.getByRole('tabpanel', { name: 'Properties' })
+      const bar = () => L.page.getByRole('region', { name: 'Properties' })
       const grid = () => L.S('const st = S.getState(), g = st.objects.find(o => o.type === "column_grid"); return { locked: !!st.layers.find(l => l.id === "columns")?.locked, obj: !!g.locked }')
       /** the Columns layer as this path left it, then its padlock with real clicks */
       const check = async (how, as = { locked: true, obj: false }) => {
@@ -2509,7 +2509,7 @@ describe('REG — the hand check by real clicks', () => {
       await zoomOutTill(7)
       const c = await L.S(colAt), l0 = await lines(), gs = await gs7()
       await L.click(c)
-      const lockBtn = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
+      const lockBtn = L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: /^(Lock|Unlock)$/ })   // (col-grid round: in the column grid's card — no bar over a column)
       expect([await L.selected(), await lockBtn.getAttribute('aria-label'), await lockBtn.getAttribute('aria-pressed')]).toEqual([['column_grid'], 'Unlock', 'true'])
       await L.drag(c, { x: c.x + 3 * gs, y: c.y + gs / 4 }); await L.page.waitForTimeout(250)
       expect(await lines()).toEqual(l0)
@@ -2713,7 +2713,7 @@ describe('REG — the hand check by real clicks', () => {
 
     /* ── BOM v1: the BOM tab (studio/BomTab.jsx, utils/bom.js) by real clicks. Every fixture: one elevation, 4 levels
        (level 1 on the floor), 20′ frames, 96″ beams only ── */
-    const bomTab = async () => { await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(200) }
+    const bomTab = async () => { await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(200) }
     /** the rack lines' numbering chosen in the View card, under Row numbers (legend round — was: in the BOM tab) */
     const setNumbering = async (mode) => {
       await L.page.getByRole('button', { name: 'View', exact: true }).click(); await L.page.waitForTimeout(150)
@@ -2748,7 +2748,7 @@ describe('REG — the hand check by real clicks', () => {
       const card = L.page.locator('[data-island="right-card"]')
       const snap = {}
       snap.card = await card.innerText()
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(300)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
       snap.elevations = await card.innerText()
       await bomTab()
       snap.bom = await bomRows()
@@ -2835,7 +2835,7 @@ describe('REG — the hand check by real clicks', () => {
     const sheetOf = () => L.page.getByLabel('Elevation drawing').first()
     const drawnBeams = (d = sheetOf()) => d.locator('rect[data-tag="beam"]').count()
     const editSheet = async () => {
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(200)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(200)
       await L.page.getByRole('button', { name: /^Edit .* on the sheet$/ }).first().click(); await L.page.waitForTimeout(200)
     }
     const saveSheet = async () => { await L.page.getByLabel('Editing on the sheet').getByRole('button', { name: 'Save', exact: true }).click(); await L.page.waitForTimeout(250) }
@@ -3472,7 +3472,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await L.S('return S.getState().selectedIds'), (await tabsNow())[sec.id].bold]).toEqual([[sec.id], true])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       // the Sections list still names it
-      expect(await L.page.getByRole('tabpanel', { name: 'Properties' }).getByText('Section 1', { exact: true }).count()).toBeGreaterThan(0)
+      expect(await L.page.getByRole('region', { name: 'Properties' }).getByText('Section 1', { exact: true }).count()).toBeGreaterThan(0)
       // off again: gone
       await toggle.click(); await L.page.waitForTimeout(150)
       expect([await viewState('Section names'), await tabsNow()]).toEqual(['false', {}])
@@ -3590,7 +3590,7 @@ describe('REG — the hand check by real clicks', () => {
       await clearRacks()
       const b = await innerBox(), s = await drawIn(b, 0.05, 0.08, 0.6, 0.9)
       // the card: Equipment — Project forklift by default; VNA / turret chosen, filled (its 7 ft)
-      const eqSel = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' })
+      const eqSel = L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' })
       expect(await eqSel.inputValue()).toBe('')
       await eqSel.selectOption('vna'); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
@@ -3604,7 +3604,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       // the section set to Reach truck in its card (its outline clicked)
       await L.click(await grip(s.id))
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
       expect(await L.S('return S.getState().objects.find(o => o.id === arg).equipment', s.id)).toBe('reach')
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       // the bar over it: the section's, read-only
@@ -3660,7 +3660,7 @@ describe('REG — the hand check by real clicks', () => {
     const sectionWith = async (a, c, equipment) => {
       await onCanvasAll([a, c]); await drawRect(a, c)
       const sec = (await secsNow()).slice(-1)[0]
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption(equipment); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption(equipment); await L.page.waitForTimeout(150)
       return sec
     }
     const checkItems = async () => {
@@ -3764,7 +3764,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('button', { name: 'Fit', exact: true }).click(); await L.page.waitForTimeout(300)
       await sectionTool('Rectangle')
       await sectionWith({ x: x0 - 3 * gs, y: y0 - 6 * gs }, { x: x0 + 2 * w + 5 * gs + 3 * gs, y: y0 + h + 6 * gs }, 'custom')
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       for (const [name, v] of [['Aisle to pick (ft)', '7'], ['Space to move (ft)', '5']]) { const f = card.getByRole('spinbutton', { name }); await f.click(); await f.fill(v)   /* (dimensions H: a length field) */; await f.press('Enter'); await L.page.waitForTimeout(100) }
       expect(await L.S('const s = S.getState().objects.find(o => o.type === "section_area"); return [s.equipment, s.custom]')).toEqual(['custom', { pickFt: 7, moveFt: 5 }])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
@@ -3814,7 +3814,7 @@ describe('REG — the hand check by real clicks', () => {
       await sectionTool('Rectangle')
       const a0 = { x: b.x0 + (b.x1 - b.x0) * 0.04, y: b.y0 + (b.y1 - b.y0) * 0.06 }, a1 = { x: b.x0 + (b.x1 - b.x0) * 0.6, y: b.y0 + (b.y1 - b.y0) * 0.94 }
       await onCanvasAll([a0, a1]); await drawRect(a0, a1)
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const sec = (await secsNow())[0]
       const f0 = { x: sec.x + sec.w * 0.04, y: sec.y + sec.h * 0.04 }, f1 = { x: sec.x + sec.w * 0.96, y: sec.y + sec.h * 0.96 }
@@ -3851,7 +3851,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
       const setEq = async (v, custom) => {
         await L.click(await grip(sec.id))
-        const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+        const card = L.page.getByRole('region', { name: 'Properties' })
         await card.getByRole('combobox', { name: 'Section equipment' }).selectOption(v); await L.page.waitForTimeout(150)
         if (custom) for (const [name, val] of [['Aisle to pick (ft)', custom.pick], ['Space to move (ft)', custom.move]]) { const f = card.getByRole('spinbutton', { name }); await f.click(); await f.fill(val)   /* (dimensions H) */; await f.press('Enter'); await L.page.waitForTimeout(100) }
         await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
@@ -3877,7 +3877,7 @@ describe('REG — the hand check by real clicks', () => {
       const a0 = { x: b.x0 + (b.x1 - b.x0) * 0.04, y: b.y0 + (b.y1 - b.y0) * 0.06 }, a1 = { x: b.x0 + (b.x1 - b.x0) * 0.5, y: b.y0 + (b.y1 - b.y0) * 0.94 }
       await onCanvasAll([a0, a1]); await drawRect(a0, a1)
       expect([await ask().count(), await L.page.getByRole('alertdialog').count()]).toEqual([0, 0])
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const sec = (await secsNow())[0]
       // Fill: outside the section the Aisle is typed — 9 typed there
@@ -4007,7 +4007,7 @@ describe('REG — the hand check by real clicks', () => {
       // a reach-truck section: a fill inside it uses the section — the bar's Aisle typed 6 ft
       await clearRacks()
       const s = await drawIn(b, 0.05, 0.08, 0.6, 0.9)
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await fillOn()
       await typeAisle('6')
@@ -4189,7 +4189,7 @@ describe('REG — the hand check by real clicks', () => {
       const label = await tabAt(s.id)
       await onCanvasAll([label])
       await L.click(label)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       expect([await L.selected(), await card.getByRole('textbox', { name: 'Name' }).inputValue(), await card.getByLabel('Section width').count(), await card.getByLabel('Section length').count()]).toEqual([['section_area'], 'Section 1', 1, 1])
       // the card's Name: typed
       const name = card.getByRole('textbox', { name: 'Name' })
@@ -4378,7 +4378,7 @@ describe('REG — the hand check by real clicks', () => {
       const words = (px) => L.S('return import("/src/utils/bom.js").then(B => B.ftIn(arg / (S.getState().gridSize || 40) * 12))', px)
       // (legend round: no name tag on the floor — its width and length are in Properties; was: on its tag)
       expect(await dims(C.id)).toBe(null)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), digits = (t) => String(t).replace(/[^0-9]/g, '')
+      const card = L.page.getByRole('region', { name: 'Properties' }), digits = (t) => String(t).replace(/[^0-9]/g, '')
       expect([digits(await card.getByLabel('Section width').inputValue()), digits(await card.getByLabel('Section length').inputValue())]).toEqual([digits(await words(C.w)), digits(await words(C.h))])
       expect(await L.page.evaluate(() => window.Konva.stages[0].find(n => /^secdim:/.test(n.name())).length)).toBe(0)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.mouse.move(5, 890); await L.page.waitForTimeout(150)
@@ -4505,7 +4505,7 @@ describe('REG — the hand check by real clicks', () => {
       const b = await innerBox(), at = (fx, fy) => ({ x: b.x0 + (b.x1 - b.x0) * fx, y: b.y0 + (b.y1 - b.y0) * fy })
       const S1 = await drawIn(b, 0.05, 0.08, 0.5, 0.9)
       // its Equipment: VNA / turret (7 ft aisles)
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
       expect(await L.S('return S.getState().selectedIds')).toEqual([S1.id])
       const inS = async () => { const ids = await rackIdsNow(), mine = await racksIn(S1.id); return { all: ids.length, inside: ids.filter(id => mine.includes(id)).length } }
       const gapsFt = () => L.S('return import("/src/generate/rowAisles.js").then(RA => RA.rowAisleGaps(S.getState().objects.filter(o => /^rack_/.test(o.type))).map(g => g.gapLen / (S.getState().gridSize || 40)).filter(ft => ft > 2))')
@@ -4611,7 +4611,7 @@ describe('REG — the hand check by real clicks', () => {
     it('REG-section-size (click): a rectangle\u2019s Width and Length typed in the card — one undo each, the top-left stays; too big, it stops at the wall', async () => {
       await openSections()
       const b = await innerBox(), gs = await gs7(), s = await drawIn(b, 0.1, 0.1, 0.4, 0.4)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), h0 = await hist7()
+      const card = L.page.getByRole('region', { name: 'Properties' }), h0 = await hist7()
       const w = card.getByRole('textbox', { name: 'Section width' })
       await w.click(); await w.fill("40'"); await w.press('Enter'); await L.page.waitForTimeout(150)
       let o = await secObj(s.id)
@@ -4744,7 +4744,7 @@ describe('REG — the hand check by real clicks', () => {
     it('REG-section-boundary (click): Boundary None · Fence · Wall (typed thickness) in the card; with one, the door tool snaps to the section\u2019s edge and the door cuts it', async () => {
       await openSections()
       const b = await innerBox(), gs = await gs7(), s = await drawIn(b, 0.1, 0.1, 0.4, 0.4)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const runs = (kind) => L.page.evaluate(([id, k]) => window.Konva.stages[0].findOne(n => n.name() === 'obj:' + id).find('.section-' + k).length, [s.id, kind])
       await card.getByRole('group', { name: 'Section boundary' }).getByRole('button', { name: 'Fence' }).click(); await L.page.waitForTimeout(150)
       expect([(await secObj(s.id)).boundary, await runs('fence')]).toEqual(['fence', 4])
@@ -4945,7 +4945,7 @@ describe('REG — the hand check by real clicks', () => {
       const b = await innerBox(), s = await drawIn(b, 0.1, 0.1, 0.4, 0.4)
       const bar = L.page.locator('[data-selection-bar]')
       expect(await bar.getByRole('button', { name: 'Add door' }).count()).toBe(0)
-      await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('group', { name: 'Section boundary' }).getByRole('button', { name: 'Fence' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('group', { name: 'Section boundary' }).getByRole('button', { name: 'Fence' }).click(); await L.page.waitForTimeout(150)
       await bar.getByRole('button', { name: 'Add door' }).click(); await L.page.waitForTimeout(150)
       expect(await L.S('return S.getState().activeTool')).toBe('door')
       const doors = () => L.S('return S.getState().objects.filter(o => ["struct_egress", "struct_loading_dock", "struct_drive_in"].includes(o.type)).map(o => o.sectionId || null)')
@@ -5091,8 +5091,8 @@ describe('REG — the hand check by real clicks', () => {
 
     /* ── Summary follows selection (STUDIO.md §7a): the right card's Properties tab — the layout's summary with nothing
        selected, a section's, a rack line's (its mini BOM), a bay's; every number the BOM's, the Tally's, usable's ── */
-    const propsTab = async () => { await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200) }
-    const card = () => L.page.getByRole('tabpanel', { name: 'Properties' })
+    const propsTab = async () => { await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200) }
+    const card = () => L.page.getByRole('region', { name: 'Properties' })
     /** the figures a summary shows, by their data-sum key — `scope`: its aria-label ('Layout summary', 'Section summary', …) */
     const sums = (scope) => card().getByLabel(scope, { exact: true }).evaluate(el => Object.fromEntries([...el.querySelectorAll('[data-sum]')].map(e => [e.getAttribute('data-sum'), e.textContent])))
     const num = (t) => Number(String(t).replace(/,/g, '').replace(/ bays?$/, ''))
@@ -5480,7 +5480,7 @@ describe('REG — the hand check by real clicks', () => {
       const l = c0.lines[Math.floor(c0.lines.length / 2)]
       const p = c0.rot ? { x: (l.cross[0] + l.cross[1]) / 2, y: (l.lo + l.hi) / 2 } : { x: (l.lo + l.hi) / 2, y: (l.cross[0] + l.cross[1]) / 2 }
       await onCanvasAll([p]); await L.click(p)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       expect([await L.S('return S.getState().selectedIds.length'), await card.getByRole('textbox', { name: 'Cross-aisle position' }).count()]).toEqual([0, 1])
       // the drag, held mid-way: the runs live
       const h0 = await hist7(), q = await L.toScreen(p), dpx = 2 * c0.pitch * (await L.S('return S.getState().zoom'))
@@ -5505,7 +5505,7 @@ describe('REG — the hand check by real clicks', () => {
       const { c0 } = await aCross(), l = c0.lines[Math.floor(c0.lines.length / 2)]
       const p = c0.rot ? { x: (l.cross[0] + l.cross[1]) / 2, y: (l.lo + l.hi) / 2 } : { x: (l.lo + l.hi) / 2, y: (l.cross[0] + l.cross[1]) / 2 }
       await onCanvasAll([p]); await L.click(p)
-      const box = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('textbox', { name: 'Cross-aisle position' })
+      const box = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Cross-aisle position' })
       const h0 = await hist7(), gs = await gs7()
       await box.click(); await box.fill(String(c0.pos + 2 * c0.pitch / gs)); await box.press('Enter'); await L.page.waitForTimeout(300)
       expect((await crossNow()).some(c => c.rot === c0.rot && Math.abs(c.lo - (c0.lo + 2 * c0.pitch)) < 1)).toBe(true)
@@ -5825,7 +5825,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('v'); await L.page.waitForTimeout(100)        // Select again
       await pickGrid()                                                                    // a click on a column, Esc: the grid
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const unlock = card.getByRole('button', { name: 'Unlock' })
       if (await unlock.count()) { await unlock.click(); await L.page.waitForTimeout(150) }
       await card.getByRole('group', { name: 'Columns on the walls' }).getByRole('button', { name: 'No' }).click(); await L.page.waitForTimeout(250)
@@ -5873,7 +5873,7 @@ describe('REG — the hand check by real clicks', () => {
       }
       // typed: one bay short of the high end — it goes there, the run beyond it 1 bay (fixes-x 3: no 3-bay minimum)
       await onCanvasAll([p]); await L.click(p); await L.page.waitForTimeout(150)
-      const box = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('textbox', { name: 'Cross-aisle position' }), gs = await gs7()
+      const box = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Cross-aisle position' }), gs = await gs7()
       await box.click(); await box.fill(String(c.pos + (nb - 1) * c.pitch / gs)); await box.press('Enter'); await L.page.waitForTimeout(300)
       expect([...(await rowsBy(area)).values()].every(q => q.length === 2)).toBe(true)
       expect((await crossNow()).some(k => k.lines.some(m => m.nb === 1))).toBe(true)
@@ -5913,7 +5913,7 @@ describe('REG — the hand check by real clicks', () => {
       // drawn: hatched, labelled
       expect(await L.page.evaluate(() => [window.Konva.stages[0].find('.tunnel-bay').length > 0, window.Konva.stages[0].find('.tunnel-label').map(t => t.text())])).toEqual([true, ['TUNNEL']])
       // picked (the tool ended with it picked): its card, its elevation with the opening
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       expect(await card.getByLabel('Tunnel elevation').locator('text').allTextContents()).toContain('TUNNEL · L1–L2 out')
       // Levels removed 1 in the card: one level back, one undo
       const h1 = await hist7(), lv = card.getByRole('spinbutton', { name: 'Tunnel levels removed' }).or(card.getByRole('textbox', { name: 'Tunnel levels removed' }))
@@ -6013,7 +6013,7 @@ describe('REG — the hand check by real clicks', () => {
       const cut = await runs()
       const c = (await crossNow()).find(k => k.lines.some(m => f.ids.includes(m.a)))
       expect(c).toBeTruthy()
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const pickNow = () => L.S('return import("/src/utils/crossAisleTool.js").then(X => !!X.useCrossAislePick.getState().pick)')
       const l = c.lines[Math.floor(c.lines.length / 2)], p = { x: (l.lo + l.hi) / 2, y: (l.cross[0] + l.cross[1]) / 2 }
       const nb = Math.min(...c.lines.map(m => m.nb)), na = Math.min(...c.lines.map(m => m.na))
@@ -6077,7 +6077,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(want108).toBeGreaterThan(0)
       expect(await bom108()).toBe(want108)
       // the card: its Width; 10 ft → 120 in, one undo
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), cw = card.getByRole('textbox', { name: 'Tunnel width' })
+      const card = L.page.getByRole('region', { name: 'Properties' }), cw = card.getByRole('textbox', { name: 'Tunnel width' })
       expect(await cw.inputValue()).toMatch(/^9/)
       const h1 = await hist7()
       await cw.click(); await cw.fill('10'); await cw.press('Enter'); await L.page.waitForTimeout(300)
@@ -6325,7 +6325,7 @@ describe('REG — the hand check by real clicks', () => {
       // the building picked by a click on its top wall
       const pick = async () => { const f = await fpNow(), w = { x: (f.x0 + f.x1) / 2, y: f.y0 + 2 }; await onCanvasAll([w]); await L.click(w); await L.page.waitForTimeout(250); expect(await L.S('return S.getState().selectedIds')).toEqual([f.id]) }
       await pick()
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const typeField = async (label, v) => { const f = card.getByLabel(label); await f.click(); await f.fill(String(v)); await f.press('Enter'); await L.page.waitForTimeout(400) }
       // Width 200: the plan's building (its corners) 200 ft, the left wall held; the racks past the new wall gone
       let h0 = await hist7()
@@ -6381,7 +6381,7 @@ describe('REG — the hand check by real clicks', () => {
       const outsideNow = () => L.S(`return import('/src/generate/columnCheck.js').then(CC => import('/src/utils/floorGeom.js').then(G => { const st = S.getState(), f = st.objects.find(o => /^fp_/.test(o.type)), p = G.innerOutline(f, st.gridSize || 40)
         return st.objects.filter(o => /^rack_/.test(o.type)).filter(o => { const q = CC.rackFootprint(o); return !G.boxOnFloor(p, { x: q.x + 0.5, y: q.y + 0.5, w: q.w - 1, h: q.h - 1 }) }).map(o => o.id) }))`)
       const notice = L.page.locator('[role="status"][aria-label="Notice"]')
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const shrinkTo = async (ft) => {
         const f = await L.S('return (() => { const f = S.getState().objects.find(o => /^fp_/.test(o.type)); const xs = f.fpVerts.map(q => q.x), ys = f.fpVerts.map(q => q.y); return { id: f.id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ys) + 2 } })()')
         await onCanvasAll([f]); await L.click(f); await L.page.waitForTimeout(250)
@@ -6436,7 +6436,7 @@ describe('REG — the hand check by real clicks', () => {
         const v = f.fpVerts, X0 = Math.min(...v.map(q => q.x)), X1 = Math.max(...v.map(q => q.x)), Y0 = Math.min(...v.map(q => q.y)), Y1 = Math.max(...v.map(q => q.y))
         return { grids: JSON.stringify(grids), racks: JSON.stringify(st.objects.filter(o => /^rack_/.test(o.type)).map(o => [o.id, o.x, o.y, o.width, o.beams.length])), cols, X0, X1, Y0, Y1 } })`)
       const notice = L.page.locator('[role="status"][aria-label="Notice"]')
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const shrink = async (label, ft) => {
         const s0 = await state(), w = { x: (s0.X0 + s0.X1) / 2, y: s0.Y0 + 2 }
         await onCanvasAll([w]); await L.click(w); await L.page.waitForTimeout(250)
@@ -6519,13 +6519,13 @@ describe('REG — the hand check by real clicks', () => {
     it('REG-line-numbering (click): the View card’s Numbering (under Row numbers — legend round; was: in the BOM tab) — Per section: each section’s rows R1, R2 … from 1, no letter codes (row-numbering fixes; was: its code in front, L1 …); the plan’s chips filled with the section’s colour (one from the palette for a section with none), the text white or dark; the BOM’s lists say the section — "Left > R1–R3"; the CSV a Section column and R3; saved with the layout; Continuous again: R1 … across, no chips (row-numbering round)', async () => {
       const [s1, s2] = await twoSections()
       // the two sections named Left and Right in their card (a click on each in the Sections list) — no Code field any more
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(150)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(150)
       for (const [s, nm] of [[s1, 'Left'], [s2, 'Right']]) {
         await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
-        await L.page.getByRole('tabpanel', { name: 'Properties' }).locator('[data-section-row="' + s.id + '"]').click(); await L.page.waitForTimeout(150)
-        const name = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('textbox', { name: 'Name', exact: true })
+        await L.page.getByRole('region', { name: 'Properties' }).locator('[data-section-row="' + s.id + '"]').click(); await L.page.waitForTimeout(150)
+        const name = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Name', exact: true })
         await name.click(); await name.fill(nm); await name.press('Enter'); await L.page.waitForTimeout(150)
-        expect(await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('textbox', { name: 'Section code' }).count()).toBe(0)
+        expect(await L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Section code' }).count()).toBe(0)
       }
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(100)
       await bomTab()
@@ -6653,7 +6653,7 @@ describe('REG — the hand check by real clicks', () => {
       await open()
       await pickGrid()
       // Generate leaves the Columns layer locked (the card read-only): unlocked from the card's padlock first
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const unlock = card.getByRole('button', { name: 'Unlock' })
       if (await unlock.count()) { await unlock.click(); await L.page.waitForTimeout(150) }
       for (const f of ['Column X spacing', 'Column Y spacing', 'Column width', 'Column depth']) expect([f, await card.getByLabel(f, { exact: true }).count()]).toEqual([f, 1])
@@ -6746,7 +6746,7 @@ describe('REG — the hand check by real clicks', () => {
       await zoomOutTill(7)
       const c = await L.S(colAt), gs = await gs7()
       await L.click(c)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       expect([await L.selected(), (await L.bar())?.kind, await L.page.getByText('Drag to move its line').count()]).toEqual([['column_grid'], 'column', 0])   // (dealer-fixes-a, round 2: a column's bar has its Move switch — was: no bar)
       // the whole grid (Esc): no bar either; (col-card round) no Show clearances in its card — the View card's Column
       // clearances: with nothing selected, every column's numbers on, then off
@@ -6825,8 +6825,8 @@ describe('REG — the hand check by real clicks', () => {
     }, T)
 
     /* ── col-bubbles round: Columns on the walls Yes / No (no offsets); a gridline's bubble dragged moves its line ── */
-    const unlockCard = async () => { const u = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('button', { name: 'Unlock' }); if (await u.count()) { await u.click(); await L.page.waitForTimeout(150) } }
-    const walls = () => L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('group', { name: 'Columns on the walls' })
+    const unlockCard = async () => { const u = L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Unlock' }); if (await u.count()) { await u.click(); await L.page.waitForTimeout(150) } }
+    const walls = () => L.page.getByRole('region', { name: 'Properties' }).getByRole('group', { name: 'Columns on the walls' })
     /** the columns as drawn and the card's Result figures */
     const figures = () => L.S(`return Promise.all([import('/src/utils/columnGrid.js'), import('/src/generate/columnCheck.js')]).then(([CG, CC]) => { const st = S.getState(), gs = st.gridSize || 40, g = st.objects.find(o => o.type === 'column_grid')
       const r = CG.gridResult(g, st.objects, gs, CC.expandColumnGrid); return { cols: H.columnRectsOf(st.objects, gs).map(c => [Math.round(c.x), Math.round(c.y)].join(',')).join('|'), count: r.count, range: r.range, lastX: r.lastX, lastY: r.lastY } })`)
@@ -6839,7 +6839,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return (({ x, y, spacingX, spacingY, columnW, columnH }) => ({ x, y, sx: (spacingX || []).join(), sy: (spacingY || []).join(), w: columnW, h: columnH }))(S.getState().objects.find(o => o.type === "column_grid"))')).toEqual(asSaved(fileGrid))
       const f0 = await figures()
       await pickGrid(); await unlockCard()
-      expect([await walls().getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed'), await L.page.getByRole('tabpanel', { name: 'Properties' }).locator('[data-column-count]').count()]).toEqual(['true', 1])
+      expect([await walls().getByRole('button', { name: 'Yes' }).getAttribute('aria-pressed'), await L.page.getByRole('region', { name: 'Properties' }).locator('[data-column-count]').count()]).toEqual(['true', 1])
       expect(await figures()).toEqual(f0)                                                  // shown, not changed
       // a saved project whose grid has no line on a wall (an old offset grid): loads exactly as saved, the card reads No
       const gs = await gs7(), shifted = { ...fileGrid, x: fileGrid.x + 5 * gs, y: fileGrid.y + 5 * gs }
@@ -6892,7 +6892,7 @@ describe('REG — the hand check by real clicks', () => {
       const beyondB = l1.xs.map((v, i) => (i === 0 || (heldB && i === l1.xs.length - 1) ? v === l0.xs[i] : Math.abs(v - l0.xs[i] - dB) < 1e-6)).every(Boolean)
       expect([beyondB, l1.ys.join(), Math.abs(dB - 6 * gs) <= 1 / z + gs / 12 + 1e-6 /* (the mouse lands on whole screen px) */, (q => Math.abs(q - Math.round(q)) < 1e-6)(dB / (gs / 12)), (await hist7()) - h0]).toEqual([true, l0.ys.join(), true, true, 1])
       // the card: X spacing Varies; a spacing typed: even again
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), fx = card.getByLabel('Column X spacing', { exact: true })
+      const card = L.page.getByRole('region', { name: 'Properties' }), fx = card.getByLabel('Column X spacing', { exact: true })
       expect(await fx.inputValue()).toBe('Varies')
       await fx.click(); await fx.fill('25'); await fx.press('Enter'); await L.page.waitForTimeout(250)
       const l2 = await lines()
@@ -6963,7 +6963,7 @@ describe('REG — the hand check by real clicks', () => {
       await typeAt(v0.top[1], String(bay + 5))
       const l1 = await lines(), j = l0.xs.findIndex(x => Math.abs(x - stops[2]) < 0.5)
       expect([l1.xs.map((x, i) => Math.round((x - l0.xs[i]) / gs)), l1.ys, (await hist7()) - h0]).toEqual([l0.xs.map((_, i) => (i >= j ? 5 : 0)), l0.ys, 1])
-      expect(await L.page.getByRole('tabpanel', { name: 'Properties' }).getByLabel('Column X spacing', { exact: true }).inputValue()).toBe('Varies')
+      expect(await L.page.getByRole('region', { name: 'Properties' }).getByLabel('Column X spacing', { exact: true }).inputValue()).toBe('Varies')
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(250)
       expect(await lines()).toEqual(l0)
       const reselect = async () => { if (!(await L.selected()).includes('column_grid')) await pickGrid() }   // (an undo leaves nothing selected)
@@ -7339,7 +7339,7 @@ describe('REG — the hand check by real clicks', () => {
       await island.getByRole('button', { name: 'Text', exact: true }).click()
       // an aisle's own Text size, in its card: 30 — that aisle's label 2 ft 6 in, the others 1 ft 6 in
       const a = await L.S('const a = S.getState().objects.find(o => o.type === "aisle"); S.setState({ selectedIds: [a.id] }); return a.id'); await L.page.waitForTimeout(300)
-      const field = L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Text size', exact: true })
+      const field = L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Text size', exact: true })
       expect(await field.getAttribute('placeholder')).toBe('18')
       await field.fill('30'); await field.press('Enter'); await L.page.waitForTimeout(300)
       expect([await L.S('return S.getState().objects.find(o => o.id === arg).labelSizeIn', a), (await aisleFt()).sort()]).toEqual([30, [1.5, 2.5]])
@@ -7401,7 +7401,7 @@ describe('REG — the hand check by real clicks', () => {
       const mid = (d) => ({ x: d.s[0] + (d.s[1] - d.s[0]) * 0.1, y: fp.y + wt + 2 * gs })
       await L.click(mid(d2)); await L.page.waitForTimeout(250)
       expect(await L.selected()).toEqual(['struct_loading_dock'])
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       for (const f of ['Door type', 'Door width', 'Door height', 'From left corner']) expect([f, await card.getByLabel(f, { exact: true }).count()]).toEqual([f, 1])
       expect([await card.getByLabel('Door width', { exact: true }).inputValue(), await card.getByLabel('Clear space').textContent()]).toEqual(['9′', '13′ × 8′'])
       // (doors-edit fix) the height by type when none is typed: dock 10 ft; switched to drive-in 14 ft, to a man door 7 ft — one undo each
@@ -8151,7 +8151,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(/>\s*\d+\.\d\d m\s*</.test(await pdf())).toBe(true)                            // the PDF: metres on the plan
       // the xlsx (By row): every size in mm, no inches
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(250)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(250)
       const dlg = await fullView('By row')
       const [dl] = await Promise.all([L.page.waitForEvent('download'), dlg.getByRole('button', { name: 'Download xlsx' }).click()])
       const X = await import('../../utils/xlsx.js')
@@ -8161,7 +8161,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(sizes.filter(t => !/mm/.test(t) || /″| in\b| ft\b/.test(t))).toEqual([])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       // Imperial at 1/2 in: halves in the card
-      await L.page.getByRole('tab', { name: 'Properties' }).click().catch(() => {}); await L.page.waitForTimeout(150)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(150)
       await setUnits('imperial', '0.5')
       await L.S('S.getState().selectObject(arg, false)', r.id); await L.page.waitForTimeout(200)
       await typeW('12\' 6 1/2"'); expect(await width()).toBeCloseTo(12 + 6.5 / 12, 6)
@@ -9530,11 +9530,13 @@ describe('REG — the hand check by real clicks', () => {
         const combo = card.locator('input[role=combobox]').first()   // (a size field, never a <select>)
         if (o && (o.type === 'line' || o.type === 'elbow')) {
           rec('edit: typed value', 'n/a', 'exempt — drawn annotations have no typed values')
-        } else if (!(await f.count()) && (await card.locator('input[type=text]:not([role=combobox])').evaluateAll(es => es.findIndex(e => !e.disabled && /^\s*\d+(\.\d+)?\s*$/.test(e.value)))) >= 0) {
+        } else if (!(await f.count()) && (await card.locator('input[type=text]:not([role=combobox])').evaluateAll(es => es.findIndex(e => !e.disabled && /^\s*\d+(\.\d+)?\s*$|^\d+′(?:[- ]\d+(?:\.\d+)?″)?$/.test(e.value.trim())))) >= 0) {
           // (basics-fixes) a count typed in a text field (a lane rack's Lanes, Deep): + 1, Enter
-          const i = await card.locator('input[type=text]:not([role=combobox])').evaluateAll(es => es.findIndex(e => !e.disabled && /^\s*\d+(\.\d+)?\s*$/.test(e.value)))
-          const t = card.locator('input[type=text]:not([role=combobox])').nth(i), j0 = await json(id), v = Number(await t.inputValue())
-          await t.fill(String(v + 1)); await t.press('Enter'); await wait(250)
+          // (panels-simple) or a length box (a building's Width, 120′-0″): its feet + 1
+          const i = await card.locator('input[type=text]:not([role=combobox])').evaluateAll(es => { const n = es.findIndex(e => !e.disabled && /^\s*\d+(\.\d+)?\s*$/.test(e.value)); return n >= 0 ? n : es.findIndex(e => !e.disabled && /^\d+′(?:[- ]\d+(?:\.\d+)?″)?$/.test(e.value.trim())) })
+          const t = card.locator('input[type=text]:not([role=combobox])').nth(i), j0 = await json(id), tv = (await t.inputValue()).trim()
+          const lm = /^(\d+(?:\.\d+)?)′(?:[- ](\d+(?:\.\d+)?)″)?$/.exec(tv), v = lm ? +lm[1] + (lm[2] ? +lm[2] / 12 : 0) : Number(tv)
+          await t.fill(lm ? `${Math.round((v + 1) * 100) / 100}′` : String(v + 1)); await t.press('Enter'); await wait(250)
           rec('edit: typed value', (await json(id)) !== j0, (await t.getAttribute('aria-label')) || 'its count')
           await p.mouse.move(5, 890); await p.keyboard.press('Control+z'); await wait(200)
         } else if (!(await f.count()) && (await combo.count())) {
@@ -10090,20 +10092,29 @@ describe('REG — the hand check by real clicks', () => {
       await page.getByRole('button', { name: /^(Generate|Regenerate)$/ }).first().click(); await page.waitForTimeout(300)
       const card = page.locator('[aria-label="Generate"]')
       for (const [f, v] of [['Building width (ft)', '900'], ['Building length (ft)', '1600']]) { const i = card.getByLabel(f); await i.click(); await i.fill(v); await i.press('Tab') }
-      const startOver = async () => {
+      // (the menu opened and its confirm shown; `go` false: the Start over button's centre, not clicked)
+      const startOver = async (go = true) => {
         await page.getByRole('button', { name: 'Layout menu' }).click(); await page.waitForTimeout(150)
         await page.getByRole('menuitem', { name: 'Start over with a new building…' }).click()
-        await page.getByRole('group', { name: 'Start over with a new building' }).getByRole('menuitem', { name: 'Start over' }).click()
+        const b = page.getByRole('group', { name: 'Start over with a new building' }).getByRole('menuitem', { name: 'Start over' })
+        if (go) return b.click()
+        const r = await b.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
       }
+      /* While a job runs, input and the test's reads reach the page only at the job's pauses (a handful, a frame or two each,
+         seconds apart under load), and each step waited for the last to land: under the full run's load the job had finished
+         before Esc / Cancel got there, and they fell on the finished layout. So the presses that must land while it runs go
+         in one go, in order, the moment the job starts — real mouse and keys through the browser's input (CDP: what
+         page.mouse and page.keyboard send), as a user's quick hands would. */
+      const cdp = await page.context().newCDPSession(page)
+      const press = (p) => ['mouseMoved', 'mousePressed', 'mouseReleased'].map(type => cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : 1 }))
+      const key = (key, code, vk, text) => [cdp.send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, ...(text ? { text, unmodifiedText: text } : {}) }), cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk })]
       const s0 = await sig(), px0 = await pix(), r0 = await reached()
       // (1) Start over: under way, the plan as it was; a click on a rack and keys reach nothing; Cancel → exactly as before
-      await startOver()
-      await lock.waitFor({ state: 'attached', timeout: 10000 })
+      const at = await L.toScreen(rack)
+      await Promise.all(press(await startOver(false)))          // the job starts: the lock is up when the click has landed
       const d1 = await during('Generating layout')
       expect([d1.locked, d1.bar, !!d1.cancel, d1.sig, d1.pix]).toEqual([true, true, true, s0, px0])
-      const at = await L.toScreen(rack); await page.mouse.click(at.x, at.y)
-      await page.keyboard.press('Delete'); await page.keyboard.press('r')
-      await page.mouse.click(d1.cancel.x, d1.cancel.y)
+      await Promise.all([...press(at), ...key('Delete', 'Delete', 46), ...key('r', 'KeyR', 82, 'r'), ...press(d1.cancel)])
       await lock.waitFor({ state: 'detached', timeout: 60000 })
       expect([await sig(), await pix(), await reached()]).toEqual([s0, px0, r0])
       // (2) Start over to the end: the new layout at once, ONE undo step; Ctrl+Z → the layout as before, Ctrl+Y → the new
@@ -10116,13 +10127,18 @@ describe('REG — the hand check by real clicks', () => {
       expect((await sig()).split(':')[1]).toBe(s0.split(':')[1])
       await page.keyboard.press('Control+y'); await page.waitForTimeout(400)
       expect(await objs()).toBe(o1)
-      // (3) Regenerate on the big layout: Esc part-way → exactly as it was
+      // (3) Regenerate on the big layout: Esc while it runs → exactly as it was
       const s1 = await sig(), px1 = await pix(), r1 = await reached()
       if (!(await card.count())) { await page.getByRole('button', { name: 'Regenerate' }).first().click(); await page.waitForTimeout(300) }
-      await card.getByRole('button', { name: 'Regenerate', exact: true }).click()
-      await lock.waitFor({ state: 'attached', timeout: 10000 })
-      await page.keyboard.press('Escape')
+      // Regenerate clicked and Esc pressed straight after, in one go (above): Esc lands while it runs — the lock takes it
+      // (it never reaches the app's keys: r1) and the run stops there; the lock seen going up once proves it ran
+      const rb = await card.getByRole('button', { name: 'Regenerate', exact: true }).boundingBox()
+      const runs = () => page.evaluate(() => window.__locks)
+      await page.evaluate(() => { window.__locks = 0; new MutationObserver(() => { const on = !!document.querySelector('[data-busy-lock]'); if (on && !window.__lockOn) window.__locks++; window.__lockOn = on }).observe(document.body, { childList: true, subtree: true }) })
+      await Promise.all([...press({ x: rb.x + rb.width / 2, y: rb.y + rb.height / 2 }), ...key('Escape', 'Escape', 27)])
       await lock.waitFor({ state: 'detached', timeout: 60000 })
+      expect(await runs()).toBe(1)                               // it ran, under the lock
+      await cdp.detach()
       expect([await sig(), await pix(), await reached()]).toEqual([s1, px1, r1])
       // run to the end: replaced at once, one undo step
       const i1 = await L.S('return S.getState().historyIndex')
@@ -10385,7 +10401,7 @@ describe('REG — the hand check by real clicks', () => {
       const ob = await outlineBox(), g0 = await gridNow(), gs = await gs7()
       const sps = g0.sx.split(',').filter(Boolean).map(Number), sp = sps[sps.length - 1]
       await L.click({ x: (ob.x0 + ob.x1) / 2, y: ob.y0 + 2 }); await L.page.waitForTimeout(250)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' })
+      const card = L.page.getByRole('region', { name: 'Properties' })
       const wFt = Math.round((ob.x1 - ob.x0) / gs) + Math.ceil((3 * sp) / gs)
       const w = card.getByLabel('Width (ft)'); await w.click(); await w.fill(String(wFt)); await w.press('Enter'); await L.page.waitForTimeout(400)
       const ob1 = await outlineBox(), g1 = await gridNow()
@@ -10802,6 +10818,9 @@ describe('REG — the hand check by real clicks', () => {
       expect(it0, 'a problem with a one-move fix').toBeTruthy()
       await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
       const key = it0.kind + ':' + [...it0.ids].sort().join(',')
+      // (panels-simple) a line's actions show once it is picked (design/checks-open.png): a click on the line first
+
+      await L.page.locator(`[data-check-item="${key}"] button`).first().click(); await L.page.waitForTimeout(300)
       const btn = L.page.locator(`[data-check-item="${key}"] [data-fix]`).first()
       expect(await btn.evaluate(b => getComputedStyle(b).cursor)).toBe('pointer')
       const ids = it0.fixAction.ids, pos = async () => L.S('return arg.map(id => { const o = S.getState().objects.find(q => q.id === id); return [o.x, o.y] })', ids)
@@ -10816,9 +10835,12 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Control+y'); await L.page.waitForTimeout(400)
       expect(await pos()).toEqual(p1)
       await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
-      // the keyboard: Tab to it, Enter
-      await L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' }).click(); await L.page.waitForTimeout(600)
+      // the keyboard: Tab to it, Enter — (panels-simple) Check toggles the list: folded first if still open, then opened (the check runs again); the line picked by Enter
+      const chk = L.page.locator('[data-island="top-right"]').getByRole('button', { name: 'Check' })
+      if (await L.page.locator('[data-check-list]').count()) { await chk.click(); await L.page.waitForTimeout(300) }
+      await chk.click(); await L.page.waitForTimeout(600)
       const b2 = L.page.locator(`[data-check-item="${key}"] [data-fix]`).first()
+      await L.page.locator(`[data-check-item="${key}"] button`).first().focus(); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(300)
       await L.page.locator(`[data-check-item="${key}"] button`).first().focus(); await L.page.keyboard.press('Tab')
       expect(await b2.evaluate(b => b === document.activeElement)).toBe(true)
       await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(900)
@@ -11574,14 +11596,14 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lnText()).toContain('D1 · 4 lanes × 5 deep × 5 levels · 100 PAL')
       // Floor guides off: out of the BOM
       await lnCard().getByRole('switch', { name: 'Floor guides' }).click(); await L.page.waitForTimeout(300)
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       // (bom-setups) the lane-BOM setting is gone: the drive-in's Standard section, its Floor guide line gone with the switch
       // off; nothing under "not in this BOM" (was: lane-fixes 0 — no section, both racks flagged)
       expect(await L.page.locator('[data-bom-card="rack_drive_in"]').count()).toBe(1)
       expect(await L.page.locator('[data-bom-card="rack_drive_in"] [data-part="Floor guide"]').count()).toBe(0)
       expect(await L.page.locator('[data-bom-card="rack_drive_in"] [data-part="Rail arm"]').count()).toBe(1)
       expect(await L.page.locator('[data-bom-flag="other"]').count()).toBe(0)
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // save and reload: every field kept
       const keep = ['lanes', 'palletDeep', 'levels', 'levelsOwn', 'palletWIn', 'palletDIn', 'clearIn', 'stationIn', 'uprightWidth', 'firstIn', 'spacingIn', 'floorGuides', 'width', 'height', 'x', 'y', 'rotation', 'type']
       const before = await lnObj('lane-1')
@@ -11625,12 +11647,12 @@ describe('REG — the hand check by real clicks', () => {
       // its face: LOAD · PICK (the face check reads it as before)
       expect(await L.S('return import("/src/generate/laneFaces.js").then(M => [M.facesOf(arg), M.FACE_WORD.rack_pushback.bottom])', p1)).toEqual([['bottom'], 'LOAD · PICK'])
       // the BOM
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const st = (await L.page.locator('[data-bom-card="rack_pushback"]').innerText()).replace(/\s+/g, ' ')
       expect(st).toMatch(/^Push-back · Standard P1, P2 · itemized /)   // (bom-setups) <Type> · <Setup>, its racks and quote style
       for (const part of ['Frame', 'Beam', 'Rail set', 'Cart', 'Entry guide', 'Anchor']) expect([part, st.includes(part)]).toEqual([part, true])   // (lane-fixes 2) + anchors
       expect(st).toMatch(/Cart 54( |$)/)                          // 2 racks × (4 − 1) × 3 × 3
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       const before = await lnObj('lane-1')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, await L.S('return SL.serializeScene(S.getState())'))
       const after = await lnObj('lane-1')
@@ -11673,12 +11695,12 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lnCard().getByRole('combobox', { name: 'Overall height (in)' }).inputValue()).toBe('216')
       await lnBlurUndo()
       // the BOM
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       // (bom-setups) the setting is gone: its Standard (draft) section — roller tracks, speed controllers, pallet stops, entry
       // guides; nothing flagged (was: lane-fixes 0 — no section, listed under "not in this BOM")
       for (const part of ['Roller track', 'Speed controller', 'Pallet stop', 'Entry guide']) expect([part, await L.page.locator('[data-bom-card="rack_pallet_flow"] [data-part="' + part + '"]').count()]).toEqual([part, 1])
       expect(await L.page.locator('[data-bom-flag="other"]').count()).toBe(0)
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       const before = await lnObj('lane-1')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, await L.S('return SL.serializeScene(S.getState())'))
       const after = await lnObj('lane-1')
@@ -11689,14 +11711,14 @@ describe('REG — the hand check by real clicks', () => {
       const fs = await import('node:fs'), X = await import('../../utils/xlsx.js')
       // lane-drive: no lane section anywhere, the racks flagged
       await lnOpen('lane-drive')
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const tab = L.page.getByRole('tabpanel', { name: 'BOM' })
       // (bom-setups) the setting is gone: both Standard sections, nothing flagged (was: no section, 2 racks flagged)
       expect(await L.page.locator('[data-bom-card^="rack_"]').evaluateAll(s => s.map(x => x.getAttribute('data-bom-card')))).toEqual(['rack_drive_in', 'rack_drive_through'])
       expect(await tab.locator('[data-bom-flag="other"]').count()).toBe(0)
       // the CSV of a layout with beam racks and a drive-in (crossaisle-drivein): the beam lines, no drive-in section
       await lnOpen('crossaisle-drivein')
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const [csv] = await Promise.all([L.page.waitForEvent('download'), L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Download CSV' }).click()])
       const csvText = fs.readFileSync(await csv.path(), 'utf8')
       // (bom-setups) the drive-in's Standard section after the beam lines; nothing flagged
@@ -11705,7 +11727,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(csvText).toMatch(/Drive-in · Standard,D1,Rail arm,/)
       // lane-push: the section, beams L × V × F and anchors 2 per post, both racks 3 × 4 × 3 (F = 3)
       await lnOpen('lane-push')
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const st = (await L.page.locator('[data-bom-card="rack_pushback"]').innerText()).replace(/\s+/g, ' ')
       expect(st).toMatch(/Beam 46 in 72( |$)/)                     // (pb-round4 6) 2 racks × 3 lanes × 3 levels × 4 upright lines A–D (was 54: front, joint, rear)
       expect(st).toMatch(/Anchor 64( |$)/)                         // (pushback-frames, PP option B) 2 racks × 2 per post × 4 post lines × 2 frames × 2 posts (lane-fixes: 48)
@@ -11777,11 +11799,11 @@ describe('REG — the hand check by real clicks', () => {
       const b = await lnObj(placed.id)
       expect([b.spacersPerJoint, in12(b.height), (await lnHist()) - h1]).toEqual([3, 144, 1])
       // the BOM tab: the frames by depth, the spacers by length (4 post lines × 1 spacer × 3)
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const qty = (part, size) => L.page.locator(`[data-bom-card="rack_pushback"] [data-part="${part}"][data-size="${size}"]`).getAttribute('data-qty')
       expect(await qty('Upright frame', '15 ft 8 in × 4 ft')).toBe('8')       // 4 post lines × 2 frames of 48 in
       expect(await qty('Row spacer', '48 in')).toBe('12')                      // 4 × 1 × 3
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // 4 deep: the default chain rebuilt (not edited), ending on a mono-post
       await lnSelect(b)
       await lnType('Deep (pallets)', 4)
@@ -11874,11 +11896,11 @@ describe('REG — the hand check by real clicks', () => {
       // loads, not pallets
       expect(await pal()).toBe(pal0)
       // the BOM tab: its own section
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const q = (part, size) => L.page.locator(`[data-bom-card="rack_cantilever"] [data-part="${part}"][data-size="${size}"]`).getAttribute('data-qty')
       expect(await q('Arm', '5 ft · Inclined')).toBe(String(6 * 3 * 2))
       expect(await q('Brace', '8 ft')).toBe(String(3 + 4 + 5))   // cant-1, cant-2 and the new one, all at 8 ft
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // save and reload
       const saved = await L.S('return SL.serializeScene(S.getState())')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
@@ -11921,11 +11943,11 @@ describe('REG — the hand check by real clicks', () => {
       expect(Math.round((await lnObj(placed.id)).width / 160)).toBe(4)
       // the BOM tab: its own section, back-to-back doubled
       await lnSelect(await lnObj(placed.id))
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       const q = (part, size) => L.page.locator(`[data-bom-card="rack_shelving"] [data-part="${part}"][data-size="${size}"]`).getAttribute('data-qty')
       expect(await q('Post', '8 ft')).toBe(String((4 + 1) * 2 * 2))
       expect(await q('Deck', '48 × 24 in')).toBe(String(4 * 5 * 2 + 4 * 5 + 4 * 5 * 2))   // the new pair + shelf-1 + shelf-2 (a pair)
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // save and reload
       const saved = await L.S('return SL.serializeScene(S.getState())')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
@@ -11964,12 +11986,12 @@ describe('REG — the hand check by real clicks', () => {
       expect((await lnObj(placed.id)).bays).toBe(3)
       expect(await pal()).toBe(pal0)
       // the BOM: not in it (dealer setups vary)
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       // (bom-setups) the setting is gone: its Standard (draft) section, the three carton flows in it; nothing flagged
       expect(await L.page.locator('[data-bom-card="rack_carton_flow"]').count()).toBe(1)
       expect(await L.page.locator('[data-bom-card="rack_carton_flow"] [data-part="Carton lane"]').count()).toBe(1)
       expect((await L.page.locator('[data-island="right-card"]').innerText()).replace(/\s+/g, ' ')).not.toMatch(/not in this BOM/)
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       // save and reload
       const saved = await L.S('return SL.serializeScene(S.getState())')
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, saved)
@@ -11979,7 +12001,7 @@ describe('REG — the hand check by real clicks', () => {
 
     /* ── (bom-setups, Part C) dealer setups for the BOM (racks/setups.js, racks/setupStore.js, studio/SetupsEditor.jsx) ── */
     const stDialog = () => L.page.getByRole('dialog', { name: 'BOM setups' })
-    const stBomTab = async () => { await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(250) }
+    const stBomTab = async () => { await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(250) }
     const stActive = () => L.page.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent || '')
     const stCursor = (loc) => loc.evaluate(el => getComputedStyle(el).cursor)
     /** The worked example as a saved setup in this page's browser (a real setup in My setups) → its id. */
@@ -12024,7 +12046,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnBlurUndo()
       expect((await lnObj('cant-1')).setupId ?? null).toBe(null)
       // Edit setups… opens the editor on the rack's setup
-      await lnSelect(c); await L.page.getByRole('tab', { name: 'Properties' }).click().catch(() => {}); await L.page.waitForTimeout(200)
+      await lnSelect(c); await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       ;({ list } = await stOpenList())
       await list.getByRole('option', { name: 'Edit setups…' }).click(); await L.page.waitForTimeout(300)
       expect(await stDialog().isVisible()).toBe(true)
@@ -12528,7 +12550,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
       expect(await pbTab().count()).toBe(1)
       expect(await pbTab().locator('[data-pb-elevation-title]').innerText()).toBe('P1 · Push-back · Standard')
       // (pb-round3 1) one view at a time: Front (3 lanes × 3 levels), then Side (4 deep × 3 levels)
@@ -12541,7 +12563,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, t.includes(x)])).toEqual(['FRONT VIEW · LOAD · PICK face', 'Top of load 14′-8″'].map(x => [x, true]))   // (pb-round3: the rear beam's top of load)
       expect([t.includes('Ceiling 24 ft (assumed)'), t.some(x => /- - - ceiling/.test(x))]).toEqual([true, false])   // (pb-round7 2) the beam racks' own label (was: in the caption)
       // the card: Pallet size 48 × 42, Pallet height 60 — the tab redrawn
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       const ps = lnCard().getByRole('combobox', { name: 'Pallet size (in)' })
       await ps.click(); await ps.fill('48 x 42'); await ps.press('Enter'); await L.page.waitForTimeout(250)
       const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' })
@@ -12550,7 +12572,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnCard().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400)
       const panelTop = await pbPanel().locator('svg text').allTextContents()
       expect(panelTop.includes('Top of load 15′-0″')).toBe(true)   // (pb-round3) the rear beam 128 + 52
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       t = await tabTexts()
       expect([t.includes('Top of load 15′-0″'), t.some(x => /^Pallet 48 × 42 × 52 in/.test(x))]).toEqual([true, true])   // (pb-round3) plain inches, depth × width × height
       // the drawn pallets: as wide as the pallet (front), as tall (load + deck), in the drawing's own scale (the lane's posts)
@@ -12573,7 +12595,7 @@ describe('REG — the hand check by real clicks', () => {
       const r = await L.S('return S.getState().objects.find(o => o.type === "rack_double_row" || o.type === "rack_row")')
       await lnView(r, 0.2); await L.click({ x: r.x + r.width * 0.5, y: r.y + r.height * 0.5 }); await L.page.waitForTimeout(300)
       expect((await L.S('return S.getState().selectedIds')).length).toBeGreaterThan(0)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
       expect(await pbTab().count()).toBe(0)
       expect(await L.page.locator('[aria-label="Elevations"][data-pane="open"] [data-drawing-box]').count()).toBe(1)
       expect((await L.page.locator('[aria-label="Elevations"][data-pane="open"]').innerText()).replace(/\s+/g, ' ')).toMatch(/IN THIS LAYOUT/i)
@@ -12620,7 +12642,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       expect(await L.page.locator('[data-pb-view="front"]').getAttribute('aria-selected')).toBe('true')
       let t = await pb3Texts()
       expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install]').count()]).toEqual([true, false, 0])
@@ -12630,8 +12652,8 @@ describe('REG — the hand check by real clicks', () => {
       expect([t.includes('FRONT VIEW · LOAD · PICK face'), t.includes('SIDE VIEW · along a lane'), await L.page.locator('[data-pb-install] [data-install-line]').count()]).toEqual([false, true, 4])
       expect(wFront).toBeGreaterThan(200)                                   // the view across the panel's width
       // remembered: away and back, still Side
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(300)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-pb-view="side"]').getAttribute('aria-selected')).toBe('true')
       // Side by side: both views and the table
       await L.page.getByRole('button', { name: 'Side by side' }).click(); await L.page.waitForTimeout(400)
@@ -12643,7 +12665,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')                                      // a saved rack: levels 0, 60, 120 (equal gaps)
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(200)
       // Esc cancels
       await L.page.locator('[data-pb-edit="gap:1"]').click(); await L.page.waitForTimeout(150)
@@ -12657,7 +12679,7 @@ describe('REG — the hand check by real clicks', () => {
       const t = await pb3Texts()
       expect([t.includes('6′-0″'), t.includes('5′-0″')]).toEqual([true, true])   // the gap to level 2 now 6′-0″; to level 3 still 5′-0″
       // the card: Level 1 height, Gap to level 2, Gap to level 3
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       expect(await lnCard().getByRole('combobox', { name: 'Gap to level 2 (in)' }).inputValue()).toBe('72')
       const g3 = lnCard().getByRole('combobox', { name: 'Gap to level 3 (in)' })
       await g3.click(); await g3.fill('50'); await g3.press('Enter'); await L.page.waitForTimeout(300)
@@ -12674,7 +12696,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.25); await lnSelect(p1)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const tbl = L.page.locator('[data-pb-install]')
       // (pb-round7 1) the narrow panel: a row per upright line, a column per level (was: a row per level)
@@ -12702,7 +12724,7 @@ describe('REG — the hand check by real clicks', () => {
 
     onceIt('REG-pb3-styles (click): (pb-round3 5) nothing selected: the Elevations tab lists the layout\'s rack styles under the beam rows ("Push-back P1, P2"), shows the push-back in place of an elevation no rack uses; a beam row shows the beam racks\' drawing as before; a cantilever layout\'s row says its elevation is not drawn yet', async () => {
       await lnOpen('lane-push')
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
       const rows = await L.page.locator('[data-style-row]').allInnerTexts()
       expect(rows.map(r => r.split('\n')[0])).toEqual(['Push-back P1, P2'])
       expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
@@ -12713,7 +12735,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-style-row]').first().click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-style-view] [data-pb-tab-sheet]').count()).toBe(1)
       await lnOpen('cantilever')
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(500)
       const c = L.page.locator('[data-style-row]').filter({ hasText: /^Cantilever / })
       await c.click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-style-view]').innerText()).toMatch(/its elevation is not drawn yet/)
@@ -12762,11 +12784,11 @@ describe('REG — the hand check by real clicks', () => {
       const o = await pb4Place()
       await lnView(o); await lnSelect(o)
       const ph = lnCard().getByRole('combobox', { name: 'Pallet height (in)' }); await ph.click(); await ph.fill('54'); await ph.press('Enter'); await L.page.waitForTimeout(300)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="front"]').click(); await L.page.waitForTimeout(250)
       const msgs = (await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()).filter(t => /don't fit|doesn't fit|ceiling$/.test(t))
       expect([msgs.length, /Levels 1 to 2, 2 to 3 don't fit$/.test(msgs[0] || '')]).toEqual([1, true])   // one line
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       await ckOpen()
       const item = L.page.locator('[data-check-item]').filter({ hasText: 'level 1 to 2' }).first()
       expect((await item.innerText()).replace(/\s+/g, ' ')).toMatch(/level 1 to 2: 56 in clear \(60 in gap minus 4 in beam\), needs 58 in \(54 in pallet \+ 4 in lift\) Fix: raise level 2 to 70 in\./)
@@ -12782,7 +12804,7 @@ describe('REG — the hand check by real clicks', () => {
       await lnOpen('lane-push')
       const o = await pb4Place()
       await lnView(o); await lnSelect(o)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const t = await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()
       expect(t.filter(x => /^[A-Z]$/.test(x))).toEqual(['A', 'B', 'C', 'D'])
@@ -12793,11 +12815,11 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.locator('[data-pb-edit="part:0"]').click(); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('42'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(400)
       expect([(await lnObj(o.id)).depthChain.map(p => p.in + (p.auto ? '*' : '')).join(' '), (await lnHist()) - h]).toEqual(['42 54* 48', 1])
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       const h2 = await lnHist()
       await lnCard().getByRole('button', { name: 'Beams at B' }).click(); await L.page.waitForTimeout(300)
       expect([(await lnObj(o.id)).beamsOff, (await lnHist()) - h2]).toEqual([['B'], 1])
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(300)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(300)
       expect(await L.page.locator('[data-pb-install] [data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')))).toEqual(['A', 'C', 'D'])
       const beams = await L.S('return import("/src/racks/laneBom.js").then(M => M.laneParts(arg, 3, 40).find(p => p.part === "Beam").qty)', await lnObj(o.id))
       expect(beams).toBe(3 * 3 * 3)
@@ -12831,11 +12853,11 @@ describe('REG — the hand check by real clicks', () => {
       expect(await pb5Short(o.id)).toEqual([6, 3, [42]])   // 48 in less the 3 in slot inset each side
       expect(await pb5X()).toBe(3 * 2)
       expect(await lnText()).toMatch(/P\d+ · 3 lanes × 3 deep × 3 levels · 18 of 27 PAL usable/)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const red = await L.page.locator('[data-pb-tab-sheet] svg rect').evaluateAll(rs => rs.filter(r => (r.getAttribute('stroke') || '').toUpperCase() === '#C0452A').length)   // ELEV_PALETTE.red
       expect(red).toBeGreaterThanOrEqual(3)   // the short pallet on each of the 3 levels
-      await L.page.getByRole('tab', { name: 'Properties' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {}); await L.page.waitForTimeout(200)
       await lnBlurUndo()
       expect([await chainOf(o.id), await pb5X()]).toEqual(['F48 S48 F48', 0])
       await lnSelect(await lnObj(o.id))
@@ -12917,10 +12939,10 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().selectedIds')).toEqual([])
       await L.click({ x: t.x + t.width * 0.5, y: t.y - 12 }); await L.page.waitForTimeout(300)
       expect(await L.S('return S.getState().selectedIds')).toEqual([o.id])
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       expect((await L.page.locator('[data-pb-tab-sheet] svg text').allTextContents()).filter(x => /^overhangs/.test(x))).toEqual(['overhangs 6"'])
-      await L.page.getByRole('tab', { name: 'Properties' }).click()
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {})
     }, 3 * T)
 
     onceIt('REG-pb6-usable (click): (pb-round6 3) a push-back with a short chain and a zone over it kept with Keep: the card head and the plan badge show the same usable count, the one the layout total takes off', async () => {
@@ -12971,7 +12993,7 @@ describe('REG — the hand check by real clicks', () => {
       const o = await pb4Place()
       await lnView(o, 0.3); await lnSelect(o)
       await lnType('Max deep', 8); await lnType('Deep (pallets)', 8)
-      await L.page.getByRole('tab', { name: 'Elevations' }).click(); await L.page.waitForTimeout(400)
+      await L.page.getByRole('button', { name: 'Elevation', exact: true }).first().click(); await L.page.waitForTimeout(400)
       await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300)
       const tbl = L.page.locator('[data-pb-install="narrow"]')
       expect(await tbl.locator('[data-install-line]').evaluateAll(r => r.map(x => x.getAttribute('data-install-line')).join(''))).toBe('ABCDEFGHI')
@@ -13120,9 +13142,9 @@ describe('REG — the hand check by real clicks', () => {
       expect([await L.S('return S.getState().selectedIds'), await lnCard().locator('[data-sum="positions"]').first().innerText()]).toEqual([[b.id], l1[1][1]])
       await L.click(await dfWall(a)); await L.page.waitForTimeout(300)
       expect(await lnCard().locator('[data-sum="positions"]').first().innerText()).toBe(l1[0][1])
-      await L.page.getByRole('tab', { name: 'BOM' }).click(); await L.page.waitForTimeout(500)
+      await L.page.getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(500)
       expect((await list()).map(r => r[1])).toEqual(l1.map(r => r[1]))
-      await L.page.getByRole('tab', { name: 'Properties' }).click()
+      await L.page.locator('[data-panel-window] button[aria-label^="Close"]').first().click({ timeout: 1500 }).catch(() => {})
     }, T)
 
     onceIt('REG-df-labels (click): (dealer-fixes-a 5) Aisle widths 48 then 72 typed in the Text panel: every aisle width stays inside the building, in its aisle; Row numbers 48: every row\'s number is drawn at 48 in (was: the widths at the building\'s edge, every second number gone)', async () => {
@@ -13565,7 +13587,7 @@ describe('REG — the hand check by real clicks', () => {
       const g0 = await df4Grid(), s = await df4Spot('y')
       expect(!!s).toBe(true)
       await df4Tool(); const p = await df4Put(s); await L.page.mouse.click(p.x, p.y); await L.page.waitForTimeout(400)
-      const card = L.page.getByRole('tabpanel', { name: 'Properties' }), removed = () => card.locator('[data-column-removed]')
+      const card = L.page.getByRole('region', { name: 'Properties' }), removed = () => card.locator('[data-column-removed]')
       const g1 = await df4Grid()
       expect([g1.xs.length, g1.gone.length, await removed().count()]).toEqual([g0.xs.length + 1, g0.gone.length, 0])
       const n1 = (await colKeys()).length
@@ -14770,6 +14792,224 @@ describe('REG — the hand check by real clicks', () => {
       expect(await names()).toEqual(['Building 1', 'Dock hall', 'Building 3', 'Dock hall (copy)', 'Dock hall (copy 2)'])
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(400)
       expect((await lnCard().locator('[data-building]').evaluateAll(r => r.map(x => x.getAttribute('data-building').split(' · ')[0])))).toEqual(['Building 1', 'Dock hall', 'Building 3', 'Dock hall (copy)', 'Dock hall (copy 2)', 'Total'])
+    }, T)
+
+    /* ── (panels-simple) the right panel: the Summary card always, a Properties card per selection (design/full.png) ── */
+    const pnSum = () => L.page.getByRole('region', { name: 'Summary' })
+    const pnProps = () => L.page.getByRole('region', { name: 'Properties' })
+    const pnKind = async () => ((await pnProps().count()) ? pnProps().getAttribute('data-props-kind') : null)
+    const pnHist = () => L.S('return S.getState().historyIndex')
+    const pnView = () => L.S('const s = S.getState(); return { z: s.zoom, x: Math.round(s.panX), y: Math.round(s.panY) }')
+    const pnSel = () => L.S('const s = S.getState(); return { ids: [...s.selectedIds].sort(), bays: (s.activeBaySelection || []).length }')
+    const pnCentre = (pred) => L.S(`const st = S.getState(), o = st.objects.find(${pred}); if (!o) return null; const b = H.worldBoundsOf(o, st.objects); return { id: o.id, x: b.x + b.width / 2, y: b.y + b.height / 2 }`)
+    const pnType = async (aria, text) => { const f = pnProps().getByRole('textbox', { name: aria, exact: true }); await f.click(); await f.fill(text); await f.press('Enter'); await L.page.waitForTimeout(250) }
+    const pnUndo = async () => { await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300) }
+    const pnPair = async () => { const p = await pairPoints(); await L.page.keyboard.press('Escape'); await L.click(p.half); return p }
+
+    onceIt('REG-panel-rack (click): a rack row clicked — the Summary card on top (its title R…, the big number, CHECKS, BOM) and the Properties card: Bays, Beam, Depth, Flue, Levels, Elevation; LOOK Layer; SHOW Row number, Markings; RULES Pick from both sides; no tabs, no More; Bays typed: one more bay, one undo', async () => {
+      await open()
+      expect(await L.page.getByRole('tablist', { name: 'Right panel tabs' }).count()).toBe(0)
+      expect(await pnSum().count()).toBe(1)
+      expect(await pnProps().count()).toBe(0)                                           // nothing selected: no Properties card
+      const p = await pnPair()
+      expect(await pnKind()).toBe('rack')
+      expect(await pnSum().getAttribute('data-summary-kind')).toBe('rows')
+      expect(await pnSum().locator('[data-summary-title]').innerText()).toMatch(/^R\d/)
+      for (const name of ['Bays', 'Rack depth']) expect(await pnProps().getByRole('textbox', { name, exact: true }).count()).toBe(1)
+      for (const name of ['New bay beam', 'Flue', 'Levels', 'Layer']) expect(await pnProps().getByRole('combobox', { name, exact: true }).count()).toBe(1)
+      for (const name of ['Row number', 'Markings', 'Require pick from both sides']) expect(await pnProps().getByRole('switch', { name, exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('button', { name: 'Elevation', exact: true }).count()).toBe(1)
+      expect(await L.page.getByRole('group', { name: 'More properties' }).count()).toBe(0)
+      expect(await pnProps().locator('[data-panel-sec]').evaluateAll(s => s.map(x => x.getAttribute('data-panel-sec')))).toEqual(['Look', 'Show', 'Rules'])
+      const n0 = await L.S('return S.getState().objects.find(o => o.id === arg).beams.length', p.r.id), h0 = await pnHist()
+      await pnType('Bays', String(n0 + 1))
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).beams.length', p.r.id)).toBe(n0 + 1)
+      expect(await pnHist()).toBe(h0 + 1)
+      await pnUndo()
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).beams.length', p.r.id)).toBe(n0)
+      // a bad value: the red outline, nothing applied
+      await L.click(p.half); await L.page.waitForTimeout(250)   // (undo clears the selection — the store's own rule): the row again
+      const f = pnProps().getByRole('textbox', { name: 'Bays', exact: true }); await f.click(); await f.fill('lots'); await f.press('Enter'); await L.page.waitForTimeout(150)
+      expect([await f.getAttribute('data-bad'), await L.S('return S.getState().objects.find(o => o.id === arg).beams.length', p.r.id), await pnHist()]).toEqual(['true', n0, h0])
+    }, T)
+
+    onceIt('REG-panel-bay (click): a bay picked (the second click) — Beam, Pallets per level, Levels (Same as row first), Elevation, Select row, Block this bay; blocked: the Summary\'s usable drops by the bay\'s positions, the bay is drawn with X marks, the BOM is the same; one undo brings it back', async () => {
+      await open()
+      const p = await pnPair(); await L.click(p.half)
+      expect(await pnKind()).toBe('bay')
+      expect(await pnProps().getByRole('combobox', { name: 'Levels', exact: true }).locator('option').first().innerText()).toBe('Same as row')
+      for (const name of ['Pallets per level']) expect(await pnProps().getByLabel(name, { exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('button', { name: 'Select row', exact: true }).count()).toBe(1)
+      const big = async () => Number((await pnSum().locator('[data-summary-big]').innerText()).replace(/[^\d]/g, ''))
+            const bomOf = 'return import("/src/utils/bom.js").then(B => JSON.stringify(B.computeBom(S.getState().objects, S.getState().elevations, { gridSize: S.getState().gridSize })))'
+      const bom0 = await L.S(bomOf)
+      const bay = await L.S('return import("/src/canvas2/selectionLevel.js").then(SL2 => { const e = SL2.pickedBays(S.getState())[0]; return { id: e.objId, b: e.bayIdx } })')
+      const pos = await L.S('return import("/src/utils/bayLedger.js").then(B => B.bayPositionsAt(S.getState().objects.find(o => o.id === arg.id), arg.b, S.getState().elevations))', bay)
+      expect(pos).toBeGreaterThan(0)
+      // the losses the summary counts (generate/usableCapacity.js lostPositions): this bay's, and the layout's usable
+      const lostOf = 'return Promise.all([import("/src/generate/usableCapacity.js"), import("/src/generate/columnCheck.js")]).then(([U, C]) => { const st = S.getState(), l = U.lostPositions(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }); return { blocked: l.filter(c => c.reason === "blocked" && c.rackId === arg.id && c.bayIndex === arg.b).reduce((t, c) => t + c.n, 0), other: l.filter(c => c.reason !== "blocked" && c.rackId === arg.id && c.bayIndex === arg.b).length, usable: U.usableCapacity(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }).usable } })'
+      const reds = () => L.page.evaluate(() => (window.Konva?.stages?.[0]?.find('Line') || []).filter(l => l.isVisible() && String(l.stroke?.() || '').toUpperCase() === '#C0392B').length)
+      const l0 = await L.S(lostOf, bay), x0 = await reds()
+      const h0 = await pnHist()
+      await pnProps().getByRole('switch', { name: 'Block this bay' }).click(); await L.page.waitForTimeout(500)
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg.id).blockedBays', bay)).toEqual([bay.b])
+      expect(await pnHist()).toBe(h0 + 1)
+      const l1 = await L.S(lostOf, bay)
+      expect([l1.blocked, l1.other]).toEqual([pos, 0])                                  // the whole bay lost, nothing else counted on it
+      expect(l1.usable).toBeLessThanOrEqual(l0.usable)
+      expect(Number((await pnSum().locator('[data-summary-big]').innerText()).replace(/[^d]/g, ''))).toBe(0)   // the bay: 0 usable
+      expect(await reds()).toBeGreaterThan(x0)                                           // its X marks drawn
+      expect(await L.S(bomOf)).toBe(bom0)                                                 // the BOM: the same
+      // saved and opened again: still blocked
+      const saved = await L.S('return SL.serializeScene(S.getState())')
+      expect(JSON.parse(saved).objects.find(o => o.id === bay.id).blockedBays).toEqual([bay.b])
+      await pnUndo()
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg.id).blockedBays ?? null', bay)).toBe(null)
+      expect(await L.S(lostOf, bay)).toEqual(l0)
+    }, T)
+
+    onceIt('REG-panel-building (click): a wall clicked — the building card: Name, Width, Length, Clear height and Sprinklers ("not set"), Wall 3/6/9/12 in, Racks run, the area in sq ft; Clear height typed is saved, one undo', async () => {
+      await open()
+      const fp = await fpOf()
+      await L.page.keyboard.press('Escape'); await L.click({ x: fp.x + fp.width / 2, y: fp.y })
+      expect(await pnKind()).toBe('building')
+      expect(await pnSum().getAttribute('data-summary-kind')).toBe('building')
+      for (const name of ['Building name', 'Width (ft)', 'Length (ft)', 'Clear height', 'Sprinklers']) expect(await pnProps().getByRole('textbox', { name, exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('textbox', { name: 'Sprinklers' }).getAttribute('placeholder')).toBe('not set')
+      expect(await pnProps().getByRole('group', { name: 'Wall thickness' }).getByRole('button').allTextContents()).toEqual(['3 in', '6 in', '9 in', '12 in'])
+      expect(await pnProps().locator('[data-building-area]').innerText()).toMatch(/sq ft$/)
+      const h0 = await pnHist()
+      await pnType('Clear height', "30'")
+      expect([await L.S('return S.getState().objects.find(o => o.id === arg).clearHeightIn', fp.id), await pnHist()]).toEqual([360, h0 + 1])
+      expect(JSON.parse(await L.S('return SL.serializeScene(S.getState())')).objects.find(o => o.id === fp.id).clearHeightIn).toBe(360)
+      await pnUndo()
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).clearHeightIn ?? null', fp.id)).toBe(null)
+    }, T)
+
+    onceIt('REG-panel-door (click): a door clicked — Type, Width, Height, From corner, Number, Keep clear; a Number typed is its badge on the plan and in the PDF, unique in its building (a taken one refused), one undo', async () => {
+      await open()
+      const d = await pnCentre('o => /^struct_(loading_dock|egress|drive_in)$/.test(o.type)')
+      if (!d) return
+      await L.page.keyboard.press('Escape'); await L.click(d)
+      if ((await L.S('return S.getState().selectedIds[0]')) !== d.id) await L.S('S.getState().selectObject(arg, false)', d.id)
+      expect(await pnKind()).toBe('door')
+      for (const name of ['Door width', 'Door height', 'From left corner', 'Door number']) expect(await pnProps().getByRole('textbox', { name, exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('combobox', { name: 'Door type' }).count()).toBe(1)
+      const h0 = await pnHist()
+      await pnType('Door number', '77')
+      expect([await L.S('return import("/src/utils/doorWall.js").then(W => W.doorNumbers(S.getState().objects, S.getState().gridSize).get(arg))', d.id), await pnHist()]).toEqual(['77', h0 + 1])
+      const other = await L.S('return S.getState().objects.find(o => /^struct_(loading_dock|egress|drive_in)$/.test(o.type) && o.id !== arg)?.id ?? null', d.id)
+      if (other) {
+        await L.S('S.getState().selectObject(arg, false)', other); await L.page.waitForTimeout(200)
+        await pnType('Door number', '77')
+        expect(await L.S('return S.getState().objects.find(o => o.id === arg).meta?.doorNo ?? null', other)).toBe(null)   // taken: refused
+      }
+      await pnUndo()
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).meta?.doorNo ?? null', d.id)).toBe(null)
+    }, T)
+
+    onceIt('REG-panel-lane (click): a push-back — Width + Lanes, Depth + Deep, Height + Levels, Pallet, Details; a width typed becomes whole lanes, the width snapped to their exact fit (two-way), one undo', async () => {
+      await open()
+      const fp = await fpOf()
+      const id = await L.S(`return import('/src/racks/laneEngine.js').then(E => { const st = S.getState(), gs = st.gridSize || 40, o = { id: 'pb-panel', type: 'rack_pushback', ...E.laneNew('rack_pushback', gs), x: arg.x + arg.width * 0.1, y: arg.y + arg.height * 0.1, parentId: arg.id, layerId: 'racking' }
+        S.setState({ objects: [...st.objects, o], selectedIds: [o.id] }); S.getState().commitObjectUpdate(o.id, {}); return o.id })`, fp)
+      await L.page.waitForTimeout(300)
+      expect(await pnKind()).toBe('lane')
+      for (const name of ['Width', 'Lanes', 'Depth', 'Deep (pallets)', 'Height', 'Levels', 'Pallet']) expect(await pnProps().getByRole('textbox', { name, exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('button', { name: 'Details' }).count()).toBe(1)
+      const spec = () => L.S('return import("/src/racks/laneEngine.js").then(E => { const o = S.getState().objects.find(x => x.id === arg), s = E.laneSpec(o, S.getState().gridSize); return { lanes: s.lanes, w: E.laneSizeIn(s).w } })', id)
+      const s0 = await spec(), per = s0.w / s0.lanes, h0 = await pnHist()
+      await pnType('Width', `${Math.round((s0.w + per * 2.2) / 12)}'`)
+      const s1 = await spec()
+      expect(s1.lanes).toBe(s0.lanes + 2)
+      expect(await pnProps().getByRole('textbox', { name: 'Lanes', exact: true }).inputValue()).toBe(String(s1.lanes))
+      expect(await pnHist()).toBe(h0 + 1)
+      await pnType('Lanes', String(s0.lanes))
+      expect((await spec()).w).toBeCloseTo(s0.w, 3)
+      await pnUndo()
+      expect((await spec()).lanes).toBe(s0.lanes + 2)
+    }, T)
+
+    onceIt('REG-panel-cards (click): every selection its card — grid, column, aisle, zone, dimension, text; Mixed: one line per kind with its count, Copy and Delete, its Layer Mixed when they differ', async () => {
+      await open()
+      const kinds = []
+      const pick = async (pred) => { const id = await L.S(`return S.getState().objects.find(${pred})?.id ?? null`); if (!id) return null; await L.S('S.getState().selectObject(arg, false)', id); await L.page.waitForTimeout(250); return id }
+      if (await pick('o => o.type === "column_grid" && !o.single')) { kinds.push(await pnKind()); expect(await pnProps().getByRole('textbox', { name: 'Column X spacing' }).count()).toBe(1); expect(await pnProps().getByRole('group', { name: 'Columns on the walls' }).count()).toBe(1) }
+      if (await pick('o => o.type === "aisle"')) { kinds.push(await pnKind()); expect(await pnProps().locator('[data-aisle-need]').innerText()).toMatch(/^Forklift needs /) }
+      if (await pick('o => /^zone_/.test(o.type)')) { kinds.push(await pnKind()); for (const n of ['Zone fill', 'Zone line']) expect(await pnProps().getByRole('button', { name: n }).count()).toBe(1) }
+      const fp = await fpOf()
+      await L.S(`const st = S.getState(); S.setState({ objects: [...st.objects, { id: 'tx-panel', type: 'text', text: 'Hello', x: arg.x + 40, y: arg.y + 40, fontSize: 40, textIn: 12, fill: '#1F2321', layerId: 'annotations' }] })`, fp)
+      if (await pick('o => o.id === "tx-panel"')) {
+        kinds.push(await pnKind())
+        const h0 = await pnHist()
+        await pnType('Text', 'Office')
+        expect([await L.S('return S.getState().objects.find(o => o.id === "tx-panel").text'), await pnHist()]).toEqual(['Office', h0 + 1])
+        await pnProps().getByRole('group', { name: 'Style' }).getByRole('button', { name: 'Bold' }).click(); await L.page.waitForTimeout(150)
+        expect(await L.S('return S.getState().objects.find(o => o.id === "tx-panel").bold')).toBe(true)
+      }
+      expect(kinds.every(Boolean)).toBe(true)
+      expect(kinds).toEqual(expect.arrayContaining(['text']))
+      // a mix: a rack and the text
+      const r = await L.S('return S.getState().objects.find(o => /^rack_/.test(o.type)).id')
+      await L.S('S.setState({ selectedIds: [arg, "tx-panel"] })', r); await L.page.waitForTimeout(250)
+      expect(await pnKind()).toBe('mixed')
+      expect(await pnProps().getByRole('listitem').allTextContents()).toEqual(['Racks1', 'Texts1'])
+      expect(await pnProps().getByRole('combobox', { name: 'Layer' }).inputValue()).toBe('__mixed')
+      for (const n of ['Copy', 'Delete']) expect(await pnProps().getByRole('button', { name: n, exact: true }).count()).toBe(1)
+      await pnProps().getByRole('listitem').filter({ hasText: 'Texts' }).click(); await L.page.waitForTimeout(200)
+      expect((await pnSel()).ids).toEqual(['tx-panel'])
+    }, T)
+
+    onceIt('REG-panel-checks (click): the Summary\'s CHECKS dots count the selection\'s own problems (the layout\'s with nothing selected — the top bar\'s Check always the layout\'s); All clear in green with none; a dot opens the list of its colour', async () => {
+      await open()
+      const dots = (root) => root.locator('[data-check-dot]').evaluateAll(d => Object.fromEntries(d.map(x => [x.getAttribute('data-check-dot'), Number(x.textContent)])))
+      const all = await dots(pnSum()), top = await dots(L.page.locator('[data-check-dots]'))
+      expect(top).toEqual(all)
+      if (!Object.keys(all).length) expect(await pnSum().locator('[data-all-clear]').innerText()).toBe('All clear')
+      await pnPair()
+      const mine = await dots(pnSum())
+      for (const k of Object.keys(mine)) expect(mine[k]).toBeLessThanOrEqual(all[k] || 0)
+      expect(await dots(L.page.locator('[data-check-dots]'))).toEqual(all)             // the top bar: the whole layout
+      const lvl = Object.keys(mine)[0]
+      if (lvl) {
+        await pnSum().locator(`[data-check-dot="${lvl}"]`).click(); await L.page.waitForTimeout(300)
+        const levels = await L.page.locator('[data-check-item]').evaluateAll(l => [...new Set(l.map(x => x.getAttribute('data-check-level')))])
+        expect(levels).toEqual([lvl])
+      }
+    }, T)
+
+    onceIt('REG-panel-keep (click): R2 selected — Open checks, a line clicked zooms to it and flashes it, the selection the same; Close: R2 still selected, the zoom back; BOM and Elevation open as a window over the plan, closing it: the same selection and zoom', async () => {
+      await open()
+      await pnPair()
+      const sel0 = await pnSel(), v0 = await pnView()
+      // the list: opened for the whole layout from the top bar if the row has none of its own
+      const own = await pnSum().locator('[data-check-dot]').count()
+      if (own) await pnSum().getByRole('button', { name: 'Open layout check' }).click()
+      else await L.page.getByRole('button', { name: /^Check/ }).first().click()
+      await L.page.waitForTimeout(400)
+      const items = L.page.locator('[data-check-item]')
+      if (await items.count()) {
+        await items.first().click(); await L.page.waitForTimeout(400)
+        expect(await pnSel()).toEqual(sel0)
+        expect(await L.S('return LC.useLayoutCheck.getState().highlight?.flash ?? false')).toBe(true)
+        await L.page.waitForTimeout(1700)
+        expect(await L.S('return LC.useLayoutCheck.getState().highlight?.flash ?? false')).toBe(false)   // 1.5 s
+      }
+      if (await L.page.getByRole('button', { name: 'Close layout check' }).count()) await L.page.getByRole('button', { name: 'Close layout check' }).click()
+      else { await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape') }
+      await L.page.waitForTimeout(300)
+      expect([await pnSel(), await pnView()]).toEqual([sel0, v0])
+      // BOM: a window over the plan, the selection kept
+      await pnSum().getByRole('button', { name: 'BOM', exact: true }).click(); await L.page.waitForTimeout(400)
+      expect(await L.page.getByRole('dialog', { name: 'BOM window' }).count()).toBe(1)
+      expect(await pnSel()).toEqual(sel0)
+      await L.page.getByRole('button', { name: 'Close BOM' }).click(); await L.page.waitForTimeout(200)
+      expect([await L.page.getByRole('dialog', { name: 'BOM window' }).count(), await pnSel(), await pnView()]).toEqual([0, sel0, v0])
+      // Elevation: the same; Esc closes the window, not the selection
+      await pnProps().getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(500)
+      expect(await L.page.getByRole('dialog', { name: 'Elevations window' }).count()).toBe(1)
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      expect([await L.page.getByRole('dialog', { name: 'Elevations window' }).count(), await pnSel(), await pnView()]).toEqual([0, sel0, v0])
     }, T)
   })
 })

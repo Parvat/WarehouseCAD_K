@@ -34,6 +34,7 @@ import { pickableIn, selectableIn, snapTargets, isPickable, isSelectable } from 
 import { pickedOnPlan, useViewPrefs } from '../studio/viewPrefs'
 import { useLayoutCheck } from '../utils/layoutCheck'
 import { setRightPanel } from '../utils/rightPanel'
+import { usePanel } from '../studio/panel/panelStore'   // (panels-simple) the problem list stays open on a floor click
 import { groupDragFor, skipNextAction, groupRowsNow } from '../utils/rowGroupTool'
 import { lockToAxis } from '../utils/rowGroup'
 import { clearIssueHighlight } from '../utils/layoutCheck'
@@ -164,7 +165,7 @@ export function useCanvasInteraction({
     const st = useCanvasStore.getState()
     setStickyBayMode(false)
     // a click on the floor (a section's too) or on empty canvas closes the Check card: back to Properties, like the other cards (fixes-x)
-    if (useLayoutCheck.getState().open) { useLayoutCheck.getState().close(); if (useViewPrefs.getState().card !== 'generate') setRightPanel({ tab: 'properties' }) }
+    if (useLayoutCheck.getState().open && !usePanel.getState().open) { useLayoutCheck.getState().close(); if (useViewPrefs.getState().card !== 'generate') setRightPanel({ tab: 'properties' }) }
     if (t && t.column) { pickedOnPlan(); clickColumn(useCanvasStore, t.column); return }
     // a section's empty area: the section (STUDIO.md §7a Sections)
     if (t && t.section && st.objects.some(o => o.id === t.section)) { pickedOnPlan(); st.selectObject(t.section, false); st.setActiveWall(null); return }

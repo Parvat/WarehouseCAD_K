@@ -9,18 +9,18 @@ import { useLayoutCheck, runLayoutCheck, checkLabel, exportWithCheck, shownCheck
 import { ExportCheckDialog } from '../components/RightPanel/LayoutCheckPanel'
 import { RulesPanel } from '../components/Rules/RulesPanel'
 import { LayoutMenu, doZoom } from '../components/Toolbar/TopBar'
-import { RightPanelTabs } from '../components/RightPanel/index'
 import { GeneratePanel } from '../components/Generate/GeneratePanel'
-import { useRightPanel, setRightPanel } from '../utils/rightPanel'
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { useElevView, setShowColors } from '../utils/elevationDraw'
 import { useViewPrefs, fitRef, CARD_W } from './viewPrefs'
 import { TallyHost } from './TallyDrawer'
 import { SetupsEditorHost } from './SetupsEditor'   // (bom-setups)
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from './tally'
-import { useElevTab } from '../utils/elevTab'
 import { Icon } from './Icon'
-import { CheckCard } from './cards'
+import { SummaryCard, Dots, useLiveProblems } from './panel/SummaryCard'
+import { PropsCard } from './panel/PropsCard'
+import { PanelWindow } from './panel/PanelWindow'
+import { openList, usePanel, closeList } from './panel/panelState'
 import { Toggle } from './cardParts'
 import { lineNumbering, setLineNumbering } from '../utils/lineNames'
 import { LayerBody } from '../components/RightPanel/LayerPanel'
@@ -72,15 +72,14 @@ function TopLeft({ onHub }) {
   )
 }
 
-/* Check's count: errors in the mockup's chip colours, warnings in the warning level's; none when clean */
-function CheckChip() {
-  // the items marked as OK don't count (utils/layoutCheck.js shownCheck)
-  const T = useCanvasStore(s => s.elevations)
-  const result = shownCheck(useLayoutCheck(s => s.result), T)
-  const e = result ? result.errors.length : 0, w = result ? result.warnings.length : 0
-  if (!e && !w) return null
-  const c = e ? { bg: '#5A2A20', fg: '#FFB4A3', n: e } : { bg: '#3A2E17', fg: '#F2C77A', n: w }
-  return <span data-check-chip={e ? 'error' : 'warning'} style={{ height: 18, padding: '0 6px', borderRadius: 9, background: c.bg, color: c.fg, fontFamily: "'JetBrains Mono', monospace", fontSize: 11, display: 'flex', alignItems: 'center' }}>{c.n}</span>
+/* (panels-simple) Check's dots: the whole layout's errors, warnings and notes, as the Summary card shows them (always the
+   whole layout); a dot opens the list of its colour */
+function CheckDots({ onDot }) {
+  const p = useLiveProblems()
+  if (!p) return null
+  const all = { errors: p.errors || [], warnings: p.warnings || [], notes: p.reminders || [] }
+  if (!all.errors.length && !all.warnings.length && !all.notes.length) return null
+  return <span data-check-dots style={{ display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4 }}><Dots p={all} onDot={onDot} /></span>
 }
 
 function TopRight() {
@@ -92,7 +91,9 @@ function TopRight() {
   const card = useViewPrefs(s => s.card)
   /* STUDIO.md §7: "Generate" on an empty plan, "Regenerate" when racks exist */
   const genLabel = hasRacks ? 'Regenerate' : 'Generate'
-  const check = () => { useViewPrefs.getState().setCard('tabs'); setRightPanel({ tab: 'properties' }); runLayoutCheck(useCanvasStore) }
+  /* (panels-simple) Check opens the Summary card's problem list for the whole layout; again: folds it */
+  const listAll = usePanel(s => s.open && s.all)
+  const check = (filter = null) => { useViewPrefs.getState().setCard('tabs'); if (listAll && filter == null) closeList(useCanvasStore); else openList(useCanvasStore, { all: true, filter }) }
   return (
     <div className="st-island" data-island="top-right" style={{ right: 16, top: 16, height: 44, gap: 4, padding: '0 6px' }}>
       <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
@@ -102,10 +103,13 @@ function TopRight() {
         style={ghost({ height: 32, padding: '0 10px', fontSize: 13, color: '#E8EAE6', gap: 6 })}>
         <Icon name="Generate" active />{genLabel}
       </button>
-      <button type="button" aria-label={checkLabel(result)} title="List every problem in the layout — nothing is changed" onClick={check}
-        style={ghost({ height: 32, padding: '0 10px', fontSize: 13, color: '#E8EAE6', gap: 8 })}>
-        Check<CheckChip />
-      </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <button type="button" aria-label={checkLabel(result)} aria-pressed={listAll} title="List every problem in the layout — nothing is changed" onClick={() => check()}
+          style={ghost({ height: 32, padding: '0 6px 0 10px', fontSize: 13, color: '#E8EAE6', gap: 8 })}>
+          Check
+        </button>
+        <CheckDots onDot={(f) => check(f)} />
+      </div>
       <ExportCheckDialog onExport={exportAsPDF} />
       <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
         style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: 13, fontWeight: 600 }}>Export</button>
@@ -113,68 +117,32 @@ function TopRight() {
   )
 }
 
-/* The right card: Properties / Elevations (the existing panels, restyled in later steps), or Generate. */
+/* (panels-simple) The right panel: 240 wide, top 76 — the Summary card always, the Properties card under it while something is
+   selected (studio/panel — design/full.png, checks.png); no tabs (BOM and Elevation open as a window over the plan:
+   studio/panel/PanelWindow.jsx). Generate replaces both while it is open. As tall as its cards, down to 76 px above the
+   bottom (or the Tally drawer), then it scrolls inside. */
+export const PANEL_W = 240
 function RightCard() {
   const card = useViewPrefs(s => s.card)
-  const tab = useRightPanel(s => s.tab)
-  /* Check layout open: the card is the check (C5) until its X — Generate, opened after, comes first */
-  const checkOpen = useLayoutCheck(s => s.open && !!s.result)
-  const seg = (on) => ({ flex: 1, height: 28, border: 0, borderRadius: 6, background: on ? '#3A403C' : 'transparent', fontSize: 13, fontWeight: on ? 500 : 400, color: on ? '#F2F4F1' : '#9AA29C' })
-  /* the Elevations tab sizes its sheet from the room the card has (C2, C3); nothing in it scrolls the card itself */
-  const full = card === 'tabs' && tab === 'elevations'
-  /* its width: the left edge dragged (300–640), double-click back to 300 — remembered, the same for every tab (STUDIO.md
-     §7); the grip shows on the edge's hover, and while an elevation is edited on the sheet (C21) */
-  const cardW = useViewPrefs(s => s.cardW), onSheet = useElevTab(s => !!s.editing?.sheet)
-  /* the Tally drawer open: the card ends 12px above the bottom-right island, which stands 12px above the drawer */
-  // (drawn short enough that the card keeps 360px — tally.js shownTallyH; fixes-x)
   const tallyH = useShownTallyH()
-  const [edgeHover, setEdgeHover] = useState(false)
-  const startEdge = (ev) => {
-    if (ev.button !== 0) return
-    ev.preventDefault()
-    const x0 = ev.clientX, w0 = useViewPrefs.getState().cardW
-    let raf = 0, last = w0
-    const move = (m) => { last = w0 + (x0 - m.clientX); if (!raf) raf = requestAnimationFrame(() => { raf = 0; useViewPrefs.getState().setCardW(last, { save: false }) }) }
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); cancelAnimationFrame(raf); useViewPrefs.getState().setCardW(last) }
-    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-  }
-  return (
-    <div className="st-island" aria-label="Right panel" data-island="right-card" style={{
-      right: 16, top: 76, width: cardW, maxHeight: tallyH ? `calc(100vh - ${76 + TALLY_BOTTOM + tallyH + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP}px)` : 'calc(100vh - 152px)',
-      flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden',
-    }}>
-      {/* the left edge: a 6px strip to drag, the 3×32 grip */}
-      <div role="separator" aria-orientation="vertical" aria-label="Resize right panel" title="Drag to widen · double-click to reset"
-        onPointerDown={startEdge} onDoubleClick={() => useViewPrefs.getState().setCardW(CARD_W)} onPointerEnter={() => setEdgeHover(true)} onPointerLeave={() => setEdgeHover(false)}
-        style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 6, cursor: 'col-resize', zIndex: 5, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }}>
-        {(edgeHover || onSheet) && <span aria-hidden style={{ width: 3, height: 32, borderRadius: 2, background: '#4A514D' }} />}
+  const maxHeight = tallyH ? `calc(100vh - ${76 + TALLY_BOTTOM + tallyH + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP}px)` : 'calc(100vh - 152px)'
+  if (card === 'generate') return (
+    <div className="st-island" aria-label="Right panel" data-island="right-card" style={{ right: 16, top: 76, width: CARD_W, maxHeight, flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden' }}>
+      <div data-card-dark style={{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {/* C4: its X and Cancel go back to the panel */}
+        <GeneratePanel embedded onClose={() => useViewPrefs.getState().setCard('tabs')} />
       </div>
-      {card === 'tabs' && checkOpen
-        ? <div data-card-dark style={{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}><CheckCard /></div>
-        : card === 'generate'
-        ? <div data-card-dark style={{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            {/* C4: its X and Cancel go back to the card that was showing (Properties / Elevations, or the check) */}
-            <GeneratePanel embedded onClose={() => useViewPrefs.getState().setCard('tabs')} />
-          </div>
-        : <>
-            <div style={{ padding: 8, flexShrink: 0 }}>
-              <div role="tablist" aria-label="Right panel tabs" style={{ display: 'flex', padding: 3, borderRadius: 8, background: '#2A2F2C' }}>
-                <button type="button" role="tab" aria-selected={tab === 'properties'} style={seg(tab === 'properties')} onClick={() => setRightPanel({ tab: 'properties' })}>Properties</button>
-                <button type="button" role="tab" aria-selected={tab === 'elevations'} style={seg(tab === 'elevations')} onClick={() => setRightPanel({ tab: 'elevations' })}>Elevations</button>
-                <button type="button" role="tab" aria-selected={tab === 'bom'} style={seg(tab === 'bom')} onClick={() => setRightPanel({ tab: 'bom' })}>BOM</button>
-              </div>
-            </div>
-            {/* Properties: the Studio card contents (src/studio/cards.jsx, cardParts.jsx); Elevations: the sheet, then
-                the list or the editor (components/Elevations/ElevationsTab.jsx — C2, C3) */}
-            {/* (fixes-x: with the Tally drawer open the card always scrolls inside — the Elevations tab too, so an elevation is
-                edited however short the card) */}
-            <div data-card-dark style={{ flex: '0 1 auto', minHeight: 0, overflowY: full && !tallyH ? 'hidden' : 'auto', display: 'flex', flexDirection: 'column' }}>
-              <RightPanelTabs tab={tab} />
-            </div>
-          </>}
+    </div>
+  )
+  return (
+    <div aria-label="Right panel" data-island="right-card" data-card-dark className="st-panel-col"
+      style={{ position: 'absolute', right: 16, top: 76, width: PANEL_W, maxHeight, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', overflowX: 'hidden', pointerEvents: 'auto' }}>
+      <SummaryCard />
+      <PropsCard />
     </div>
   )
 }
+
 
 function BottomLeft({ onHub }) {
   const zoom = useCanvasStore(s => s.zoom)
@@ -318,6 +286,7 @@ export function StudioFrame({ onHub }) {
       <TopLeft onHub={onHub} />
       <TopRight />
       <RightCard />
+      <PanelWindow />
       <BottomLeft onHub={onHub} />
       <BottomRight />
       <TallyHost />

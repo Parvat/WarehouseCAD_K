@@ -188,16 +188,17 @@ describe('SB — the Generate card\'s note, footer and Start over', () => {
 
   it('SB-gen-card: Generate opens inside the right card (no modal), dark, 300 wide like every card state; header with the Generate icon and X; footer Cancel (ghost) and the primary; X and Cancel go back to the card that was showing', () => {
     const frame = read('studio/StudioFrame.jsx'), card = read('components/Generate/GeneratePanel.jsx')
-    expect(frame).toMatch(/: card === 'generate'\s*\? <div data-card-dark style=\{\{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' \}\}>/)
+    expect(frame).toMatch(/if \(card === 'generate'\) return \([\s\S]*?<div data-card-dark style=\{\{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' \}\}>/)
     expect(frame).toMatch(/<GeneratePanel embedded onClose=\{\(\) => useViewPrefs\.getState\(\)\.setCard\('tabs'\)\} \/>/)
-    expect(frame).toMatch(/right: 16, top: 76, width: cardW, maxHeight: tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)',/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer — was: 152px only)
+    expect(frame).toMatch(/right: 16, top: 76, width: CARD_W, maxHeight, flexDirection: 'column'/)   // (panels-simple: Generate keeps its 300; the panel is 240)
+    expect(frame).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer)
     expect(/height: full \?/.test(frame)).toBe(false)                                                 // every state as tall as its content
     expect(card).toMatch(/<Icon name="Generate" active \/>/)
     expect(card).toMatch(/aria-label="Close" onClick=\{\(\) => onClose\?\.\(\)\}/)
     expect(card).toMatch(/<Btn kind="ghost" onClick=\{\(\) => onClose\?\.\(\)\}>Cancel<\/Btn>\s*<Btn kind="primary" onClick=\{run\}/)
     expect(/position: 'fixed'|role="dialog"|var\(--surface\)/.test(card)).toBe(false)
-    // the Elevations tab is dark too, in the same card
-    expect(frame).toMatch(/<div data-card-dark style=\{\{ flex: '0 1 auto', minHeight: 0, overflowY: full && !tallyH \? 'hidden' : 'auto'/)   // (fixes-x: with the Tally open it scrolls, the Elevations tab too)
+    // (panels-simple) the panel is dark, and scrolls inside past its height
+    expect(frame).toMatch(/data-island="right-card" data-card-dark[\s\S]*?overflowY: 'auto'/)
   })
 
   it('SB-start-over: Start over with a new building is in the layout menu, behind a confirm, drawing the new building from the Generate card\'s fields — never in the Generate card', () => {

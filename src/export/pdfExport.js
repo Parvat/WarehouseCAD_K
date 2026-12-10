@@ -62,6 +62,7 @@ import { equipmentResolver, designNotes } from '../utils/equipment'
 import { crossAisleLabels } from '../canvas2/crossAisles'
 import { faceAisleLabels } from '../generate/faceAisles'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
+import { blockedMarks } from '../utils/blockedBays'   // (panels-simple) Block this bay
 import { overlapMarks, overlapOps } from '../render/overlapOps'   // (rack-fixes 1)
 import { laneFaceGaps } from '../generate/laneFaces'   // (rack-round2 1)
 import { faceLostMarks, chainShortMarks } from '../generate/coverLost'   // (rack-round3 4); (pb-round5 1) chainShortMarks
@@ -458,6 +459,8 @@ export function labelsSVG(objects, gridSize, opts) {
       }
       // a face with less than the pick width in front of it (narrowAisles.js): the same X marks, as on screen
       for (const c of narrowAisleBlocks(objects, { profile: opts.profile, gridSize, already: blockedKeys(res), elevations: opts.elevations })) ops.push(...blockedFaceOps(c, byId.get(c.rackId), gridSize, lz))
+      // (panels-simple) a blocked bay: the same X on each of its positions
+      for (const c of blockedMarks(objects)) ops.push(...blockedFaceOps(c, byId.get(c.rackId), gridSize, lz))
       for (const o of racks) if ((o.type === 'rack_row' || o.type === 'rack_double_row') && Array.isArray(o.beams) && o.beams.length) ops.push(...oversizedOps(o, gridSize, lz))
       // (rack-fixes 1) two racks overlapping, one not a beam rack: the red X on each covered position, as on screen
       if (!isOff('rackOverlap', opts.elevations || undefined)) ops.push(...overlapOps(overlapMarks(objects, gridSize), opts.px ? 1.5 * opts.px : 1.5 / lz))   // (pdf-parity) the canvas's 1.5 screen px

@@ -76,7 +76,8 @@ describe('SC — the states', () => {
   })
   it('SC-C5: Check layout is the card\'s own state — the title with its count chips, each item with its level tag, a click zooms and keeps it highlighted, the usable / total footer', () => {
     const c = read('studio/cards.jsx'), f = read('studio/StudioFrame.jsx')
-    expect(f).toMatch(/card === 'tabs' && checkOpen\n\s+\? <div data-card-dark[^>]*><CheckCard \/><\/div>/)
+    // (panels-simple) the check opens in place in the Summary card — the right panel is the Summary card, then the Properties card
+    expect(f).toMatch(/<SummaryCard \/>\r?\n\s+<PropsCard \/>/)
     expect(c).toMatch(/<span style=\{\{ fontWeight: 600, color: C\.strong \}\}>Check layout<\/span>/)
     expect(c).toMatch(/onClick=\{\(\) => \(reminder \? openSetup\('settings'\) : goToIssue\(useCanvasStore, it, getCanvasContainerSize\(\)\)\)\}/)
     expect(c).toMatch(/data-check-item=\{reminder \? undefined : issueKey\(it\)\}[^>]*borderRadius: 8, background: on \? C\.inset : 'transparent'/)   // the item's row (aisle-equip: with Mark as OK beside it)
