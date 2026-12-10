@@ -3557,7 +3557,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('f'); await L.page.waitForTimeout(150)
       await typeAisle('7')
       const warn = fillBar().getByRole('status', { name: 'Aisle warning' })
-      expect(await warn.textContent()).toBe(`7′ 0″ is below ${eq.label} minimum ${ftInP(eq.minAisleFt)}. Needs its own section.Use Custom`)   // (fill-design-aisle: with its Use Custom button)
+      expect(await warn.textContent()).toBe(`7′ 0″ is below ${eq.label} minimum ${ftInP(eq.minAisleFt)}. Needs its own section.`)   // (fill-simple: the Use Custom button gone with the Custom design)
       const b = await innerBox(), f0 = { x: b.x0 + (b.x1 - b.x0) * 0.06, y: b.y0 + (b.y1 - b.y0) * 0.12 }, f1 = { x: b.x0 + (b.x1 - b.x0) * 0.55, y: b.y0 + (b.y1 - b.y0) * 0.88 }
       await onCanvasAll([f0, f1]); await L.drag(f0, f1); await L.page.waitForTimeout(500)
       const racks = await rackIdsNow(), h0 = await hist7()
@@ -3978,40 +3978,22 @@ describe('REG — the hand check by real clicks', () => {
       expect(ma.x1 - Math.max(...mid.map(q => q.x1))).toBeLessThan(pitch + 1e-6)            // the leftover at the right, under a bay
     }, T)
 
-    it('REG-fill-design (click): Fill’s Equipment, Project forklift | Custom (fill-design-aisle) — a Custom 6 ft fill over the whole building: its area keeps the design, no X marks, no aisle errors, the layout summary reads Designed for 6 ft aisles, equipment to be confirmed; a Project forklift fill typed at 6 ft: errors and X marks; a fill inside a reach-truck section uses the section whatever the bar says', async () => {
+    it('REG-fill-design (click): (fill-simple — was: Fill’s Equipment, Project forklift | Custom, a Custom 6 ft fill designed for it) the bar has no Equipment switch and no Custom fields; a fill typed at 6 ft is held to the project forklift: errors and X marks, no design note; a fill inside a reach-truck section uses the section whatever the bar says', async () => {
       await open()
       await clearRacks()
       const b = await innerBox(), at = (fx, fy) => ({ x: b.x0 + (b.x1 - b.x0) * fx, y: b.y0 + (b.y1 - b.y0) * fy })
       const fillOn = async () => { await L.page.mouse.move(5, 890); await L.page.keyboard.press('f'); await L.page.waitForTimeout(150) }
       const fillOff = async () => { await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150) }
       const drop = async (a, c) => { const before = new Set(await rackIdsNow()); await onCanvasAll([a, c]); await L.drag(a, c); await L.page.waitForTimeout(600); return (await rackIdsNow()).filter(id => !before.has(id)) }
-      const eqBtn = (name) => fillBar().getByRole('group', { name: 'Equipment' }).getByRole('button', { name, exact: true })
       /** the narrow-aisle X marks (each rack held to its own equipment) and Check's aisle items, for racks `ids` */
       const marks = (ids) => L.S('return Promise.all([import("/src/generate/narrowAisles.js"), import("/src/utils/equipment.js"), import("/src/utils/fillTool.js")]).then(([N, E, T]) => { const st = S.getState(), P = E.mheProfiles(), base = P[T.rackingSettings().mhe] || P.reach; return N.narrowAisleBlocks(st.objects, { profile: base, gridSize: st.gridSize || 40, elevations: st.elevations }).filter(x => arg.includes(x.rackId || x.objId || x.id)).length })', ids)
-      // a Custom design: 6 ft to pick (the space to move left empty: as much)
+      // (fill-simple) no Equipment switch, no Custom fields
       await fillOn()
-      expect(await fillBar().getByRole('group', { name: 'Equipment' }).getByRole('button').allTextContents()).toEqual(['Project forklift', 'Custom'])
-      await eqBtn('Custom').click(); await L.page.waitForTimeout(100)
-      const pick = fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' })
-      await pick.click(); await pick.fill('6'); await pick.press('Enter'); await L.page.waitForTimeout(100)
-      expect([await fillBar().getByRole('textbox', { name: 'Space to move (ft)' }).inputValue(), await fillBar().getByRole('status', { name: 'Aisle warning' }).count()]).toEqual(['', 0])
-      const custom = await drop(at(0.01, 0.02), at(0.99, 0.98))
-      expect(custom.length).toBeGreaterThan(4)
-      expect(await L.S('const st = S.getState(), r = st.objects.find(o => o.id === arg); return st.objects.find(o => o.id === r.areaId).equip', custom[0])).toEqual({ custom: { pickFt: 6, moveFt: 6 } })
-      // its aisles are 6 ft: no X marks, no aisle errors
-      const gaps = await L.S('return import("/src/generate/rowAisles.js").then(RA => RA.rowAisleGaps(S.getState().objects.filter(o => /^rack_/.test(o.type))).map(g => g.gapLen / (S.getState().gridSize || 40)).filter(ft => ft > 2))')
-      expect(gaps.some(ft => Math.abs(ft - 6) < 1e-6)).toBe(true)
-      expect(await marks(custom)).toBe(0)
+      expect([await fillBar().getByRole('group', { name: 'Equipment' }).count(), await fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' }).count(), await fillBar().getByRole('textbox', { name: 'Space to move (ft)' }).count(), await fillBar().getByRole('textbox', { name: 'Aisle' }).count()]).toEqual([0, 0, 0, 1])
       await fillOff()
-      expect(aisleItems((await checkNow()).open, custom)).toEqual([])
-      await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
-      // the layout summary (nothing selected): the design to be confirmed
-      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
-      expect(await L.page.locator('[data-design-note]').allTextContents()).toEqual(['Designed for 6 ft aisles, equipment to be confirmed'])
       // the Project forklift, 6 ft typed: checked against the forklift — errors and X marks
       await clearRacks()
       await fillOn()
-      await eqBtn('Project forklift').click(); await L.page.waitForTimeout(100)
       await typeAisle('6')
       expect(await fillBar().getByRole('status', { name: 'Aisle warning' }).count()).toBe(1)
       const proj = await drop(at(0.01, 0.02), at(0.99, 0.98))
@@ -4022,15 +4004,13 @@ describe('REG — the hand check by real clicks', () => {
       expect(aisleItems((await checkNow()).open, proj).length).toBeGreaterThan(0)
       await L.page.getByLabel('Layout check').getByRole('button', { name: 'Close layout check' }).click(); await L.page.waitForTimeout(150)
       expect(await L.page.locator('[data-design-note]').count()).toBe(0)
-      // a reach-truck section: a fill inside it uses the section — the bar left on Custom 6 ft
+      // a reach-truck section: a fill inside it uses the section — the bar's Aisle typed 6 ft
       await clearRacks()
       const s = await drawIn(b, 0.05, 0.08, 0.6, 0.9)
       await L.page.getByRole('tabpanel', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('reach'); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       await fillOn()
-      await eqBtn('Custom').click(); await L.page.waitForTimeout(100)
-      const pk = fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' })
-      await pk.click(); await pk.fill('6'); await pk.press('Enter'); await L.page.waitForTimeout(100)
+      await typeAisle('6')
       const q = await L.toScreen({ x: s.x + s.w * 0.5, y: s.y + s.h * 0.5 }); await L.page.mouse.move(q.x, q.y, { steps: 3 }); await L.page.waitForTimeout(150)
       expect([await fillBar().getByRole('group', { name: 'Equipment' }).count(), (await fillBar().getByLabel('Aisle', { exact: true }).textContent()).replace(/\s+/g, ' ').trim()]).toEqual([0, 'Reach truck · 10.5 ft (from section)'])
       const inSec = await drop({ x: s.x + s.w * 0.06, y: s.y + s.h * 0.08 }, { x: s.x + s.w * 0.94, y: s.y + s.h * 0.92 })
@@ -4042,23 +4022,45 @@ describe('REG — the hand check by real clicks', () => {
       expect(aisleItems((await checkNow()).open, inSec).filter(i => i.kind === 'aisle-drive' || i.kind === 'aisle-pick')).toEqual([])
     }, T)
 
-    it('REG-fill-use-custom (click): Fill on Project forklift with an aisle typed under its minimum — the amber line’s Use Custom switches Equipment to Custom with that aisle as Aisle to pick and Space to move; the amber line goes; a fill then is designed for it (one fixture: a bar behaviour)', async () => {
+    it('REG-fill-use-custom (click): (fill-simple — was: the amber line’s Use Custom switched to a Custom design) an aisle typed under the forklift minimum shows the amber line with no Use Custom button and no Equipment switch; the fill uses that aisle, its area held to the project forklift (one fixture: a bar behaviour)', async () => {
       if (name !== 'crowded-horizontal') return
       await open()
       await clearRacks()
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('f'); await L.page.waitForTimeout(150)
       await typeAisle('6')
       const warn = fillBar().getByRole('status', { name: 'Aisle warning' })
-      expect(await warn.count()).toBe(1)
-      await warn.getByRole('button', { name: 'Use Custom' }).click(); await L.page.waitForTimeout(150)
-      const eq = fillBar().getByRole('group', { name: 'Equipment' })
-      expect([await eq.getByRole('button', { name: 'Custom', exact: true }).getAttribute('aria-pressed'), await eq.getByRole('button', { name: 'Project forklift', exact: true }).getAttribute('aria-pressed')]).toEqual(['true', 'false'])
-      expect([await fillBar().getByRole('textbox', { name: 'Aisle to pick (ft)' }).inputValue(), await fillBar().getByRole('textbox', { name: 'Space to move (ft)' }).inputValue(), await warn.count()]).toEqual(['6′ 0″', '6′ 0″', 0])   // (round 8: feet and inches)
+      expect([await warn.count(), await warn.getByRole('button').count(), await fillBar().getByRole('group', { name: 'Equipment' }).count()]).toEqual([1, 0, 0])
       const b = await innerBox(), f0 = { x: b.x0 + (b.x1 - b.x0) * 0.02, y: b.y0 + (b.y1 - b.y0) * 0.03 }, f1 = { x: b.x0 + (b.x1 - b.x0) * 0.6, y: b.y0 + (b.y1 - b.y0) * 0.97 }
       await onCanvasAll([f0, f1]); await L.drag(f0, f1); await L.page.waitForTimeout(500)
       const ids = await rackIdsNow()
       expect(ids.length).toBeGreaterThan(1)
-      expect(await L.S('const st = S.getState(), r = st.objects.find(o => o.id === arg); return st.objects.find(o => o.id === r.areaId).equip', ids[0])).toEqual({ custom: { pickFt: 6, moveFt: 6 } })
+      expect(await L.S('const st = S.getState(), r = st.objects.find(o => o.id === arg); return st.objects.find(o => o.id === r.areaId).equip', ids[0])).toEqual({ project: true })
+    }, T)
+
+    it('REG-fill-simple (click): the Fill bar — no Equipment switch, no stray ft after Max run; its Aisle box shows the project forklift aisle; 10 ft typed fills with 10 ft aisles (Project settings unchanged); the bar opened again shows the project value again', async () => {
+      await open()
+      await clearRacks()
+      const eq = await projectEq()
+      const fillOn = async () => { await L.page.mouse.move(5, 890); await L.page.keyboard.press('f'); await L.page.waitForTimeout(150) }
+      await fillOn()
+      const aisle = fillBar().getByRole('textbox', { name: 'Aisle' })
+      expect(await aisle.inputValue()).toBe(ftInP(eq.aisleFt))
+      expect(await fillBar().getByRole('group', { name: 'Equipment' }).count()).toBe(0)
+      const words = await fillBar().evaluate(el => [...el.querySelectorAll('span')].filter(s => !s.children.length).map(s => s.textContent.trim()))
+      expect(words.includes('ft')).toBe(false)
+      await typeAisle('10 ft')
+      expect(await aisle.inputValue()).toBe('10′ 0″')
+      const b = await innerBox(), f0 = { x: b.x0 + (b.x1 - b.x0) * 0.02, y: b.y0 + (b.y1 - b.y0) * 0.03 }, f1 = { x: b.x0 + (b.x1 - b.x0) * 0.98, y: b.y0 + (b.y1 - b.y0) * 0.97 }
+      await onCanvasAll([f0, f1]); await L.drag(f0, f1); await L.page.waitForTimeout(600)
+      expect((await rackIdsNow()).length).toBeGreaterThan(2)
+      const gaps = await L.S('return import("/src/generate/rowAisles.js").then(RA => RA.rowAisleGaps(S.getState().objects.filter(o => /^rack_/.test(o.type))).map(g => g.gapLen / (S.getState().gridSize || 40)).filter(ft => ft > 2))')
+      expect(gaps.length).toBeGreaterThan(0)
+      expect(gaps.some(ft => Math.abs(ft - 10) < 1e-6)).toBe(true)
+      expect(gaps.some(ft => Math.abs(ft - eq.aisleFt) < 1e-6 && Math.abs(eq.aisleFt - 10) > 1e-6)).toBe(false)
+      expect((await projectEq()).aisleFt).toBe(eq.aisleFt)                 // Project settings unchanged
+      await L.page.mouse.move(5, 300); await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      await fillOn()
+      expect(await fillBar().getByRole('textbox', { name: 'Aisle' }).inputValue()).toBe(ftInP(eq.aisleFt))
     }, T)
 
     it('REG-fill-section-notice (click): after every Fill racking outside a section a notice "Racks placed · Make section" — a normal aisle: it fades after 8 s (a second fill left alone: gone), and Make section makes a section of the fill box on the project forklift, one undo with the fill; a narrow aisle: the same fading notice, no question (fill-design-aisle — was: the question with its reason and Equipment picker, which stayed)', async () => {
