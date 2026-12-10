@@ -44,17 +44,6 @@ function AisleField({ forkliftFt }) {
   )
 }
 
-/* A Custom design's width (fill-design-aisle): typed in feet; `placeholder` while empty (the space to move: as much as the
-   aisle to pick). */
-function WidthField({ k, label, title, placeholder }) {
-  const v = useFillTool(st => st.custom[k])
-  // (units-2) every form typed (12'6, 3.8 m, 3800 mm, a bare number in the project unit); shown in the project's units
-  const lp = useLengthField(v ? +v.toFixed(4) : null, (ft) => setFillCustom(k, ft > 0 ? ft : null), { unit: 'ft', live: false, format: barLength })   // (round 8) 3′ 6″
-  return (
-    <input aria-label={label} title={title} className="st-field" placeholder={placeholder} {...lp} role={undefined}
-      onKeyDown={e => { e.stopPropagation(); lp.onKeyDown(e) }} style={{ ...valueBox, width: 64 }} />
-  )
-}
 /** (units-2) Max run, typed in any form, shown in the project's units; committed on Enter / blur. */
 function MaxRunField({ s }) {
   const lp = useLengthField(s.maxRunFt, (ft) => { if (ft > 0) s.setSetting('maxRunFt', ft) }, { unit: 'ft', live: false, min: 0.01, format: barLength })   // (round 8, item 3) 150′ 0″ (was: 150)
@@ -73,20 +62,14 @@ export function FillOptionsBar() {
   const plan = useFillTool(st => st.plan)
   // the equipment this fill works to: the section the drag starts in, else the project's forklift (utils/fillTool.js)
   const from = useFillTool(st => st.drag?.from || st.at || null), typed = useFillTool(st => st.aisleFt)
-  const design = useFillTool(st => st.design), custom = useFillTool(st => st.custom)
   const objects = useCanvasStore(st => st.objects)
   const eq = fillEquipment(objects, from), inSection = !!fillSection(objects, from)
-  const isCustom = !inSection && design === 'custom'
-  const under = !inSection && !isCustom && typed && Number.isFinite(eq.minAisleFt) && typed < eq.minAisleFt - 1e-9
+  const under = !inSection && typed && Number.isFinite(eq.minAisleFt) && typed < eq.minAisleFt - 1e-9
   // the bar goes when the tool ends: a typed aisle and the Custom design go with it
   useEffect(() => () => { setFillAisle(null); setFillDesign('project'); setFillCustom('pickFt', null); setFillCustom('moveFt', null) }, [])
-  /* Equipment (fill-design-aisle), outside every section: the project's forklift (its widths; the Aisle typed as before)
-     or Custom — the aisle to pick and the space to move it is designed for (the space to move: as much when left out);
-     Custom starts at the project forklift's aisle */
-  const project = fillEquipment(objects, null)
-  // the amber line's Use Custom: the typed aisle as the Custom aisle to pick and space to move
-  const useCustom = () => { const ft = typed; setFillCustom('pickFt', ft); setFillCustom('moveFt', ft); setFillAisle(null); setFillDesign('custom') }
-  const toCustom = () => { if (!(custom.pickFt > 0)) setFillCustom('pickFt', typed || project.aisleFt); setFillDesign('custom') }
+  /* (fill-simple, PP) no Equipment switch: outside every section one Aisle box — the project forklift's aisle, a length typed
+     for this fill only (Project settings unchanged), the project's again when the bar opens (was: Project forklift | Custom,
+     Custom's Aisle to pick and Space to move, and the amber line's Use Custom) */
   const num = (k, v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) s.setSetting(k, n) }
   const close = () => { cancelFill(); useCanvasStore.getState().setActiveTool(HOME_TOOL) }
   const cardW = useViewPrefs(v => v.cardW)
@@ -104,25 +87,15 @@ export function FillOptionsBar() {
       </select>
       <span style={word}>Max run</span>
       <MaxRunField s={s} />
-      <span style={word}>ft</span>
       {/* the pallet, the forklift (its aisle) and the wall clearance: Project settings (utils/project.js) */}
-      {!inSection && <Seg aria="Equipment" options={[
-        { value: 'project', label: 'Project forklift', aria: 'Project forklift', title: `${project.label} — its widths (Project settings)`, on: design !== 'custom', onClick: () => setFillDesign('project') },
-        { value: 'custom', label: 'Custom', aria: 'Custom', title: 'The aisle widths this fill is designed for — its racks are checked against them', on: design === 'custom', onClick: toCustom },
-      ]} />}
       {inSection
         ? <><span style={word}>Aisle</span><span aria-label="Aisle" data-aisle-from="section" title="The section's equipment — change it in the section's card" style={{ ...valueBox, fontFamily: 'inherit', color: B.text }}>{eq.label} · {+Number(eq.aisleFt).toFixed(2)} ft <span style={{ color: B.muted, marginLeft: 4 }}>(from section)</span></span></>
-        : isCustom
-          ? <><span style={word}>Aisle to pick</span><WidthField k="pickFt" label="Aisle to pick (ft)" title="The aisle to pick — turn and put away (ft)" />
-              <span style={word}>Space to move</span><WidthField k="moveFt" label="Space to move (ft)" title="The space to move — drive straight (ft); empty: as much as the aisle to pick" placeholder={custom.pickFt ? String(+custom.pickFt.toFixed(2)) : ''} /></>
-          : <><span style={word}>Aisle</span><AisleField forkliftFt={eq.aisleFt ?? 10.5} /></>}
+        : <><span style={word}>Aisle</span><AisleField forkliftFt={eq.aisleFt ?? 10.5} /></>}
       <Sep />
       {plan
         ? <span aria-label="Fill estimate" style={word}><span style={{ fontFamily: MONO, color: B.text }}>{plan.rows}</span> row{plan.rows === 1 ? '' : 's'} · <span style={{ fontFamily: MONO, color: B.accent }}>{plan.positions.toLocaleString('en-US')}</span> pos</span>
         : <span style={{ ...word, flex: '0 100 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title="Drag a box · Esc cancels">Drag a box · Esc cancels</span>}
-      {under && <span role="status" aria-label="Aisle warning" data-fill-warning style={{ color: B.warnFg, fontSize: 12, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{ftInPrime(typed)} is below {eq.label} minimum {ftInPrime(eq.minAisleFt)}. Needs its own section.
-        {/* Use Custom (fill-design-aisle): Equipment to Custom, that aisle as both its widths — the fill is designed for it */}
-        <button type="button" className={btnClass(false)} style={barBtn(false)} title={`Design this fill for ${ftInPrime(typed)} aisles (Custom)`} onClick={useCustom}>Use Custom</button></span>}
+      {under && <span role="status" aria-label="Aisle warning" data-fill-warning style={{ color: B.warnFg, fontSize: 12, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{ftInPrime(typed)} is below {eq.label} minimum {ftInPrime(eq.minAisleFt)}. Needs its own section.</span>}
       <Sep />
       <button type="button" aria-label="Done" title="Done (Esc)" onClick={close} className={btnClass(true)} style={barBtn(true)}>Done</button>
       <CloseBtn label="Close Fill racking" title="Done (Esc)" onClick={close} />
