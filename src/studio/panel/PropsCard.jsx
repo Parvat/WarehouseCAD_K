@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store/useCanvasStore'
-import { P, MIXED, Card, Head, Grid, Field, Sec, Text, Box, LenBox, IntBox, WordBox, Shown, Select, ToggleRow, Seg, Btn, ColourField, LockBtn, fmtIn, readIn } from './parts'
+import { P, MIXED, Card, Head, Grid, Field, Sec, Text, Box, LenBox, IntBox, WordBox, Shown, Select, ToggleRow, Seg, Btn, ColourField, LockBtn, fmtIn, readIn, boxStyle } from './parts'
 import { openWindow } from './panelState'
 import { pickedBays, selectRows, selectBays } from '../../canvas2/selectionLevel'
 import { isBeamRack, typeIdAt, paintRack, sidesOf } from '../../utils/elevations'
@@ -42,7 +42,8 @@ import { doorWall, spanOf, doorNumbers } from '../../utils/doorWall'
 import { doorClearOf } from '../../utils/doorClear'
 import { ZONE_KINDS } from '../../generate/rackingArea'
 import { zoneSized } from '../../utils/floorClamp'
-import { setLabelSizeIn, sizeText, parseTextInches } from '../textSizeCard'
+import { setLabelSizeIn, sizeText, SizeInput } from '../textSizeCard'
+import { alignTexts, rotateTexts } from '../../utils/drawTool'
 import { textInches, useTextSizes } from '../../utils/textSizes'
 import { toggleLock, isLockedIn } from '../../utils/layers'
 import { notify } from '../../utils/notice'
@@ -105,12 +106,14 @@ function LabelSize({ objs, type, label = 'Label size' }) {
   const def = textInches(type, null, sizes)
   return (
     <Field label={label} title={`Empty: Default — the Text panel's size (${sizeText(def)})`}>
-      <Box aria={label === 'Label size' ? 'Text size' : label} mixed={v === MIXED} shown={v > 0 ? sizeText(v) : ''} placeholder={`Default (${sizeText(def)})`}
-        read={(t) => { if (!String(t).trim() || /^default/i.test(String(t).trim())) return { v: null }; const n = parseTextInches(t); return n ? { v: n } : { bad: true } }}
+      {/* (panels-simple REG fallout) the app's own size dropdown (Rule 8: 6 8 9 … 72; Rule 9: attached to its field) — empty: Default */}
+      <CardSize aria={label === 'Label size' ? 'Text size' : label} inches={v > 0 ? v : null} placeholder={v === MIXED ? MIXED : `Default (${sizeText(def)})`}
         onCommit={(n) => setLabelSizeIn(useCanvasStore, objs.map(o => o.id), n)} />
     </Field>
   )
 }
+/** The Text size dropdown (textSizeCard.jsx SizeInput — typed, or picked from its list) in the card's box look. */
+const CardSize = (props) => <SizeInput width="100%" inputStyle={boxStyle(false, { paddingRight: 22 })} {...props} />
 const Look = ({ children }) => <Sec title="Look">{children}</Sec>
 const Show = ({ children }) => <Sec title="Show" gap={4}>{children}</Sec>
 const Rules = ({ children }) => <Sec title="Rules" gap={8}>{children}</Sec>
@@ -615,9 +618,19 @@ function TextCard({ obj }) {
   return (
     <Grid>
       <Field label="Text" span={2}><WordBox aria="Text" value={obj.text || ''} allowEmpty={false} onCommit={t => t !== obj.text && set({ text: t })} /></Field>
-      <Field label="Size"><Box aria="Text size" shown={sizeText(inches)} read={t => { const n = parseTextInches(t); return n ? { v: n } : { bad: true } }} onCommit={v => set({ textIn: v, fontSize: (v / 12) * gs })} /></Field>
+      {/* (panels-simple REG fallout) Rule 8: the real text height in inches, the app's own dropdown 6 8 9 … 72 (Rule 9: attached) */}
+      <Field label="Size"><CardSize aria="Text size" inches={inches} onCommit={v => { if (v > 0) set({ textIn: v, fontSize: (v / 12) * gs }) }} /></Field>
       <Field label="Colour"><ColourField aria="Text colour" value={obj.fill || '#1F2321'} onPick={c => set({ fill: c || '#1F2321' })} /></Field>
       <Field label="Style" span={2}><Seg aria="Style" value={obj.bold ? 'bold' : 'normal'} onChange={v => set({ bold: v === 'bold' })} options={[{ value: 'normal', label: 'Normal' }, { value: 'bold', label: 'Bold' }]} /></Field>
+      {/* (panels-simple REG fallout — restored from the old text card, d1-bar 3 / d1-final 7 / d1-fixes 4) the lines' alignment
+          inside the box, the Box frame (its border and fill), a turn in 90° steps — each one undo */}
+      <Field label="Align" span={2}><Seg aria="Align" value={obj.align || 'left'} onChange={a => alignTexts(useCanvasStore, [obj.id], a)}
+        options={[{ value: 'left', label: 'Left', aria: 'Align left' }, { value: 'center', label: 'Centre', aria: 'Align center' }, { value: 'right', label: 'Right', aria: 'Align right' }]} /></Field>
+      <Field label="Box" span={2}><Seg aria="Box" value={obj.boxed ? 'on' : 'off'} onChange={v => (v === 'on') !== !!obj.boxed && set({ boxed: v === 'on' })}
+        options={[{ value: 'off', label: 'None', aria: 'No box' }, { value: 'on', label: 'Box', aria: 'Box' }]} /></Field>
+      {obj.boxed && <Field label="Box border"><ColourField aria="Box border" value={obj.boxStroke || obj.fill || '#1F2321'} onPick={c => set({ boxStroke: c || null })} /></Field>}
+      {obj.boxed && <Field label="Box fill"><ColourField aria="Box fill" none value={obj.boxFill || null} onPick={c => set({ boxFill: c || null })} /></Field>}
+      <Field label={`Rotation ${obj.rotation || 0}°`} span={2}><Btn aria-label="Rotate text 90°" title="Rotate 90°" onClick={() => rotateTexts(useCanvasStore, [obj.id])} style={{ width: '100%' }}>Rotate 90°</Btn></Field>
     </Grid>
   )
 }

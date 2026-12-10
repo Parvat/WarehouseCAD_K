@@ -57,7 +57,7 @@ const save = () => { try { autoSave(serializeScene(useCanvasStore.getState())) }
  *  Enter or leaving the field. (d1-bar) The list opens ATTACHED to the field (studio/Popover.jsx anchorPlace): directly
  *  below it, left-aligned with it — above it with no room below — portalled over the canvas, so a bar's transform or a
  *  card's edge never moves or clips it (the Text bar's list used to open far to the right). */
-export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_OPTIONS, custom = false, parse = parseTextInches, format = sizeText, width = 76 }) {   // (pb-round 2) `width`: a wider field (the push-back's Pallet size)   // (r3-drive-in) `parse` / `format`: a length field's own (utils/units.js — Imperial or Metric)   // (rack-round3 6) `custom`: a last row Custom — the field emptied to type any size   // (d1-polish) `options`: its list (a block arrow's sizes)
+export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_OPTIONS, custom = false, parse = parseTextInches, format = sizeText, width = 76, inputStyle = null }) {   // (panels-simple) `inputStyle`: the right panel card's box look   // (pb-round 2) `width`: a wider field (the push-back's Pallet size)   // (r3-drive-in) `parse` / `format`: a length field's own (utils/units.js — Imperial or Metric)   // (rack-round3 6) `custom`: a last row Custom — the field emptied to type any size   // (d1-polish) `options`: its list (a block arrow's sizes)
   const show = format(inches)
   const [text, setText] = useState(show)
   const [bad, setBad] = useState(false)
@@ -95,7 +95,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
     <span ref={wrap} style={{ position: 'relative', display: 'inline-flex', width }}>
       <input ref={input} type="text" inputMode="decimal" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="none"
         aria-label={aria} value={text} placeholder={placeholder} className="st-field" aria-invalid={bad || undefined}
-        style={{ ...fieldBox(false), width: '100%', paddingRight: 22, ...(bad ? { outline: '1px solid #E5484D' } : null) }}
+        style={{ ...fieldBox(false), width: '100%', paddingRight: 22, ...inputStyle, ...(bad ? { outline: '1px solid #E5484D' } : null) }}
         onChange={e => setText(e.target.value)}
         onClick={() => { if (!open) openList() }}
         onBlur={() => { if (!open) done() }}

@@ -7340,7 +7340,8 @@ describe('REG — the hand check by real clicks', () => {
       // an aisle's own Text size, in its card: 30 — that aisle's label 2 ft 6 in, the others 1 ft 6 in
       const a = await L.S('const a = S.getState().objects.find(o => o.type === "aisle"); S.setState({ selectedIds: [a.id] }); return a.id'); await L.page.waitForTimeout(300)
       const field = L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Text size', exact: true })
-      expect(await field.getAttribute('placeholder')).toBe('18')
+      // (panels-simple) the new card's placeholder words the type's default: "Default (18)" (was "18")
+      expect(await field.getAttribute('placeholder')).toBe('Default (18)')
       await field.fill('30'); await field.press('Enter'); await L.page.waitForTimeout(300)
       expect([await L.S('return S.getState().objects.find(o => o.id === arg).labelSizeIn', a), (await aisleFt()).sort()]).toEqual([30, [1.5, 2.5]])
       // the same dropdown in the card: a click opens it, 24 picked — inside the card it stays in the card
@@ -8737,7 +8738,10 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape')
       const t = await drawText(['Note'])
       await L.S('S.getState().selectObject(arg, false)', t.id); await wait(250)
-      await check('text card colour', card.getByRole('button', { name: 'Text colour' }), pick(t.id, 'fill', '#9B51E0'))
+      // (panels-simple) the text card's colour: the new card's list (parts.jsx ColourField — options by data-colour; its Purple
+      // is #7B4FD6, the old swatch grid's #9B51E0 is not in it)
+      const pickOpt = (id, key, col) => async (pop) => { const h0 = await hist7(); await pop.locator(`[data-colour="${col}"]`).click(); await wait(200); expect([key, (await objNow(id))[key], (await hist7()) - h0, await popNow().count()]).toEqual([key, col, 1, 0]) }
+      await check('text card colour', L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Text colour' }), pickOpt(t.id, 'fill', '#7B4FD6'))
       await check('text bar colour', selBar().getByRole('button', { name: 'Text colour' }), pick(t.id, 'fill', '#E5484D'))
       // (d1-polish: the Draw bar and its Stroke are gone)
     }, T)
