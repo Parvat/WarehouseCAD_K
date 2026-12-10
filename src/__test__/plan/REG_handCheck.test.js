@@ -14699,6 +14699,26 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape')
     }, T)
 
+    onceIt("REG-rules-format (click): every rule value shows and reads the project's format (PP) — 96 typed in inches reads 8′-0″, a bare 7 is 7 ft, the clearances' defaults in feet and inches; in Metric, metres", async () => {
+      await open()
+      await ruOpen(); await ruType('Column clearance (rack to column) value', '96"')
+      const f = ruDlg().getByLabel('Column clearance (rack to column) value', { exact: true })
+      expect(await f.inputValue()).toBe('8′-0″')
+      await ruType('Column clearance (rack to column) value', '7'); expect(await f.inputValue()).toBe('7′-0″')
+      await ruSave(); expect((await ruJob()).overrides.columnClear).toEqual({ value: 84 })
+      await ruOpen(); expect(await ruDlg().getByLabel('Column clearance (rack to column) value', { exact: true }).inputValue()).toBe('7′-0″')
+      const ph = await ruDlg().getByLabel('Flue between back-to-back rows value', { exact: true }).getAttribute('placeholder')
+      expect(ph).toMatch(/′-\d+″/); expect(ph).not.toMatch(/^\D*\d+″$/)   // feet and inches, never inches alone
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await L.page.getByRole('button', { name: 'Project settings' }).first().click(); await L.page.waitForTimeout(250)
+      await L.page.getByRole('group', { name: 'Units' }).getByRole('combobox', { name: 'Units' }).selectOption('metric'); await L.page.waitForTimeout(100)
+      await ruSave()
+      await ruOpen(); expect(await ruDlg().getByLabel('Column clearance (rack to column) value', { exact: true }).inputValue()).toBe('2.13 m')
+      await ruType('Column clearance (rack to column) value', '2.5 m'); await ruSave()
+      expect(Math.round((await ruJob()).overrides.columnClear.value * 254) / 10).toBe(2500)
+      await L.page.keyboard.press('Escape')
+    }, T)
+
     onceIt('REG-rules-file (click): a My rules set (Duplicate, named, a value) saved with the file opens in a fresh browser with the same rules', async () => {
       await open()
       await ruOpen(); await ruType('Column clearance (rack to column) value', "7'")

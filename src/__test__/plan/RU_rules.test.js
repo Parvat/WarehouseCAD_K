@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { RULES, STANDARD_SET, DRAW_FREELY_SET, effectiveRules, applyRuleLevels, markerByRule, gradeByRule, levelOf, rulesOf, saveSet, importSet, useRuleSets,
   setFromEffective, withRulesForFile, loadFileRules, newJobRules, autoOn, ruleProfile, STANDARD_ID, DRAW_FREELY_ID } from '../../rules/checkRules'
-import { customViolations, customItems, customUsed } from '../../rules/customRules'
+import { customViolations, customItems, customUsed, inFlue } from '../../rules/customRules'
 
 const T = (checkRules) => ({ types: [], project: { checkRules } })
 beforeEach(() => { try { localStorage.clear() } catch { /* none */ } useRuleSets.setState({ mine: [], defaultId: null }) })
@@ -72,6 +72,19 @@ describe('RU — your own rules', () => {
     expect(items.length).toBe(1)
     expect(items[0]).toMatchObject({ severity: 'error', kind: 'custom', marker: { kind: 'dim', text: expect.stringMatching(/· needs 15'/) } })
     expect(items[0].text).toMatch(/^R1 is 12' from dock door 1, needs 15' .* Fix: move R1 3' away.$/)
+  })
+  it('(PP) Column clearance leaves out a column in the flue of a back-to-back pair; a column in a face is still measured', () => {
+    // pair 40" deep each, 12" flue: faces y 10..13.33 ft and 14.33..17.67 ft; flue centre 13.83 ft
+    const pair = { id: 'p1', type: 'rack_double_row', x: 10 * gs, y: 10 * gs, width: 20 * gs, height: (92 / 12) * gs, rotation: 0, parentId: 'fp', beams: [96, 96], depthIn: 40, flueSpaceIn: 12 }
+    const colAt = (cy) => ({ x: 20 * gs - 6, y: cy * gs - 6, w: 12, h: 12 })
+    expect(inFlue(pair, colAt(13.83), gs)).toBe(true)
+    expect(inFlue(pair, colAt(11.5), gs)).toBe(false)
+    expect(inFlue({ ...pair, type: 'rack_row' }, colAt(13.83), gs)).toBe(false)
+    const grid = (cy) => ({ id: 'g', type: 'column_grid', parentId: 'fp', x: 20 * gs - 6, y: cy * gs - 6, spacingX: [], spacingY: [], columnW: 12, columnH: 12 })
+    const c = { id: 'columnClear', from: { type: 'rack' }, to: { type: 'column' }, valueIn: 96, level: 'warning', kind: 'column-clear' }
+    const n = (cy) => customViolations(c, [fp, pair, grid(cy)], gs).length
+    expect(n(11.5)).toBe(1)    // in a face: measured (0 ft, needs 8 ft)
+    expect(n(13.83)).toBe(0)   // the same column moved into the flue: left out
   })
   it('a rule with nothing of one end in the layout is Not used yet', () => {
     const c = { id: 'c2', from: { type: 'rack' }, to: { type: 'stair' }, valueIn: 60, level: 'warning' }

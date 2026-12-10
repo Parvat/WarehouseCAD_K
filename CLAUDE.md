@@ -172,7 +172,11 @@ This file holds the rules; `CODEBASE.md` holds the map.
    freely and where the rule is Off): the aisle-width snap when placing, refusing a placement (overlap, outside, cross-aisle),
    the drop settling off a rack in its line, the live flue widening over a column, Fill keeping door clear spaces.
    **Where:** Project settings → Rules tab (the set, the rows, + Add rule); the Check card's "Rules: <set> ▾" (re-runs Check,
-   one undo). Tests: RU_rules, REG-rules-new, -column-clear, -off, -switch-undo, -free-keeps-red, -custom, -override, -file.
+   one undo). **PP (round 2):** every rule value (built-in and custom) shows and reads the project's format — feet and inches
+   (8′-0″) in Imperial, metres in Metric, any form read (utils/units.js editLength / parseLength), never inches alone; a column
+   seated in the flue of a back-to-back pair is left out of Column clearance (rules/customRules.js inFlue — Rack on a column still
+   catches one in a face); Fill in Draw freely still drops pick faces with no aisle (kept).
+   Tests: RU_rules, REG-rules-new, -column-clear, -off, -switch-undo, -free-keeps-red, -custom, -override, -format, -file.
 
 ---
 

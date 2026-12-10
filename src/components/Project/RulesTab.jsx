@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Icon } from '../../studio/Icon'
 import { useCanvasStore } from '../../store/useCanvasStore'
-import { useUnits, parseLengthAs, showLengthAs } from '../../utils/units'
+import { useUnits, parseLength, editLength } from '../../utils/units'
 import { RULES, LEVELS, LEVEL_WORD, BUILT_IN_SETS, useRuleSets, effectiveRules, isBuiltIn, saveSet, deleteSet, setDefaultSet, defaultSetId, uniqueSetName, setFromEffective, cleanCustom, newRuleId, DRAW_FREELY_ID, STANDARD_ID } from '../../rules/checkRules'
 import { CUSTOM_TYPES, customName, customUsed } from '../../rules/customRules'
 
@@ -40,22 +40,24 @@ function enterMovesOn(e) {
   else t.blur()
 }
 
-/** A length typed in the project's units (`unit` 'ft' | 'in' — the value is inches either way); empty → null. */
-function LengthIn({ valueIn, onChange, unit, aria, placeholder, allowEmpty = true }) {
+/** A rule's length (inches), shown and read in the project's format — PP: feet and inches in Imperial (8′-0″), metres in
+ *  Metric, every rule alike (`unit` no longer changes it); any form read (utils/units.js parseLength); empty → null. */
+function LengthIn({ valueIn, onChange, aria, placeholder, allowEmpty = true }) {
   const u = useUnits()
-  const show = (v) => (v == null ? '' : showLengthAs(unit === 'ft' ? v / 12 : v, unit, u))
+  const show = (v) => (v == null ? '' : editLength(v / 12, u))
   const [text, setText] = useState(null)
   const [err, setErr] = useState(null)
   const shown = text ?? show(valueIn)
   const read = (t) => {
     if (String(t).trim() === '') return allowEmpty ? { v: null } : { e: 'Type a length' }
-    const v = parseLengthAs(t, unit, u)
+    const v = parseLength(t, u)
     if (v == null || !Number.isFinite(v)) return { e: 'Not a length' }
     if (v < 0) return { e: 'Must be 0 or more' }
-    return { v: unit === 'ft' ? v * 12 : v }
+    return { v: Math.round(v * 12 * 1e6) / 1e6 }
   }
   const commit = () => {
     if (text == null) return
+    if (text === show(valueIn)) { setText(null); setErr(null); return }   // Enter on the value unchanged changes nothing
     const r = read(text)
     if (r.e) { setErr(r.e); return }
     setErr(null); setText(null)
@@ -110,8 +112,8 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
   }
   const reset = (key) => { const next = { ...ov }; delete next[key]; set({ overrides: next }) }
   const mine = sets.mine, active = eff.setId, defId = defaultSetId(sets)
-  const inch = (v) => { if (!Number.isFinite(v)) return '—'; const s = showLengthAs(v, 'in'); return /^[0-9.]+$/.test(s) ? s + '″' : s }
-  const fromTruck = (r) => (r.truck && truck?.[r.truck] != null ? `forklift · ${showLengthAs(truck[r.truck], 'ft')}` : r.from === 'door' ? "each door's own" : r.from === 'elevation' ? "each elevation's own" : r.from === 'fill' ? "each Fill's own"
+  const inch = (v) => (Number.isFinite(v) ? editLength(v / 12) : '—')
+  const fromTruck = (r) => (r.truck && truck?.[r.truck] != null ? `forklift · ${editLength(truck[r.truck])}` : r.from === 'door' ? "each door's own" : r.from === 'elevation' ? "each elevation's own" : r.from === 'fill' ? "each Fill's own"
     : r.from === 'wall' ? `project · ${inch(pr?.rules?.wallClearIn ?? 3)}` : r.from === 'flue' ? `project · ${inch(pr?.advanced?.flueIn ?? 6)}` : r.from === 'sprinkler' ? `project · ${inch(pr?.advanced?.sprinklerClearanceIn ?? 18)}`
     : r.from === 'walkway' ? inch(walkwayIn) : r.key === 'columnClear' ? 'not measured' : '')
 
@@ -139,7 +141,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
           <div style={S.note}>{r.desc}</div>
         </td>
         <td style={{ verticalAlign: 'top', width: 150 }}>
-          {r.unit ? <LengthIn key={r.key + ':' + String(e.value)} aria={`${r.name} value`} unit={r.unit} valueIn={e.value} placeholder={fromTruck(r)}
+          {r.unit ? <LengthIn key={r.key + ':' + String(e.value)} aria={`${r.name} value`} valueIn={e.value} placeholder={fromTruck(r)}
             onChange={v => setOv(r.key, { value: v }, e.base)} /> : <span style={{ ...S.note, display: 'block', padding: '5px 0' }}>—</span>}
         </td>
         <td style={{ verticalAlign: 'top', width: 196 }}><LevelSeg aria={`${r.name} level`} value={e.level} onChange={lv => setOv(r.key, { level: lv }, e.base)} /></td>
@@ -167,7 +169,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
           <div style={{ fontSize: 12 }}>{customName(c)}</div>
           <div style={S.note}>Minimum distance — {used ? 'checked' : <span data-not-used>Not used yet</span>}</div>
         </td>
-        <td style={{ verticalAlign: 'top', width: 150 }}><LengthIn key={key + ':' + c.valueIn} aria={`${customName(c)} value`} unit="ft" valueIn={c.valueIn} allowEmpty={false} onChange={v => setC({ valueIn: v })} /></td>
+        <td style={{ verticalAlign: 'top', width: 150 }}><LengthIn key={key + ':' + c.valueIn} aria={`${customName(c)} value`} valueIn={c.valueIn} allowEmpty={false} onChange={v => setC({ valueIn: v })} /></td>
         <td style={{ verticalAlign: 'top', width: 196 }}><LevelSeg aria={`${customName(c)} level`} value={c.level} onChange={lv => setC({ level: lv })} /></td>
         <td style={{ verticalAlign: 'top', width: 36, paddingTop: 4 }}>
           {c.fromSet ? <Changed on={c.changed} label={customName(c)} onReset={() => reset(key)} />
@@ -260,7 +262,7 @@ function AddRule({ onAdd }) {
         Minimum distance from {typeSel('from')} to {typeSel('to')}
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ width: 130 }}><LengthIn aria="New rule value" unit="ft" valueIn={d.valueIn} allowEmpty onChange={v => { setD({ ...d, valueIn: v }); setErr(null) }} placeholder="15'" /></span>
+        <span style={{ width: 130 }}><LengthIn aria="New rule value" valueIn={d.valueIn} allowEmpty onChange={v => { setD({ ...d, valueIn: v }); setErr(null) }} placeholder="15'" /></span>
         <select aria-label="New rule level" value={d.level} style={{ ...S.in, width: 110, fontFamily: 'var(--font-ui)' }} onChange={e => setD({ ...d, level: e.target.value })}>
           {LEVELS.map(k => <option key={k} value={k}>{LEVEL_WORD[k]}</option>)}
         </select>

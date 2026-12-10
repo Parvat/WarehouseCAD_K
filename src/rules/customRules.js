@@ -44,7 +44,7 @@ export function thingsOf(e, objects, gridSize = 40, N = null) {
   const nm = (fn, fb) => { try { return fn() } catch { return fb } }
   switch (e.type) {
     case 'rack':
-      for (const o of objects) if (isRack(o) && (!e.sub || o.type === e.sub)) out.push({ id: o.id, name: nm(() => N?.rack(o.id), 'a rack') || 'a rack', b: footOf(o) })
+      for (const o of objects) if (isRack(o) && (!e.sub || o.type === e.sub)) out.push({ id: o.id, name: nm(() => N?.rack(o.id), 'a rack') || 'a rack', b: footOf(o), o })
       break
     case 'wall':
       for (const fp of objects.filter(o => typeof o?.type === 'string' && o.type.startsWith('fp_'))) {
@@ -113,6 +113,23 @@ function wallGap(a, [p, q]) {
   return null   // an angled wall: not measured
 }
 
+/** Is column box `cb` seated in the flue between the two rows of back-to-back pair `r`? (PP: a column in the flue is
+ *  left out of a rack-to-column clearance; Rack on a column still catches one in a face.) The same read as
+ *  generate/columnCheck.js checkColumns: its centre within the flue, half the flue's depth of slack each side. */
+export function inFlue(r, cb, gridSize = 40) {
+  if (r?.type !== 'rack_double_row' || r.depthIn == null) return false
+  let f = null
+  try { f = rackFootprint(r) } catch { f = null }
+  if (!f) return false
+  const alongY = !f.rotated
+  const c = alongY ? cb.y + cb.h / 2 : cb.x + cb.w / 2, c2 = alongY ? cb.x + cb.w / 2 : cb.y + cb.h / 2
+  const lo2 = alongY ? f.x : f.y, hi2 = lo2 + (alongY ? f.w : f.h)
+  if (c2 < lo2 || c2 > hi2) return false
+  const start = alongY ? f.y : f.x, depth = (r.depthIn / 12) * gridSize, flue = ((r.flueSpaceIn ?? 9) / 12) * gridSize
+  return c >= start + depth - flue / 2 && c < start + depth + flue * 1.5
+}
+const flueSkip = (a, b, gridSize) => (a.o && b.col ? inFlue(a.o, b.b, gridSize) : b.o && a.col ? inFlue(b.o, a.b, gridSize) : false)
+
 /** The gaps under custom rule `c` → [{ rule: c, a, b, d (px), need (px), from, to }] — each pair once, the nearest wall. */
 export function customViolations(c, objects, gridSize = 40, N = null) {
   const need = ((c?.valueIn || 0) / 12) * gridSize
@@ -128,6 +145,7 @@ export function customViolations(c, objects, gridSize = 40, N = null) {
       if (b.id === a.id && c.from.type === c.to.type) continue
       const k = [a.id + ':' + a.b.x + ',' + a.b.y, b.id + ':' + b.b.x + ',' + b.b.y].sort().join('|')
       if (seen.has(k)) continue
+      if (flueSkip(a, b, gridSize)) continue
       const g = boxGap(a.b, b.b)
       if (g.d < need - 0.5) { seen.add(k); out.push({ rule: c, a, b, d: g.d, need, from: g.from, to: g.to }) }
     }
