@@ -42,7 +42,8 @@ export function Head({ title, right, aria }) {
 export const Grid = ({ children, cols = 2 }) => <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 8, rowGap: 8, minWidth: 0 }}>{children}</div>
 export function Field({ label, children, span = 1, title }) {
   return (
-    <label title={title} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, gridColumn: span === 2 ? '1 / -1' : undefined }}>
+    // a press on the caption focuses the field's box; with no box (a switch of buttons) it presses nothing — never the first button
+    <label title={title} onClick={e => { if (!e.currentTarget.querySelector('input, select, textarea') && !e.target.closest('button')) e.preventDefault() }} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, gridColumn: span === 2 ? '1 / -1' : undefined }}>
       <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{label}</span>
       {children}
     </label>
@@ -177,7 +178,8 @@ export function Seg({ options, value, onChange, aria, disabled }) {
       {options.map(o => {
         const on = o.on ?? value === o.value
         return (
-          <button key={String(o.value)} type="button" aria-pressed={on} aria-label={o.aria} disabled={disabled || o.disabled} title={o.title} onClick={() => onChange(o.value)}
+          // (its own name: inside a Field's <label> the first button would otherwise be named by the label's caption)
+          <button key={String(o.value)} type="button" aria-pressed={on} aria-label={o.aria ?? (typeof o.label === 'string' ? o.label : undefined)} disabled={disabled || o.disabled} title={o.title} onClick={() => onChange(o.value)}
             style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: 13, fontFamily: FONT, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{o.label}</button>
         )
       })}

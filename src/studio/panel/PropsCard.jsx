@@ -77,7 +77,7 @@ function Shell({ title, objs, children, aria = 'Properties', kind }) {
   return (
     <Card aria={aria} data-props-kind={kind}>
       <Head title={title} right={objs.length ? <LockBtn locked={locked} onClick={() => toggleLock(useCanvasStore)} /> : null} />
-      <fieldset disabled={locked} data-locked={locked || undefined} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', opacity: locked ? 0.45 : 1 }}>
+      <fieldset disabled={locked} data-locked={locked || undefined} title={locked ? 'Locked' : undefined} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', opacity: locked ? 0.45 : 1 }}>
         {children}
       </fieldset>
     </Card>
@@ -386,6 +386,7 @@ function GridCard({ obj }) {
   const objects = useCanvasStore(s => s.objects), gs = useCanvasStore(s => s.gridSize) || 40
   const fp = gridBuilding(objects, obj), p = gridParams(obj, fp, gs), res = gridResult(obj, objects, gs, expandColumnGrid)
   const walls = onWalls(obj, fp)
+  const removed = obj.removedCols?.length || 0
   const axis = (k, v) => { const cur = S().objects.find(o => o.id === obj.id), f = gridBuilding(S().objects, cur); S().commitObjectUpdate(obj.id, respaceAxis(cur, f, k, (v / 12) * gs, onWalls(cur, f), gs)) }
   const count = (k) => (n) => {
     // keeps the spacing: lines added (at the last spacing) or taken away at the end; refused past the wall
@@ -419,6 +420,13 @@ function GridCard({ obj }) {
         </Field>
       </Grid>
       <Text data-column-count style={{ marginTop: 8 }}>{res.count} columns · {res.range}</Text>
+      {/* the columns deleted on their own: their count and Restore (the only way back for them — was the old card's) */}
+      {removed > 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <Text style={{ flex: 1 }}>Deleted columns <span data-column-removed style={{ color: P.strong, fontWeight: 600 }}>{removed}</span></Text>
+          <Btn aria-label="Restore deleted columns" title="Put the deleted columns back" onClick={() => S().commitObjectUpdate(obj.id, { removedCols: [] })}>Restore</Btn>
+        </div>
+      )}
       <Show><ClearanceToggle /><Grid><LabelSize objs={[obj]} type="column" /></Grid></Show>
     </>
   )
