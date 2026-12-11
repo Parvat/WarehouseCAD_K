@@ -2649,7 +2649,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.click(a.far)
       expect(await hint()).toEqual(['Shift+click to add rows · drag to move', mut])
       await L.click(a.far)                                                                  // the same row again: its bay
-      expect(await hint()).toEqual(['Shift+click or Shift+drag to add bays', mut])
+      expect([await hint(), await L.page.locator('[data-selection-bar]').count()]).toEqual([null, 0])   // (round2, PP) a bay: no floating bar at all (was its hint 'Shift+click or Shift+drag to add bays')
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const rid = (await openRacks()).find(id => id !== a.r.id)
       await L.click(a.far); await L.shiftClick(rackAt(await obj7(rid), -0.3, -0.25))
