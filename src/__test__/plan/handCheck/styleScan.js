@@ -72,6 +72,8 @@ function scanJs(file, src, bad) {
     if (key === 'fontStyle' && /^\d+$|bold/.test(String(v))) at(n, `font weight ${JSON.stringify(v)}`)
     if (LINE_KEYS.test(key || '') && !isZero(v) && (typeof v === 'number' || /^\d*\.?\d+(px)?$/.test(v) || WIDTH_IN.test(v))) at(n, `line width ${JSON.stringify(v)}`)
   }
+  // a colour built out of character codes (String.fromCharCode(35) + 'C9CEC9') is still a hard-coded colour
+  if (/fromCharCode\(\s*(35|0x23)\s*\)|\\x23|\\u0023/.test(src)) bad.push(`${file}: a colour hidden from this scan (fromCharCode / escaped #) — use a token`)
   traverse(ast, {
     StringLiteral(p) {
       if (p.parentPath.isImportDeclaration() || p.parentPath.isExportNamedDeclaration() || p.parentPath.isExportAllDeclaration()) return

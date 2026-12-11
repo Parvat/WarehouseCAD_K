@@ -1,5 +1,5 @@
 import { TOOLS, RAIL, OBJECTS } from './iconData'
-import { ICON } from '../theme/style.js'
+import { ICON, ICON_SRC_INK } from '../theme/style.js'
 
 /* The one icon set (STUDIO.md §9, design/studio/Icons.dc.html): box style, drawn at 24px only. The markup is copied
    from the design file by scripts/studio-icons.mjs — never redrawn here.
@@ -8,7 +8,7 @@ import { ICON } from '../theme/style.js'
      object — the object drawings; used as a tool (Text, Custom area) the idle grey turns mint when active (§9) */
 /* the two inks iconData.js is drawn in (Icons.dc.html's) — repainted here to design/STYLE.md §8's icon colours, idle
    #C9CFCA and on #BDF2CF, with the 1.8 px stroke (style-pass). iconData.js stays as generated. */
-const SRC_IDLE = String.fromCharCode(35) + 'C9CEC9', SRC_ACTIVE = String.fromCharCode(35) + '7BD3A4'
+const SRC_IDLE = ICON_SRC_INK.idle, SRC_ACTIVE = ICON_SRC_INK.active
 const IDLE = ICON.idle, ACTIVE = ICON.on
 const restyle = (body) => body.split(SRC_IDLE).join(IDLE).split(SRC_ACTIVE).join(ACTIVE).split('stroke-width="1.6"').join(`stroke-width="${ICON.stroke}"`)
 
@@ -23,7 +23,7 @@ export function Icon({ name, kind = 'tool', active = false, size = ICON.bar, col
   let body = restyle(d.body)
   if (kind === 'object' && active) body = body.split(IDLE).join(ACTIVE)
   if (color && !active) body = body.split(IDLE).join(color)
-  if (cut) { const ink = String.fromCharCode(35) + '1F2321'; body = body.split(`fill="${ink}"`).join(`style="fill:${cut}"`).split(`stroke="${ink}"`).join(`style="stroke:${cut}"`) }
+  if (cut) { const ink = ICON_SRC_INK.cut; body = body.split(`fill="${ink}"`).join(`style="fill:${cut}"`).split(`stroke="${ink}"`).join(`style="stroke:${cut}"`) }
   return (
     <svg width={size} height={size} viewBox={d.viewBox} aria-hidden={title ? undefined : 'true'} role={title ? 'img' : undefined}
       aria-label={title} style={{ display: 'block', flexShrink: 0, ...style }} dangerouslySetInnerHTML={{ __html: body }} />

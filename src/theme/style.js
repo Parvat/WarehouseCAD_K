@@ -128,3 +128,6 @@ export const CX = {
   // the labels panel's colour list (RightPanel/LabelsPanel.jsx)
   labelColours: ['#4a9eff', '#22c55e', '#f0b429', '#a855f7', '#ef4444', '#ec4899', '#14b8a6'],
 }
+/** The inks design/studio/Icons.dc.html draws in (iconData.js, generated): Icon.jsx repaints idle and active to ICON.idle /
+ *  ICON.on (§8); `cut` is the cut-out ink (the panel colour). Source values, not STYLE.md values. */
+export const ICON_SRC_INK = { idle: '#C9CEC9', active: '#7BD3A4', cut: C.panel }
