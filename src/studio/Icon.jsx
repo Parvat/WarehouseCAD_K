@@ -14,7 +14,7 @@ const restyle = (body) => body.split(SRC_IDLE).join(IDLE).split(SRC_ACTIVE).join
 
 /* `color` repaints the idle grey — the frame's dropdown Chevron is 12px in #9AA29C (the muted text); `cut` repaints the
    cut-outs (#1F2321 — the dark island they show through to) for a surface that isn't dark (a light dialog's) */
-export function Icon({ name, kind = 'tool', active = false, size = 24, color, cut, title, style }) {
+export function Icon({ name, kind = 'tool', active = false, size = ICON.bar, color, cut, title, style }) {
   let d
   if (kind === 'tool') d = TOOLS[name] && (active ? TOOLS[name].active : TOOLS[name].idle)
   else if (kind === 'rail') d = RAIL[name]

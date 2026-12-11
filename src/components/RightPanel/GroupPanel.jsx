@@ -5,9 +5,10 @@ import { nanoid } from 'nanoid'
 import { pasteAt } from '../../utils/pasteAt'
 import { C, SecLabel, Btn, IconBtn, Hint } from '../../studio/cardParts'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { STATE } from '../../theme/style.js'
 
 /* Arrange (Copy / Paste / Cut, Group / Ungroup, the active groups' members) — a body for the card's "More" fold. */
-const off = disabled => (disabled ? { opacity: 0.45, cursor: 'not-allowed' } : null)
+const off = disabled => (disabled ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null)
 const cell = { padding: '0 8px', minWidth: 0 }
 
 export function GroupBody() {

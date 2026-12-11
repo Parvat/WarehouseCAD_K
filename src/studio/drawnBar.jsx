@@ -20,7 +20,7 @@ import { Popover } from './Popover'
 import { SizeInput } from './textSizeCard'
 import { duplicateSelection, deleteSelection } from './selectionActions'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, STATE } from '../theme/style.js'
 import { MoreMenu } from './SelectionBar'   // (stacking) ⋯ More: Send to back, Bring to front …
 
 const store = useCanvasStore
@@ -36,7 +36,7 @@ function PicBtn({ label, title, on = false, onClick, locked = false, children, b
   return (
     <button ref={btnRef} type="button" aria-label={label} title={locked ? 'Locked' : (title || label)} aria-pressed={haspopup ? undefined : on} aria-haspopup={haspopup} aria-expanded={expanded}
       disabled={locked} onClick={onClick} data-pic={label}
-      style={{ width: 32, height: 32, border: 0, borderRadius: 8, padding: 0, background: on ? B.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer', ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>
+      style={{ width: 32, height: 32, border: 0, borderRadius: 8, padding: 0, background: on ? B.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer', ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>
       {children}
     </button>
   )
@@ -129,7 +129,7 @@ function BlockGroup({ objs, ids, locked, gs }) {
   return (
     <>
       <Swatch round="dot" label="Fill colour" value={o.fill || CX.drawnFillDefault} locked={locked} onPick={(c) => { if (c) styleDrawn(store, ids, { fill: c }) }} />
-      <span style={{ display: 'inline-flex', ...(locked ? { opacity: 0.45, pointerEvents: 'none' } : null) }}>
+      <span style={{ display: 'inline-flex', ...(locked ? { opacity: STATE.disabledOpacity, pointerEvents: 'none' } : null) }}>
         <SizeInput inches={blockSize(o, gs)} aria="Block arrow size" options={BLOCK_SIZES} onCommit={(v) => { if (v > 0) styleDrawn(store, ids, { size: v, bodyW: undefined }) }} />
       </span>
     </>

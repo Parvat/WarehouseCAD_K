@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { FloatingToolbar } from './components/LeftPanel/FloatingToolbar'
 import { StudioFrame } from './studio/StudioFrame'
 import { BusyLock } from './studio/BusyLock'   // (gen-lock) the lock while Generate / Regenerate / Fill section runs
+import { TooltipLayer } from './studio/Tooltip'   // (style-pass) the one tooltip: every title shown dark, after 400 ms (STYLE.md §8)
 import './studio/studio.css'
 import { Canvas2 } from './canvas2/Canvas2'
 import { ColumnCheckProvider } from './generate/useColumnCheck'
@@ -170,6 +171,7 @@ export default function App() {
         <FloatingToolbar studio />
         <StudioFrame onHub={() => setView('hub')} />
         <BusyLock />
+        <TooltipLayer />
       </ColumnCheckProvider>
       </RulesProvider>
     </div>

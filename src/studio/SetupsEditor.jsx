@@ -31,7 +31,7 @@ import { levelsResolver } from '../utils/elevations'
 import { laneTag } from './LaneCard'
 import { useUnits, parseLengthAs, showLengthAs, isDefaultUnits } from '../utils/units'
 import { T_FS, T_FW, T_HEADING } from './type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON } from '../theme/style.js'
 
 /** The editor's open state: { open, id (the setup shown), type }. */
 export const useSetupsEditor = create(() => ({ open: false, id: null, type: null }))
@@ -245,7 +245,7 @@ function SetupsEditor() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
           <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, flex: 1 }}>BOM setups</span>
           <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>What each rack type turns into on your quote</span>
-          <button type="button" aria-label="Close" onClick={close} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
+          <button type="button" aria-label="Close" onClick={close} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon size={ICON.card} name="Close" /></button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           {/* ── My setups ── */}

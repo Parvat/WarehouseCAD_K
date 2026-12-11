@@ -167,14 +167,17 @@ const Grid = memo(function Grid({ gridSize, major, minor }) {
    editing, and a big view jump firing by accident there is disorienting. The Fit button (the bottom-right island) is
    always there. Presentation state (src/studio/viewPrefs.js, localStorage), toggled from the layout menu. */
 
-/* Studio ground (STUDIO.md §2): #F4F3EF with a 1px #D9D6CC dot every 20px — the grid. It moves with the pan, so the
+/* The ground (design/STYLE.md §1, style-pass): #F2F1EC with a 1 px #D8D6CF dot every 14 px — the grid (was STUDIO.md §2's
+   #F4F3EF, #D9D6CC, 20 px). It moves with the pan, so the
    dots stay put under the plan; the Grid switch shows or hides it. Its own component: the pan re-renders only this (and
    the rulers). It reads the view the Stage is drawn with now (live.js), so it moves in the same frame as the plan. */
+import { C as SX } from '../theme/style.js'   // (style-pass chrome) the ground's two colours
+const DOT = 1, DOT_EVERY = 14   // STYLE.md §1: 1 px dots every 14 px
 function DotGround() {
   const { panX, panY } = useView()
   return <div aria-hidden="true" data-ground style={{ position: 'absolute', inset: 0, pointerEvents: 'none',
-    backgroundImage: 'radial-gradient(#D9D6CC 1px, transparent 1.2px)', backgroundSize: '20px 20px',
-    backgroundPosition: `${Math.round(panX) % 20}px ${Math.round(panY) % 20}px` }} />
+    backgroundImage: `radial-gradient(${SX.canvasDot} ${DOT}px, transparent ${DOT * 1.2}px)`, backgroundSize: `${DOT_EVERY}px ${DOT_EVERY}px`,
+    backgroundPosition: `${Math.round(panX) % DOT_EVERY}px ${Math.round(panY) % DOT_EVERY}px` }} />
 }
 
 /* Adopt view changes made OUTSIDE the canvas — the zoom buttons, fit, a
@@ -711,7 +714,7 @@ export function Canvas2() {
       id="canvas2-container"
       ref={setHost}
       className="flex-1 relative overflow-hidden min-h-0"
-      style={{ background: '#F4F3EF', cursor: effectiveCursor }}
+      style={{ background: SX.canvas, cursor: effectiveCursor }}
       onContextMenu={(e) => openFloorMenu(e, e.currentTarget)}
     >
       {showGrid && <DotGround />}

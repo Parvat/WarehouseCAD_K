@@ -54,7 +54,7 @@ import { Icon, hasIcon } from './Icon'
 import { copySelection, addBayTo, removeBayFrom, rotateQuarter, duplicateSelection, deleteSelection, cutSelection, pasteHere, groupSelectedRows, pickLibraryItem } from './selectionActions'
 import { dimReach } from '../render/buildingDims'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, LINE_W, STATE } from '../theme/style.js'
 
 /* ── The selection bar (STUDIO.md §1, §6; design/studio/Studio.dc.html C1 and C6) ──────────────────────────────────
    A dark pill (radius 12) floating just above the selection — never over it: below it when there is no room above
@@ -383,10 +383,10 @@ function SectionSelBar({ obj }) {
       <Sep />
       <button type="button" aria-label="Fill section" title={locked ? 'Locked' : 'Fill section — the whole section, with its equipment (one undo)'} disabled={locked}
         onClick={async () => { const n = await fillWholeSectionLocked(store, obj.id); if (n === 0) notify('No racks fit in this section') }}
-        style={{ ...toggleBtn(false), ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Fill section</button>
+        style={{ ...toggleBtn(false), ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>Fill section</button>
       {hasBoundary(obj) && (
         <button type="button" title={locked ? 'Locked' : "Add door — on this section's edges (Esc ends)"} disabled={locked} onClick={() => startSectionDoors(store, obj.id)}
-          style={{ ...toggleBtn(false), ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Add door</button>
+          style={{ ...toggleBtn(false), ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>Add door</button>
       )}
       <IconBtn name="Lock" label={locked ? 'Unlock' : 'Lock'} title={locked ? 'Unlock (Ctrl+L)' : 'Lock (Ctrl+L)'} active={locked} pressed={locked} onClick={() => toggleLock(store)} />
       <IconBtn name="Duplicate" label="Duplicate" title="Duplicate (Ctrl+D)" onClick={() => duplicateSections(store)} />
@@ -439,7 +439,7 @@ function ZoneBar({ obj }) {
   const setType = (t) => { close(); const p = zoneTypePatch(obj, t); if (p && !locked) store.getState().commitObjectUpdate(obj.id, p) }
   const setColour = (c) => { close(); if (locked || (sameColour(c, obj.stroke) && sameColour(obj.fill, c + '22'))) return; store.getState().commitObjectUpdate(obj.id, zonePaint(c)) }
   const copyZone = () => { copySelection(); pasteHere() }
-  const txt = { height: 32, padding: '0 10px', border: 0, borderRadius: 8, fontSize: T_FS.value, fontWeight: T_FW.value, background: 'transparent', color: B.text, flexShrink: 0, cursor: locked ? 'not-allowed' : 'pointer', ...(locked ? { opacity: 0.45 } : null) }
+  const txt = { height: 32, padding: '0 10px', border: 0, borderRadius: 8, fontSize: T_FS.value, fontWeight: T_FW.value, background: 'transparent', color: B.text, flexShrink: 0, cursor: locked ? 'default' : 'pointer', ...(locked ? { opacity: STATE.disabledOpacity } : null) }
   return (
     <>
       <Chip chipRef={typeRef} open={menu === 'type'} label="Zone type" title={locked ? 'Locked' : 'Zone type'} locked={locked} onClick={() => setMenu(m => (m === 'type' ? null : 'type'))}>{zoneKind(obj).label}</Chip>
@@ -451,7 +451,7 @@ function ZoneBar({ obj }) {
       <Sep />
       <button ref={colRef} type="button" aria-label="Zone colour" aria-haspopup="listbox" aria-expanded={menu === 'colour'} title={locked ? 'Locked' : 'Colour'} disabled={locked} data-zone-colour-button={stroke}
         onClick={() => setMenu(m => (m === 'colour' ? null : 'colour'))}
-        style={{ width: 32, height: 32, padding: 0, border: 0, borderRadius: 8, background: menu === 'colour' ? B.inset : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: locked ? 'not-allowed' : 'pointer', ...(locked ? { opacity: 0.45 } : null) }}>
+        style={{ width: 32, height: 32, padding: 0, border: 0, borderRadius: 8, background: menu === 'colour' ? B.inset : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: locked ? 'default' : 'pointer', ...(locked ? { opacity: STATE.disabledOpacity } : null) }}>
         <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, boxSizing: 'border-box', background: stroke, border: `${LINE_W.ring}px solid ${SX.white}` }} />
       </button>
       {menu === 'colour' && !locked && colRef.current && (
@@ -571,7 +571,7 @@ function BuildingBar({ obj }) {
       <div role="group" aria-label="Wall thickness" style={{ display: 'flex', padding: 2, borderRadius: 6, background: B.inset }}>
         {[0.25, 0.5, 0.75, 1].map(v => (
           <button key={v} type="button" aria-pressed={wallT === v} onClick={() => setWall(v)} disabled={locked} title={locked ? 'Locked' : undefined}
-            style={{ height: 28, padding: '0 8px', border: 0, borderRadius: 6, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, background: wallT === v ? B.active : 'transparent', color: wallT === v ? B.accent : B.muted, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>{v * 12}″</button>
+            style={{ height: 28, padding: '0 8px', border: 0, borderRadius: 6, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, background: wallT === v ? B.active : 'transparent', color: wallT === v ? B.accent : B.muted, ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>{v * 12}″</button>
         ))}
       </div>
       <Sep />

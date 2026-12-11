@@ -16,7 +16,7 @@ import {
   changeIssues, rackIssues, issuesText,
 } from '../../../utils/bayBeam'
 import { T_FS, T_FW } from '../../../studio/type.js'
-import { C as SX, LINE_W } from '../../../theme/style.js'
+import { C as SX, LINE_W, STATE } from '../../../theme/style.js'
 
 // ── Compute rack geometry from beams array ────────────────────────────────────
 export function rackTotalInches(obj) {
@@ -298,7 +298,7 @@ export function RackRowExtras({ obj, newBeam: sharedBeam, setNewBeam: setSharedB
       <Grid2>
         <Btn kind="ghost" onClick={() => addBay(beamShown)} aria-label={`+ Bay ${fmtIn(beamShown)}`} title={warnAdd(beamShown) || `Add a ${fmtIn(beamShown)} bay at the far end`}
           style={warnAdd(beamShown) ? { color: LEVEL.error.fg } : undefined}>+ Bay</Btn>
-        <Btn kind="danger" onClick={removeBay} disabled={beams.length <= 1} style={beams.length <= 1 ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}>− Bay</Btn>
+        <Btn kind="danger" onClick={removeBay} disabled={beams.length <= 1} style={beams.length <= 1 ? { opacity: STATE.disabledOpacity, cursor: 'default' } : undefined}>− Bay</Btn>
       </Grid2>
 
       {/* ── Rack: the upright (a pair's; a single row's is in the C1 block) and the pallet ── */}

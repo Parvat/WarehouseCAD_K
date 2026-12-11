@@ -4,7 +4,7 @@ import { Icon } from '../Icon'
 import { usePanel, winKey, toggleWindow } from './panelStore'
 import { useUnits, parseLength, fmtLength, isDefaultUnits } from '../../utils/units'
 import { T_FS, T_FW, T_FONT, T_HEADING } from '../type.js'
-import { C as SX, LINE_COLOURS, FILL_COLOURS, SHADOW, SPACE, LINE_W } from '../../theme/style.js'
+import { C as SX, LINE_COLOURS, FILL_COLOURS, SHADOW, SPACE, LINE_W, ICON } from '../../theme/style.js'
 
 /* (panels-simple) The right panel's parts — design/full.png, checks.png, checks-open.png at 1:1 (the mockups are drawn at
    2×: a 480 px card is 240 here). One look for every card:
@@ -246,7 +246,7 @@ export function LockBtn({ locked, onClick }) {
   return (
     <button type="button" aria-label={locked ? 'Unlock' : 'Lock'} title={locked ? 'Unlock (Ctrl+L)' : 'Lock (Ctrl+L)'} aria-pressed={!!locked} data-card-lock={locked ? 'locked' : 'open'} onClick={onClick}
       className="st-hov" style={{ width: 22, height: 22, border: 0, borderRadius: 4, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
-      <Icon name="Lock" size={14} color={locked ? P.accent : P.muted} active={!!locked} />
+      <Icon name="Lock" size={ICON.card} color={locked ? P.accent : P.muted} active={!!locked} />
     </button>
   )
 }

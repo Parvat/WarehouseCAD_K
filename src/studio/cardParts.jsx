@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import { T_FS, T_FW, T_FONT, T_HEADING } from './type.js'
-import { C as SX, LINE_W } from '../theme/style.js'
+import { C as SX, LINE_W, ICON } from '../theme/style.js'
 import { useUnits, isDefaultUnits, parseLength, fmtLength } from '../utils/units'   // (units)
 
 /* The right card's parts (STUDIO.md §3, §5; every value from design/studio/Studio.dc.html — C1 props, C5 check,
@@ -232,7 +232,7 @@ export function IconBtn({ name, label, onClick, active, danger, title, kind = 't
   return (
     <button type="button" className="st-hov" aria-label={label} title={title || label} aria-pressed={active == null ? undefined : !!active} onClick={onClick}
       style={{ width: size, height: size, border: 0, borderRadius: 6, background: active ? C.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
-      <Icon name={name} kind={kind} active={!!active} color={danger ? C.danger : color} />
+      <Icon size={ICON.card} name={name} kind={kind} active={!!active} color={danger ? C.danger : color} />
     </button>
   )
 }

@@ -70,7 +70,7 @@ import { openPlaceGrid } from '../../studio/PlaceColumnGrid'
 import { oneColumn } from '../../utils/oneColumn'
 import { columnToolOpts } from '../../utils/columnTool'
 import { T_FS, T_FW } from '../../studio/type.js'
-import { C as SX, SHADOW, CX, LINE_W, ICON } from '../../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON, STATE } from '../../theme/style.js'
 
 /* One glyph per preset — the text badges ate the popover's width. */
 const PEN_ICONS = { pencil: Pencil, marker: PenTool, highlighter: Highlighter, technical: Ruler }
@@ -557,7 +557,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
             onClick={() => setPrefs({ join:j })}
             style={{
               minWidth:26, height:24, padding:'0 7px', borderRadius:6,
-              cursor: isStroked ? 'pointer' : 'not-allowed', opacity: isStroked ? 1 : 0.4,
+              cursor: isStroked ? 'pointer' : 'default', opacity: isStroked ? 1 : STATE.disabledOpacity,
               display:'flex', alignItems:'center', justifyContent:'center',
               fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
               background: on ? 'var(--panel-hover)' : 'transparent',
@@ -602,7 +602,7 @@ function DrawToolbar({ pos, setPos, defaultPos, horizontal, onToggleOrient, onCl
         onClick={() => setActiveTool(t.tool)}
         style={{
           width:CELL, height:CELL, flexShrink:0, padding:0, borderRadius:9, border:'none',
-          cursor: t.broken ? 'not-allowed' : 'pointer', opacity: t.broken ? 0.38 : 1,
+          cursor: t.broken ? 'default' : 'pointer', opacity: t.broken ? STATE.disabledOpacity : 1,
           display:'flex', alignItems:'center', justifyContent:'center',
           /* active is a soft hover-tone pill, NOT a solid ink fill */
           background: on ? 'var(--panel-hover)' : 'transparent',
@@ -633,8 +633,8 @@ function DrawToolbar({ pos, setPos, defaultPos, horizontal, onToggleOrient, onCl
     <button key={label} aria-label={label} title={hint} onClick={onClick} disabled={disabled}
       style={{
         width:CELL, height:CELL, flexShrink:0, padding:0, borderRadius:9, border:'none',
-        background:'transparent', color:'var(--panel-text3)', cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.38 : 1,
+        background:'transparent', color:'var(--panel-text3)', cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? STATE.disabledOpacity : 1,
         display:'flex', alignItems:'center', justifyContent:'center',
       }}
       onMouseEnter={e => { if (!disabled) e.currentTarget.style.background = 'var(--panel-hover)' }}

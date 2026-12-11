@@ -17,7 +17,7 @@ import { useUnits, isDefaultUnits } from '../../utils/units'
 import { useViewPrefs } from '../../studio/viewPrefs'
 import { useRules } from '../../rules/useRules'
 import { T_FS, T_FW } from '../../studio/type.js'
-import { LINE_W } from '../../theme/style.js'
+import { LINE_W, ICON, STATE } from '../../theme/style.js'
 
 /* ── Generate / Regenerate, inside the right card (STUDIO.md §7; design/studio/Studio.dc.html panel "gen", C4) ──────
    Opened from the top bar's Generate / Regenerate (no modal); its X and Cancel go back to the card that was showing.
@@ -144,9 +144,9 @@ export function GeneratePanel({ onClose } = {}) {
   return (
     <div aria-label="Generate" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: '0 1 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px 10px', flexShrink: 0 }}>
-        <Icon name="Generate" active />
+        <Icon size={ICON.card} name="Generate" active />
         <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>{label} layout</span>
-        <button type="button" className="st-hov" aria-label="Close" onClick={() => onClose?.()} style={{ marginLeft: 'auto', width: 26, height: 26, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer' }}><Icon name="Close" color={C.muted} /></button>
+        <button type="button" className="st-hov" aria-label="Close" onClick={() => onClose?.()} style={{ marginLeft: 'auto', width: 26, height: 26, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer' }}><Icon size={ICON.card} name="Close" color={C.muted} /></button>
       </div>
 
       {/* the fields — the part that scrolls on a short window; the footer stays */}
@@ -158,7 +158,7 @@ export function GeneratePanel({ onClose } = {}) {
             <Field label="Column grid"><span style={box()}><UnitNum aria="Column grid X (ft)" value={f.gridXFt} onChange={v => setGenField('gridXFt', v)} /><Mark u="ft" /><span style={{ margin: '0 6px' }}>×</span><UnitNum aria="Column grid Y (ft)" value={f.gridYFt} onChange={v => setGenField('gridYFt', v)} /><Mark u="ft" /></span></Field>
           </div>
           <Field label="Max run" title="Longest continuous rack run before a cross-aisle"><span style={box()}><UnitNum aria="Max rack run (ft)" min={20} value={f.maxRunFt} onChange={v => setGenField('maxRunFt', v)} /><Mark u="ft" /></span></Field>
-          <Field label="Wall clearance" title="From each wall's inner face — Project settings' value"><span style={box({ opacity: project ? 1 : 0.45 })}><UnitNum aria="Wall clearance (in)" disabled={!project} value={wallClearIn} onChange={v => setDraft(d => ({ ...d, wallClearIn: Math.max(0, Number(v) || 0) }))} /><Mark u="in" /></span></Field>
+          <Field label="Wall clearance" title="From each wall's inner face — Project settings' value"><span style={box({ opacity: project ? 1 : STATE.disabledOpacity })}><UnitNum aria="Wall clearance (in)" disabled={!project} value={wallClearIn} onChange={v => setDraft(d => ({ ...d, wallClearIn: Math.max(0, Number(v) || 0) }))} /><Mark u="in" /></span></Field>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 16px 12px' }}>
@@ -172,10 +172,10 @@ export function GeneratePanel({ onClose } = {}) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px 12px' }}>
           <span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Forklift</span>
-          <span style={{ position: 'relative', height: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderRadius: 6, background: C.inset, color: C.strong, opacity: project ? 1 : 0.45 }}>
+          <span style={{ position: 'relative', height: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderRadius: 6, background: C.inset, color: C.strong, opacity: project ? 1 : STATE.disabledOpacity }}>
             {mheOptions[mhe]?.label || mhe} · <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }}>{ftIn(aisleFt)}</span><Icon name="Chevron" size={12} color={C.muted} />
             <select aria-label="Forklift" value={mhe} disabled={!project} onChange={e => setDraft(d => ({ ...d, mhe: e.target.value }))}
-              style={{ position: 'absolute', inset: 0, opacity: 0, cursor: project ? 'pointer' : 'not-allowed', width: '100%' }}>
+              style={{ position: 'absolute', inset: 0, opacity: 0, cursor: project ? 'pointer' : 'default', width: '100%' }}>
               {Object.entries(mheOptions).map(([k, o]) => <option key={k} value={k}>{o.label || k} · {ftIn(o.aisleFt)}</option>)}
             </select>
           </span>
@@ -204,7 +204,7 @@ export function GeneratePanel({ onClose } = {}) {
 
       <div style={{ marginTop: 'auto', display: 'flex', gap: 8, padding: '12px 16px', borderTop: `${LINE_W.line}px solid ${C.divider}`, flexShrink: 0 }}>
         <Btn kind="ghost" onClick={() => onClose?.()}>Cancel</Btn>
-        <Btn kind="primary" onClick={run} disabled={generating || !!blocked} title={blocked || undefined} style={{ flex: 1, cursor: generating ? 'progress' : blocked ? 'not-allowed' : 'pointer', opacity: generating ? 0.75 : blocked ? 0.45 : 1 }}>
+        <Btn kind="primary" onClick={run} disabled={generating || !!blocked} title={blocked || undefined} style={{ flex: 1, cursor: generating ? 'progress' : blocked ? 'default' : 'pointer', opacity: generating ? 0.75 : blocked ? STATE.disabledOpacity : 1 }}>
           {generating ? <>Generating… {Math.round(progress * 100)}%</> : label}
         </Btn>
       </div>

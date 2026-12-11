@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { RACK_FAMILIES } from '../render/rackFamily'
 import { textOwnsKey } from '../utils/typing'
 import { T_FS, T_FW, T_HEADING } from './type.js'
-import { C as SX, SHADOW, ICON } from '../theme/style.js'
+import { C as SX, SHADOW, ICON, STATE } from '../theme/style.js'
 
 /* (rack-design) The racking library — design/rack-library.png. A compact dark flyout right of the rail, as wide as its
    longest name: a search box, then the rack types in their colour families (PALLET, LANE, FLOW, OTHER), each a 28 px row
@@ -144,7 +144,7 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
                 onMouseEnter={(e) => { if (f.item) setActive(i); showTip(e, f) }} onMouseLeave={hideTip}
                 onClick={(e) => { hideTip(); if (e.detail > 1) return; pick(f) }}
                 onDoubleClick={() => { hideTip(); pick(f, true) }}
-                style={{ height: 28, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px 0 8px', border: 0, borderRadius: 6, background: on ? SX.field : 'transparent', color: SX.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', whiteSpace: 'nowrap', ...(f.item ? null : { opacity: 0.45, cursor: 'not-allowed' }) }}>
+                style={{ height: 28, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px 0 8px', border: 0, borderRadius: 6, background: on ? SX.field : 'transparent', color: SX.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', whiteSpace: 'nowrap', ...(f.item ? null : { opacity: STATE.disabledOpacity, cursor: 'default' }) }}>
                 <RackGlyph icon={r.icon} color={rackIconColor(g, r)} />
                 <span>{r.name}</span>
               </button>
@@ -153,7 +153,7 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
         </div>
       ))}
       {tip && (
-        <span role="tooltip" style={{ position: 'fixed', left: tip.left, top: tip.top, transform: 'translateY(-50%)', padding: '5px 9px', borderRadius: 6, background: SX.panel, color: SX.white, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: SHADOW.float, zIndex: 160 }}>
+        <span role="tooltip" className="sx-tip" style={{ left: tip.left, top: tip.top, transform: 'translateY(-50%)', whiteSpace: 'nowrap', zIndex: 160 }}>
           {tip.text}
         </span>
       )}

@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import ReactDOM from 'react-dom'
-import { T_FS, T_FW } from '../../studio/type.js'
-import { SHADOW, LINE_W } from '../../theme/style.js'
+import { TOOLTIP } from '../../theme/style.js'
 
+/* (style-pass) A tooltip around `children` with rich `content`: the app's one tooltip look (STYLE.md §8 — studio.css
+   .sx-tip: dark, 12 px, radius 6, padding 6×8, after 400 ms). Plain titles need nothing: studio/Tooltip.jsx shows them. */
 export function Tooltip({ children, content }) {
   const [pos, setPos] = useState(null)
   const ref = useRef(null)
@@ -13,46 +14,21 @@ export function Tooltip({ children, content }) {
       if (!ref.current) return
       const r = ref.current.getBoundingClientRect()
       const spaceRight = window.innerWidth - r.right
-      setPos({
-        top: r.top + r.height / 2,
-        left: spaceRight > 150 ? r.right + 8 : r.left - 8,
-        flip: spaceRight <= 150,
-      })
-    }, 300)
+      setPos({ top: r.top + r.height / 2, left: spaceRight > 150 ? r.right + 8 : r.left - 8, flip: spaceRight <= 150 })
+    }, TOOLTIP.delay)
   }
-
-  function hide() {
-    clearTimeout(timer.current)
-    setPos(null)
-  }
-
+  function hide() { clearTimeout(timer.current); setPos(null) }
   useEffect(() => () => clearTimeout(timer.current), [])
 
   return (
-    <div ref={ref} onMouseEnter={show} onMouseLeave={hide} style={{ display:'block' }}>
+    <div ref={ref} onMouseEnter={show} onMouseLeave={hide} style={{ display: 'block' }}>
       {children}
       {pos && ReactDOM.createPortal(
-        <div style={{
-          position: 'fixed',
-          top: pos.top,
-          left: pos.flip ? undefined : pos.left,
-          right: pos.flip ? window.innerWidth - pos.left + 16 : undefined,
-          transform: 'translateY(-50%)',
-          zIndex: 9999,
-          background: 'var(--surface2)',
-          border: `${LINE_W.line}px solid var(--border2)`,
-          borderRadius: 4,
-          padding: '4px 8px',
-          fontSize: T_FS.label, fontWeight: T_FW.label,
-          fontFamily: 'var(--font-mono)',
-          color: 'var(--text)',
-          whiteSpace: 'nowrap',
-          pointerEvents: 'none',
-          boxShadow: SHADOW.float,
-        }}>
-          {content}
-        </div>,
-        document.body
+        <div role="tooltip" className="sx-tip" style={{
+          top: pos.top, left: pos.flip ? undefined : pos.left, right: pos.flip ? window.innerWidth - pos.left + 16 : undefined,
+          transform: 'translateY(-50%)', whiteSpace: 'nowrap', animationDelay: '0ms',
+        }}>{content}</div>,
+        document.querySelector('[data-theme]') || document.body
       )}
     </div>
   )

@@ -90,7 +90,7 @@ export function AisleLabelSize({ ids }) {
       </div>
       {bad && <span role="alert" className="sx-field-msg">{MIN_LABEL_IN}–{MAX_LABEL_IN} in, e.g. 30 or 2.5'</span>}
       <Hint>{status}</Hint>
-      <Btn kind="ghost" style={{ width: '100%', ...(current === undefined ? { color: C.faint, cursor: 'not-allowed' } : null) }} disabled={current === undefined}
+      <Btn kind="ghost" style={{ width: '100%', ...(current === undefined ? { color: C.faint, cursor: 'default' } : null) }} disabled={current === undefined}
         title={current === undefined ? 'Pick one size for the selection first' : 'Give every aisle this label size'}
         onClick={() => setAisleLabelSize(useCanvasStore, allAisles, current)}>
         Apply to all aisles ({allAisles.length})

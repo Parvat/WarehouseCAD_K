@@ -13,7 +13,7 @@ import { useSetups } from '../racks/setupStore'   // (bom-setups)
 import { setTallyFocus, setTallied, clearTallied, checkedNos } from './tally'
 import { useTally, closeTally, popOutTally, closeTallyModal, TALLY_LEFT, TALLY_RIGHT, TALLY_BOTTOM, TALLY_ISLAND_GAP, selectedLineNos, useShownTallyH } from './tally'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON } from '../theme/style.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* The Tally (STUDIO.md §1, §7a BOM): the BOM tab's Tally opens a drawer docked at the bottom of the canvas — full width,
@@ -159,7 +159,7 @@ function Drawer({ bom, flags, xlsx }) {
         <Btn kind="inset" style={small} onClick={popOutTally}>Pop out</Btn>
         <Btn kind="inset" style={small} aria-label="Download xlsx" title="Download xlsx" onClick={xlsx}>xlsx</Btn>
         <button type="button" aria-label="Close tally" title="Close (Esc)" onClick={closeTally}
-          style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
+          style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon size={ICON.card} name="Close" /></button>
       </div>
       {flags && <div style={{ padding: '8px 16px 0', flexShrink: 0 }}>{flags}</div>}
       {view === 'rows'
@@ -190,7 +190,7 @@ function Modal({ bom, flags, xlsx, csv }) {
           </div>
           <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }} onClick={xlsx}>Download xlsx</Btn>
           <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }} onClick={csv}>Download CSV</Btn>
-          <button type="button" aria-label="Close" onClick={closeTallyModal} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
+          <button type="button" aria-label="Close" onClick={closeTallyModal} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon size={ICON.card} name="Close" /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '12px 20px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>
           {flags}

@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { fitRef } from './viewPrefs'
 import { T_FS, T_FW, T_HEADING } from './type.js'
 import { RailActions } from './RailActions'
-import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, LINE_W, SPACE } from '../theme/style.js'
 
 /* The Studio's left rail, its library flyout and the bottom tool pill (STUDIO.md §1; values from
    design/studio/Studio.dc.html, screen C1). The library's own logic — what each section holds, how an item is placed,
@@ -18,7 +18,7 @@ export const RAIL_ICON = {
 }
 
 const railBtn = (on, color = 'transparent') => ({
-  width: 36, height: 36, border: 0, borderRadius: 6, background: on ? SX.onBg : color,
+  width: SPACE.barBtn, height: SPACE.barBtn, border: 0, borderRadius: SPACE.ctrlRadius, background: on ? SX.onBg : color,   // (style-pass) STYLE.md §3: bar buttons 30
   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
 })
 
@@ -125,9 +125,9 @@ export function SectionsFlyout({ section, rect, pen, zones, onZone, onClose }) {
   )
 }
 
-/* the tool pill's button: 36×36, radius 8; active = the active fill and the active icon */
+/* the tool pill's button: 30×30 (STYLE.md §3 — was 36), radius 7; active = the on fill and the on icon */
 const pillBtn = (on, wide) => ({
-  height: 36, ...(wide ? { padding: '0 6px', gap: 2 } : { width: 36 }), border: 0, borderRadius: 8,
+  height: SPACE.barBtn, ...(wide ? { padding: '0 6px', gap: 2 } : { width: SPACE.barBtn }), border: 0, borderRadius: SPACE.ctrlRadius,
   background: on ? SX.onBg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
 })
 const Sep = () => <span style={{ width: 1, height: 22, background: SX.border, margin: '0 4px', flexShrink: 0 }} />
@@ -135,8 +135,8 @@ const Sep = () => <span style={{ width: 1, height: 22, background: SX.border, ma
 /* the hover hint above a tool: name and, where one exists, its key */
 function Hint({ label, keyName }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 13, background: SX.accent, color: SX.white, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: SHADOW.float, pointerEvents: 'none' }}>
-      {label}{keyName && <span style={{ fontFamily: 'var(--font-ui)', fontSize: T_FS.label, fontWeight: T_FW.label, opacity: .75 }}>{keyName}</span>}
+    <span role="tooltip" className="sx-tip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}>
+      {label}{keyName && <span style={{ color: SX.label }}>{keyName}</span>}
     </span>
   )
 }
@@ -186,7 +186,7 @@ export function StudioToolPill({ groups, lineTools, penOptions }) {
   )
   return (
     <div className="st-pill" role="toolbar" aria-label="Drawing tools" data-island="tool-pill"
-      style={{ left: '50%', bottom: 'calc(20px + var(--tally-lift, 0px))', transform: 'translateX(-50%)', gap: 2, padding: 5 }}>
+      style={{ left: '50%', bottom: 'calc(20px + var(--tally-lift, 0px))', transform: 'translateX(-50%)', gap: 2, padding: (SPACE.barH - SPACE.barBtn) / 2 - LINE_W.line, height: SPACE.barH, boxSizing: 'border-box' }}>
       {groups[0].map(btn)}
       {/* (round2 — move only) Fit to content, right after Pan (zones-fix: the Sections tool left for the rail) */}
       <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover('fit')} onMouseLeave={() => setHover(h => (h === 'fit' ? null : h))}>

@@ -8,7 +8,7 @@ import { B } from './barParts'
 import { Popover } from './Popover'
 import { DRAW_COLORS } from '../utils/drawTool'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, LINE_W, STATE } from '../theme/style.js'
 
 const HATCH = `repeating-linear-gradient(45deg, ${SX.border} 0 2px, transparent 2px 5px)`
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
@@ -62,7 +62,7 @@ export function Swatch({ label, value, onPick, none = false, round = null, locke
   return (
     <>
       <button ref={setEl} type="button" aria-label={label} aria-haspopup="dialog" aria-expanded={open} title={locked ? 'Locked' : label} disabled={locked}
-        onClick={() => setOpen(o => !o)} data-swatch={value || 'none'} style={{ ...btn, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>
+        onClick={() => setOpen(o => !o)} data-swatch={value || 'none'} style={{ ...btn, ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>
         <span aria-hidden="true" style={{ display: 'block', ...face }} />
       </button>
       {open && el && <ColourPop anchor={el} label={label} value={value} onPick={onPick} none={none} onClose={close} />}

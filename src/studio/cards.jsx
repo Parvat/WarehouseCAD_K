@@ -31,7 +31,7 @@ import { slideOffColumn } from '../utils/slideOffColumn'   // (fill-columns-e)
 import { doFix } from '../utils/checkWords'   // (bom-setups B2) Check's Fix button
 import { useRowGroup } from '../utils/rowGroupTool'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, LINE_W } from '../theme/style.js'
+import { C as SX, LINE_W, STATE } from '../theme/style.js'
 import { setGroupBays, rowBays } from '../utils/groupBays'   // (dealer-fixes-a 1)
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
@@ -301,7 +301,7 @@ export function CheckCard() {
           const [t, d] = split(it.text)
           const on = !reminder && hiKey === issueKey(it)
           return (
-            <div key={it.kind + i} data-check-item={reminder ? undefined : issueKey(it)} data-check-marked={marked ? 'true' : undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, borderRadius: 8, background: on ? C.inset : 'transparent', opacity: marked ? 0.45 : 1 }}>
+            <div key={it.kind + i} data-check-item={reminder ? undefined : issueKey(it)} data-check-marked={marked ? 'true' : undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, borderRadius: 8, background: on ? C.inset : 'transparent', opacity: marked ? STATE.disabledOpacity : 1 }}>
               <button type="button" className="st-hov" aria-label={it.text} title={reminder ? 'Open Project settings' : 'Show it on the drawing'}
                 onClick={() => (reminder ? openSetup('settings') : goToIssue(useCanvasStore, it, getCanvasContainerSize()))}
                 style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, padding: 10, border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', color: C.text, cursor: 'pointer' }}>

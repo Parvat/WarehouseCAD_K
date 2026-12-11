@@ -4,6 +4,7 @@ import { Icon } from './Icon'
 import { anchorPlace } from './Popover'
 import { T_FS, T_FW, T_FONT } from './type.js'
 import { C as SX, SHADOW, SPACE, STATE, LINE_W } from '../theme/style.js'
+const R = SPACE.ctrlRadius, BTN = SPACE.barBtn
 
 /* ── The bars' parts (STUDIO.md §1, §4, §5; design/studio/Studio.dc.html — the selection bars C1 / C6, the mode bars
    C8 / C9 / C10, the notice C6). Values copied from the mockup; icons from §9 only (src/studio/iconData.js, 24px).
@@ -25,7 +26,7 @@ export const B = {
 export const MONO = T_FONT
 export const PJS = T_FONT
 export const pill = {
-  display: 'flex', alignItems: 'center', gap: 2, padding: 4, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 12,
+  display: 'flex', alignItems: 'center', gap: 2, padding: 4, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: SPACE.barRadius,
   boxShadow: SHADOW.float, fontFamily: PJS, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, whiteSpace: 'nowrap', lineHeight: 'normal',
 }
 /** A mode bar (C8–C10): top 76, centred as the mockup places it (translateX(-62%)), padding 5 6 5 12, gap 6. */
@@ -37,7 +38,7 @@ export const Sep = () => <span aria-hidden="true" style={{ width: 1, height: 20,
 export function IconBtn({ name, label, title, onClick, danger = false, active = false, disabled = false, pressed, locked = false }) {
   return (
     <button type="button" aria-label={label} title={locked ? 'Locked' : (title || label)} onClick={onClick} disabled={disabled || locked} aria-pressed={pressed}
-      style={{ width: 32, height: 32, border: 0, borderRadius: 8, padding: 0, background: active ? B.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>
+      style={{ width: BTN, height: BTN, border: 0, borderRadius: R, padding: 0, background: active ? B.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>
       <Icon name={name} active={active} color={danger ? B.danger : undefined} />
     </button>
   )
@@ -48,7 +49,7 @@ export function IconBtn({ name, label, title, onClick, danger = false, active = 
 export function Chip({ swatch, children, label, title, onClick, chipRef, open, locked = false }) {
   return (
     <button ref={chipRef} type="button" className="st-ghost" aria-label={label} title={locked ? 'Locked' : title} aria-haspopup="menu" aria-expanded={!!open} onClick={onClick} disabled={locked}
-      style={{ height: 32, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, borderRadius: 8, background: B.inset, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, maxWidth: 200, flexShrink: 0, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>
+      style={{ height: BTN, display: 'flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, borderRadius: R, background: B.inset, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, maxWidth: 200, flexShrink: 0, ...(locked ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>
       {swatch && <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: swatch, flexShrink: 0 }} />}
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</span>
       <Icon name="Chevron" size={12} color={B.muted} />
@@ -59,10 +60,10 @@ export function Chip({ swatch, children, label, title, onClick, chipRef, open, l
 /** The bar's segmented control: an inset track (padding 2, radius 6), 28h segments; active = active fill + accent. */
 export function Seg({ aria, options }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'flex', padding: 2, borderRadius: 6, background: B.inset, flexShrink: 0 }}>
+    <div role="group" aria-label={aria} style={{ display: 'flex', padding: 2, borderRadius: R, background: B.inset, flexShrink: 0 }}>
       {options.map(o => (
         <button key={o.value} type="button" aria-pressed={!!o.on} aria-label={o.aria} title={o.title} onClick={o.onClick} onDoubleClick={o.onDoubleClick}
-          style={{ height: 28, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, background: o.on ? B.active : 'transparent', color: o.on ? B.accent : B.muted }}>{o.label}</button>
+          style={{ height: BTN - 4, padding: '0 10px', border: 0, borderRadius: R - 2, fontSize: T_FS.value, fontWeight: T_FW.value, background: o.on ? B.active : 'transparent', color: o.on ? B.accent : B.muted }}>{o.label}</button>
       ))}
     </div>
   )
@@ -70,7 +71,7 @@ export function Seg({ aria, options }) {
 
 /** A 28h text button in a bar: the primary (mint), or an inset one. */
 export const barBtn = (primary = false) => ({
-  height: 28, padding: '0 12px', border: 0, borderRadius: 6, fontSize: T_FS.button, fontWeight: T_FW.button, flexShrink: 0,
+  height: BTN, padding: '0 12px', border: 0, borderRadius: R, fontSize: T_FS.button, fontWeight: T_FW.button, flexShrink: 0,
   background: primary ? B.accentBg : B.inset, color: primary ? B.onAccent : B.text,
 })
 /** Its class: hover a step lighter, never darker (studio.css) — every barBtn carries one. */
@@ -107,7 +108,7 @@ export function Menu({ label, anchor, at, onClose, children, width = MENU_W }) {
   const r = anchor ? anchor.getBoundingClientRect() : { left: at.x, right: at.x + width, top: at.y, bottom: at.y }
   const { left, top } = anchorPlace(r, width, h, { w: window.innerWidth, h: window.innerHeight })
   return createPortal(
-    <div ref={ref} role="menu" aria-label={label} data-card-dark style={{ position: 'fixed', left, top, zIndex: 500, width, padding: 6, borderRadius: 10, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: PJS }}>
+    <div ref={ref} role="menu" aria-label={label} data-card-dark style={{ position: 'fixed', left, top, zIndex: 500, width, padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: PJS }}>
       {children}
     </div>, host)
 }
@@ -117,7 +118,7 @@ export function Menu({ label, anchor, at, onClose, children, width = MENU_W }) {
 export function MenuItem({ children, onClick, disabled = false, danger = false, swatch, title, right, icon, keys }) {
   return (
     <button type="button" role="menuitem" className="st-hov" disabled={disabled} title={title} onClick={onClick}
-      style={{ ...menuRow, color: danger ? B.danger : B.text, opacity: disabled ? 0.45 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}>
+      style={{ ...menuRow, color: danger ? B.danger : B.text, opacity: disabled ? STATE.disabledOpacity : 1, cursor: disabled ? 'default' : 'pointer' }}>
       {icon !== undefined && <span aria-hidden="true" data-menu-icon={icon ? icon.name : ''} style={{ width: 24, height: 24, flexShrink: 0, display: 'flex' }}>{icon && <Icon name={icon.name} kind={icon.kind || 'tool'} />}</span>}
       {swatch && <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 2, background: swatch, flexShrink: 0 }} />}
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>
@@ -136,7 +137,7 @@ export function NoticePill({ role = 'status', label, children, lines = [], onUnd
         <span style={{ color: B.text, whiteSpace: 'normal' }}>{children}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           {actions}
-          {onUndo && <button type="button" className="st-ghost" onClick={onUndo} style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: B.inset, color: B.accent, fontSize: T_FS.button, fontWeight: T_FW.button }}>Undo</button>}
+          {onUndo && <button type="button" className="st-ghost" onClick={onUndo} style={{ height: 26, padding: '0 10px', border: 0, borderRadius: R, background: B.inset, color: B.accent, fontSize: T_FS.button, fontWeight: T_FW.button }}>Undo</button>}
           {onClose && <CloseBtn label={closeLabel} title={closeTitle} onClick={onClose} />}
         </span>
       </div>

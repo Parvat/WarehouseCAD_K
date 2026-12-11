@@ -66,7 +66,7 @@ import { useCrossAislePick } from '../../utils/crossAisleTool'
 import { useTunnelPick } from '../../utils/tunnel'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { T_FS, T_FW } from '../type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, STATE } from '../../theme/style.js'
 
 const S = () => useCanvasStore.getState()
 const same = (list, f) => { const v = list.map(f); return v.every(x => x === v[0]) ? v[0] : MIXED }
@@ -91,7 +91,7 @@ function Shell({ title, objs, children, aria = 'Properties', kind }) {
   return (
     <Card aria={aria} data-props-kind={kind}>
       <Head title={title} right={objs.length ? <LockBtn locked={locked} onClick={() => toggleLock(useCanvasStore)} /> : null} />
-      <fieldset disabled={locked} data-locked={locked || undefined} title={locked ? 'Locked' : undefined} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', opacity: locked ? 0.45 : 1 }}>
+      <fieldset disabled={locked} data-locked={locked || undefined} title={locked ? 'Locked' : undefined} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: 'flex', flexDirection: 'column', opacity: locked ? STATE.disabledOpacity : 1 }}>
         {children}
       </fieldset>
     </Card>

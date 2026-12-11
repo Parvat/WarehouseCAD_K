@@ -427,7 +427,7 @@ export function RulesPanel({ onClose }) {
                 padding: '6px 14px', borderRadius: R, border: 'none',
                 background: 'var(--accent-solid)', color: 'var(--accent-fg)',
                 fontFamily: 'inherit', fontSize: T_FS.button, fontWeight: T_FW.button,
-                cursor: result.ok ? 'pointer' : 'not-allowed',
+                cursor: result.ok ? 'pointer' : 'default',
                 opacity: result.ok ? 1 : 0.5,
               }}>
               Save &amp; apply

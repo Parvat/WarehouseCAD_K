@@ -5,7 +5,7 @@ import { C } from '../../studio/cardParts'
 import { textOwnsKey } from '../../utils/typing'
 import { elevationLayout, ftInDash, parseFtIn, sheetScale, CARD_FONT_PX } from '../../utils/elevationDrawing'
 import { useElevEditor, setPane, moveBeam, addLevelAt, addTopLevel, removeLevel, setUpright, setDimension, paneFontPx } from '../../utils/elevEditor'
-import { C as SX, CX, LINE_W, DIM } from '../../theme/style.js'
+import { C as SX, CX, LINE_W, DIM, ICON, STATE } from '../../theme/style.js'
 import { T_FS, T_FW, T_FONT } from '../../studio/type.js'
 
 /* ── The elevation drawing, interactive — the Elevations tab (ElevationsTab.jsx) ─────────────────────────────────────
@@ -70,7 +70,7 @@ export function ElevationDrawing(props) {
           {/* edit on the sheet here too (C21): the pencil; while editing, ✕ Cancel and Save — the card's own actions */}
           <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
             {/* edit on the sheet is the front view's: in Depth the pencil is disabled (STUDIO.md §5: 45%, not-allowed) */}
-            {props.onEdit && !sheetEdit && <button type="button" aria-label="Edit on the sheet" title={side ? 'Edit in Front view' : 'Edit on sheet'} disabled={side} onClick={side ? undefined : props.onEdit} style={{ background: 'none', border: 'none', cursor: side ? 'not-allowed' : 'pointer', opacity: side ? 0.45 : 1, color: 'var(--text2)', display: 'flex', padding: 2 }}><Icon name="Edit" color="currentColor" /></button>}
+            {props.onEdit && !sheetEdit && <button type="button" aria-label="Edit on the sheet" title={side ? 'Edit in Front view' : 'Edit on sheet'} disabled={side} onClick={side ? undefined : props.onEdit} style={{ background: 'none', border: 'none', cursor: side ? 'default' : 'pointer', opacity: side ? STATE.disabledOpacity : 1, color: 'var(--text2)', display: 'flex', padding: 2 }}><Icon size={ICON.card} name="Edit" color="currentColor" /></button>}
             {sheetEdit && <>
               <button type="button" aria-label="Cancel" title="Cancel (Esc)" onClick={onCancel} style={hdrBtn(false)}>✕ Cancel</button>
               <button type="button" onClick={props.onSave} style={hdrBtn(true)}>Save</button>
@@ -82,7 +82,7 @@ export function ElevationDrawing(props) {
                 return <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)} style={{ height: 24, padding: '0 12px', border: 0, borderRadius: 4, background: on ? C.separator : 'transparent', color: on ? C.strong : C.muted, fontSize: T_FS.value, fontWeight: on ? 500 : 400, fontFamily: 'var(--font-ui)', cursor: 'pointer' }}>{label}</button>
               })}
             </div>}
-            <button type="button" aria-label="Close full screen" onClick={() => setFull(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', display: 'flex', marginLeft: 6 }}><Icon name="Close" color="currentColor" /></button>
+            <button type="button" aria-label="Close full screen" onClick={() => setFull(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', display: 'flex', marginLeft: 6 }}><Icon size={ICON.card} name="Close" color="currentColor" /></button>
           </span>
         </div>
         <div data-sheet="full" style={{ flex: 1, minHeight: 0, ...SHEET_BG }}>
@@ -275,7 +275,7 @@ function DrawingCore({ t, entry, building, sel, sprClr, onCommit, view = 'both',
       {/* Fit, and full screen */}
       {controls && <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4, zIndex: 2 }}>
         <button type="button" onClick={fit} title="Fit (double-click empty space)" style={{ padding: '3px 9px', fontSize: T_FS.label, fontWeight: T_FW.label, borderRadius: 5, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer' }}>Fit</button>
-        {onFull && <button type="button" aria-label="Full screen" onClick={onFull} title="Full screen (Esc closes)" style={{ padding: '3px 6px', borderRadius: 5, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', display: 'flex' }}><Icon name="Full screen" color="currentColor" /></button>}
+        {onFull && <button type="button" aria-label="Full screen" onClick={onFull} title="Full screen (Esc closes)" style={{ padding: '3px 6px', borderRadius: 5, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', display: 'flex' }}><Icon size={ICON.card} name="Full screen" color="currentColor" /></button>}
       </div>}
       {editing && (
         <input autoFocus onFocus={e => e.target.select()} aria-label="Dimension" value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}

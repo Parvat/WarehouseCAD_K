@@ -18,7 +18,7 @@ import { bayLedger } from '../../utils/bayLedger'
 import { ElevationDrawing, elevFullOpen } from './ElevationDrawing'
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from '../../studio/tally'
 import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON, STATE } from '../../theme/style.js'
 import { PushbackSheet, StyleRows, StyleView, rackStyles, usePbPick } from '../../studio/PushbackElevation'   // (pb-round2 2; pb-round3 5)
 
 /* ── The Elevations tab (STUDIO.md §5, §7; design/studio/Studio.dc.html panels "elev" C2 and "edit" C3) ─────────────
@@ -84,7 +84,7 @@ function SheetButtons({ view, onFull }) {
   return (
     <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
       <button type="button" className={side ? undefined : 'st-hov'} aria-pressed={side} title={side ? 'Back to the front view' : 'The side view: the depth of the frame'} onClick={() => useElevTab.setState({ view: side ? 'front' : 'side' })} style={inset28(side)}>Depth<Arrow /></button>
-      <button type="button" className="st-hov" aria-label="Full screen" title="Full screen (Esc closes)" onClick={onFull} style={{ ...inset28(false), width: 28, padding: 0, justifyContent: 'center' }}><Icon name="Full screen" color="currentColor" /></button>
+      <button type="button" className="st-hov" aria-label="Full screen" title="Full screen (Esc closes)" onClick={onFull} style={{ ...inset28(false), width: 28, padding: 0, justifyContent: 'center' }}><Icon size={ICON.card} name="Full screen" color="currentColor" /></button>
     </span>
   )
 }
@@ -111,7 +111,7 @@ function RowMenu({ t, T, anchor, onClose, onDelete }) {
   const isDefault = t.id === T.defaultId, last = T.types.length <= 1
   const item = (label, fn, { disabled = false, danger = false } = {}) => (
     <button type="button" role="menuitem" className="st-hov" disabled={disabled} onClick={() => { fn(); onClose() }}
-      style={{ ...menuRow, color: danger ? C.danger : C.text, opacity: disabled ? 0.45 : 1, cursor: disabled ? 'not-allowed' : 'pointer' }}><span style={{ flex: 1 }}>{label}</span></button>
+      style={{ ...menuRow, color: danger ? C.danger : C.text, opacity: disabled ? STATE.disabledOpacity : 1, cursor: disabled ? 'default' : 'pointer' }}><span style={{ flex: 1 }}>{label}</span></button>
   )
   return createPortal(
     <div ref={ref} role="menu" aria-label={`${nameOf(T, t)} menu`} data-card-dark style={{ position: 'fixed', left, ...pos, zIndex: 500, width: MENU_W, padding: 6, borderRadius: 10, background: C.island, border: `${LINE_W.line}px solid ${SX.divider}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-ui)' }}>
@@ -283,7 +283,7 @@ function List({ T, active, counts, made, rowsSelected, view, onFull, styles = []
               {t.id === T.defaultId && <span aria-label="default" style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: C.island, color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', flexShrink: 0 }}>DEFAULT</span>}
               {/* the pencil (24×24): edit this elevation on the sheet (C21) */}
               <button type="button" className="st-hov" aria-label={`Edit ${name} on the sheet`} title="Edit on sheet" onClick={(ev) => { ev.stopPropagation(); startSheet(store, t.id) }}
-                style={{ width: 24, height: 24, flexShrink: 0, padding: 0, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Edit" /></button>
+                style={{ width: 24, height: 24, flexShrink: 0, padding: 0, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon size={ICON.card} name="Edit" /></button>
               <span onClick={(ev) => { ev.stopPropagation(); const el = ev.currentTarget.closest('[role="listitem"]'); setMenu(m => (m?.id === t.id ? null : { id: t.id, el })) }} style={{ display: 'flex' }}>
                 <IconBtn name="More" label={`${name} menu`} title="More" />
               </span>
@@ -304,10 +304,10 @@ function List({ T, active, counts, made, rowsSelected, view, onFull, styles = []
       )}
       <div style={{ marginTop: 8, display: 'flex', gap: 8, flexShrink: 0 }}>
         <Btn kind="primary" disabled={!canApply} title={canApply ? undefined : 'Select rows on the plan, pick an elevation, then apply'} onClick={() => active && assignSelected(store, active.id) && useElevTab.setState({ made: null })}
-          style={{ flex: 1, opacity: canApply ? 1 : 0.45, cursor: canApply ? 'pointer' : 'not-allowed' }}>
+          style={{ flex: 1, opacity: canApply ? 1 : STATE.disabledOpacity, cursor: canApply ? 'pointer' : 'default' }}>
           {rowsSelected ? `Apply to ${rowsSelected} selected row${rowsSelected === 1 ? '' : 's'}` : 'Select rows to apply'}
         </Btn>
-        <Btn kind="ghost" disabled={!pr} onClick={() => startNew(store)} style={{ padding: '0 12px 0 10px', gap: 6, opacity: pr ? 1 : 0.45 }}><Plus />New</Btn>
+        <Btn kind="ghost" disabled={!pr} onClick={() => startNew(store)} style={{ padding: '0 12px 0 10px', gap: 6, opacity: pr ? 1 : STATE.disabledOpacity }}><Plus />New</Btn>
       </div>
       {/* what Save / Create just did — until the next assignment or save (the row it names is ringed too) */}
       {made && madeType && (
@@ -338,7 +338,7 @@ function SheetRow({ e, T, bays }) {
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.accent, fontSize: T_FS.value, fontWeight: T_FW.value }}>Editing · <span style={{ fontFamily: MONO }}>{bays}</span> bays</span>
         </span>
         <button type="button" className="st-hov" aria-label="Cancel" title="Cancel (Esc)" onClick={cancelEdit} style={{ width: 24, height: 24, flexShrink: 0, padding: 0, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-          <Icon name="Close" />
+          <Icon size={ICON.card} name="Close" />
         </button>
         <button type="button" onClick={() => saveTyped(store)} style={{ height: 24, padding: '0 10px', flexShrink: 0, border: 0, borderRadius: 6, background: C.accentBg, color: C.onAccent, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', fontFamily: 'inherit' }}>Save</button>
       </div>

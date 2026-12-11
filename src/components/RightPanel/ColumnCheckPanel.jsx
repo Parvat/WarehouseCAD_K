@@ -5,7 +5,7 @@ import { useColumnCheck, conflictKey } from '../../generate/useColumnCheck'
 import { Icon } from '../../studio/Icon'
 import { Row, ToggleRow, Seg, Note, Hint, SecLabel, C, MONO } from '../../studio/cardParts'
 import { T_FS, T_FW } from '../../studio/type.js'
-import { LINE_W } from '../../theme/style.js'
+import { LINE_W, ICON } from '../../theme/style.js'
 
 /* ── Column check — the absorb vs remove decision ────────────────────────────
    checkColumns hands back both numbers for every conflict. The whole point of
@@ -126,7 +126,7 @@ export function ColumnCheckBody({ toggles = true }) {
     <>
       <SecLabel>Column check</SecLabel>
       {/* Forklift — the project's (Project setup), the same value that drives the generated aisle width */}
-      <Row label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="Forklift" kind="object" /><span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>MHE</span></span>}>
+      <Row label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon size={ICON.card} name="Forklift" kind="object" /><span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>MHE</span></span>}>
         <span aria-label="Forklift" title="Set in Project setup" style={{ color: C.strong }}>{mheOptions[mheKey]?.label || mheKey}</span>
       </Row>
 

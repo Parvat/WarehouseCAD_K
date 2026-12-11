@@ -120,7 +120,7 @@ export function CantileverPanel({ obj }) {
       <Grid2>
         <Btn kind="ghost" onClick={addTower}>+ Tower</Btn>
         <Btn kind="danger" onClick={removeTower} disabled={!canRemove}
-          style={canRemove ? undefined : { color: C.faint, cursor: 'not-allowed' }}>- Tower</Btn>
+          style={canRemove ? undefined : { color: C.faint, cursor: 'default' }}>- Tower</Btn>
       </Grid2>
 
       {/* Single / Double sided · tower width */}

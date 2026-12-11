@@ -18,10 +18,10 @@ import { C as SX, SHADOW } from '../theme/style.js'
 
 const RACK = /^rack_/
 
-/* the hover hint to the right of a rail button: the tool pill's hint (green, white text) */
+/* the hover hint to the right of a rail button: the app's tooltip (STYLE.md §8 — studio.css .sx-tip) */
 function RailHint({ label }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', left: 'calc(100% + 10px)', top: '50%', transform: 'translateY(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', borderRadius: 13, background: SX.accent, color: SX.white, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: SHADOW.float, pointerEvents: 'none', zIndex: 5 }}>
+    <span role="tooltip" className="sx-tip" style={{ position: 'absolute', left: 'calc(100% + 10px)', top: '50%', transform: 'translateY(-50%)', whiteSpace: 'nowrap', zIndex: 5 }}>
       {label}
     </span>
   )

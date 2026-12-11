@@ -19,7 +19,7 @@ import { RulesTab } from './RulesTab'   // (rules A) the Rules tab
 import { newJobRules } from '../../rules/checkRules'
 import { walkwayInNow } from '../../utils/zoneCheck'
 import { runLayoutCheck, useLayoutCheck } from '../../utils/layoutCheck'
-import { SHADOW, CX, LINE_W, SPACE } from '../../theme/style.js'
+import { SHADOW, CX, LINE_W, SPACE, STATE } from '../../theme/style.js'
 import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
 
 /* ── The project screen (PROJECT_SETUP.md) ──────────────────────────────────────────────────────────────────────────
@@ -459,7 +459,7 @@ function SettingsCard() {
                       <td><input aria-label="Ceiling name" value={c.name} style={S.in} onChange={e => setRow('ceilings', c.id, { name: e.target.value })} /></td>
                       <td><NumIn aria="Clear height (ft)" step={0.5} value={ftOf(c.clearHeightIn)} placeholder={`not set — ${ASSUMED_FT}'`} onChange={v => setRow('ceilings', c.id, { clearHeightIn: inOf(v) })} /></td>
                       <td><NumIn aria="Sprinkler height (ft)" step={0.5} value={ftOf(c.sprinklerIn)} placeholder="optional" error={sprinklerError(c)} onChange={v => setRow('ceilings', c.id, { sprinklerIn: inOf(v) })} /></td>
-                      <td><button type="button" aria-label={`Remove ceiling ${c.name}`} title={used ? 'An elevation uses it' : 'Remove'} disabled={used} onClick={() => setPr(p => { const ceilings = p.ceilings.filter(x => x.id !== c.id); return { ...p, ceilings, defaultCeilingId: p.defaultCeilingId === c.id ? ceilings[0]?.id ?? null : p.defaultCeilingId } })} style={{ ...S.btn, padding: '4px 6px', opacity: used ? 0.4 : 1, cursor: used ? 'not-allowed' : 'pointer' }}><Icon name="Delete" size={12} color="currentColor" cut="var(--surface)" /></button></td>
+                      <td><button type="button" aria-label={`Remove ceiling ${c.name}`} title={used ? 'An elevation uses it' : 'Remove'} disabled={used} onClick={() => setPr(p => { const ceilings = p.ceilings.filter(x => x.id !== c.id); return { ...p, ceilings, defaultCeilingId: p.defaultCeilingId === c.id ? ceilings[0]?.id ?? null : p.defaultCeilingId } })} style={{ ...S.btn, padding: '4px 6px', opacity: used ? 0.4 : 1, cursor: used ? 'default' : 'pointer' }}><Icon name="Delete" size={12} color="currentColor" cut="var(--surface)" /></button></td>
                     </tr>
                   )
                 })}
@@ -486,7 +486,7 @@ function SettingsCard() {
                       <td><NumIn aria="Pallet width (in)" value={p.faceIn} onChange={v => setRow('pallets', p.id, { faceIn: v })} /></td>
                       <td><NumIn aria="Pallet height (in)" value={p.heightIn} onChange={v => setRow('pallets', p.id, { heightIn: v })} /></td>
                       <td><NumIn aria="Pallet weight (lb)" step={50} value={p.weightLb} onChange={v => setRow('pallets', p.id, { weightLb: v })} /></td>
-                      <td><button type="button" aria-label={`Remove pallet ${p.name}`} title={palUsed(p.id) ? 'An elevation uses it' : pr.pallets.length <= 1 ? 'The project needs one pallet' : 'Remove'} disabled={blocked} onClick={() => setPr(q => { const pallets = q.pallets.filter(x => x.id !== p.id); return { ...q, pallets, defaultPalletId: q.defaultPalletId === p.id ? pallets[0].id : q.defaultPalletId } })} style={{ ...S.btn, padding: '4px 6px', opacity: blocked ? 0.4 : 1, cursor: blocked ? 'not-allowed' : 'pointer' }}><Icon name="Delete" size={12} color="currentColor" cut="var(--surface)" /></button></td>
+                      <td><button type="button" aria-label={`Remove pallet ${p.name}`} title={palUsed(p.id) ? 'An elevation uses it' : pr.pallets.length <= 1 ? 'The project needs one pallet' : 'Remove'} disabled={blocked} onClick={() => setPr(q => { const pallets = q.pallets.filter(x => x.id !== p.id); return { ...q, pallets, defaultPalletId: q.defaultPalletId === p.id ? pallets[0].id : q.defaultPalletId } })} style={{ ...S.btn, padding: '4px 6px', opacity: blocked ? 0.4 : 1, cursor: blocked ? 'default' : 'pointer' }}><Icon name="Delete" size={12} color="currentColor" cut="var(--surface)" /></button></td>
                     </tr>
                   )
                 })}
@@ -530,7 +530,7 @@ function SettingsCard() {
             <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>This changes how racks are laid out.</span>
             <span style={S.note}>The default pallet's face or depth, the forklift or the wall clearance changed. Regenerate the racking with it (the building, zones, hand-placed racks and elevations kept), or keep the layout as it is.</span>
             <div style={{ display: 'flex', gap: 8 }}>
-              {(() => { const b = generateBlocked(store.getState().objects, regenBuilding(store.getState().objects, store.getState().selectedIds)); return <button type="button" onClick={regenerate} disabled={!!b} title={b || undefined} style={{ ...S.btn, ...S.solid, ...(b ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Regenerate racking</button> })()}
+              {(() => { const b = generateBlocked(store.getState().objects, regenBuilding(store.getState().objects, store.getState().selectedIds)); return <button type="button" onClick={regenerate} disabled={!!b} title={b || undefined} style={{ ...S.btn, ...S.solid, ...(b ? { opacity: STATE.disabledOpacity, cursor: 'default' } : null) }}>Regenerate racking</button> })()}
               <button type="button" onClick={() => { write(ask.project); setAsk(null); closeSetup() }} style={S.btn}>Keep layout</button>
               <button type="button" onClick={() => setAsk(null)} style={{ ...S.btn, color: 'var(--text3)' }}>Back</button>
             </div>
@@ -539,7 +539,7 @@ function SettingsCard() {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: `${LINE_W.line}px solid var(--border)` }}>
           <button type="button" onClick={closeSetup} style={S.btn}>Cancel</button>
-          <button type="button" disabled={!!ask || hasError} title={hasError ? 'A sprinkler height is above its ceiling' : undefined} onClick={save} style={{ ...S.btn, ...S.solid, marginLeft: 'auto', opacity: ask || hasError ? 0.5 : 1, cursor: hasError ? 'not-allowed' : 'pointer' }}>Save</button>
+          <button type="button" disabled={!!ask || hasError} title={hasError ? 'A sprinkler height is above its ceiling' : undefined} onClick={save} style={{ ...S.btn, ...S.solid, marginLeft: 'auto', opacity: ask || hasError ? 0.5 : 1, cursor: hasError ? 'default' : 'pointer' }}>Save</button>
         </div>
       </div>
     </div>

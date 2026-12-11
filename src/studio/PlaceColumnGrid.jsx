@@ -18,7 +18,7 @@ import { layerForType } from '../utils/layers'
 import { ftIn } from '../utils/bom'
 import { feetOf, inchesOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, STATE } from '../theme/style.js'
 
 /** The dialog's state: the building it places into (null: closed), and the grid object's look from the library item. */
 export const usePlaceGrid = create(() => ({ fpId: null, look: null }))
@@ -125,7 +125,7 @@ export function PlaceColumnGrid() {
       </div>
       <div style={{ padding: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Btn kind="inset" onClick={closePlaceGrid} style={{ height: 30, color: C.icon }}>Cancel</Btn>
-        <Btn kind="primary" onClick={place} disabled={!g.cols.length} style={{ height: 30, background: PLACE, color: SX.white, opacity: g.cols.length ? 1 : 0.45 }}>Place grid</Btn>
+        <Btn kind="primary" onClick={place} disabled={!g.cols.length} style={{ height: 30, background: PLACE, color: SX.white, opacity: g.cols.length ? 1 : STATE.disabledOpacity }}>Place grid</Btn>
       </div>
     </div>
   )

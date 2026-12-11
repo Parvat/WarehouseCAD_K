@@ -28,7 +28,7 @@
   --sx-open:150ms; --sx-hover:100ms; --sx-slide:4px; --sx-ease:ease-out;
   --sx-shadow-float:0 6px 20px rgba(0,0,0,.25); --sx-shadow-card:none;
   --sx-icon-bar:18px; --sx-icon-card:16px;
-  --sx-tip-fs:12px; --sx-tip-radius:6px; --sx-tip-pad-y:6px; --sx-tip-pad-x:8px;
+  --sx-tip-fs:12px; --sx-tip-radius:6px; --sx-tip-pad-y:6px; --sx-tip-pad-x:8px; --sx-tip-delay:400ms;
   /* chrome values NOT in STYLE.md, kept as today (style.js CX) */
   --sxk-overlay:rgb(26 29 27 / .55); --sxk-elev-frame:#123A2E; --sxk-elev-ink:#15181C;
   --sxk-grid-major:rgba(20,57,43,0.18); --sxk-grid-minor:rgba(20,57,43,0.08); --sxk-accent-hover:1.1;
@@ -123,7 +123,7 @@ fieldset[data-locked] :is(input, select, textarea, button) { opacity:var(--sx-di
 .sx-tip { position:fixed; z-index:10000; pointer-events:none; max-width:280px; padding:var(--sx-tip-pad-y) var(--sx-tip-pad-x);
   background:var(--sx-panel); color:var(--sx-text); border:var(--sx-line) solid var(--sx-border); border-radius:var(--sx-tip-radius);
   box-shadow:var(--sx-shadow-float); font-family:var(--sx-font); font-size:var(--sx-tip-fs); font-weight:var(--sx-fw-value); line-height:normal;
-  white-space:normal; animation:sx-fade var(--sx-open) var(--sx-ease) both; }
+  white-space:normal; animation:sx-fade var(--sx-open) var(--sx-ease) var(--sx-tip-delay) both; }
 
 /* Loading over 300 ms (§8): a thin bar running in place */
 .sx-progress { position:relative; height:2px; overflow:hidden; border-radius:1px; background:var(--sx-field); }
