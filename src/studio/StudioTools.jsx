@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { fitRef } from './viewPrefs'
 
 /* The Studio's left rail, its library flyout and the bottom tool pill (STUDIO.md §1; values from
    design/studio/Studio.dc.html, screen C1). The library's own logic — what each section holds, how an item is placed,
@@ -148,6 +149,11 @@ export function StudioToolPill({ groups, lineTools, sections = [], penOptions })
             rows={sections.map(t => ({ ...t, icon: <Icon name={t.icon} kind={t.kind || 'tool'} active={!!t.on} /> }))} />}
         </div>
       )}
+      {/* (round2 — move only) Fit to content, right after the Sections tool (was in the bottom-right bar) */}
+      <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover('fit')} onMouseLeave={() => setHover(h => (h === 'fit' ? null : h))}>
+        <button type="button" aria-label="Fit" onClick={() => fitRef.current?.()} style={pillBtn(false)}><Icon name="Full screen" /></button>
+        {hover === 'fit' && !menu && <Hint label="Fit to content" />}
+      </div>
       <Sep />
       {groups[1].map(btn)}
       <Sep />

@@ -25,10 +25,10 @@ export const TALLY_H = 330, TALLY_H_MIN = 200, TALLY_MAX_FRAC = 0.7, TALLY_FOCUS
  *  island stands 12 above it (at the right) and the right card ends 12 above that island. */
 export const TALLY_LEFT = 16, TALLY_RIGHT = 16, TALLY_BOTTOM = 20, TALLY_ISLAND_GAP = 12, ISLAND_H = 40, TALLY_CARD_GAP = 12
 const H_KEY = 'trace.studio.tally.h'
-/* fixes-x: the right card (top 76) is never squeezed under CARD_MIN_H by the open drawer — with no room for both, the drawer
+/* fixes-x: the right card (top 16 — round2; was 76) is never squeezed under CARD_MIN_H by the open drawer — with no room for both, the drawer
    is drawn shorter (its own height kept for when there is room); in Focus the card is hidden, the drawer as set */
 export const CARD_MIN_H = 360, TALLY_SHOWN_MIN = 120
-const CARD_TOP = 76, BELOW_CARD = TALLY_BOTTOM + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP
+const CARD_TOP = 16, BELOW_CARD = TALLY_BOTTOM + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP
 /** The drawer's height as drawn for a window `vh` tall. */
 export const shownTallyH = (h, focus, vh) => (focus ? h : Math.max(TALLY_SHOWN_MIN, Math.min(h, vh - CARD_TOP - BELOW_CARD - CARD_MIN_H)))
 /** The drawer's height as drawn now (follows the window's height): 0 when it is closed. */

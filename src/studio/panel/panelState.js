@@ -8,7 +8,7 @@ import { selectRows, selectBays, pickedBays } from '../../canvas2/selectionLevel
 import { setMezzPart } from '../../racks/mezzPart'
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 
-import { usePanel, panelActions } from './panelStore'
+import { usePanel, panelActions, winKey, toggleWindow } from './panelStore'
 export { usePanel }
 
 const viewOf = (st) => ({ zoom: st.zoom, panX: st.panX, panY: st.panY })   // live-ok: the view saved to put back, not drawn from
@@ -90,5 +90,6 @@ export function goBack(store) {
 /* ── the window over the plan (BOM, Elevation): the selection and the view are not touched ── */
 export const openWindow = (win) => usePanel.setState({ win })
 export const closeWindow = () => usePanel.setState({ win: null })
+export { winKey, toggleWindow }   // (round2) panelStore.js
 
 panelActions.closeList = closeList
