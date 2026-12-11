@@ -2740,7 +2740,9 @@ describe('REG — the hand check by real clicks', () => {
     /** the lines shown: [part, size, qty, pairs] — the group `group` (default: the Total). Each line carries its part,
      *  size and counts (tally round: the tab writes a part on one line, "Frame 20 ft x 42 in"; the modal's table keeps
      *  Part · Size · Qty); its shown quantity must read the same ("18 (9 pr)" in the tab, "18 (9 pairs)" in the modal) */
-    const bomRows = async (scope = L.page.getByRole('tabpanel', { name: 'BOM' }), group = 'total') => {
+    const bomRows = async (scope = null, group = 'total') => {
+      // (round2: a click outside the BOM window — Project settings, the plan — closes it: the tab opened again to read it)
+      if (!scope) { await bomTab(); scope = L.page.getByRole('tabpanel', { name: 'BOM' }) }
       const rows = await scope.locator(`[data-bom-line][data-bom-group="${group}"]`).evaluateAll(rs => rs.map(r => ({
         part: r.getAttribute('data-part'), size: r.getAttribute('data-size'), qty: Number(r.getAttribute('data-qty')), pairs: r.getAttribute('data-pairs'),
         shown: (r.cells ? r.cells[r.cells.length - 1] : r.lastElementChild).textContent.replace(/,/g, ''),
@@ -2753,6 +2755,7 @@ describe('REG — the hand check by real clicks', () => {
     }
     /** the tab's Tally, then its Pop out: the wide modal (tally round — was: the tab's Full view) */
     const popOut = async () => {
+      await bomTab()   // (round2: the BOM window closes on a click outside it — opened again)
       await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Tally', exact: true }).click(); await L.page.waitForTimeout(250)
       await L.page.getByRole('region', { name: 'Tally' }).getByRole('button', { name: 'Pop out' }).click(); await L.page.waitForTimeout(200)
     }
@@ -11475,7 +11478,7 @@ describe('REG — the hand check by real clicks', () => {
       await r3Open('lanes-horizontal')
       expect(await r2Card()).toEqual({ positions: 80, usable: 80 })
       await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(500)
-      const card = (await L.page.locator('[data-island="right-card"]').innerText()).replace(/\s+/g, ' ')
+      const card = (await L.page.locator('[data-checks-popup]').innerText()).replace(/\s+/g, ' ')   // (round2: the Checks popup — was: the right card)
       expect(card).toMatch(/T\d+ works as drive-in only: its (top|bottom|left|right) ENTRY has 0" clear/)   // (bom-setups B2)
       const sev = await L.S('const r = LC.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40 }); return { e: r.errors.filter(x => x.kind === "aisle-face").length, w: r.warnings.filter(x => x.kind === "aisle-face").length }')
       expect(sev).toEqual({ e: 0, w: 1 })
@@ -12892,6 +12895,8 @@ describe('REG — the hand check by real clicks', () => {
       const w = await pop; await w.waitForLoadState(); const html = await w.content(); await w.close()
       for (const s of ['Installer sheet · P1', 'FRONT VIEW · LOAD · PICK face', 'SIDE VIEW · along a lane', 'data-pb-install-table', 'data-typed="1"']) expect([s, html.includes(s)]).toEqual([s, true])
       // the reset ×
+      // (round2: Export — a click outside the Elevations window — closed it: opened again, the side view)
+      if (!(await tbl.count())) { await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Elevation', exact: true }).click(); await L.page.waitForTimeout(400); await L.page.locator('[data-pb-view="side"]').click(); await L.page.waitForTimeout(300) }
       await cell.locator('[data-install-reset]').click(); await L.page.waitForTimeout(300)
       expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), (await lnObj('lane-1')).installIn]).toEqual([null, was, undefined])
     }, 3 * T)
