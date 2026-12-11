@@ -41,7 +41,7 @@ import {
   /* zones */
   LandPlot,
 } from 'lucide-react'
-import { ZONE_TOOL } from '../../canvas2/zoneTool'   // (round2, item 7) Zone: the Sections tool's dropdown
+import { ZONE_PLACE_ITEMS, startZonePlace } from '../../utils/zonePlace'   // (zones-fix 1a) the zone types: the Sections tool's list
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { layerForType } from '../../utils/layers'
 import { levelsFor } from '../../utils/rackLevels'
@@ -276,8 +276,8 @@ const DRAW_ITEMS = [
 /*  which the wall-drag system then reshapes into any outline.                 */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 /* ═══════════════════════════════════════════════════════════════════════════ */
-/*  ZONES — (round2, item 7) no library section: a zone is the Sections tool's */
-/*  Zone (the tool pill's dropdown — canvas2/zoneTool.js), drag a box.         */
+/*  ZONES — no library section: a zone is placed from the Sections tool's list  */
+/*  (zones-fix 1a: its types — utils/zonePlace.js), a box that follows the mouse. */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
 const FP_ITEMS = [
@@ -1200,10 +1200,10 @@ export function FloatingToolbar({ studio = false } = {}) {
        { id:'dimension', label:'Dimension', icon:'Dimension', kind:'object', on: !measuring && activeTool === DIM_TOOL, onClick: (e) => pickDimTool(useCanvasStore, !!(e && e.detail > 1)), title: 'Dimension — click two things, then where the line goes (double-click: keep it on)' }],
     ]
     const lineTools = []   // (d1-final) Line tools left the pill — Line is in the Draw flyout; Dimension and Freehand draw nothing in canvas2 yet
-    // the Section tool (canvas2/sectionTool.js): its two ways of drawing, R and P while its menu is open; (round2, item 7) and Zone —
-    // drag a box, it is placed (canvas2/zoneTool.js), Z while the menu is open. No other way adds a zone.
+    // the Section tool (canvas2/sectionTool.js): its two ways of drawing, R and P while its menu is open; (zones-fix 1a) then the zone
+    // types (utils/zonePlace.js — Office, Washroom, Staging, Custom zone): a ready-made box follows the mouse, a click drops it
     const sectionTools = [tool('section-rect', SECTION_RECT_TOOL, 'Rectangle', 'Custom area', { kind:'object', keyName:'R' }), tool('section-pen', SECTION_PEN_TOOL, 'Custom shape', 'Freehand', { keyName:'P' }),
-      tool('zone', ZONE_TOOL, 'Zone', 'Zones', { kind:'rail', keyName:'Z', title:'Zone — drag a box: it is placed' })]
+      ...ZONE_PLACE_ITEMS.map(z => ({ id: z.id, label: z.label, icon: z.icon, kind: 'object', on: false, title: `${z.label} — a box follows the mouse, click to place (Esc cancels)`, onClick: () => startZonePlace(z.id) }))]
     const sec = SECTIONS.find(x => x.id === flyout)
     return (
       <>

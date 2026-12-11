@@ -104,9 +104,10 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     expect([...(await ssr(SB.SelectionBar)).matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Rows selected', 'Apply elevation', 'Row group', 'Lock', 'Delete'])
     store.setState({ objects: [...store.getState().objects, zone], selectedIds: ['z'] })
     const z = (await ssr(SB.SelectionBar))
-    /* (round2 item 7 — was: Zone width × Zone length, Lock, Duplicate, Delete) a zone's bar: its colour dots and Delete; its
-       size is typed on the plan (double-click), Lock and Duplicate by Ctrl+L / Ctrl+D and the right-click menu */
-    expect([...z.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Zone colour', 'Blue', 'Sand', 'Green', 'Rose', 'Lilac', 'Grey', 'Delete'])
+    /* (zones-fix — was, round2: its six colour dots and Delete; before that: Zone width × Zone length, Lock, Duplicate, Delete)
+       a zone's bar (design/zone2.png frame 2): Type ▾ | one colour button (the shared 10 colours) · + Door · Copy | Delete; its
+       size is typed on the plan (double-click) and on its card */
+    expect([...z.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Zone type', 'Zone colour', 'Add door', 'Copy', 'Delete'])
     store.setState({ selectedIds: [fp.id] })
     expect((await ssr(SB.SelectionBar))).toMatch(/Thickness[\s\S]*aria-label="Wall thickness"[\s\S]*>3″<[\s\S]*>6″<[\s\S]*>9″<[\s\S]*>12″<[\s\S]*Add door[\s\S]*Wall clearance/)
     if (grid) { store.setState({ selectedIds: [grid.id] }); expect((await ssr(SB.SelectionBar))).toMatch(/Move column lines[\s\S]*This line[\s\S]*All after/) }

@@ -1,4 +1,4 @@
-import { Group, Rect, Line } from 'react-konva'
+import { Group, Rect, Line, Text } from 'react-konva'
 import { rackFootprint } from '../generate/columnCheck'
 import { GhostItems } from './PasteGhost'
 import { isBuilding } from '../utils/buildings'
@@ -6,7 +6,16 @@ import { usePlacement, placementDistances } from '../utils/placement'
 import { LabelPill } from './DimensionLabels'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
-import { ZoneSizeLabel } from './ZoneEdit'
+import { editLength } from '../utils/units'
+
+/** (zones-fix 1a; design/zone2.png frame 1) Under a zone being placed: its size, then what to do — "40′ × 30′ · click to place ·
+ *  Esc cancels" — screen-size UI text (12 px), centred under the box. */
+const ftShort = (px, gs) => { const f = px / gs; return Math.abs(f - Math.round(f)) < 1e-6 ? `${Math.round(f)}′` : editLength(f) }
+export function ZonePlaceHint({ box, gridSize, zoom }) {
+  const fs = 12 / zoom, W = 600 / zoom
+  return <Text name="zone-place-hint" text={`${ftShort(box.w, gridSize)} × ${ftShort(box.h, gridSize)} · click to place · Esc cancels`} x={box.x + box.w / 2 - W / 2} y={box.y + box.h + 8 / zoom} width={W} align="center" wrap="none"
+    fontSize={fs} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill="#4A504C" listening={false} />
+}
 
 /* ── A row (or a zone) being placed, on the canvas ─────────────────────────────
    PlacementGhost: it follows the mouse, faded; its outline turns red where it cannot go, orange in a
@@ -59,8 +68,8 @@ export function PlacementGhost({ gridSize }) {
       </Group>
       {!a.items.some(isBuilding) && a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('rack_')).map(o => outline(rackFootprint(o), color, 'g' + o.id, a.blocked ? [] : [6, 4]))}
     </Group>
-    {/* a zone being placed: its size on it (ZoneEdit.jsx) */}
-    {!a.items.some(isBuilding) && a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('zone_')).map(o => <ZoneSizeLabel key={'zs' + o.id} box={{ x: o.x + a.dx, y: o.y + a.dy, w: o.width, h: o.height }} gridSize={gridSize} zoom={zoom} />)}
+    {/* (zones-fix 1a) a zone being placed: its size and the hint under it (was: its size on it — ZoneEdit.jsx ZoneSizeLabel) */}
+    {!a.items.some(isBuilding) && a.items.filter(o => typeof o.type === 'string' && o.type.startsWith('zone_')).map(o => <ZonePlaceHint key={'zs' + o.id} box={{ x: o.x + a.dx, y: o.y + a.dy, w: o.width, h: o.height }} gridSize={gridSize} zoom={zoom} />)}
     {/* measured where the rack is now (placementDistances already moved it), so outside the moved group */}
     {distances.map((d, i) => <Distance key={d.axis + i} d={d} zoom={zoom} gridSize={gridSize} />)}
     </Group>

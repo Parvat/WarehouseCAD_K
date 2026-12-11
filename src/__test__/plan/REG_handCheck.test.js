@@ -26,18 +26,33 @@ if (!globalThis.document.querySelector) globalThis.document.querySelector = () =
 if (!globalThis.localStorage) { const m = new Map(); globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear() } }
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').split('\r\n').join('\n')
 const FP = /^fp_/
-/** (round2 zones) A zone drawn as a user would: the Sections tool's dropdown (the dashed box in the tool bar) → Zone, a
- *  drag from world point a to b on the plan — it is placed and the tool goes back to Select. Returns the new zone or null. */
-async function zoneByTool(L, a, b, { alt = false } = {}) {
+/** (zones-fix) The list of zone types opened and `label` picked (Office, Washroom, Staging, Custom zone) — the ONE place a
+ *  test opens it: today the centre pill's Section ▾ menu; repoint here when the list moves (the left tool bar). */
+async function zonePickList(L, label) {
+  await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(150)
+  await L.page.getByRole('menuitem', { name: label, exact: true }).click(); await L.page.waitForTimeout(150)
+}
+/** (zones-fix — was, round2: the Sections tool's Zone, a box dragged from a to b) A zone placed as a user would: its type
+ *  picked in the list (`type`, else the one whose ready-made size is the box's — Washroom 20′ × 15′, Staging 40′ × 40′,
+ *  Office 40′ × 30′, Custom zone 30′ × 30′; else Custom zone), the box follows the mouse to the middle of a..b, a click drops
+ *  it; a size the type's box is not typed on its card (Zone width / Zone length). The tool back to Select. → the new zone or null. */
+async function zoneByTool(L, a, b, { type = null } = {}) {
+  const gs = await L.S('return S.getState().gridSize || 40'), wFt = Math.round(Math.abs(b.x - a.x) / gs), hFt = Math.round(Math.abs(b.y - a.y) / gs)
+  const SIZES = { Office: [40, 30], Washroom: [20, 15], Staging: [40, 40], 'Custom zone': [30, 30] }
+  const label = type || Object.keys(SIZES).find(k => SIZES[k][0] === wFt && SIZES[k][1] === hFt) || 'Custom zone'
   const z0 = await L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
-  await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(120)
-  await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await L.page.waitForTimeout(120)
-  const p = await L.toScreen(a), q = await L.toScreen(b)
-  if (alt) await L.page.keyboard.down('Alt')
-  await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(q.x, q.y, { steps: 6 }); await L.page.mouse.up()
-  if (alt) await L.page.keyboard.up('Alt')
-  await L.page.waitForTimeout(250)
-  return L.S('return S.getState().objects.find(o => /^zone_/.test(o.type) && !arg.includes(o.id)) || null', z0)
+  await zonePickList(L, label)
+  const c = await L.toScreen({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+  await L.page.mouse.move(c.x - 30, c.y - 30); await L.page.mouse.move(c.x, c.y, { steps: 4 }); await L.page.waitForTimeout(120)
+  await L.page.mouse.click(c.x, c.y); await L.page.waitForTimeout(250)
+  const z = await L.S('return S.getState().objects.find(o => /^zone_/.test(o.type) && !arg.includes(o.id)) || null', z0)
+  if (!z) return null
+  const props = L.page.getByRole('region', { name: 'Properties' })
+  for (const [aria, ft, key] of [['Zone width', wFt, 'width'], ['Zone length', hFt, 'height']]) {
+    if (Math.round(z[key] / gs) === ft) continue
+    const f = props.getByRole('textbox', { name: aria, exact: true }); await f.click(); await f.fill(`${ft}'`); await f.press('Enter'); await L.page.waitForTimeout(250)
+  }
+  return L.S('return S.getState().objects.find(o => o.id === arg) || null', z.id)
 }
 
 async function layout(orientation) {
@@ -179,8 +194,9 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
     const src = read('studio/SelectionBar.jsx')
     expect(src).toMatch(/<MenuItem icon=\{null\} keys="Ctrl\+V"[^>]*>Paste<\/MenuItem>/)
     expect(src).toMatch(/<MenuItem icon=\{\{ name: 'Fill racking' \}\} keys="F"[^>]*>Fill racking<\/MenuItem>/)
-    // (round2 zones — was: Add zone ▾ with its kinds) a zone is drawn with the Sections tool's Zone only: no Add zone here
-    expect([/>Add zone</.test(src), /ZONE_KINDS/.test(src)]).toEqual([false, false])
+    /* (round2 zones — was: Add zone ▾ with its kinds) a zone is placed from the Sections list only: no Add zone here — (zones-fix)
+       ZONE_KINDS is back in this file, for the selected zone's Type ▾ */
+    expect(/>Add zone</.test(src)).toBe(false)
     // the shortcuts shown all work (the keyboard handler): Ctrl+L, Ctrl+C, Ctrl+X, Ctrl+V, F
     const ks = read('hooks/useKeyboardShortcuts.js')
     for (const k of ["case 'l':", "case 'c':", "case 'x':", "case 'v':", "'f': FILL_TOOL"]) expect([k, ks.includes(k)]).toEqual([k, true])
@@ -1258,8 +1274,8 @@ describe('REG — the hand check by real clicks', () => {
     const rackAt = (r, fx, fy) => { const t = ((r.rotation || 0) * Math.PI) / 180, cx = r.x + r.width / 2, cy = r.y + r.height / 2, lx = r.width * fx, ly = r.height * fy; return { x: cx + lx * Math.cos(t) - ly * Math.sin(t), y: cy + lx * Math.sin(t) + ly * Math.cos(t) } }
     const across7 = (r, ft, gs) => { const t = ((r.rotation || 0) * Math.PI) / 180; return { x: -Math.sin(t) * ft * gs, y: Math.cos(t) * ft * gs } }
     const plus = (w, d) => ({ x: w.x + d.x, y: w.y + d.y })
-    /** A zone added as a user would — (round2 zones; was: right-click the floor, Add zone, Washroom, a click places it) the
-     *  Sections tool's Zone, a 20′ × 15′ box dragged on the floor (a Washroom's old size). */
+    /** A zone added as a user would — (zones-fix; round2: the Sections tool's Zone, a 20′ × 15′ box dragged; before: right-click
+     *  the floor, Add zone, Washroom, a click) the Sections list's Washroom (20′ × 15′), a click places it (zoneByTool). */
     const addZone7 = async () => {
       const f = await fpOf(), gs = await gs7(), w = 20 * gs, h = 15 * gs
       /* (rack-round2 5) a zone no longer removes the racks under it: first a spot where it covers no rack (a click on it there
@@ -1389,7 +1405,12 @@ describe('REG — the hand check by real clicks', () => {
       const kindsOf = async () => [...new Set((await kinds7()).map(t => (/^rack_/.test(t) ? 'rows' : /^zone_/.test(t) ? 'zones' : /^fp_/.test(t) ? 'building' : /^struct_/.test(t) ? 'doors' : t)))]
       await L.click(rackAt(r, -0.3, -0.25)); await L.shiftClick(zc)
       expect((await kindsOf()).sort()).toEqual(['rows', 'zones'])
-      await L.page.keyboard.press('Escape'); await L.click(zc); await L.shiftClick(rackAt(r, -0.3, -0.25))
+      await L.page.keyboard.press('Escape'); await L.click(zc)
+      /* (zones-fix) a selected zone has its Properties card again (panels-simple), and round2's right panel runs the window's
+         height: the rack is Shift+clicked where it shows, not under the card */
+      let rv = rackAt(r, -0.3, -0.25)
+      for (const fx of [-0.3, -0.1, 0.1, -0.45, 0.3, 0.45]) { const p = rackAt(r, fx, -0.25), s = await L.toScreen(p); if (await L.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', [s.x, s.y])) { rv = p; break } }
+      await L.shiftClick(rv)
       expect((await kindsOf()).sort()).toEqual(['rows', 'zones'])
       await L.page.keyboard.press('Escape'); await L.click({ x: f.x + f.width * 0.3, y: f.y + f.height }); await L.shiftClick(rackAt(r, -0.3, -0.25))
       expect(await kindsOf()).toEqual(['building'])
@@ -8340,9 +8361,9 @@ describe('REG — the hand check by real clicks', () => {
       expect([byKey('w')?.text, byKey('h')?.text, byKey('area')?.text]).toEqual([want(o1.width), want(o1.height), Math.round((o1.width / gs) * (o1.height / gs)).toLocaleString('en-US') + ' sq ft'])
       // where: width above the top edge (centred), length right of the right edge, area inside
       expect([byKey('w').y < o1.y, Math.abs(byKey('w').x - (o1.x + o1.width / 2)) < 1, byKey('h').x > o1.x + o1.width, byKey('area').x > o1.x && byKey('area').x < o1.x + o1.width]).toEqual([true, true, true, true])
-      // the real text height (Shape sizes 12″): the same world size at every zoom
+      // the real text height (Shape sizes — zones-fix 1b: 18″, was 12″): the same world size at every zoom
       const fs0 = byKey('w').fs
-      expect(Math.abs(fs0 - gs)).toBeLessThan(0.01)
+      expect(Math.abs(fs0 - gs * 1.5)).toBeLessThan(0.01)
       await L.page.mouse.move(600, 500); await L.page.mouse.wheel(0, -400); await L.page.waitForTimeout(300)
       d = await dimNodes()
       expect([byKey('w').fs, byKey('w').text]).toEqual([fs0, want(o1.width)])
@@ -9950,7 +9971,7 @@ describe('REG — the hand check by real clicks', () => {
           if (sp) { at = v.s(sp.x, sp.y); there = { x: at.x, y: at.y + 70 } }
           it.there = there
         }
-        if (section === 'Zones') { it.make = (rec) => zoneMake(at)(rec); return it }
+        if (section === 'Zones') { it.make = (rec) => zoneMake(at, n)(rec); return it }
         it.make = async (rec) => {
           const id = await libraryMake(section, n, at)(rec)
           // (dealer-fixes-a, round 4: every column is part of the grid) a Column placed joins the building's grid — the grid is what it made
@@ -10400,26 +10421,28 @@ describe('REG — the hand check by real clicks', () => {
       it.make = async (rec) => libraryMake('Racking', 'Selective', at)(rec)
       return it
     }
-    /** (round2 zones) A zone by real clicks — the Sections tool's dropdown → Zone, a box dragged from `at` (screen): Esc during
-     *  the drag cancels it; one box, then Select with the new zone selected. A double-click keeps no tool on here: the user's
-     *  rule for the Zone tool is one box, then the tool ends (round2 item 7). → the new zone's id. */
-    const zoneMake = (at) => async (rec) => {
+    /** (zones-fix — was, round2: the Sections tool's Zone, a box dragged) A zone by real clicks — its type `label` picked in the
+     *  Sections list, its ready-made box follows the mouse to `at` (screen): Esc cancels it; a click drops it, then Select with
+     *  the new zone selected. A double-click keeps no tool on here: placing a zone is one drop (like a paste). → the new zone's id. */
+    const zoneMake = (at, label) => async (rec) => {
       const zonesNow = () => L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
       const before = await zonesNow()
-      const pick = async () => { await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150); await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await wait(150) }
-      await pick()
-      await L.page.mouse.move(at.x, at.y); await L.page.mouse.down(); await L.page.mouse.move(at.x + 60, at.y + 45, { steps: 4 }); await L.page.keyboard.press('Escape'); await wait(100); await L.page.mouse.up(); await wait(200)
+      await zonePickList(L, label)
+      await L.page.mouse.move(at.x - 20, at.y - 20); await L.page.mouse.move(at.x, at.y, { steps: 4 }); await wait(100); await L.page.keyboard.press('Escape'); await wait(200)
+      await L.page.mouse.click(at.x, at.y); await wait(200)
       rec('tool: Esc cancels', (await zonesNow()).length === before.length, { added: (await zonesNow()).length - before.length })
-      await pick()
-      await L.page.mouse.move(at.x, at.y); await L.page.mouse.down(); await L.page.mouse.move(at.x + 80, at.y + 60, { steps: 6 }); await L.page.mouse.up(); await wait(300)
+      await L.page.keyboard.press('Escape'); await wait(100)
+      await zonePickList(L, label)
+      await L.page.mouse.move(at.x - 20, at.y - 20); await L.page.mouse.move(at.x, at.y, { steps: 4 }); await wait(100); await L.page.mouse.click(at.x, at.y); await wait(300)
       const made = (await zonesNow()).filter(i => !before.includes(i))
       rec('tool: back to Select', made.length === 1 && (await toolNow()) === 'select' && (await selIds())[0] === made[0], { made: made.length, tool: await toolNow() })
-      rec('tool: double-click keeps it on', 'n/a', 'the Zone tool ends after one box (round2 item 7)')
+      rec('tool: double-click keeps it on', 'n/a', 'placing a zone is one drop from the Sections list (zones-fix)')
       return made[0] || null
     }
     const libraryItems = async (section) => {
-      // (round2 zones — was: the rail's Zones section, Office · Staging · Washroom · Custom area) one Zone, from the Sections tool
-      if (section === 'Zones') return [libraryItem('Zones', 'Zone')]
+      /* (zones-fix — was, round2: one Zone, from the Sections tool; before: the rail's Zones section, Office · Staging · Washroom ·
+         Custom area) the zone types, from the Sections list */
+      if (section === 'Zones') return ['Office', 'Washroom', 'Staging', 'Custom zone'].map(n => libraryItem('Zones', n))
       await open()
       await L.page.locator('[data-island="rail"]').getByRole('button', { name: section, exact: true }).click(); await wait(300)
       // (rack-design) a disabled row (a rack type not built yet: Carton flow, "Coming soon") has nothing to place: left out
@@ -13194,8 +13217,8 @@ describe('REG — the hand check by real clicks', () => {
       expect(await say()).toEqual(['18 of 27', '18 of 27'])
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
       await lnView(t, 0.3)
-      /* dropped with its edge over the rack's front left slots — (round2 zones; was: the rail's Zones → Staging, 40′ × 40′,
-         dropped centred there) the Sections tool's Zone, the same 40′ × 40′ box dragged there (Alt: placed as drawn) */
+      /* dropped with its edge over the rack's front left slots — (zones-fix: the Sections list's Staging, 40′ × 40′, a click
+         centred there — as panels-simple's rail Zones → Staging; round2 dragged the same box with its Zone tool) */
       const zgs = await L.S('return S.getState().gridSize || 40'), zc = { x: t.x - 120, y: t.y + t.height - 60 }, zh = 20 * zgs
       await zoneByTool(L, { x: zc.x - zh, y: zc.y - zh }, { x: zc.x + zh, y: zc.y + zh }, { alt: true }); await L.page.waitForTimeout(200)
       const keep = L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Keep' })
@@ -15188,8 +15211,8 @@ describe('REG — the hand check by real clicks', () => {
       const pick = async (pred) => { const id = await L.S(`return S.getState().objects.find(${pred})?.id ?? null`); if (!id) return null; await L.S('S.getState().selectObject(arg, false)', id); await L.page.waitForTimeout(250); return id }
       if (await pick('o => o.type === "column_grid" && !o.single')) { kinds.push(await pnKind()); expect(await pnProps().getByRole('textbox', { name: 'Column X spacing' }).count()).toBe(1); expect(await pnProps().getByRole('group', { name: 'Columns on the walls' }).count()).toBe(1) }
       if (await pick('o => o.type === "aisle"')) { kinds.push(await pnKind()); expect(await pnProps().locator('[data-aisle-need]').innerText()).toMatch(/^Forklift needs /) }
-      // (round2 item 7 — was: a zone its card, Zone fill and Zone line) a zone has no Properties card: its colour dots and Delete on its bar
-      if (await pick('o => /^zone_/.test(o.type)')) { expect([await pnProps().count(), await L.page.locator('[data-selection-bar]').getByRole('group', { name: 'Zone colour' }).count()]).toEqual([0, 1]) }
+      // (zones-fix: panels-simple's again — round2 had: no card, colour dots on its bar) a zone: its card, Zone fill and Zone line
+      if (await pick('o => /^zone_/.test(o.type)')) { kinds.push(await pnKind()); for (const n of ['Zone fill', 'Zone line']) expect(await pnProps().getByRole('button', { name: n }).count()).toBe(1) }
       const fp = await fpOf()
       await L.S(`const st = S.getState(); S.setState({ objects: [...st.objects, { id: 'tx-panel', type: 'text', text: 'Hello', x: arg.x + 40, y: arg.y + 40, fontSize: 40, textIn: 12, fill: '#1F2321', layerId: 'annotations' }] })`, fp)
       if (await pick('o => o.id === "tx-panel"')) {
@@ -15755,38 +15778,38 @@ describe('REG — the hand check by real clicks', () => {
       expect([await sig(), await pnProps().getByRole('button', { name: 'Flip racks' }).getAttribute('data-racks-run')]).toEqual([s0, run0])
     }, T)
 
-    onceIt('REG-round2z-zone-tool (click): (round2 item 7) Zone is a row of the Sections tool\'s dropdown — no Zones in the library rail, no Zone ▾ in the pill, no Add zone on the floor menu; Zone, a box dragged: the zone is placed (its name in its middle, its width above and its length beside it), the tool back to Select with it selected, one undo; Esc during the drag places none', async () => {
+    onceIt('REG-round2z-zone-tool (click): (zones-fix — was, round2 item 7: Zone a row of the Sections dropdown, a box dragged) the Sections list holds Office, Washroom, Staging, Custom zone (no Zone) — no Zones in the library rail, no Zone ▾ in the pill, no Add zone on the floor menu; Custom zone picked: its ready-made 30′ × 30′ box follows the mouse, a click drops it (its name in its middle, its width above and its length beside it), the tool back to Select with it selected, one undo; Esc while placing places none', async () => {
       await open()
       expect(await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Zones', exact: true }).count()).toBe(0)
       expect(await L.page.locator('[data-island="tool-pill"]').getByRole('button', { name: 'Zone', exact: true }).count()).toBe(0)
-      const { a, b, gs } = await r2Spot(0.3)
+      const { a, gs } = await r2Spot(0.3)
       // the floor menu: Paste · Fill racking only
       const fp = await fpOf(), fq = await L.toScreen({ x: fp.x + fp.width * 0.5, y: fp.y + fp.height + 4 * gs })
       await L.page.mouse.click(fq.x, fq.y, { button: 'right' }); await wait(200)
       expect(await L.page.getByRole('menu', { name: 'Floor' }).getByRole('menuitem').allTextContents()).toEqual(expect.not.arrayContaining([expect.stringMatching(/zone/i)]))
       await L.page.keyboard.press('Escape'); await wait(150)
       await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150)
-      expect(await L.page.getByRole('menu', { name: 'Section' }).getByRole('menuitem', { name: 'Zone', exact: true }).count()).toBe(1)
+      const rows = await L.page.getByRole('menu', { name: 'Section' }).getByRole('menuitem').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim()))
+      expect([rows.filter(r => ['Office', 'Washroom', 'Staging', 'Custom zone'].includes(r)), rows.includes('Zone')]).toEqual([['Office', 'Washroom', 'Staging', 'Custom zone'], false])
       await L.page.keyboard.press('Escape'); await wait(150)
       const zones = () => L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
       const n0 = (await zones()).length
-      // Esc during the drag: none
-      await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150)
-      await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await wait(150)
-      expect(await L.S('return S.getState().activeTool')).toBe('zone_rect')
-      const p = await L.toScreen(a), q = await L.toScreen(b)
-      await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(q.x, q.y, { steps: 5 }); await L.page.keyboard.press('Escape'); await wait(100); await L.page.mouse.up(); await wait(250)
-      expect((await zones()).length).toBe(n0)
-      // a box: placed, the tool ends, one undo
+      // Esc while placing: none
+      await zonePickList(L, 'Custom zone')
+      const c = await L.toScreen({ x: a.x + 15 * gs, y: a.y + 15 * gs })
+      await L.page.mouse.move(c.x - 30, c.y - 30); await L.page.mouse.move(c.x, c.y, { steps: 4 }); await wait(150)
+      await L.page.keyboard.press('Escape'); await wait(250)
+      expect([(await zones()).length, await L.S('return PL.usePlacement.getState().active ? 1 : 0')]).toEqual([n0, 0])
+      // a click: placed, the tool ends, one undo
       const h0 = await L.S('return S.getState().historyIndex')
-      const z = await zoneByTool(L, a, b, { alt: true })
+      const z = await zoneByTool(L, a, { x: a.x + 30 * gs, y: a.y + 30 * gs }, { type: 'Custom zone' })
       expect(z).toBeTruthy()
       expect([z.type, z.label, Math.round(z.width / gs), Math.round(z.height / gs), await L.S('return S.getState().activeTool'), await L.S('return S.getState().selectedIds'), (await L.S('return S.getState().historyIndex')) - h0])
-        .toEqual(['zone_custom', `Zone ${n0 + 1}`, 30, 20, 'select', [z.id], 1])
-      expect([await konva('.zone-name'), await konva('.zone-width-text'), await konva('.zone-length-text')].map(t => t.filter(Boolean).pop())).toEqual([`Zone ${n0 + 1}`, '30′-0″', '20′-0″'])
+        .toEqual(['zone_custom', 'Custom zone', 30, 30, 'select', [z.id], 1])
+      expect([await konva('.zone-name'), await konva('.zone-width-text'), await konva('.zone-length-text')].map(t => t.filter(Boolean).pop())).toEqual(['Custom zone', '30′-0″', '30′-0″'])
       // its PDF: the name and both sizes
       const svg = await planSvg()
-      expect([svg.includes(`>Zone ${n0 + 1}<`), svg.includes('30′-0″'), svg.includes('20′-0″')]).toEqual([true, true, true])
+      expect([svg.includes('>Custom zone<'), svg.includes('30′-0″')]).toEqual([true, true])
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await wait(300)
       expect((await zones()).length).toBe(n0)
     }, T)
@@ -15828,23 +15851,32 @@ describe('REG — the hand check by real clicks', () => {
       expect((await r2Obj(z.id)).label).toBe(z.label)
     }, T)
 
-    onceIt('REG-round2z-zone-bar (click): (round2 item 7) a zone clicked — no Properties card (no type, no layer, no pattern); its bar: six colour dots and Delete only; a dot recolours it, one undo; Delete deletes it, one undo brings it back', async () => {
+    onceIt('REG-round2z-zone-bar (click): (zones-fix — was, round2 item 7: no Properties card, six colour dots and Delete only) a zone clicked — its Properties card again (Name, Type, Width, Length, Fill, Line); its bar: Zone type ▾ | one colour button · + Door · Copy | Delete, no dots; the colour button opens the shared 10 colours attached below it, one picked recolours it, one undo; Delete deletes it, one undo brings it back', async () => {
       await open()
       const { a, b } = await r2Spot(0.3)
-      const z = await zoneByTool(L, a, b, { alt: true })
+      const z = await zoneByTool(L, a, b)
       await L.page.keyboard.press('Escape'); await wait(150)
       await L.click({ x: (a.x + b.x) / 2, y: a.y + (b.y - a.y) * 0.25 })
       expect(await L.S('return S.getState().selectedIds')).toEqual([z.id])
-      expect(await pnProps().count()).toBe(0)
+      expect(await pnProps().count()).toBe(1)
+      for (const n of ['Zone name', 'Zone width', 'Zone length']) expect([n, await pnProps().getByRole('textbox', { name: n, exact: true }).count()]).toEqual([n, 1])
+      for (const n of ['Zone fill', 'Zone line']) expect([n, await pnProps().getByRole('button', { name: n }).count()]).toEqual([n, 1])
+      expect(await pnProps().getByRole('combobox', { name: 'Zone type' }).count()).toBe(1)
       const bar = L.page.locator('[data-selection-bar]')
-      const dots = bar.getByRole('group', { name: 'Zone colour' }).getByRole('button')
-      expect(await dots.evaluateAll(d => d.map(x => x.getAttribute('aria-label')))).toEqual(['Blue', 'Sand', 'Green', 'Rose', 'Lilac', 'Grey'])
-      expect(await bar.getByRole('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label')).filter(n => !['Blue', 'Sand', 'Green', 'Rose', 'Lilac', 'Grey'].includes(n)))).toEqual(['Delete'])
+      expect(await bar.getByRole('button').evaluateAll(bs => bs.map(x => x.getAttribute('aria-label')).filter(Boolean))).toEqual(['Zone type', 'Zone colour', 'Add door', 'Copy', 'Delete'])
+      expect(await bar.getByRole('group', { name: 'Zone colour' }).count()).toBe(0)
       const h0 = await L.S('return S.getState().historyIndex')
-      await dots.nth(2).click(); await wait(200)
-      expect([(await r2Obj(z.id)).stroke, (await L.S('return S.getState().historyIndex')) - h0, await dots.nth(2).getAttribute('aria-pressed')]).toEqual(['#3E9A6A', 1, 'true'])
+      const btn = bar.getByRole('button', { name: 'Zone colour' })
+      await btn.click(); await wait(200)
+      const list = L.page.getByRole('listbox', { name: 'Zone colour colours' })
+      expect(await list.getByRole('option').evaluateAll(os => os.map(o => o.getAttribute('aria-label')))).toEqual(['Black', 'Grey', 'Navy', 'Blue', 'Ice blue', 'Teal', 'Green', 'Orange', 'Red', 'Purple'])
+      const bb = await btn.boundingBox(), lb = await list.boundingBox()
+      expect([lb.y >= bb.y + bb.height - 1 && lb.y - (bb.y + bb.height) < 12, Math.abs(lb.x - bb.x) < 2]).toEqual([true, true])
+      await list.getByRole('option', { name: 'Green' }).click(); await wait(250)
+      const z1 = await r2Obj(z.id)
+      expect([z1.stroke, z1.fill, (await L.S('return S.getState().historyIndex')) - h0, await list.count(), await btn.getAttribute('data-zone-colour-button')]).toEqual(['#2E9E5B', '#2E9E5B22', 1, 0, '#2E9E5B'])
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await wait(300)
-      expect((await r2Obj(z.id)).stroke).toBe('#3F6FB0')
+      expect((await r2Obj(z.id)).stroke).toBe(z.stroke)
       await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
       await bar.getByRole('button', { name: 'Delete' }).click(); await wait(250)
       expect(await r2Obj(z.id)).toBe(null)
@@ -15852,7 +15884,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(!!(await r2Obj(z.id))).toBe(true)
     }, T)
 
-    onceIt('REG-round2z-zone-old (click): (round2 item 7) an old file\'s Office, Staging and Washroom zones open as plain zones — their names and colours kept, no type; their name drawn in the middle, their sizes on the plan; saved and reloaded unchanged', async () => {
+    onceIt('REG-round2z-zone-old (click): (zones-fix — was, round2 item 7: they opened as plain zones, no type) an old file\'s Office, Staging and Washroom zones open with their types (panels-simple) — their names and colours kept, an unnamed one shows its type\'s name in the middle, their sizes on the plan, the card\'s Type the saved one; saved and reloaded unchanged', async () => {
       const B = await import('./handCheck/browser.js')
       const doc = JSON.parse(B.fixture(name)), fp = doc.objects.find(o => /^fp_/.test(o.type)), gs = 40
       doc.objects.push(
@@ -15860,14 +15892,17 @@ describe('REG — the hand check by real clicks', () => {
         { id: 'old-stg', type: 'zone_staging', label: 'Dock staging', x: fp.x + 60 * gs, y: fp.y + fp.height + 10 * gs, width: 40 * gs, height: 40 * gs, stroke: '#d97706', fill: '#d9770622', layerId: 'zones', rotation: 0 },
         { id: 'old-wsh', type: 'zone_washroom', x: fp.x + 110 * gs, y: fp.y + fp.height + 10 * gs, width: 20 * gs, height: 15 * gs, layerId: 'zones', rotation: 0 })
       L = await B.openLayout(app, JSON.stringify(doc))
-      const got = await L.S('return S.getState().objects.filter(o => /^old-/.test(o.id)).map(o => [o.id, o.type, o.label, o.stroke || null])')
-      expect(got).toEqual([['old-off', 'zone_custom', 'Office', '#7c3aed'], ['old-stg', 'zone_custom', 'Dock staging', '#d97706'], ['old-wsh', 'zone_custom', 'Washroom', null]])
+      const got = await L.S('return S.getState().objects.filter(o => /^old-/.test(o.id)).map(o => [o.id, o.type, o.label || null, o.stroke || null])')
+      expect(got).toEqual([['old-off', 'zone_office', null, '#7c3aed'], ['old-stg', 'zone_staging', 'Dock staging', '#d97706'], ['old-wsh', 'zone_washroom', null, null]])
       await L.S('S.setState({ zoom: 0.12, panX: 640 - (arg.x + 70 * 40) * 0.12, panY: 430 - (arg.y + arg.height + 30 * 40) * 0.12 })', fp); await wait(300)
       expect((await konva('.zone-name')).filter(Boolean)).toEqual(expect.arrayContaining(['Office', 'Dock staging', 'Washroom']))
       expect((await konva('.zone-width-text')).filter(Boolean)).toEqual(expect.arrayContaining(['40′-0″', '20′-0″']))
+      await L.S('S.getState().selectObject("old-stg", false)'); await wait(250)
+      expect(await pnProps().getByRole('combobox', { name: 'Zone type' }).inputValue()).toBe('zone_staging')
+      expect(await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Zone type' }).innerText()).toMatch(/Staging/)
       const doc2 = await L.S('return SL.serializeScene(S.getState())')
       L = await B.openLayout(app, doc2)
-      expect(await L.S('return S.getState().objects.filter(o => /^old-/.test(o.id)).map(o => [o.id, o.type, o.label, o.stroke || null])')).toEqual(got)
+      expect(await L.S('return S.getState().objects.filter(o => /^old-/.test(o.id)).map(o => [o.id, o.type, o.label || null, o.stroke || null])')).toEqual(got)
     }, T)
 
     /* ── round2 chrome (design/round2-final.png frames 1–3): the bars moved, the bar popups, the Checks popup, the windows ── */
@@ -16136,6 +16171,219 @@ describe('REG — the hand check by real clicks', () => {
       expect(await lnDetWin().count()).toBe(1)
       await check('Details window', 20)
       expect(scanned.length).toBe(16)
+    }, T)
+
+    /* ── zones-fix zones ── (item 1; design/zone2.png: zones restored to panels-simple — their types, card, Check rules and layer
+       — round2's two sizes and double-click editing kept; a. placing a type by click, b. readable plan text, c. the selected
+       zone's bar, d. doors, e. Copy with the paste ghost). The list of types is opened by zonePickList only. */
+    const ZF_KINDS = [['Office', 'zone_office', 40, 30, '#7c3aed'], ['Washroom', 'zone_washroom', 20, 15, '#0284c7'], ['Staging', 'zone_staging', 40, 40, '#d97706'], ['Custom zone', 'zone_custom', 30, 30, '#64748b']]
+    const zfZones = () => L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
+    const zfObj = (id) => L.S('return S.getState().objects.find(o => o.id === arg) || null', id)
+    const zfHist = () => L.S('return S.getState().historyIndex')
+    const zfUndo = async () => { await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await wait(300) }
+    const zfBar = () => L.page.locator('[data-selection-bar]')
+    const zfAdding = () => L.S('return import("/src/canvas2/zoneDoorStore.js").then(M => !!M.useZoneDoors.getState().adding)')
+    /** a zone of type `label` placed by click in the free spot below the building (r2Spot, the view at `zoom`) → the zone */
+    const zfPlace = async (label = 'Office', zoom = 0.4) => {
+      const { a, gs } = await r2Spot(zoom), k = ZF_KINDS.find(q => q[0] === label)
+      return zoneByTool(L, a, { x: a.x + k[2] * gs, y: a.y + k[3] * gs }, { type: label })
+    }
+    /** the screen point in the middle of door `i`'s width or offset dimension (render/zoneDoors.js doorDims) on zone `id` */
+    const zfDimAt = async (id, kind, i = 0) => L.toScreen(await L.S('return Promise.all([import("/src/render/zoneDoors.js"), import("/src/utils/textSizes.js")]).then(([M, T]) => { const st = S.getState(), z = st.objects.find(q => q.id === arg.id), b = M.doorDims(z, z.doors[arg.i], st.gridSize || 40, T.useTextSizes.getState().sizes)[arg.kind].box; return { x: b.x + b.w / 2, y: b.y + b.h / 2 } })', { id, kind, i }))
+
+    onceIt('REG-zf-place (click): (zones-fix 1a) each type from the Sections list — Office, Washroom, Staging, Custom zone: its ready-made box (its own size and colour) follows the mouse with "W′ × L′ · click to place · Esc cancels" under it; a click drops it (its type, its name, the Zones layer), the tool back to Select with it selected, one undo; Esc while placing drops none', async () => {
+      await open()
+      for (const [label, type, w, h, colour] of ZF_KINDS) {
+        const { a, gs } = await r2Spot(0.25), n0 = (await zfZones()).length
+        const c = await L.toScreen({ x: a.x + (w * gs) / 2, y: a.y + (h * gs) / 2 })
+        // Esc while placing: none
+        await zonePickList(L, label)
+        await L.page.mouse.move(c.x - 30, c.y - 30); await L.page.mouse.move(c.x, c.y, { steps: 4 }); await wait(150)
+        expect([label, (await konva('.zone-place-hint')).pop()]).toEqual([label, `${w}′ × ${h}′ · click to place · Esc cancels`])
+        await L.page.keyboard.press('Escape'); await wait(250)
+        expect([label, (await zfZones()).length, (await konva('.zone-place-hint')).length]).toEqual([label, n0, 0])
+        // a click: placed
+        const h0 = await zfHist()
+        await zonePickList(L, label)
+        await L.page.mouse.move(c.x - 30, c.y - 30); await L.page.mouse.move(c.x, c.y, { steps: 4 }); await wait(150)
+        await L.page.mouse.click(c.x, c.y); await wait(300)
+        const made = (await zfZones()).slice(n0)
+        expect(made.length).toBe(1)
+        const z = await zfObj(made[0])
+        expect([z.type, z.label, Math.round(z.width / gs), Math.round(z.height / gs), z.stroke, z.layerId, await toolNow(), await selIds(), (await zfHist()) - h0, (await konva('.zone-place-hint')).length])
+          .toEqual([type, label, w, h, colour, 'zones', 'select', [z.id], 1, 0])
+        expect((await konva('.zone-name')).filter(Boolean)).toContain(label)
+        await zfUndo()
+        expect([label, (await zfZones()).length]).toEqual([label, n0])
+      }
+    }, 2 * T)
+
+    onceIt('REG-zf-type (click): (zones-fix 1c, panels-simple) a zone\'s type changed — on its bar (Zone type ▾: the four types, the current one ticked) and on its card (Type): an Office still named and coloured as an office becomes a Staging, named and coloured as one, one undo each; a name of its own is kept', async () => {
+      await open()
+      const z = await zfPlace('Office', 0.3)
+      const chip = zfBar().getByRole('button', { name: 'Zone type' })
+      expect(await chip.innerText()).toMatch(/Office/)
+      await chip.click(); await wait(200)
+      const menu = L.page.getByRole('menu', { name: 'Zone type' })
+      expect(await menu.getByRole('menuitem').allInnerTexts()).toEqual(['Office', 'Staging', 'Washroom', 'Custom zone'].map(t => expect.stringContaining(t)))
+      let h0 = await zfHist()
+      await menu.getByRole('menuitem', { name: /Staging/ }).click(); await wait(250)
+      let o = await zfObj(z.id)
+      expect([o.type, o.label, o.stroke, (await zfHist()) - h0]).toEqual(['zone_staging', 'Staging', '#d97706', 1])
+      await zfUndo()
+      expect((await zfObj(z.id)).type).toBe('zone_office')
+      // the card: Type → Washroom, its own name kept
+      await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
+      await L.S('S.getState().commitObjectUpdate(arg, { label: "Front office" })', z.id); await wait(150)
+      h0 = await zfHist()
+      await pnProps().getByRole('combobox', { name: 'Zone type' }).selectOption('zone_washroom'); await wait(250)
+      o = await zfObj(z.id)
+      expect([o.type, o.label, o.stroke, (await zfHist()) - h0]).toEqual(['zone_washroom', 'Front office', '#0284c7', 1])
+    }, T)
+
+    onceIt('REG-zf-text (click): (zones-fix 1b) a zone\'s name and sizes are normal plan text — the name at the Text popup\'s Zone names height (2′), its width and length at Shape sizes (1′-6″, was 1′) — in drawing units, the same at every zoom; its dimensions in the dimension blue', async () => {
+      await open()
+      const z = await zfPlace('Office', 0.3), gs = await gs7()
+      const fsOf = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const f = (n) => { const t = st.findOne(n); return t ? [Math.round(t.fontSize() * 100) / 100, t.fill()] : null }; return [f('.zone-name'), f('.zone-width-text'), f('.zone-length-text')] })
+      const at30 = await fsOf()
+      expect(at30.map(x => x && x[0])).toEqual([2 * gs, 1.5 * gs, 1.5 * gs])
+      const blue = await L.S('return import("/src/render/labelOps.js").then(M => M.DIM_BLUE)')
+      expect([at30[1][1], at30[2][1]]).toEqual([blue, blue])
+      await L.S('S.setState({ zoom: 1.2 })'); await wait(250)
+      expect((await fsOf()).map(x => x && x[0])).toEqual(at30.map(x => x && x[0]))
+      void z
+    }, T)
+
+    onceIt('REG-zf-door (click): (zones-fix 1d) + Door, then a click on a zone\'s edge: a 3′ opening centred there with its leaf and dashed swing into the zone, its offset from the corner (dotted) and its width (blue) under the edge, one undo; Esc before the click adds none; dragged along the edge (one undo, the zone stays); its width and its offset double-clicked and typed (one undo each; too wide refused, the box stays); a second door; a door clicked then Delete removes only it (one undo); in the PDF; saved and reloaded', async () => {
+      await open()
+      const z = await zfPlace('Washroom', 0.6), gs = await gs7()
+      expect(await selIds()).toEqual([z.id])
+      // + Door, Esc: none
+      await zfBar().getByRole('button', { name: 'Add door' }).click(); await wait(200)
+      expect(await zfAdding()).toBe(true)
+      await L.page.keyboard.press('Escape'); await wait(200)
+      expect([await zfAdding(), (await zfObj(z.id)).doors || []]).toEqual([false, []])
+      // + Door, a click on the bottom edge 5′ from its left corner
+      await zfBar().getByRole('button', { name: 'Add door' }).click(); await wait(200)
+      const pB = await L.toScreen({ x: z.x + 5 * gs, y: z.y + z.height })
+      await L.page.mouse.move(pB.x - 20, pB.y + 30); await L.page.mouse.move(pB.x, pB.y, { steps: 4 }); await wait(150)
+      let h0 = await zfHist()
+      await L.page.mouse.click(pB.x, pB.y); await wait(300)
+      let d = (await zfObj(z.id)).doors
+      expect([d.length, d[0].side, d[0].at / gs, d[0].width / gs, (await zfHist()) - h0, await zfAdding(), await toolNow(), await selIds()]).toEqual([1, 'bottom', 3.5, 3, 1, false, 'select', [z.id]])
+      expect([(await konva('.zone-door')).length, (await konva('.zone-door-width-text')).filter(Boolean), (await konva('.zone-door-offset-text')).filter(Boolean)]).toEqual([1, ['3′-0″'], ['3′-6″']])
+      // dragged 4′ along the edge
+      const zx = (await zfObj(z.id)).x
+      const m0 = await L.toScreen({ x: z.x + 5 * gs, y: z.y + z.height }), m1 = await L.toScreen({ x: z.x + 9 * gs, y: z.y + z.height })
+      h0 = await zfHist()
+      await L.page.mouse.move(m0.x, m0.y); await L.page.mouse.down(); await L.page.mouse.move(m1.x, m1.y, { steps: 8 }); await L.page.mouse.up(); await wait(300)
+      d = (await zfObj(z.id)).doors
+      expect([Math.round((d[0].at / gs) * 12) / 12, (await zfHist()) - h0, (await zfObj(z.id)).x]).toEqual([7.5, 1, zx])
+      // its width: double-click, 4′ Enter
+      const box = (aria) => L.page.locator(`input[aria-label="${aria}"]`)
+      let p = await zfDimAt(z.id, 'width')
+      await L.page.mouse.dblclick(p.x, p.y); await wait(300)
+      expect([await box('Door width').count(), await box('Door width').inputValue()]).toEqual([1, '3′-0″'])
+      h0 = await zfHist()
+      await L.page.keyboard.type("4'"); await L.page.keyboard.press('Enter'); await wait(250)
+      d = (await zfObj(z.id)).doors
+      expect([d[0].width / gs, (await zfHist()) - h0, await box('Door width').count()]).toEqual([4, 1, 0])
+      // too wide: refused, the box stays
+      p = await zfDimAt(z.id, 'width')
+      await L.page.mouse.dblclick(p.x, p.y); await wait(300)
+      await L.page.keyboard.type("30'"); await L.page.keyboard.press('Enter'); await wait(250)
+      expect([await box('Door width').count(), (await zfObj(z.id)).doors[0].width / gs]).toEqual([1, 4])
+      await L.page.keyboard.press('Escape'); await wait(200)
+      // its offset: double-click, 2′ Enter
+      p = await zfDimAt(z.id, 'offset')
+      await L.page.mouse.dblclick(p.x, p.y); await wait(300)
+      expect(await box('Door offset').count()).toBe(1)
+      h0 = await zfHist()
+      await L.page.keyboard.type("2'"); await L.page.keyboard.press('Enter'); await wait(250)
+      d = (await zfObj(z.id)).doors
+      expect([d[0].at / gs, d[0].width / gs, (await zfHist()) - h0]).toEqual([2, 4, 1])
+      // a second door: the right edge, half way down
+      await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
+      await zfBar().getByRole('button', { name: 'Add door' }).click(); await wait(200)
+      const pR = await L.toScreen({ x: z.x + z.width, y: z.y + z.height / 2 })
+      await L.page.mouse.move(pR.x + 20, pR.y); await L.page.mouse.move(pR.x, pR.y, { steps: 3 }); await L.page.mouse.click(pR.x, pR.y); await wait(300)
+      d = (await zfObj(z.id)).doors
+      expect(d.map(x => x.side)).toEqual(['bottom', 'right'])
+      expect((await konva('.zone-door')).length).toBe(2)
+      // the first door clicked (picked), Delete: only it goes
+      const q = await L.toScreen({ x: z.x + 4 * gs, y: z.y + z.height })
+      await L.page.keyboard.press('Escape'); await wait(150)
+      await L.page.mouse.click(q.x, q.y); await wait(250)
+      expect(await L.S('return import("/src/canvas2/zoneDoorStore.js").then(M => M.useZoneDoors.getState().pick)')).toEqual({ zoneId: z.id, doorId: d[0].id })
+      h0 = await zfHist()
+      await L.page.keyboard.press('Delete'); await wait(250)
+      expect([!!(await zfObj(z.id)), ((await zfObj(z.id)).doors || []).map(x => x.side), (await zfHist()) - h0]).toEqual([true, ['right'], 1])
+      await zfUndo()
+      expect((await zfObj(z.id)).doors.map(x => x.side)).toEqual(['bottom', 'right'])
+      // the PDF: both doors, their dimensions
+      const svg = await planSvg()
+      expect([(svg.match(/data-zone-door/g) || []).length, svg.includes('4′-0″'), svg.includes('2′-0″')]).toEqual([2, true, true])
+      // saved and reloaded
+      const B = await import('./handCheck/browser.js')
+      const doors = (await zfObj(z.id)).doors
+      L = await B.openLayout(app, await L.S('return SL.serializeScene(S.getState())'))
+      expect((await zfObj(z.id)).doors).toEqual(doors)
+    }, 2 * T)
+
+    onceIt('REG-zf-copy (click): (zones-fix 1e) Copy on a zone\'s bar: the copy follows the mouse as the paste ghost, a click drops it — its type, name, size, colour and doors kept, selected, one undo', async () => {
+      await open()
+      const z = await zfPlace('Office', 0.25), gs = await gs7()
+      // its colour: Orange, from the bar's colour button
+      await zfBar().getByRole('button', { name: 'Zone colour' }).click(); await wait(200)
+      await L.page.getByRole('listbox', { name: 'Zone colour colours' }).getByRole('option', { name: 'Orange' }).click(); await wait(250)
+      // a door on its top edge
+      await zfBar().getByRole('button', { name: 'Add door' }).click(); await wait(200)
+      const pT = await L.toScreen({ x: z.x + 20 * gs, y: z.y })
+      await L.page.mouse.move(pT.x, pT.y - 20); await L.page.mouse.move(pT.x, pT.y, { steps: 3 }); await L.page.mouse.click(pT.x, pT.y); await wait(300)
+      const src = await zfObj(z.id)
+      expect([src.stroke, src.fill, src.doors.length]).toEqual(['#E07B22', '#E07B2222', 1])
+      await L.page.keyboard.press('Escape'); await wait(100)
+      await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
+      const n0 = (await zfZones()).length, h0 = await zfHist()
+      await zfBar().getByRole('button', { name: 'Copy' }).click(); await wait(250)
+      expect(await L.S('return PL.usePlacement.getState().active ? 1 : 0')).toBe(1)
+      const t = await L.toScreen({ x: z.x + z.width / 2 - 45 * gs, y: z.y + z.height / 2 })
+      await L.page.mouse.move(t.x + 40, t.y); await L.page.mouse.move(t.x, t.y, { steps: 6 }); await wait(150)
+      expect((await konva('.zone-name')).filter(Boolean).filter(x => x === 'Office').length).toBeGreaterThanOrEqual(2)   // the ghost too
+      await L.page.mouse.click(t.x, t.y); await wait(300)
+      const made = (await zfZones()).slice(n0)
+      expect(made.length).toBe(1)
+      const c = await zfObj(made[0])
+      expect([c.type, c.label, c.width, c.height, c.stroke, c.fill, c.doors.map(x => [x.side, x.at, x.width]), Math.abs(c.x - (z.x - 45 * gs)) < 2 * gs, await selIds(), (await zfHist()) - h0])
+        .toEqual([src.type, src.label, src.width, src.height, src.stroke, src.fill, src.doors.map(x => [x.side, x.at, x.width]), true, [c.id], 1])
+      await zfUndo()
+      expect((await zfZones()).length).toBe(n0)
+    }, T)
+
+    onceIt('REG-zf-way-in (click): (zones-fix 1d) a door is the zone\'s way in for Check — a washroom in the building\'s corner, its way out a 5′ corridor between racks: under a 72″ walkway it has none ("Washroom: no way in"); a 3′ door added by click on its corridor side: Check passes it', async () => {
+      await open()
+      const gs = await gs7()
+      /* the corner of SB7-door-way-in: the zone in the building's top-left inner corner, rack A 5′ off its right side running
+         40′ down, rack B against its bottom; what stood there taken away */
+      const z = await L.S(`return import('/src/utils/floorGeom.js').then(G => { const st = S.getState(), gs = st.gridSize || 40, fp = st.objects.find(o => /^fp_/.test(o.type))
+        const inner = G.innerOutline(fp, gs), ix = Math.min(...inner.map(p => p.x)), iy = Math.min(...inner.map(p => p.y)), R = { x: ix - gs, y: iy - gs, w: 45 * gs, h: 55 * gs }
+        const off = (o) => !(o.width > 0) || o.x >= R.x + R.w || o.x + o.width <= R.x || o.y >= R.y + R.h || o.y + o.height <= R.y
+        const keep = st.objects.filter(o => /^fp_/.test(o.type) || o.type === 'column_grid' || o.type === 'aisle' || off(o))
+        const zone = { id: 'zf-w', type: 'zone_washroom', label: 'Washroom', x: ix, y: iy, width: 20 * gs, height: 20 * gs, stroke: '#0284c7', fill: '#0284c722', layerId: 'zones', rotation: 0, parentId: fp.id }
+        const A = { id: 'zf-A', type: 'rack_row', x: ix + 25 * gs, y: iy, width: 4 * gs, height: 40 * gs, beams: [96], rotation: 0, parentId: fp.id }
+        const B = { id: 'zf-B', type: 'rack_row', x: ix, y: iy + 20 * gs, width: 20 * gs, height: 4 * gs, beams: [96], rotation: 0, parentId: fp.id }
+        S.setState({ objects: [...keep, zone, A, B], selectedIds: [], zoom: 0.4, panX: 640 - (ix + 10 * gs) * 0.4, panY: 430 - (iy + 10 * gs) * 0.4 })
+        return zone })`)
+      await wait(300)
+      const closed = () => L.S('return import("/src/utils/layoutCheck.js").then(M => M.checkLayout(S.getState().objects, { gridSize: S.getState().gridSize || 40, walkwayIn: 72 }).errors.filter(e => e.kind === "zone-closed").map(e => [e.ids[0], e.text]))')
+      expect((await closed()).filter(e => e[0] === z.id)).toEqual([[z.id, 'Washroom: no way in']])
+      await L.click({ x: z.x + z.width / 2, y: z.y + z.height * 0.3 }); await wait(200)
+      expect(await selIds()).toEqual([z.id])
+      await zfBar().getByRole('button', { name: 'Add door' }).click(); await wait(200)
+      const p = await L.toScreen({ x: z.x + z.width, y: z.y + 7.5 * gs })
+      await L.page.mouse.move(p.x + 15, p.y + 15); await L.page.mouse.move(p.x, p.y, { steps: 3 }); await L.page.mouse.click(p.x, p.y); await wait(300)
+      expect(((await zfObj(z.id)).doors || []).map(d => [d.side, d.at / gs, d.width / gs])).toEqual([['right', 6, 3]])
+      expect((await closed()).filter(e => e[0] === z.id)).toEqual([])
     }, T)
   })
 })

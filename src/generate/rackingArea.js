@@ -23,7 +23,7 @@
 // whole bays inside the box), the pattern goes round them, and a rack removed
 // by hand stays removed.
 //
-// A ZONE (`zone_*` — round2: one plain kind, utils/zones.js) is a rectangle
+// A ZONE (`zone_*`: office, staging, washroom, custom zone — utils/zones.js) is a rectangle
 // no racking may enter: Fill racking treats it as a hole with wall edges, and
 // racks under a zone that is placed, moved or resized over them lose only the
 // bays its footprint covers — and get them back when it leaves (utils/zoneCut.js).
@@ -40,8 +40,9 @@ export const isArea = (o) => o?.type === AREA_TYPE
 export { isZone }
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_')
 
-/* (round2, item 7) ZONE_KINDS (Office, Staging, Washroom, Custom area) is gone: a zone is one plain thing (utils/zones.js), placed
-   with the Sections tool's Zone. */
+/** The zone kinds (zones-fix: back — round2 had removed them; kept in utils/zones.js): Office, Staging, Washroom, Custom
+ *  zone, each its size in feet and its colour. */
+export { ZONE_KINDS } from '../utils/zones'
 
 const r4 = (v) => Math.round(v * 1e4) / 1e4
 /** A rack as placed — what a hand edit changes. */

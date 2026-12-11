@@ -45,7 +45,7 @@ export const GhostItems = memo(function GhostItems({ items, gridSize }) {
       {G.clear.map((c, i) => <DoorClearShape key={'dc' + i} rect={c} color={G.by.get(c.doorId)?.stroke} />)}
       {rest.map(o => {
         if (PORTED_RACK_TYPES.has(o.type)) return <RackShape key={o.id} obj={o} ops={rackDrawOps(o, { gridSize })} gridSize={gridSize} listening={false} activeBaySelection={null} />
-        if (typeof o.type === 'string' && o.type.startsWith('zone_')) return <ZoneShape key={o.id} obj={o} gridSize={gridSize} listening={false} />
+        if (typeof o.type === 'string' && o.type.startsWith('zone_')) return <ZoneShape key={o.id} obj={o} gridSize={gridSize} listening={false} ghost />
         if (isDrawn(o)) return <DrawnShape key={o.id} obj={o} />
         return <FallbackShape key={o.id} obj={o} />
       })}

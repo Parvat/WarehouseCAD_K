@@ -1,54 +1,49 @@
-// zones.js — (round2, item 7) a zone is ONE simple thing: a named, coloured box no racking enters. No kinds (was: Office,
-// Staging, Washroom, Custom area — generate/rackingArea.js ZONE_KINDS), no type card, no layer or pattern choice.
-//   - placed with the Sections tool's Zone (canvas2/zoneTool.js): drag a box — it is placed, the tool ends;
-//   - drawn with its name in the middle and its width and length as two dimensions on its sides (render/zoneLabels.js);
-//   - its name or a size double-clicked: typed right there on the plan (canvas2/ZoneEdit.jsx);
-//   - selected: a bar of colour dots and Delete (studio/SelectionBar.jsx ZoneBar) — nothing in the right panel.
-// A zone saved with a kind loads as a plain zone (`zone_custom`), its name (the kind's when it had none) and colour kept.
-// Everything else a zone does is unchanged: Fill racking goes round it, its edges count as walls, the racks under one placed
-// lose the bays it covers (utils/zoneCut.js) — none of that ever read the kind.
+// zones.js — (zones-fix 1; restores panels-simple 29d41b3, reversing round2's one plain zone) a zone is a box no racking
+// enters, of a TYPE: Office, Staging, Washroom or Custom zone (`zone_office`, `zone_staging`, `zone_washroom`,
+// `zone_custom` — the type is the object's `type`, as panels-simple saved it). Each type has its default size and colour.
+//   - placed from the Sections list (utils/zonePlace.js startZonePlace): a ready-made box of the type's size follows the
+//     mouse, a click drops it, Esc cancels (utils/placement.js — the paste ghost's own placement);
+//   - its Properties card (studio/panel/PropsCard.jsx ZoneCard): Name, Type, Width, Length, Fill, Line, Label size, Layer;
+//   - its selection bar (studio/SelectionBar.jsx ZoneBar): Type ▾ · one colour button (the shared 10) · + Door · Copy · Delete;
+//   - its name and its two sizes on the plan (render/zoneLabels.js), each typed in place by a double-click (round2, kept);
+//   - its doors (render/zoneDoors.js): the zone's way in for Check (utils/zoneCheck.js).
+// The type-based Check rules are back: a staging zone's way in needs the truck's travel width, the others the walkway.
+// Pure: no store here.
 
+/** The zone types: size in feet, the tint colour. (panels-simple's ZONE_KINDS; "Custom area" is now "Custom zone".) */
+export const ZONE_KINDS = [
+  { type: 'zone_office',   label: 'Office',      w: 40, h: 30, color: '#7c3aed', icon: 'Office' },
+  { type: 'zone_staging',  label: 'Staging',     w: 40, h: 40, color: '#d97706', icon: 'Staging' },
+  { type: 'zone_washroom', label: 'Washroom',    w: 20, h: 15, color: '#0284c7', icon: 'Washroom' },
+  { type: 'zone_custom',   label: 'Custom zone', w: 30, h: 30, color: '#64748b', icon: 'Custom area' },
+]
 export const ZONE_TYPE = 'zone_custom'
 export const isZoneType = (t) => typeof t === 'string' && t.startsWith('zone_')
+/** A zone's type entry (an unknown `zone_*` reads as Custom zone). */
+export const zoneKind = (z) => ZONE_KINDS.find(k => k.type === (typeof z === 'string' ? z : z?.type)) || ZONE_KINDS[3]
+/** The list the Sections tool offers for placing, in the mockup's order (design/zone2.png frame 1): [{ id, label, icon }].
+ *  `id` is the type; `icon` a name in studio/iconData.js (kind 'object'). */
+export const ZONE_PLACE_ITEMS = ['zone_office', 'zone_washroom', 'zone_staging', 'zone_custom'].map(t => { const k = zoneKind(t); return { id: k.type, label: k.label, icon: k.icon } })
 
-/** The zone colours (the selection bar's dots, design/round2-final.png frame 6): `dot` the light tint shown, `c` the line
- *  and name colour. A zone's fill is its colour at 18%. */
-export const ZONE_COLOURS = [
-  { id: 'blue', name: 'Blue', c: '#3F6FB0', dot: '#DCE7F5' },
-  { id: 'sand', name: 'Sand', c: '#B7852E', dot: '#FCE8C6' },
-  { id: 'green', name: 'Green', c: '#3E9A6A', dot: '#D8F0E1' },
-  { id: 'rose', name: 'Rose', c: '#C05A68', dot: '#F6D9DC' },
-  { id: 'lilac', name: 'Lilac', c: '#7A69C4', dot: '#E5E0F8' },
-  { id: 'grey', name: 'Grey', c: '#6B7280', dot: '#E6E7E9' },
-]
-export const ZONE_DEFAULT = ZONE_COLOURS[0]
-/** A zone's paint for colour `c` (a hex line colour). */
-export const zonePaint = (c) => ({ stroke: c, fill: c + '2E' })
-/** The colour dot a zone shows as picked (its line colour), or null. */
-export const zoneColourOf = (z) => ZONE_COLOURS.find(k => k.c.toLowerCase() === String(z?.stroke || '').toLowerCase()) || null
+/** A zone's paint for line colour `c` (a hex): the line, and the fill its tint at 13 % (as panels-simple placed it). */
+export const zonePaint = (c) => ({ stroke: c, fill: c + '22' })
 
-/** The next free name: Zone 1, Zone 2 … */
-export function nextZoneName(objects = []) {
-  const used = new Set(objects.filter(o => isZoneType(o?.type)).map(o => String(o.label || '').trim()))
-  let n = 1
-  while (used.has(`Zone ${n}`)) n++
-  return `Zone ${n}`
-}
-
-/** A new zone's fields for box `b` (world px): plain, the default colour, the next name, on the Zones layer. */
-export function newZone(objects, b, { parentId = null } = {}) {
+/** A new zone of type `type`, centred at world point `at` (its default size and colour, named by its type). */
+export function newZoneOfKind(type, at, gridSize = 40, { parentId = null, id } = {}) {
+  const k = zoneKind(type), w = k.w * gridSize, h = k.h * gridSize
   return {
-    type: ZONE_TYPE, x: b.x, y: b.y, width: b.w, height: b.h, rotation: 0, opacity: 1, noFill: false, strokeWidth: 1.5,
-    ...zonePaint(ZONE_DEFAULT.c), label: nextZoneName(objects), layerId: 'zones', ...(parentId ? { parentId } : {}),
+    ...(id ? { id } : {}), type: k.type, x: at.x - w / 2, y: at.y - h / 2, width: w, height: h, rotation: 0, opacity: 1, noFill: false,
+    strokeWidth: 1.5, ...zonePaint(k.color), label: k.label, layerId: 'zones', ...(parentId ? { parentId } : {}),
   }
 }
 
-/* the kinds a zone was saved with before — only to name one that had no name of its own */
-const OLD_KIND_NAME = { zone_office: 'Office', zone_staging: 'Staging', zone_washroom: 'Washroom', zone_custom: 'Custom area' }
-/** A zone saved with a kind → a plain zone: its name (the kind's when none), colour and everything else kept. Anything else
- *  unchanged (the same object). */
-export function plainZone(o) {
-  if (!o || !isZoneType(o.type) || o.type === ZONE_TYPE) return o
-  const label = (o.label && String(o.label).trim()) || OLD_KIND_NAME[o.type] || 'Zone'
-  return { ...o, type: ZONE_TYPE, label }
+/** The change that makes zone `z` type `type`: its type; its name and colour follow when they are still the old type's
+ *  own (a name or colour the user gave stays). → a patch, or null when it is that type already. */
+export function zoneTypePatch(z, type) {
+  if (!z || z.type === type) return null
+  const was = zoneKind(z), k = zoneKind(type), p = { type: k.type }
+  const lbl = String(z.label || '').trim()
+  if (!lbl || lbl === was.label || (was.type === 'zone_custom' && lbl === 'Custom area')) p.label = k.label
+  if (!z.stroke || String(z.stroke).toLowerCase() === was.color.toLowerCase()) Object.assign(p, zonePaint(k.color))
+  return p
 }

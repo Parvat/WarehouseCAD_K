@@ -46,6 +46,8 @@ import { bayLedger } from '../utils/bayLedger'
 import { getFpVertices, insetPolygon } from '../utils/canvas'
 import { wallStyleOf, wallColorOf, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
 import { zoneLabels, dimPieces } from '../render/zoneLabels'   // (round2, item 7)
+import { doorsOf, doorGeom, doorDims, zoneEdgePieces } from '../render/zoneDoors'   // (zones-fix 1d)
+import { DIM_BLUE } from '../render/labelOps'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { expandColumnGrid } from '../generate/columnCheck'
 import { rackDrawOps, PORTED_RACK_TYPES, uprightDrawRects, arrowGeom } from '../render/rackOps'
@@ -243,16 +245,30 @@ function zoneSVG(obj, gridSize, px = null) {
   const stroke = /^#[0-9a-f]{6}$/i.test(obj.stroke || '') ? obj.stroke : '#64748b'
   // (CLAUDE.md Rule 8 — the CAD text model) its name at the zone names' real height (utils/textSizes.js 'names', its own if set)
   const fs = textHeight('names', gridSize, obj.labelSizeIn)
-  const name = esc(obj.label || 'Zone')
+  const name = esc(zoneLabels(obj, gridSize)?.name.text || obj.label || 'Zone')   // (zones-fix) an unnamed zone: its type's name, as on the plan
   // (round2, item 7) its width above and its length at its right side, as on the plan (render/zoneLabels.js)
   const L = zoneLabels(obj, gridSize), sw = px || gridSize * 0.025
-  const ln = (l) => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${stroke}" stroke-width="${sw}"/>`
-  const dim = (d, anchor) => [...dimPieces(d), ...d.ticks].map(ln).join('') +
-    `<text x="${d.tx}" y="${d.ty}" text-anchor="${anchor}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${d.fs}" fill="${stroke}">${esc(d.text)}</text>`
+  // (zones-fix 1b) the sizes are plan dimensions: the dimension blue, as on the plan
+  const ln = (l, c = DIM_BLUE, dash = '') => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${c}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`
+  const dim = (d, anchor) => [...dimPieces(d), ...d.ticks].map(l => ln(l)).join('') +
+    `<text x="${d.tx}" y="${d.ty}" text-anchor="${anchor}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${d.fs}" fill="${DIM_BLUE}">${esc(d.text)}</text>`
+  // (zones-fix 1d) its doors: the edge broken at each, the leaf and the dashed swing, the offset and the opening dimensions
+  const doors = doorsOf(obj), lw = px ? 1.5 * px : gridSize * 0.0375
+  const edge = doors.length ? zoneEdgePieces(obj, doors).map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${stroke}" stroke-width="${lw}"/>`).join('') : ''
+  const doorSvg = doors.map(d => {
+    const g = doorGeom(obj, d), D = doorDims(obj, d, gridSize)
+    const pts = []; for (let i = 0; i < g.arc.length; i += 2) pts.push(`${g.arc[i]},${g.arc[i + 1]}`)
+    const dd = (k) => k ? [k.line, ...k.ticks].map((l, i) => ln(l, k.color, i === 0 && k.dotted ? `${sw * 2} ${sw * 3}` : '')).join('') +
+      `<text x="${k.tx}" y="${k.ty}" text-anchor="${k.align === 'center' ? 'middle' : k.align === 'left' ? 'start' : 'end'}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${k.fs}" fill="${k.color}">${esc(k.text)}</text>` : ''
+    return `<g data-zone-door="${esc(d.id || '')}">` +
+      `<line x1="${g.hinge.x}" y1="${g.hinge.y}" x2="${g.tip.x}" y2="${g.tip.y}" stroke="${stroke}" stroke-width="${lw}"/>` +
+      `<polyline points="${pts.join(' ')}" fill="none" stroke="${stroke}" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>` + dd(D.offset) + dd(D.width) + '</g>'
+  }).join('')
   return `<g data-zone="${esc(obj.id || '')}">` +
-    `<rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" fill="${stroke}" fill-opacity="0.13" stroke="${stroke}" stroke-width="${px ? 1.5 * px : gridSize * 0.0375}"/>` +   // (pdf-parity) the canvas's 1.5 screen px
+    `<rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" fill="${stroke}" fill-opacity="0.13" stroke="${doors.length ? 'none' : stroke}" stroke-width="${lw}"/>` +   // (pdf-parity) the canvas's 1.5 screen px
+    edge +
     `<text x="${obj.x + obj.width / 2}" y="${obj.y + obj.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="600" font-size="${fs}" fill="${stroke}">${name}</text>` +
-    (L ? `<g data-zone-dims>${dim(L.width, 'middle')}${dim(L.length, 'start')}</g>` : '') + '</g>'
+    (L ? `<g data-zone-dims>${dim(L.width, 'middle')}${dim(L.length, 'start')}</g>` : '') + doorSvg + '</g>'
 }
 
 /* ── Section (utils/sectionAreas.js) — as on the plan: a very light fill, a dashed 1-unit outline; its name is in the key

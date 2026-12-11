@@ -117,10 +117,10 @@ function PillMenu({ label, rows, onClose }) {
   )
 }
 
-/** The tool pill: Select, Pan, Section ▾ (Rectangle, Custom shape, Zone) | Fill racking, Row group, Split | Line tools ▾,
+/** The tool pill: Select, Pan, Section ▾ (Rectangle, Custom shape, then the zone types — Office, Washroom, Staging, Custom zone) | Fill racking, Row group, Split | Line tools ▾,
  *  Measure, Dimension. `tools` describes each (id, label, icon, kind, key, on, onClick); `lineTools` and `sections` fill
  *  the two menus; `penOptions` is shown above the pill while Freehand is the tool. (round2, item 7: the Zone ▾ menu is
- *  gone — Zone is a row of the Section menu.) */
+ *  gone — zones are rows of the Section menu; zones-fix: one row per type, utils/zonePlace.js.) */
 export function StudioToolPill({ groups, lineTools, sections = [], penOptions }) {
   const [hover, setHover] = useState(null)
   const [menu, setMenu] = useState(null)

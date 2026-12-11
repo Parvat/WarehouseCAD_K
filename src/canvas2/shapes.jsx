@@ -8,6 +8,9 @@ import { getObjectBounds, insetPolygon } from '../utils/canvas'
 import { wallStyleOf, wallColorOf, thinLine, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
 import { zoneLabels, dimPieces, ZONE_FONT } from '../render/zoneLabels'   // (round2, item 7)
 import { useZoneLabelEdit } from './zoneLabelStore'
+import { doorsOf, doorGeom, doorDims, zoneEdgePieces } from '../render/zoneDoors'   // (zones-fix 1d)
+import { useZoneDoors } from './zoneDoorStore'
+import { DIM_BLUE } from '../render/labelOps'
 import { useUnits } from '../utils/units'
 import { expandColumnGrid } from '../generate/columnCheck'
 import { uprightXs, cantileverGeom, uprightDrawRects, arrowGeom, rackDrawOps } from '../render/rackOps'
@@ -910,32 +913,62 @@ function RackingAreaShapeView({ obj, listening = false, bind }) {
 
 /** A zone: a tinted rectangle with its name in the middle — at the zone names' real text height (CLAUDE.md Rule 8, the
  *  CAD text model: utils/textSizes.js 'names', 2 ft; the zone's own Text size if set), scaling with the drawing. */
-function ZoneShapeView({ obj, gridSize = 40, listening = false, bind }) {
+function ZoneShapeView({ obj, gridSize = 40, listening = false, bind, ghost = false }) {
   const sizes = useTextSizes(s => s.sizes)
   useUnits()
   const editing = useZoneLabelEdit(s => (s.id === obj.id ? s.part : null))   // the label being typed: its box is over it
+  // (zones-fix 1d) its doors: the one picked drawn blue, the one being slid where it is now
+  const pick = useZoneDoors(s => (s.pick && s.pick.zoneId === obj.id ? s.pick.doorId : null))
+  const slide = useZoneDoors(s => (s.drag && s.drag.zoneId === obj.id ? s.drag : null))
   if (!(obj.width > 0) || !(obj.height > 0)) return null
   const stroke = obj.stroke || '#64748b'
-  // (round2, item 7) its name in the middle, its width above and its length at its right side (render/zoneLabels.js)
+  // (round2, item 7) its name in the middle, its width above and its length at its right side (render/zoneLabels.js);
+  // (zones-fix 1b) the sizes are plan dimensions — the dimension blue, the shape sizes' height; the name never clipped
   const L = zoneLabels(obj, gridSize, sizes)
   const hide = (part) => editing === part
+  const doors = doorsOf(obj).map(d => (slide && slide.doorId === d.id ? { ...d, at: slide.at } : d))
   /* (the selection bar keeps off them: label-pill — studio/SelectionBar.jsx labelRectsOnScreen) */
-  const dim = (d, part) => (
-    <Group key={part} name={'zone-dim zone-dim-' + part} listening={false}>
-      {dimPieces(d).map((l, i) => <Line key={i} points={l} stroke={L.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-      {d.ticks.map((l, i) => <Line key={'t' + i} points={l} stroke={L.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-      {!hide(part) && <Text name={'zone-dim-text zone-' + part + '-text label-pill'} text={d.text} x={part === 'width' ? d.box.x : d.tx} y={d.ty - d.fs / 2} width={part === 'width' ? d.box.w : undefined} align={part === 'width' ? 'center' : 'left'}
-        wrap="none" fontSize={d.fs} fontFamily={ZONE_FONT} fill={L.color} listening={false} />}
-    </Group>
-  )
+  const dim = (d, part) => {
+    const W = Math.max(d.box.w * 2, d.fs * 8)
+    return (
+      <Group key={part} name={'zone-dim zone-dim-' + part} listening={false}>
+        {dimPieces(d).map((l, i) => <Line key={i} points={l} stroke={DIM_BLUE} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+        {d.ticks.map((l, i) => <Line key={'t' + i} points={l} stroke={DIM_BLUE} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+        {!hide(part) && <Text name={'zone-dim-text zone-' + part + '-text label-pill'} text={d.text} x={part === 'width' ? d.tx - W / 2 : d.tx} y={d.ty - d.fs / 2} width={W} align={part === 'width' ? 'center' : 'left'}
+          wrap="none" fontSize={d.fs} fontFamily={ZONE_FONT} fill={DIM_BLUE} listening={false} />}
+      </Group>
+    )
+  }
+  const nameW = Math.max(obj.width, L.name.box.w * 1.6)
+  const doorDim = (d, D, k) => {
+    const W = Math.max(D.box.w * 2, D.fs * 8), x = D.align === 'center' ? D.tx - W / 2 : D.align === 'left' ? D.tx : D.tx - W
+    return (
+      <Group key={d.id + k} name={'zone-door-dim zone-door-' + k} listening={false}>
+        <Line points={D.line} stroke={D.color} strokeWidth={1} dash={D.dotted ? [2, 3] : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+        {D.ticks.map((l, i) => <Line key={i} points={l} stroke={D.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+        <Text name={'zone-door-text zone-door-' + k + '-text label-pill'} text={D.text} x={x} y={D.ty - D.fs / 2} width={W} align={D.align} wrap="none" fontSize={D.fs} fontFamily={ZONE_FONT} fill={D.color} listening={false} />
+      </Group>
+    )
+  }
   return (
     <Group name={nodeName(obj.id)} listening={listening} opacity={obj.opacity ?? 1} {...(bind ? bind(obj) : null)}>
-      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={obj.fill || stroke + '22'} stroke={stroke}
+      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={obj.fill || stroke + '22'} stroke={doors.length ? undefined : stroke} dash={ghost ? [8, 5] : undefined}
         strokeWidth={1.5} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={listening} />
-      {!hide('name') && <Text name="zone-name label-pill" x={L.name.box.x} y={obj.y + obj.height / 2 - L.name.fs / 2} width={L.name.box.w} align="center" text={L.name.text} wrap="none"
+      {doors.length > 0 && zoneEdgePieces(obj, doors).map((l, i) => <Line key={'e' + i} name="zone-edge" points={l} stroke={stroke} strokeWidth={1.5} dash={ghost ? [8, 5] : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+      {doors.map(d => {
+        const g = doorGeom(obj, d), on = d.id === pick, c = on ? SELECT_BLUE : stroke
+        return (
+          <Group key={d.id} name={'zone-door' + (on ? ' zone-door-picked' : '')} doorId={d.id} listening={false}>
+            <Line points={[g.hinge.x, g.hinge.y, g.tip.x, g.tip.y]} stroke={c} strokeWidth={on ? 2.5 : 1.5} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+            <Line points={g.arc} stroke={c} strokeWidth={on ? 1.5 : 1} dash={[4, 3]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+          </Group>
+        )
+      })}
+      {!hide('name') && <Text name="zone-name label-pill" x={obj.x + obj.width / 2 - nameW / 2} y={obj.y + obj.height / 2 - L.name.fs / 2} width={nameW} align="center" text={L.name.text} wrap="none"
         fontSize={L.name.fs} fontStyle="600" fontFamily={ZONE_FONT} fill={stroke} listening={false} />}
-      {dim(L.width, 'width')}
-      {dim(L.length, 'length')}
+      {!ghost && dim(L.width, 'width')}
+      {!ghost && dim(L.length, 'length')}
+      {!ghost && doors.map(d => { const D = doorDims(obj, d, gridSize, sizes); return [D.offset && doorDim(d, D.offset, 'offset'), doorDim(d, D.width, 'width')] })}
     </Group>
   )
 }

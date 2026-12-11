@@ -448,8 +448,8 @@ export function polyMeasures(o) {
   return { area: crossing ? null : Math.abs(a2) / 2, perimeter: per, crossing }
 }
 
-/* (round2, item 7) convertRectToZone (a drawn rectangle turned into an office zone) is gone: a zone comes only from the
-   Sections tool's Zone (canvas2/zoneTool.js). */
+/* (round2, item 7) convertRectToZone (a drawn rectangle turned into an office zone) is gone: a zone comes from the
+   Sections tool's list of zone types (utils/zonePlace.js — zones-fix). */
 
 /** (dealer audit) A drawn circle resized by a handle: it stays a circle, the side (or corner) opposite the handle held —
  *  a side handle sets the diameter along its axis, a corner the larger of the two (was: the box resize made it an

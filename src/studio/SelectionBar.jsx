@@ -44,7 +44,10 @@ import { nameOf, openSetup, projectOf } from '../utils/project'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { barLength, parseLength } from '../utils/units'
 import { useColumnCheck } from '../generate/useColumnCheck'
-import { ZONE_COLOURS, zoneColourOf, zonePaint } from '../utils/zones'   // (round2, item 7)
+import { ZONE_KINDS, zoneKind, zonePaint, zoneTypePatch } from '../utils/zones'   // (zones-fix 1c)
+import { COLOURS } from './panel/parts'
+import { Popover } from './Popover'
+import { startAddDoor } from '../canvas2/zoneDoorStore'
 import { B, MONO, pill, Sep, Seg, IconBtn, Chip, Menu, MenuItem, MenuLine } from './barParts'
 import { useColumnMove } from '../utils/columnMove'
 import { Icon, hasIcon } from './Icon'
@@ -59,8 +62,8 @@ import { T_FS, T_FW } from './type.js'
    (selectionActions.js):
      one rack row   Elevation ▾ | Add bay · Remove bay · Split · Row group · Rotate | Duplicate · Delete · ⋯
      several rows   Apply elevation ▾ | Row group · Delete
-     zone           the colour dots | Delete (round2, item 7 — design/round2-final.png frame 6; its name and size are typed on the
-                    plan: a double-click on them; Lock Ctrl+L, Duplicate Ctrl+D, both in the right-click menu)
+     zone           Type ▾ | colour · + Door · Copy | Delete (zones-fix — design/zone2.png frame 2; its name and size are typed on
+                    the plan: a double-click on them; Lock Ctrl+L, Duplicate Ctrl+D, both in the right-click menu)
      column grid    none — Show clearances and the lock are in its Properties card (col-grid round; a column picked too)
      aisle label    none (round2 8 — typed in place; its Lock in the card)
      text           Text | Lock · Duplicate · Delete · ⋯ (round2 8 — its options in the card; drawnBar.jsx)
@@ -421,22 +424,47 @@ function ZoneCovers({ obj }) {
     </>
   )
 }
-/** (round2, item 7 — frame 6) a zone's bar: its colour as dots (the picked one ringed; one undo each), then Delete. The
- *  racks it covers, when it does, still ask Remove racks · Keep after it (rack-round2 5). */
+/** (zones-fix 1c — design/zone2.png frame 2; was round2's six colour dots and Delete) a zone's bar: Type ▾ (Office, Staging,
+ *  Washroom, Custom zone) | one colour button — it opens the shared 10 colours, a 2 × 5 grid attached under it | + Door (then a
+ *  click on the zone's edge — canvas2/zoneDoorStore.js) · Copy (the zone with its type, colour and doors, placed with the
+ *  paste ghost) | Delete. One undo each. The racks it covers, when it does, still ask Remove racks · Keep after it. */
+export const sameColour = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
 function ZoneBar({ obj }) {
   const locked = useLocked(obj)
-  const on = zoneColourOf(obj)
-  const pick = (k) => { if (locked || on?.id === k.id) return; store.getState().commitObjectUpdate(obj.id, zonePaint(k.c)) }
+  const [menu, setMenu] = useState(null)
+  const typeRef = useRef(null), colRef = useRef(null)
+  const stroke = obj.stroke || zoneKind(obj).color
+  const close = () => setMenu(null)
+  const setType = (t) => { close(); const p = zoneTypePatch(obj, t); if (p && !locked) store.getState().commitObjectUpdate(obj.id, p) }
+  const setColour = (c) => { close(); if (locked || (sameColour(c, obj.stroke) && sameColour(obj.fill, c + '22'))) return; store.getState().commitObjectUpdate(obj.id, zonePaint(c)) }
+  const copyZone = () => { copySelection(); pasteHere() }
+  const txt = { height: 32, padding: '0 10px', border: 0, borderRadius: 8, fontSize: T_FS.value, fontWeight: T_FW.value, background: 'transparent', color: B.text, flexShrink: 0, cursor: locked ? 'not-allowed' : 'pointer', ...(locked ? { opacity: 0.45 } : null) }
   return (
     <>
-      <div role="group" aria-label="Zone colour" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px' }}>
-        {ZONE_COLOURS.map(k => (
-          <button key={k.id} type="button" aria-label={k.name} aria-pressed={on?.id === k.id} title={locked ? 'Locked' : k.name} disabled={locked} data-zone-colour={k.id}
-            onClick={() => pick(k)}
-            style={{ width: 22, height: 22, padding: 0, borderRadius: 11, flexShrink: 0, boxSizing: 'border-box', background: k.dot, cursor: locked ? 'not-allowed' : 'pointer',
-              border: on?.id === k.id ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.12)', boxShadow: on?.id === k.id ? `0 0 0 1px ${k.c}` : 'none', opacity: locked ? 0.45 : 1 }} />
-        ))}
-      </div>
+      <Chip chipRef={typeRef} open={menu === 'type'} label="Zone type" title={locked ? 'Locked' : 'Zone type'} locked={locked} onClick={() => setMenu(m => (m === 'type' ? null : 'type'))}>{zoneKind(obj).label}</Chip>
+      {menu === 'type' && !locked && (
+        <Menu label="Zone type" anchor={typeRef.current} onClose={close} width={180}>
+          {ZONE_KINDS.map(k => <MenuItem key={k.type} icon={hasIcon(k.icon, 'object') ? { name: k.icon, kind: 'object' } : null} onClick={() => setType(k.type)} right={obj.type === k.type ? <Icon name="Check" size={14} color={B.accent} /> : null}>{k.label}</MenuItem>)}
+        </Menu>
+      )}
+      <Sep />
+      <button ref={colRef} type="button" aria-label="Zone colour" aria-haspopup="listbox" aria-expanded={menu === 'colour'} title={locked ? 'Locked' : 'Colour'} disabled={locked} data-zone-colour-button={stroke}
+        onClick={() => setMenu(m => (m === 'colour' ? null : 'colour'))}
+        style={{ width: 32, height: 32, padding: 0, border: 0, borderRadius: 8, background: menu === 'colour' ? B.inset : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: locked ? 'not-allowed' : 'pointer', ...(locked ? { opacity: 0.45 } : null) }}>
+        <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, boxSizing: 'border-box', background: stroke, border: '2px solid #FFFFFF' }} />
+      </button>
+      {menu === 'colour' && !locked && colRef.current && (
+        <Popover anchor={colRef.current} onClose={close} role="listbox" label="Zone colour colours"
+          style={{ padding: 10, background: B.island, border: `1px solid ${B.line}`, borderRadius: 12, boxShadow: '0 16px 40px rgba(15,18,16,.3)', display: 'grid', gridTemplateColumns: 'repeat(5, 28px)', gap: 10 }}>
+          {COLOURS.map(c => {
+            const on = sameColour(c.c, obj.stroke)
+            return <button key={c.c} type="button" role="option" aria-label={c.name} aria-selected={on} title={c.name} data-colour={c.c} onClick={() => setColour(c.c)}
+              style={{ width: 28, height: 28, padding: 0, borderRadius: 14, boxSizing: 'border-box', background: c.c, border: on ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.18)', boxShadow: on ? `0 0 0 2px ${c.c}` : 'none', cursor: 'pointer' }} />
+          })}
+        </Popover>
+      )}
+      <button type="button" aria-label="Add door" title={locked ? 'Locked' : '+ Door — then click an edge of the zone (Esc cancels)'} disabled={locked} onClick={() => startAddDoor(store, obj.id)} style={txt}>+ Door</button>
+      <button type="button" aria-label="Copy" title="Copy — the zone follows the mouse, click to place (Esc cancels)" onClick={copyZone} style={{ ...txt, cursor: 'pointer', opacity: 1 }}>Copy</button>
       <Sep />
       <IconBtn name="Delete" label="Delete" title="Delete (Del)" danger onClick={deleteSelection} />
       <ZoneCovers obj={obj} />

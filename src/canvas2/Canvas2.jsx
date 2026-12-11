@@ -26,8 +26,9 @@ import { useColumnCheck } from '../generate/useColumnCheck'
 import { FillOverlay } from './FillTool'
 import { SectionDraft, SectionPointHandles } from './SectionShape'
 import { SectionBar, SectionRename } from './SectionBar'
-import { ZONE_TOOL, startZone, moveZone, commitZone, useZoneTool } from './zoneTool'   // (round2, item 7) the Sections tool's Zone
-import { ZoneDraft } from './ZoneDraft'
+import { useZoneDoors, clickAddDoor, hoverAddDoor, pressDoor, slideDoor, releaseDoor, doorEditAt } from './zoneDoorStore'   // (zones-fix 1d) a zone's doors
+import { ZoneDoorKeys, ZoneDoorAddPreview } from './ZoneDoors'
+import { handleHitTest } from './handleGeometry'
 import { ZoneLabelEdit } from './ZoneLabelEdit'
 import { zoneLabelDblClick } from './zoneLabelStore'
 import { FpDimEdit } from './FpDimEdit'
@@ -71,7 +72,7 @@ import * as HT from './hitTest'
 import * as CPK from './columnPick'
 import { GapEdit } from './GapEdit'   // (dimensions D)
 import { PlanEditBox } from './PlanEditBox'   // (round2 8) edit in place
-import { editLabelAt } from './planEdit'
+import { editLabelAt, openPlanEdit } from './planEdit'
 import { installPlanLabels } from './planLabels'
 import { CrossAislePick } from './CrossAislePick'
 import { CrossAisleBandPreview, CrossAisleBar, liveBand } from './CrossAisleBand'
@@ -559,19 +560,26 @@ export function Canvas2() {
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
   }
   const sectionMouseMove = (e) => { if (sectPen) { const w = sectWorld(e); if (w) penMove(w, useCanvasStore, view.current.zoom, !!e.evt?.shiftKey) } }
-  /* (round2, item 7) the Zone tool (zoneTool.js): a press starts the box, the release places the zone (one undo step) and the
-     tool ends; its corners snap as a section's do (Alt: none). Moves and the release are taken on window. */
-  const zoning = !measuring && activeTool === ZONE_TOOL
-  const zoneMouseDown = (e) => {
-    if (e.evt && e.evt.button !== 0) return
+  /* (zones-fix 1d) a zone's doors (zoneDoorStore.js): + Door's add mode — the door follows the pointer along the zone's edge, a
+     click places it; with Select, a press on a door picks it and a drag slides it along its edge (moves and the release on
+     window). A press on the selected zone's resize handle stays the handle's. */
+  const zoneDooring = useZoneDoors(s => !!s.adding)
+  const zoneDoorMouseDown = (e) => { if (e.evt && e.evt.button !== 0) return; const w = sectWorld(e); if (w) clickAddDoor(useCanvasStore, w, view.current.zoom) }
+  const zoneDoorMouseMove = (e) => { const w = sectWorld(e); if (w) hoverAddDoor(useCanvasStore, w, view.current.zoom) }
+  const doorPress = (e) => {
+    if (!e.evt || e.evt.button !== 0 || e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey) return false
     const w = sectWorld(e)
-    if (!w) return
-    const snapOf = (alt) => { const st = useCanvasStore.getState(); return { objects: st.objects, zoom: view.current.zoom, gridSize: st.gridSize || 40, alt } }
-    startZone(w, snapOf(!!e.evt?.altKey))
+    if (!w) return false
+    const st = useCanvasStore.getState(), z = view.current.zoom
+    const sel = st.selectedIds.length === 1 ? st.objects.find(o => o.id === st.selectedIds[0]) : null
+    if (sel && /^zone_/.test(sel.type) && handleHitTest(sel, w.x, w.y, z)) { if (useZoneDoors.getState().pick) useZoneDoors.setState({ pick: null }); return false }
+    const p = pressDoor(useCanvasStore, w, z)
+    if (!p) return false
     const rect = e.target.getStage().container().getBoundingClientRect()
-    const move = (ev) => moveZone(screenToWorld(view.current, { x: ev.clientX - rect.left, y: ev.clientY - rect.top }), snapOf(!!ev.altKey))
-    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); if (useZoneTool.getState().drag) commitZone(useCanvasStore, view.current.zoom) }
+    const move = (ev) => slideDoor(useCanvasStore, p, screenToWorld(view.current, { x: ev.clientX - rect.left, y: ev.clientY - rect.top }), { alt: !!ev.altKey })
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); releaseDoor(useCanvasStore) }
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+    return true
   }
 
   /* the drawing tools (D1 — utils/drawTool.js, DrawBar.jsx; design/drawbar.png): Line and Rectangle a drag or two clicks,
@@ -673,6 +681,8 @@ export function Canvas2() {
         const si = sideAt(sel, w.x, w.y, Math.max(2, (sel.strokeWidth || 2) / 2 + 3) / z)
         if (si >= 0) { addPolylinePoint(useCanvasStore, sel.id, si, w); return }
       }
+      // (zones-fix 1d) a zone door's width or its offset from the corner: typed in the shared edit box (planEdit.js)
+      if (!(e.evt && (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey))) { const spec = doorEditAt(useCanvasStore, w, z); if (spec) { spec.pick(); openPlanEdit(spec); return } }
       // (round2, items 7 and 8) a zone's name, width or length: typed right there (ZoneLabelEdit.jsx)
       // (not with Shift or Ctrl: two quick Shift+clicks add and take away a zone — never a typing box)
       if (!(e.evt && (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey)) && zoneLabelDblClick(useCanvasStore, w.x, w.y, z)) return
@@ -685,16 +695,16 @@ export function Canvas2() {
     onDblClick(e)
   }
 
-  const modeMouseDown = drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : zoning ? zoneMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : dimming ? dimMouseDown : onStageMouseDown
+  const modeMouseDown = zoneDooring ? zoneDoorMouseDown : drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : dimming ? dimMouseDown : onStageMouseDown
   // Space+drag or a middle drag pans in any tool (STUDIO.md §7a)
   const presses = useRef([])      // (d1-final) where the last presses landed (screen) — a double-click is two in one spot
-  const stageMouseDown = (e) => { const pp = e?.target?.getStage?.()?.getPointerPosition(); if (pp) presses.current = [...presses.current.slice(-1), pp]; return isForcePan(e && e.evt) ? onStageMouseDown(e) : modeMouseDown(e) }
+  const stageMouseDown = (e) => { const pp = e?.target?.getStage?.()?.getPointerPosition(); if (pp) presses.current = [...presses.current.slice(-1), pp]; if (isForcePan(e && e.evt)) return onStageMouseDown(e); if (!zoneDooring && modeMouseDown === onStageMouseDown && activeTool === TOOLS.SELECT && doorPress(e)) return; return modeMouseDown(e) }
   // the Row group's cursor: resize over a group row's handle, move over its body, crosshair over the floor (STUDIO.md §7a)
   const [groupCursor, setGroupCursor] = useState('crosshair')
   const groupMouseMove = (e) => { const c = groupCursorAt(e); if (c !== groupCursor) setGroupCursor(c) }
-  const stageMouseMove = drawing ? drawMouseMove : texting ? undefined : measuring ? measureMouseMove : sectioning ? sectionMouseMove : splitting ? splitMouseMove : dooring ? doorMouseMove : dimming ? dimMouseMove : grouping ? groupMouseMove : filling ? fillHoverMove : xaisling ? xaisleHoverMove : onStageMouseMove
-  const stageMouseLeave = drawing ? () => { if (!useDrawTool.getState().press) useDrawTool.setState({ at: null, guides: [] }) } : texting ? undefined : measuring ? () => setMeasureHover(null) : splitting ? () => useSplit.setState({ hover: null }) : dooring ? () => { if (!useDoorTool.getState().rowDrag) clearDoorHover() } : filling || grouping || xaisling ? undefined : onStageMouseLeave
-  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : drawing || measuring || filling || splitting || dooring || dimming || sectioning || zoning || xaisling ? 'crosshair' : cursor
+  const stageMouseMove = zoneDooring ? zoneDoorMouseMove : drawing ? drawMouseMove : texting ? undefined : measuring ? measureMouseMove : sectioning ? sectionMouseMove : splitting ? splitMouseMove : dooring ? doorMouseMove : dimming ? dimMouseMove : grouping ? groupMouseMove : filling ? fillHoverMove : xaisling ? xaisleHoverMove : onStageMouseMove
+  const stageMouseLeave = zoneDooring ? () => useZoneDoors.setState({ hover: null }) : drawing ? () => { if (!useDrawTool.getState().press) useDrawTool.setState({ at: null, guides: [] }) } : texting ? undefined : measuring ? () => setMeasureHover(null) : splitting ? () => useSplit.setState({ hover: null }) : dooring ? () => { if (!useDoorTool.getState().rowDrag) clearDoorHover() } : filling || grouping || xaisling ? undefined : onStageMouseLeave
+  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : zoneDooring || drawing || measuring || filling || splitting || dooring || dimming || sectioning || xaisling ? 'crosshair' : cursor
 
   return (
     <div
@@ -830,8 +840,8 @@ export function Canvas2() {
             <FillOverlay />
             {/* the Section tool's box or pen, and a selected custom-shape section's points (SectionShape.jsx) */}
             <SectionDraft />
-            {/* (round2, item 7) the Zone tool's box */}
-            <ZoneDraft />
+            {/* (zones-fix 1d) + Door: where the door would go on the zone's edge */}
+            <ZoneDoorAddPreview />
             {unlockedSel && selectedObjects.length === 1 && <SectionPointHandles obj={selectedObjects[0]} />}
             {unlockedSel && selectedObjects.length === 1 && <ShapePointHandles obj={selectedObjects[0]} />}
           </Layer>
@@ -861,6 +871,8 @@ export function Canvas2() {
       <SectionRename />
       {/* (round2, items 7 and 8) a zone's name or size typed on the plan */}
       <ZoneLabelEdit />
+      {/* (zones-fix 1d) a zone door's keys (Delete, Esc) and + Door's notice */}
+      <ZoneDoorKeys />
       {/* a building's wall dimension typed (FpDimEdit.jsx) */}
       <FpDimEdit />
       {/* a column grid's chain value typed (ColumnChainEdit.jsx) */}

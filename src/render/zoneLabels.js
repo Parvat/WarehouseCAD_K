@@ -5,10 +5,13 @@
 // height (its own `labelSizeIn` if set), the sizes at the shape sizes' — fixed in drawing units, the same at every zoom.
 // Pure: the plan (canvas2/shapes.jsx ZoneShape), the PDF (export/pdfExport.js zoneSVG) and the double-click that edits a
 // label in place (canvas2/ZoneLabelEdit.jsx) all read this one layout.
+// (zones-fix) zones have their types again (utils/zones.js): an unnamed zone shows its type's name (Office, Washroom …); the
+// sizes are plan dimensions in the dimension blue, at the Text popup's Shape sizes height (18″ by default).
 
 import { textHeight, getTextSizes } from '../utils/textSizes'
 import { editLength } from '../utils/units'
 import { makeMeasure, fontSpec } from '../utils/textLayout'
+import { zoneKind } from '../utils/zones'
 
 export const ZONE_FONT = "'Plus Jakarta Sans', sans-serif"
 const measure = (text, fs, bold) => makeMeasure(fontSpec({ fontSize: fs, bold, fontFamily: ZONE_FONT }), fs)(text)
@@ -22,7 +25,7 @@ export function zoneLabels(z, gridSize = 40, sizes = getTextSizes()) {
   const fsN = textHeight('names', gridSize, z.labelSizeIn, sizes)
   const fsD = textHeight('shape', gridSize, null, sizes)
   const cx = z.x + z.width / 2, cy = z.y + z.height / 2
-  const nameText = (z.label && String(z.label).trim()) || 'Zone'
+  const nameText = (z.label && String(z.label).trim()) || zoneKind(z)?.label || 'Zone'
   const nw = measure(nameText, fsN, true)
   const name = { text: nameText, x: cx, y: cy, fs: fsN, box: { x: cx - nw / 2, y: cy - fsN * 0.65, w: nw, h: fsN * 1.3 } }
   const off = fsD * 1.1, tick = fsD * 0.45

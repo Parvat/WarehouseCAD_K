@@ -43,6 +43,8 @@ import { doorRefit } from '../doorCard'
 import { doorWall, spanOf, doorNumbers } from '../../utils/doorWall'
 import { doorClearOf } from '../../utils/doorClear'
 import { WALL_STYLES, wallStyleOf, wallColorOf } from '../../render/wallStyle'   // (round2, item 6)
+import { ZONE_KINDS, zoneTypePatch } from '../../utils/zones'   // (zones-fix 1) the zone card is back
+import { zoneSized } from '../../utils/floorClamp'
 import { rackFootprint } from '../../generate/columnCheck'
 import { regenSummary } from '../../generate/regenerate'
 import { regenerateRackingLocked } from '../../generate/traceGenerate'
@@ -694,8 +696,31 @@ function DoorCard({ obj }) {
   )
 }
 
-/* ── a zone: (round2, item 7) no card — its colour dots and Delete are its selection bar, its name and size are typed on the
-   plan (canvas2/ZoneLabelEdit.jsx). Was: Name, Type, Width, Length, Fill, Line, Label size, Layer. ── */
+/* ── a zone (zones-fix 1: back as panels-simple had it — round2 had taken it away): Name, Type, Width, Length; Look: Fill,
+   Line, Label size, Layer. Each change one undo. Its name and sizes are also typed on the plan (a double-click). ── */
+function ZoneCard({ obj }) {
+  const gs = useCanvasStore(s => s.gridSize) || 40
+  const set = (p) => S().commitObjectUpdate(obj.id, p)
+  const size = (key) => (inches) => { const st = S(), cur = st.objects.find(o => o.id === obj.id), px = (inches / 12) * gs; if (cur && Math.abs(px - cur[key]) > 1e-6) set(zoneSized(st.objects, cur, { [key]: px }, { gridSize: gs })) }
+  return (
+    <>
+      <Grid>
+        <Field label="Name" span={2}><WordBox aria="Zone name" value={obj.label || ''} onCommit={t => set({ label: t })} /></Field>
+        <Field label="Type" span={2}><Select aria="Zone type" value={obj.type} onChange={t => { const p = zoneTypePatch(obj, t); if (p) set(p) }}>{ZONE_KINDS.map(z => <option key={z.type} value={z.type}>{z.label}</option>)}</Select></Field>
+        <Field label="Width"><LenBox aria="Zone width" value={ftOf(obj.width, gs)} onCommit={size('width')} /></Field>
+        <Field label="Length"><LenBox aria="Zone length" value={ftOf(obj.height, gs)} onCommit={size('height')} /></Field>
+      </Grid>
+      <Look>
+        <Grid>
+          <Field label="Fill"><ColourField aria="Zone fill" none value={obj.fill && !/^#[0-9a-f]{6}22$/i.test(obj.fill) ? obj.fill : null} onPick={c => set({ fill: c || undefined })} /></Field>
+          <Field label="Line"><ColourField aria="Zone line" value={obj.stroke || '#64748b'} onPick={c => set({ stroke: c })} /></Field>
+          <LabelSize objs={[obj]} type="names" />
+          <LayerField objs={[obj]} />
+        </Grid>
+      </Look>
+    </>
+  )
+}
 
 /* ── a dimension (your own) ── */
 function DimCard({ obj }) {
@@ -808,7 +833,6 @@ export function usePropsSelection() {
     if (kinds.size > 1) return { kind: 'mixed', title: `${sel.length} items`, objs: sel }
     const o = sel[0]
     if (sel.every(isBeamRack)) return { kind: 'rack', title: sel.length === 1 ? (isDeep(o) ? 'Double-deep' : o.type === 'rack_double_row' ? 'Back-to-back' : 'Rack row') : `${sel.length} rows`, objs: sel }
-    if (sel.every(isZone)) return null   // (round2, item 7) a zone (or several): no Properties card
     if (sel.length > 1) return { kind: 'legacy', title: `${sel.length} ${KIND_NAMES[kindKey(o)]?.toLowerCase() || 'items'}`, objs: sel }
     if (laneEngineOn(o)) return { kind: 'lane', title: LANE_NAMES[o.type] || 'Rack', objs: sel }
     if (isBuilding(o)) return { kind: 'building', title: <BuildingTitle obj={o} />, objs: sel }
@@ -819,6 +843,7 @@ export function usePropsSelection() {
     }
     if (o.type === 'aisle') return { kind: 'aisle', title: 'Aisle', objs: sel }
     if (isDoor(o)) return { kind: 'door', title: DOOR_NAMES[o.type] || 'Door', objs: sel }
+    if (isZone(o)) return { kind: 'zone', title: 'Zone', objs: sel }   // (zones-fix 1) its card again
     if (isUserDim(o)) return { kind: 'dim', title: 'Dimension', objs: sel }
     if (o.type === 'text') return { kind: 'text', title: 'Text', objs: sel }
     return { kind: 'legacy', title: null, objs: sel }
@@ -840,6 +865,7 @@ export function PropsCard() {
     column: () => <ColumnCard grid={o} pick={c.pick} />,
     aisle: () => <AisleCard obj={o} />,
     door: () => <DoorCard obj={o} />,
+    zone: () => <ZoneCard obj={o} />,
     dim: () => <DimCard obj={o} />,
     text: () => <TextCard obj={o} />,
     mixed: () => <MixedCard sel={c.objs} />,

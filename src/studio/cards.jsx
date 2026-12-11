@@ -12,6 +12,7 @@ import { setRackDepths } from '../utils/rackDepthAction'
 import { withAnchoredPosition } from '../utils/bayAnchor'
 import { pxToFtInCard as pxToFtIn } from '../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { zoneSized } from '../utils/floorClamp'
+import { ZONE_KINDS } from '../utils/zones'   // (zones-fix) the zone kinds are back
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { BeamSelect, changeBayUpdate } from '../components/RightPanel/panels/RackRowPanelCore'
 import { BEAM_PRESETS_IN } from '../utils/bayBeam'
@@ -239,6 +240,7 @@ export function ZoneMain({ obj }) {
   const locked = useLocked(obj)
   const commitObjectUpdate = useCanvasStore(s => s.commitObjectUpdate)
   const gridSize = useCanvasStore(s => s.gridSize) || 40
+  const kind = ZONE_KINDS.find(z => z.type === obj.type)?.label || 'Zone'
   /* typed as the field shows it (40′ 0″) or plainly (40, 40' 6") */
   const size = (key) => (text) => {
     const ft = parseFeet(String(text).replace(/′/g, "'").replace(/″/g, '"'))
@@ -249,7 +251,7 @@ export function ZoneMain({ obj }) {
   }
   return (
     <div aria-label="Zone settings" style={{ padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Zone</span><CardLock obj={obj} /></div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Zone · {kind}</span><CardLock obj={obj} /></div>
       <LockedFields locked={locked}>
         <InlineField label="Name"><TextInput words aria="Zone name" value={obj.label || ''} onCommit={t => commitObjectUpdate(obj.id, { label: t })} /></InlineField>
         <Grid2>
