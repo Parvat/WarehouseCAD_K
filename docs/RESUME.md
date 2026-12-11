@@ -2,6 +2,14 @@
 
 Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 
+**zones-fix (2026-12-11, PP away; branch from round2 256a498; design/zone2.png):** zones restored to panels-simple
+(types Office / Washroom / Staging / Custom zone — utils/zones.js ZONE_KINDS; the Properties card; type-based Check rules;
+layer; old files load typed), round2's two sizes and double-click editing kept; placing by click (utils/zonePlace.js
+ZONE_PLACE_ITEMS / startZonePlace: a ready-made box follows the mouse with its size hint, Esc cancels); Shape sizes 18″;
+the zone bar Type ▾ · colour · + Door · Copy · Delete; zone doors (render/zoneDoors.js, canvas2/zoneDoorStore.js — the way
+in for Check, in the PDF); the left rail's Sections list (Section, Custom shape, the zone types — studio/StudioTools.jsx
+SectionsFlyout); Generate / Export at the rail's foot (studio/RailActions.jsx). Tests REG-zf-*.
+
 **round2 (2026-12-11, PP away; branch from master 29d41b3; design/round2-final.png):** the chrome moved (Undo/Redo
 bottom-left, Generate/Export above it, Fit in the tool pill, no top-right bar, bottom-right bar 240 wide with View · Text ·
 Layers · Check · ? icons); bar popups left of the right panel or straight up (StudioFrame.jsx BarPopup); Checks only in the

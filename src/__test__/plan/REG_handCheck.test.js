@@ -11428,6 +11428,9 @@ describe('REG — the hand check by real clicks', () => {
 
     onceIt('REG-r2-zone (click): (rack-round2 5) an office dragged over a selective removes nothing — the rack shows red while dragging; after the drop the zone\'s bar reads "Covers R1" with Remove racks and Keep; Keep: the rack stays, red, its covered positions off usable, the bar quiet; dragged off: no red; back over it and Remove racks: the covered bays go, one undo puts them back', async () => {
       const { ids: [sel, zone] } = await rf_openFloorWith(fp => [rf_selective(fp, 0, 0), { type: 'zone_office', label: 'Office', x: fp.x + fp.width / 2 - rfFt(30), y: fp.y + fp.height / 2 - rfFt(2), width: rfFt(8), height: rfFt(8), layerId: 'zones' }], 0.5)
+      // (zones-fix) the view 300 px right: the office (30 ft left of the middle) sat at x 40, under the left rail — taller now
+      // that Generate and Export are at its foot (the click went to the rail, not the plan)
+      await L.S('S.setState({ panX: S.getState().panX + 300 })'); await L.page.waitForTimeout(300)
       const racks = () => L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).map(o => o.id + ":" + (o.beams || []).length).join(" ")')
       const r0 = await racks(), u0 = (await r2Card())
       const zc = await L.toScreen(await rf_centreOf(zone)), sc = await L.toScreen(await rf_centreOf(sel))

@@ -107,7 +107,10 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | round2: one type scale in the chrome (13/600, 11/400, 12.5/400, 12.5/500, 24/600 — src/studio/type.js) | 1 | Done |
 | round2: row numbers turned along the row, one line; first / last / every 5th when they would touch; PDF prints all | 1 | Done |
 | round2: building card — flip arrow (asks first: Flip | Cancel; one undo restores all), WALL (Solid / Hollow / Hatch / Line, thickness, colour) on the plan and the PDF | 1 | Done |
-| round2: zones — one plain Zone in the Sections tool, name and two sizes on the plan, typed in place, bar of colours + delete; no kinds | 1 | Done |
+| round2: zones — one plain Zone in the Sections tool, name and two sizes on the plan, typed in place, bar of colours + delete; no kinds | 1 | Replaced by zones-fix |
+| zones-fix: zone types back (Office, Washroom, Staging, Custom zone; card, Check rules, layer; old files typed); placed by click (a ready-made box follows the mouse, size hint, Esc cancels); readable sizes and names | 1 | Done |
+| zones-fix: zone bar Type ▾ · one colour button (shared 10) · + Door · Copy · Delete; zone doors (click an edge, drag, double-click width / offset, Delete; the way in for Check; PDF); Copy with the paste ghost | 1 | Done |
+| zones-fix: the left bar's Sections tool (Section, Custom shape, then the zone types); Generate and Export at the rail's foot under a divider; the pill: Select · Pan · Fit … | 1 | Done |
 | round2: double-click any plan label to type it in place (canvas2/planEdit.js); no text or dimension options in the floating bar | 1 | Done |
 | Panel fields with no data yet: rack Line / Fill / Pallet slots / Label size, beam-rack BOM setup, lane arrows, building outside sizes and name on plan, grid lines and letters, aisle width on plan, door clear area and number on plan, zone pattern / name on plan / area, dimension text size and colour | 1 | Todo — questions for PP (panels-simple) |
 | Not reachable after panels-simple (the old tabs had them): Text Font, Underline, Strikethrough, Line height, Letter spacing; the summary's lost-by-reason breakdown, positions per 1,000 sq ft, frames and rack-line counts, one line per elevation; building size, clear height and sprinklers with nothing selected | 1 | Todo — questions for PP (panels-simple) |
