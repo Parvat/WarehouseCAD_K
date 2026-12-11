@@ -6,15 +6,17 @@ import { readFileSync } from 'node:fs'
 import { TOOLS, RAIL } from '../../studio/iconData'
 
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').split('\r\n').join('\n')
-const FRAME = ['studio/StudioFrame.jsx', 'studio/StudioTools.jsx', 'studio/Icon.jsx', 'App.jsx', 'components/Toolbar/TopBar.jsx', 'canvas2/Canvas2.jsx']
+const FRAME = ['studio/StudioFrame.jsx', 'studio/StudioTools.jsx', 'studio/RailActions.jsx', 'studio/Icon.jsx', 'App.jsx', 'components/Toolbar/TopBar.jsx', 'canvas2/Canvas2.jsx']
 
 describe('ST — the frame', () => {
   it('ST-islands: top-left, top-right, rail, flyout, right card, tool pill, bottom-left, bottom-right at the mockup\'s places and sizes', () => {
     const f = read('studio/StudioFrame.jsx'), t = read('studio/StudioTools.jsx'), css = read('studio/studio.css')
     expect(f).toMatch(/data-island="top-left" style=\{\{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' \}\}/)
-    // (round2) the top-right bar is gone: Generate and Export at the left bar's foot, just above the bottom-left bar
+    // (round2) the top-right bar is gone; (zones-fix) Generate and Export at the foot of the rail, under a divider — no
+    // left-actions island (was: just above the bottom-left bar)
     expect(/data-island="top-right"/.test(f)).toBe(false)
-    expect(f).toMatch(/data-island="left-actions" style=\{\{ left: 16, bottom: 'calc\(68px \+ var\(--tally-lift, 0px\)\)', flexDirection: 'column'/)
+    expect(/data-island="left-actions"/.test(f)).toBe(false)
+    expect(t).toMatch(/<span style=\{\{ width: 24, height: 1, background: '#3A403C', margin: '4px 0' \}\} \/>\n\s+<RailActions \/>\n\s+<\/div>/)
     expect(f).toMatch(/export const PANEL_TOP = 16/)   // (round2: the panel from the top — was: top 76)
     expect(f).toMatch(/right: 16, top: PANEL_TOP, width: PANEL_W, maxHeight,/)   // (panels-simple: 240 wide — was: the 300 card)
     expect(f).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{PANEL_TOP \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 84px\)'/)   // (ui-polish-4: 12px above the bottom-right island on the open Tally drawer; round2: from the top, 8px above the bar — was: 76 and 152px)
@@ -39,10 +41,10 @@ describe('ST — the frame', () => {
     expect(app).toMatch(/import '\.\/studio\/studio\.css'/)
   })
   it('ST-labels: Generate on an empty plan, Regenerate once racks exist; Check carries the count chip; Export is the mint primary', () => {
-    const f = read('studio/StudioFrame.jsx')
-    expect(f).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)
+    const f = read('studio/StudioFrame.jsx'), ra = read('studio/RailActions.jsx')   // (zones-fix: Generate and Export in the rail)
+    expect(ra).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)
     expect(f).toMatch(/<span data-check-dots[^>]*><Dots p=\{all\} onDot=\{onDot\} \/><\/span>/)   // (panels-simple: the Summary card's dots, the whole layout — was: one count chip)
-    expect(f).toMatch(/background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Export</)
+    expect(ra).toMatch(/background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Export</)
   })
   it('ST-scrollbars: one global scrollbar style — thin, 8px, the mockup\'s thumb and border; no other scrollbar rule', () => {
     const css = read('studio/studio.css'), idx = read('index.css')
@@ -65,7 +67,7 @@ describe('ST — the frame', () => {
     // the idle rule leaves pressed buttons out — its :not() chain outranks the active rule otherwise
     expect(css).toMatch(/\.st-island button:not\(:disabled\):not\(\.st-primary\):not\(\.st-ghost\):not\(\[aria-selected="true"\]\):not\(\[aria-pressed="true"\]\):not\(\[data-card-body\] \*\):not\(\[data-card-dark\] \*\):hover,\n\.st-pill button:not\(:disabled\):not\(\.st-primary\):not\(\.st-ghost\):not\(\[aria-pressed="true"\]\):not\(\[data-pen-options\] \*\):hover \{ background:#2A2F2C !important; \}/)
     expect(css).toMatch(/\[aria-pressed="true"\]:not\(:disabled\):not\(\[data-pen-options\] \*\):hover \{ background:#355A47 !important; \}/)
-    expect(read('studio/StudioFrame.jsx')).toMatch(/className="st-primary" title="Export PDF"/)
+    expect(read('studio/RailActions.jsx')).toMatch(/className="st-primary" title="Export PDF"/)   // (zones-fix — was StudioFrame.jsx)
   })
   it('ST-keys: F Fill racking, G Row group, S Split, M Measure (and V P L T) — the keyboard and the tool hints agree; STUDIO.md §5 lists them', () => {
     const kb = read('hooks/useKeyboardShortcuts.js'), ft = read('components/LeftPanel/FloatingToolbar.jsx')

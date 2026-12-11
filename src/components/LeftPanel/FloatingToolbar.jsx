@@ -41,7 +41,7 @@ import {
   /* zones */
   LandPlot,
 } from 'lucide-react'
-import { ZONE_TOOL } from '../../canvas2/zoneTool'   // (round2, item 7) Zone: the Sections tool's dropdown
+import { ZONE_PLACE_ITEMS, startZonePlace } from '../../utils/zones'   // (zones-fix) the zone types: the rail's Sections list
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { layerForType } from '../../utils/layers'
 import { levelsFor } from '../../utils/rackLevels'
@@ -50,7 +50,7 @@ import { TOOLS } from '../../constants'
 import { DRAW_SHAPES, pickDrawTool } from '../../utils/drawTool'
 import { FILL_TOOL } from '../../utils/fillTool'
 import { endTool, useMeasureMode, toggleMeasure } from '../../utils/toolSwitch'
-import { StudioRail, StudioFlyout, StudioToolPill } from '../../studio/StudioTools'
+import { StudioRail, StudioFlyout, StudioToolPill, SectionsFlyout } from '../../studio/StudioTools'
 import { ROW_GROUP_TOOL } from '../../utils/rowGroupTool'
 import { SPLIT_TOOL } from '../../utils/splitTool'
 import { CROSS_AISLE_TOOL } from '../../utils/crossAisleCut'
@@ -1200,20 +1200,23 @@ export function FloatingToolbar({ studio = false } = {}) {
        { id:'dimension', label:'Dimension', icon:'Dimension', kind:'object', on: !measuring && activeTool === DIM_TOOL, onClick: (e) => pickDimTool(useCanvasStore, !!(e && e.detail > 1)), title: 'Dimension — click two things, then where the line goes (double-click: keep it on)' }],
     ]
     const lineTools = []   // (d1-final) Line tools left the pill — Line is in the Draw flyout; Dimension and Freehand draw nothing in canvas2 yet
-    // the Section tool (canvas2/sectionTool.js): its two ways of drawing, R and P while its menu is open; (round2, item 7) and Zone —
-    // drag a box, it is placed (canvas2/zoneTool.js), Z while the menu is open. No other way adds a zone.
-    const sectionTools = [tool('section-rect', SECTION_RECT_TOOL, 'Rectangle', 'Custom area', { kind:'object', keyName:'R' }), tool('section-pen', SECTION_PEN_TOOL, 'Custom shape', 'Freehand', { keyName:'P' }),
-      tool('zone', ZONE_TOOL, 'Zone', 'Zones', { kind:'rail', keyName:'Z', title:'Zone — drag a box: it is placed' })]
-    const sec = SECTIONS.find(x => x.id === flyout)
+    // (zones-fix) the rail's last button, Sections: its list — Section (the Section tool, canvas2/sectionTool.js: Rectangle, R;
+    // its Custom shape beside it, P), then the zone types (utils/zones.js ZONE_PLACE_ITEMS, placed by startZonePlace). Was the
+    // tool pill's Section ▾ menu (Rectangle, Custom shape, Zone).
+    const RAIL = [...SECTIONS, { id:'sections', label:'Sections' }]
+    const sectionRect = tool('section-rect', SECTION_RECT_TOOL, 'Section', 'Custom area'), sectionPen = tool('section-pen', SECTION_PEN_TOOL, 'Custom shape', 'Freehand')
+    const sec = RAIL.find(x => x.id === flyout)
     return (
       <>
-        <StudioRail sections={SECTIONS} open={flyout} onOpen={setFlyout} onSettings={() => openSetup('settings')} />
+        <StudioRail sections={RAIL} open={flyout} onOpen={setFlyout} onSettings={() => openSetup('settings')} />
         {/* (rack-design) Racking: its own compact library (studio/RackLibrary.jsx — design/rack-library.png) */}
         {sec && sec.id === 'racking' && <RackLibrary items={secItems(sec).filter(it => !RACK_LIBRARY_HIDDEN.has(it.id))} onPick={pickItem}
           onKeep={keepItem} onClose={() => setFlyout(null)} />}
-        {sec && sec.id !== 'racking' && <StudioFlyout section={sec} items={secItems(sec)} onPick={pickItem} onClose={() => setFlyout(null)}
+        {sec && sec.id === 'sections' && <SectionsFlyout section={sec} rect={sectionRect} pen={sectionPen} zones={ZONE_PLACE_ITEMS}
+          onZone={startZonePlace} onClose={() => setFlyout(null)} />}
+        {sec && sec.id !== 'racking' && sec.id !== 'sections' && <StudioFlyout section={sec} items={secItems(sec)} onPick={pickItem} onClose={() => setFlyout(null)}
           onKeep={sec.id === 'draw' ? (it => selectShape(it, true)) : sec.id === 'structural' ? keepItem : null} keeps={sec.id === 'structural' ? (it => !!it.one) : null} />}
-        <StudioToolPill groups={groups} lineTools={lineTools} sections={sectionTools}
+        <StudioToolPill groups={groups} lineTools={lineTools}
           penOptions={activeTool === TOOLS.FREEHAND && !measuring && (
             <PenOptions prefs={penPrefs} setPrefs={setPenPrefs} place="above"
               strokeColor={strokeColor} setStrokeColor={setStrokeColor} selectedStroke={selectedStroke}/>

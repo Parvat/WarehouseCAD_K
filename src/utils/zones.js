@@ -52,3 +52,17 @@ export function plainZone(o) {
   const label = (o.label && String(o.label).trim()) || OLD_KIND_NAME[o.type] || 'Zone'
   return { ...o, type: ZONE_TYPE, label }
 }
+
+// STUB (zones-fix-bar) — replaced by the zones agent's version on merge
+/** The zone types the left bar's Sections list places, in order. */
+export const ZONE_PLACE_ITEMS = [
+  { id: 'zone_office', label: 'Office', icon: 'Office' },
+  { id: 'zone_washroom', label: 'Washroom', icon: 'Washroom' },
+  { id: 'zone_staging', label: 'Staging', icon: 'Staging' },
+  { id: 'zone_custom', label: 'Custom zone', icon: 'Custom area' },
+]
+/** Starts placing a zone of type `typeId` (the stub: today's Zone tool, drag a box). */
+export async function startZonePlace(typeId) { // eslint-disable-line no-unused-vars
+  const [{ useCanvasStore }, { ZONE_TOOL }] = await Promise.all([import('../store/useCanvasStore'), import('../canvas2/zoneTool')])
+  useCanvasStore.getState().setActiveTool(ZONE_TOOL)
+}

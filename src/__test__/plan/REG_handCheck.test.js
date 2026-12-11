@@ -26,12 +26,20 @@ if (!globalThis.document.querySelector) globalThis.document.querySelector = () =
 if (!globalThis.localStorage) { const m = new Map(); globalThis.localStorage = { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), clear: () => m.clear() } }
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').split('\r\n').join('\n')
 const FP = /^fp_/
-/** (round2 zones) A zone drawn as a user would: the Sections tool's dropdown (the dashed box in the tool bar) → Zone, a
+/** (zones-fix) The left bar's Sections list — the rail's Sections button (opened only when it is not open already) → the
+ *  list (role menu "Sections"): Section (its Custom shape beside it), then the zone types. The one way the tests open it. */
+async function sectionsList(L) {
+  const menu = L.page.getByRole('menu', { name: 'Sections' })
+  if (!(await menu.count())) { await L.page.locator('[data-island="rail"]').getByRole('button', { name: 'Sections', exact: true }).click(); await L.page.waitForTimeout(150) }
+  return menu
+}
+/** The Generate / Regenerate button at the left bar's foot (zones-fix; was the left-actions island). */
+const railGenerate = (L) => L.page.locator('[data-island="rail"]').getByRole('button', { name: /^(Re)?[Gg]enerate$/ })
+/** (round2 zones; zones-fix: the left bar's Sections list → Custom zone) A zone drawn as a user would: → Zone, a
  *  drag from world point a to b on the plan — it is placed and the tool goes back to Select. Returns the new zone or null. */
 async function zoneByTool(L, a, b, { alt = false } = {}) {
   const z0 = await L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
-  await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(120)
-  await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await L.page.waitForTimeout(120)
+  await (await sectionsList(L)).getByRole('menuitem', { name: 'Custom zone', exact: true }).click(); await L.page.waitForTimeout(120)
   const p = await L.toScreen(a), q = await L.toScreen(b)
   if (alt) await L.page.keyboard.down('Alt')
   await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(q.x, q.y, { steps: 6 }); await L.page.mouse.up()
@@ -3233,7 +3241,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.getByRole('tabpanel', { name: 'BOM' }).getByRole('button', { name: 'Tally', exact: true }).click(); await L.page.waitForTimeout(500)
       await L.page.getByRole('button', { name: 'Close BOM' }).click(); await L.page.waitForTimeout(150)   // (panels-simple) the BOM window closed: its Esc is its own
       const drawer = L.page.getByRole('region', { name: 'Tally' }), focusBtn = drawer.getByRole('button', { name: 'Focus' })
-      const CHROME = ['rail', 'tool-pill', 'top-left', 'left-actions', 'right-card']   // (round2: the left bar's foot — Generate, Export — was: top-right)
+      const CHROME = ['rail', 'tool-pill', 'top-left', 'right-card']   // (zones-fix: Generate, Export are in the rail — was: the left-actions island; round2: was top-right)
       const shown = () => L.page.evaluate((ks) => ks.filter(k => { const e = document.querySelector(`[data-island="${k}"]`); return e && e.getBoundingClientRect().width > 0 }), CHROME)
       expect(await shown()).toEqual(CHROME)
       await focusBtn.click(); await L.page.waitForTimeout(500)
@@ -3851,7 +3859,7 @@ describe('REG — the hand check by real clicks', () => {
       const x0 = b.x0 + (b.x1 - b.x0) * 0.12, y0 = b.y0 + (b.y1 - b.y0) * 0.4
       const { w, h } = await placePairs([{ id: 'xa', x: x0, y: y0, genSection: 1 }, { id: 'xb', x: x0 + 25 * gs + 5 * gs, y: y0, genSection: 2 }])
       await L.page.getByRole('button', { name: 'Fit', exact: true }).click(); await L.page.waitForTimeout(300)
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       await sectionWith({ x: x0 - 3 * gs, y: y0 - 6 * gs }, { x: x0 + 2 * w + 5 * gs + 3 * gs, y: y0 + h + 6 * gs }, 'custom')
       const card = L.page.getByRole('region', { name: 'Properties' })
       for (const [name, v] of [['Aisle to pick (ft)', '7'], ['Space to move (ft)', '5']]) { const f = card.getByRole('spinbutton', { name }); await f.click(); await f.fill(v)   /* (dimensions H: a length field) */; await f.press('Enter'); await L.page.waitForTimeout(100) }
@@ -3889,7 +3897,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await marks(), listed(before)]).toEqual([1, 1])
       await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(150)
       // a Pallet jack section over both (5 ft to move): neither
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       await sectionWith({ x: xL - 3 * gs, y: yTop - 4 * gs }, { x: xL + w + 3 * gs, y: yTop + 2 * h + 8.5 * gs + 4 * gs }, 'pallet_jack')
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
       const after = await checkItems()
@@ -3900,7 +3908,7 @@ describe('REG — the hand check by real clicks', () => {
       await open()
       await clearRacks()
       const b = await innerBox()
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       const a0 = { x: b.x0 + (b.x1 - b.x0) * 0.04, y: b.y0 + (b.y1 - b.y0) * 0.06 }, a1 = { x: b.x0 + (b.x1 - b.x0) * 0.6, y: b.y0 + (b.y1 - b.y0) * 0.94 }
       await onCanvasAll([a0, a1]); await drawRect(a0, a1)
       await L.page.getByRole('region', { name: 'Properties' }).getByRole('combobox', { name: 'Section equipment' }).selectOption('vna'); await L.page.waitForTimeout(150)
@@ -3962,7 +3970,7 @@ describe('REG — the hand check by real clicks', () => {
       const b = await innerBox()
       const ask = () => L.page.getByRole('alertdialog', { name: 'Make this a section?' })
       // drawn: no question; the card sets its Equipment
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       const a0 = { x: b.x0 + (b.x1 - b.x0) * 0.04, y: b.y0 + (b.y1 - b.y0) * 0.06 }, a1 = { x: b.x0 + (b.x1 - b.x0) * 0.5, y: b.y0 + (b.y1 - b.y0) * 0.94 }
       await onCanvasAll([a0, a1]); await drawRect(a0, a1)
       expect([await ask().count(), await L.page.getByRole('alertdialog').count()]).toEqual([0, 0])
@@ -4000,7 +4008,7 @@ describe('REG — the hand check by real clicks', () => {
       await onCanvasAll([g0, g1]); await L.drag(g0, g1); await L.page.waitForTimeout(600)
       const placedN = () => L.page.getByRole('status', { name: 'Racks placed' }).count()
       expect([await ask().count(), await placedN()]).toEqual([0, 1])
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       const c0 = { x: b.x0 + (b.x1 - b.x0) * 0.56, y: b.y0 + (b.y1 - b.y0) * 0.7 }, c1 = { x: b.x0 + (b.x1 - b.x0) * 0.9, y: b.y0 + (b.y1 - b.y0) * 0.92 }
       await onCanvasAll([c0, c1]); await drawRect(c0, c1)
       expect([await ask().count(), await placedN()]).toEqual([0, 0])
@@ -4194,12 +4202,12 @@ describe('REG — the hand check by real clicks', () => {
     /* ── Sections (utils/sectionAreas.js, canvas2/sectionTool.js): named areas drawn on the plan, by real mouse ── */
     const secsNow = () => L.S('return S.getState().objects.filter(o => o.type === "section_area").map(o => ({ id: o.id, label: o.label, shape: o.shape, x: o.x, y: o.y, w: o.width, h: o.height, pts: o.pts || null }))')
     const racksNow = () => L.S('return JSON.stringify(S.getState().objects.filter(o => /^rack_/.test(o.type)).map(o => [o.id, o.x, o.y, o.width, o.height, o.rotation || 0]))')
+    /** (zones-fix) the left bar's Sections list → Section (the Rectangle — was the pill's Section ▾ → Rectangle) or Custom shape */
     const sectionTool = async (which) => {
-      await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(150)
-      await L.page.getByRole('menu', { name: 'Section' }).getByRole('menuitem', { name: which }).click(); await L.page.waitForTimeout(150)
+      await (await sectionsList(L)).getByRole('menuitem', { name: which, exact: true }).click(); await L.page.waitForTimeout(150)
     }
     /** a section around world box a–b, with the Rectangle */
-    const drawRect = async (a, b) => { await sectionTool('Rectangle'); await L.drag(a, b); await L.page.waitForTimeout(200) }
+    const drawRect = async (a, b) => { await sectionTool('Section'); await L.drag(a, b); await L.page.waitForTimeout(200) }
     const ft = async (n) => n * (await gs7())
     /** a top-left corner inside the building where a section's name label lands on clear floor (a press there picks the
      *  building's floor, no rack) — sections are drawn inside the building since round 3 */
@@ -4222,20 +4230,20 @@ describe('REG — the hand check by real clicks', () => {
     /** every world point on the canvas itself (not under an island), as a real press needs */
     const onCanvasAll = async (ws) => { for (const w of ws) { const q = await L.toScreen(w); expect([w, await L.page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, q)]).toEqual([w, 'CANVAS']) } }
 
-    it('REG-section-draw (click): the Section tool after Pan — Rectangle: a drag draws Section 1 (one undo, back to Pan, selected); Custom shape (P in its menu): clicks and a double-click draw Section 2; a click on the first point closes too; a draw over a neighbour snaps to its edge', async () => {
+    it('REG-section-draw (click): the Section tool (zones-fix: the left bar\'s Sections list — was: the pill after Pan) — Section (the rectangle): a drag draws Section 1 (one undo, back to Pan, selected); Custom shape (P in its menu): clicks and a double-click draw Section 2; a click on the first point closes too; a draw over a neighbour snaps to its edge', async () => {
       await openSections()
       const f = await fpOf(), at = (fx, fy) => ({ x: f.x + f.width * fx, y: f.y + f.height * fy })
       const pill = await L.page.getByRole('toolbar', { name: 'Drawing tools' }).getByRole('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))
-      expect(pill.slice(0, 3)).toEqual(['Select', 'Pan', 'Section'])
+      expect(pill.slice(0, 3)).toEqual(['Select', 'Pan', 'Fit'])   // (zones-fix — was: Select, Pan, Section)
       const h0 = await hist7()
-      await sectionTool('Rectangle')
+      await sectionTool('Section')
       expect([await L.S('return S.getState().activeTool'), await L.page.locator('[data-mode-bar="section"] [data-mode-hint]').textContent()]).toEqual(['section_rect', 'Drag to draw a section'])
       await onCanvasAll([at(0.05, 0.1), at(0.3, 0.4)])
       await L.drag(at(0.05, 0.1), at(0.3, 0.4)); await L.page.waitForTimeout(200)
       let s1 = (await secsNow())
       expect([s1.map(x => [x.label, x.shape]), (await hist7()) - h0, await L.S('return S.getState().activeTool'), await L.selected()]).toEqual([[['Section 1', 'rect']], 1, 'pan', ['section_area']])
-      // Custom shape by its key in the open menu (P): clicks, then a double-click closes it
-      await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(150)
+      // Custom shape by its key in the open list (P): clicks, then a double-click closes it
+      await sectionsList(L)
       await L.page.keyboard.press('p'); await L.page.waitForTimeout(150)
       expect([await L.S('return S.getState().activeTool'), await L.page.locator('[data-mode-bar="section"] [data-mode-hint]').textContent()]).toEqual(['section_pen', 'Pen: click points, double-click to close'])
       const pts = [at(0.35, 0.1), at(0.6, 0.1), at(0.6, 0.4), at(0.35, 0.4)]
@@ -4530,7 +4538,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(lonely(await snapXs(), Ld - 1, Ld + 1, tol * 2)).toBe(Ld)
       // drawing: the first corner pressed 4 px right of it lands on it (a guide shows); with Alt it stays where pressed
       const drawAt = async (alt) => {
-        await sectionTool('Rectangle')
+        await sectionTool('Section')
         const p0 = await L.toScreen({ x: Ld + off, y: b.y0 + H * 0.12 }), p1 = await L.toScreen({ x: Ld + W * 0.05, y: b.y0 + H * 0.3 })
         if (alt) await L.page.keyboard.down('Alt')
         await L.page.mouse.move(p0.x, p0.y); await L.page.mouse.down(); await L.page.mouse.move(p1.x, p1.y, { steps: 6 }); await L.page.waitForTimeout(80)
@@ -4878,7 +4886,7 @@ describe('REG — the hand check by real clicks', () => {
 
     it('REG-section-generate (click): Generate / Regenerate is off with 2 or more sections in the building — titled Fill each section with Fill racking; with 1, it works as before', async () => {
       await openSections()
-      const b = await innerBox(), gen = L.page.locator('[data-island="left-actions"] button').filter({ hasText: /Generate|Regenerate/ })
+      const b = await innerBox(), gen = railGenerate(L)
       await drawIn(b, 0.05, 0.05, 0.3, 0.3)
       expect([await gen.isDisabled(), await gen.getAttribute('title')]).toEqual([false, null])
       const s2 = await drawIn(b, 0.5, 0.05, 0.8, 0.3)
@@ -4913,7 +4921,7 @@ describe('REG — the hand check by real clicks', () => {
       await onCanvasAll([...A, ...Bb])
       // drawn and dragged with Alt held (sections-3): no snap — the 2 ft between them stays (under 8 screen px, Section 2's edge
       // would snap onto Section 1's), and the drag stops only at Section 2's edge
-      const altRect = async (a, c) => { await sectionTool('Rectangle'); await L.page.keyboard.down('Alt'); await L.drag(a, c); await L.page.waitForTimeout(200); await L.page.keyboard.up('Alt') }
+      const altRect = async (a, c) => { await sectionTool('Section'); await L.page.keyboard.down('Alt'); await L.drag(a, c); await L.page.waitForTimeout(200); await L.page.keyboard.up('Alt') }
       await altRect(A[0], A[1]); const sa = (await secsNow()).slice(-1)[0]
       await altRect(Bb[0], Bb[1])
       // no warning yet: the aisle is as wide as it was
@@ -5647,7 +5655,7 @@ describe('REG — the hand check by real clicks', () => {
     const runGenerate = async (maxRunFt = null) => {
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       // (the card may still be open from the last run: the button would close it)
-      if (!await L.page.locator('div[aria-label="Generate"]').count()) { await L.page.locator('[data-island="left-actions"] button').filter({ hasText: /Generate|Regenerate/ }).click(); await L.page.waitForTimeout(250) }
+      if (!await L.page.locator('div[aria-label="Generate"]').count()) { await railGenerate(L).click(); await L.page.waitForTimeout(250) }
       // the card's Max run typed (a shorter one makes Generate cut its rows with cross-aisles)
       if (maxRunFt != null) { const f = L.page.locator('div[aria-label="Generate"]').getByLabel('Max rack run (ft)'); await f.click(); await f.fill(String(maxRunFt)); await L.page.waitForTimeout(150) }
       const go = L.page.locator('div[aria-label="Generate"]').getByRole('button', { name: /^(Regenerate|Generate)$/ })
@@ -8928,9 +8936,7 @@ describe('REG — the hand check by real clicks', () => {
         if (await more.count()) await check('rack More menu', more, more, () => L.page.getByRole('menu', { name: 'More' }))
         await L.page.keyboard.press('Escape'); await L.S('S.getState().clearSelection()'); await wait(150)
       }
-      // the Zone pill menu (opens above the pill) and the Layout menu (below its button)
-      const zoneBtn = L.page.getByRole('button', { name: 'Zone', exact: true })
-      if (await zoneBtn.count()) await check('zone pill menu', zoneBtn, zoneBtn, () => L.page.getByRole('menu', { name: 'Zones' }))
+      // the Layout menu (below its button) — (zones-fix: no Zone pill menu; the Sections list is a rail flyout)
       const lm = L.page.getByRole('button', { name: 'Layout menu' })
       await check('layout menu', lm, lm, () => L.page.getByRole('menu', { name: 'Layout menu' }))
       // the Text panel's size fields
@@ -10406,7 +10412,7 @@ describe('REG — the hand check by real clicks', () => {
     const zoneMake = (at) => async (rec) => {
       const zonesNow = () => L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
       const before = await zonesNow()
-      const pick = async () => { await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150); await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await wait(150) }
+      const pick = async () => { await (await sectionsList(L)).getByRole('menuitem', { name: 'Custom zone', exact: true }).click(); await wait(150) }   // (zones-fix: the left bar's Sections list — was the pill's Section ▾ → Zone)
       await pick()
       await L.page.mouse.move(at.x, at.y); await L.page.mouse.down(); await L.page.mouse.move(at.x + 60, at.y + 45, { steps: 4 }); await L.page.keyboard.press('Escape'); await wait(100); await L.page.mouse.up(); await wait(200)
       rec('tool: Esc cancels', (await zonesNow()).length === before.length, { added: (await zonesNow()).length - before.length })
@@ -15765,14 +15771,13 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.click(fq.x, fq.y, { button: 'right' }); await wait(200)
       expect(await L.page.getByRole('menu', { name: 'Floor' }).getByRole('menuitem').allTextContents()).toEqual(expect.not.arrayContaining([expect.stringMatching(/zone/i)]))
       await L.page.keyboard.press('Escape'); await wait(150)
-      await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150)
-      expect(await L.page.getByRole('menu', { name: 'Section' }).getByRole('menuitem', { name: 'Zone', exact: true }).count()).toBe(1)
+      // (zones-fix: the left bar's Sections list — Custom zone; was the pill's Section ▾ → Zone)
+      expect(await (await sectionsList(L)).getByRole('menuitem', { name: 'Custom zone', exact: true }).count()).toBe(1)
       await L.page.keyboard.press('Escape'); await wait(150)
       const zones = () => L.S('return S.getState().objects.filter(o => /^zone_/.test(o.type)).map(o => o.id)')
       const n0 = (await zones()).length
       // Esc during the drag: none
-      await L.page.getByRole('button', { name: 'Section', exact: true }).click(); await wait(150)
-      await L.page.getByRole('menuitem', { name: 'Zone', exact: true }).click(); await wait(150)
+      await (await sectionsList(L)).getByRole('menuitem', { name: 'Custom zone', exact: true }).click(); await wait(150)
       expect(await L.S('return S.getState().activeTool')).toBe('zone_rect')
       const p = await L.toScreen(a), q = await L.toScreen(b)
       await L.page.mouse.move(p.x, p.y); await L.page.mouse.down(); await L.page.mouse.move(q.x, q.y, { steps: 5 }); await L.page.keyboard.press('Escape'); await wait(100); await L.page.mouse.up(); await wait(250)
@@ -15884,7 +15889,7 @@ describe('REG — the hand check by real clicks', () => {
       return { mode, right: Math.round(mode === 'up' ? i.x + i.width - (b.x + b.width) : c.x - (b.x + b.width)), gap: Math.round(i.y - (b.y + b.height)), overPanel: r2Over(b, c), overPill: r2Over(b, pill) }
     }
 
-    onceIt('REG-r2-bars (click): round2, move only — no top-right bar; the bottom-left bar Hub · − · % · + | Undo · Redo (each one step); Regenerate and Export at the left bar\'s foot, just above the bottom-left bar, their own size and colour (Regenerate opens its card, again closes it); Fit in the tool pill right after Section; the right panel from the top (16) to 8 px above the bottom-right bar, scrolling inside; the bottom-right bar exactly 240 wide, its right edge on the panel\'s: View · Text · Layers icons named on hover, Check with its dots, ?', async () => {
+    onceIt('REG-r2-bars (click): round2, move only — no top-right bar; the bottom-left bar Hub · − · % · + | Undo · Redo (each one step); Regenerate and Export at the left bar\'s foot (zones-fix: the bottom of the rail, under a divider after Project settings — was a floating island just above the bottom-left bar), their own icon, text style and colour (Regenerate opens its card, again closes it); Fit in the tool pill right after Pan (zones-fix: was after Section); the right panel from the top (16) to 8 px above the bottom-right bar, scrolling inside; the bottom-right bar exactly 240 wide, its right edge on the panel\'s: View · Text · Layers icons named on hover, Check with its dots, ?', async () => {
       await open()
       expect(await L.page.locator('[data-island="top-right"]').count()).toBe(0)
       // the bottom-left bar: zoom, a thin divider, Undo, Redo
@@ -15902,19 +15907,26 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().objects.length')).toBe(n1)
       await bl.getByRole('button', { name: 'Undo' }).click(); await L.page.waitForTimeout(300)
       expect(await L.S('return S.getState().objects.length')).toBe(n0)
-      // Regenerate and Export: the left bar's foot — x 16, between the rail and the bottom-left bar
-      const la = L.page.locator('[data-island="left-actions"]'), lab = await r2Box(la), blb = await r2Box(bl), rail = await r2Box(L.page.locator('[data-island="rail"]'))
-      expect([Math.round(lab.x), Math.round(blb.y - (lab.y + lab.height)), lab.y >= rail.y + rail.height]).toEqual([16, 8, true])
+      // Regenerate and Export: the left bar's foot (zones-fix — was the left-actions island over the bottom-left bar): the last
+      // things in the rail, under a divider after Project settings, inside its 48 px; the rail ends above the bottom-left bar
+      const railL = L.page.locator('[data-island="rail"]'), rail = await r2Box(railL), blb = await r2Box(bl)
+      const la = railL.locator('[data-rail-actions]'), lab = await r2Box(la), set = await r2Box(railL.getByRole('button', { name: 'Project settings' }))
+      expect([await L.page.locator('[data-island="left-actions"]').count(), lab.y > set.y + set.height, lab.x >= rail.x, lab.x + lab.width <= rail.x + rail.width, rail.y + rail.height < blb.y]).toEqual([0, true, true, true, true])
+      expect(await railL.evaluate(r => { const kids = [...r.children]; const i = kids.findIndex(k => k.matches('[data-rail-actions]')); return [i === kids.length - 1, kids[i - 1].tagName, kids[i - 1].getBoundingClientRect().height] })).toEqual([true, 'SPAN', 1])
       const gen = la.getByRole('button', { name: 'Regenerate' }), exp = la.getByRole('button', { name: 'Export' })
-      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.color, !!b.querySelector('svg'), b.textContent] })).toEqual(['32px', '12.5px', 'rgb(232, 234, 230)', true, 'Regenerate'])
-      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color] })).toEqual(['32px', '12.5px', '500', 'rgb(123, 211, 164)', 'rgb(15, 42, 31)'])
+      // Regenerate: its icon (the green Generate glyph) as a 36 px rail button, its name in the hover hint (12.5, white on green)
+      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.width, c.height, !!b.querySelector('svg')] })).toEqual(['36px', '36px', true])
+      await gen.hover(); await L.page.waitForTimeout(150)
+      expect(await la.getByRole('tooltip').evaluate(t => { const c = getComputedStyle(t); return [t.textContent, c.fontSize, c.color] })).toEqual(['Regenerate', '12.5px', 'rgb(255, 255, 255)'])
+      // Export: its green button and word at the button size, the word whole inside it
+      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color, b.textContent, b.scrollWidth <= b.clientWidth] })).toEqual(['32px', '12.5px', '500', 'rgb(123, 211, 164)', 'rgb(15, 42, 31)', 'Export', true])
       await gen.click(); await L.page.waitForTimeout(300)
       expect([await gen.getAttribute('aria-pressed'), await L.page.locator('div[aria-label="Generate"]').count()]).toEqual(['true', 1])
       await gen.click(); await L.page.waitForTimeout(300)
       expect([await gen.getAttribute('aria-pressed'), await L.page.locator('div[aria-label="Generate"]').count()]).toEqual(['false', 0])
-      // Fit: in the tool pill, right after Section; it fits the plan
+      // Fit: in the tool pill, right after Pan (zones-fix: the Section tool left the pill — was: right after Section); it fits the plan
       const pill = await L.page.locator('[data-island="tool-pill"]').getByRole('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))
-      expect(pill.indexOf('Fit')).toBe(pill.indexOf('Section') + 1)
+      expect([pill.indexOf('Fit'), pill.includes('Section')]).toEqual([pill.indexOf('Pan') + 1, false])
       expect(await r2Bar().getByRole('button', { name: 'Fit' }).count()).toBe(0)
       const fitBtn = L.page.locator('[data-island="tool-pill"]').getByRole('button', { name: 'Fit', exact: true })
       await fitBtn.click(); await L.page.waitForTimeout(300)
@@ -16111,7 +16123,7 @@ describe('REG — the hand check by real clicks', () => {
         await check(`${win} window`)
         await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
       }
-      const gen = L.page.locator('[data-island="left-actions"]').getByRole('button', { name: /^(Re)?[Gg]enerate$/ })
+      const gen = railGenerate(L)   // (zones-fix: in the rail — was the left-actions island)
       await gen.click(); await L.page.waitForTimeout(400)
       expect(await L.page.locator('div[aria-label="Generate"]').count()).toBe(1)
       await check('Generate card')
@@ -16137,5 +16149,50 @@ describe('REG — the hand check by real clicks', () => {
       await check('Details window', 20)
       expect(scanned.length).toBe(16)
     }, T)
+
+    /* ── zones-fix left bar ── */
+    onceIt('REG-zf-bar-sections (click): the left tool bar holds the Sections tool — the rail: the library sections, Sections, a divider, Project settings, a divider, Generate / Regenerate, Export; the centre pill has no Section or Zone, Fit right after Pan; Sections opens its list right of the rail: SECTIONS, Section (its Custom shape beside it), then the zone types Office, Washroom, Staging, Custom zone in that order; Esc closes it; R in the open list and the Section row both start the Section tool and a drag draws a section (one undo); Custom shape starts the pen; a zone row closes the list', async () => {
+      await open()
+      const rail = L.page.locator('[data-island="rail"]'), pill = L.page.locator('[data-island="tool-pill"]')
+      const names = await rail.getByRole('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim()))
+      expect([names.slice(0, 8), /^(Re)?[Gg]enerate$/.test(names[8]), names.slice(9)]).toEqual([['Floor Plans', 'Racking', 'Ops', 'Structural', 'Safety', 'Draw', 'Sections', 'Project settings'], true, ['Export']])
+      // dividers: one before Project settings, one before Generate
+      expect(await rail.evaluate(r => [...r.children].map(k => (k.tagName === 'SPAN' && k.getBoundingClientRect().height === 1 ? '|' : '•')).join(''))).toBe('•••••••|•|•')
+      const pn = await pill.getByRole('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))
+      expect([pn.includes('Section'), pn.includes('Sections'), pn.includes('Zone'), pn.indexOf('Fit')]).toEqual([false, false, false, pn.indexOf('Pan') + 1])
+      // the list: right of the rail, its caption, Section first, then the zone types in order
+      const menu = await sectionsList(L)
+      const rb = await rail.boundingBox(), mb = await menu.boundingBox()
+      expect([mb.x > rb.x + rb.width, await menu.locator('span').first().textContent(), await rail.getByRole('button', { name: 'Sections', exact: true }).getAttribute('aria-expanded')]).toEqual([true, 'Sections', 'true'])
+      expect(await menu.getByRole('menuitem').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))).toEqual(['Section', 'Custom shape', 'Office', 'Washroom', 'Staging', 'Custom zone'])
+      // Section and its Custom shape share the first row
+      const sb = await menu.getByRole('menuitem', { name: 'Section', exact: true }).boundingBox(), cb = await menu.getByRole('menuitem', { name: 'Custom shape', exact: true }).boundingBox()
+      expect([Math.round(sb.y), cb.x > sb.x + sb.width - 1]).toEqual([Math.round(cb.y), true])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      expect([await menu.count(), await L.S('return S.getState().activeTool')]).toEqual([0, 'select'])
+      // R in the open list: the Section tool
+      await sectionsList(L); await L.page.keyboard.press('r'); await L.page.waitForTimeout(150)
+      expect([await menu.count(), await L.S('return S.getState().activeTool')]).toEqual([0, 'section_rect'])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      // the Section row: a drag draws a section, one undo
+      const f = await fpOf(), at = (fx, fy) => ({ x: f.x + f.width * fx, y: f.y + f.height * fy })
+      const n0 = (await secsNow()).length, h0 = await hist7()
+      await (await sectionsList(L)).getByRole('menuitem', { name: 'Section', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect([await menu.count(), await L.S('return S.getState().activeTool'), await L.page.locator('[data-mode-bar="section"] [data-mode-hint]').textContent()]).toEqual([0, 'section_rect', 'Drag to draw a section'])
+      await onCanvasAll([at(0.05, 0.1), at(0.3, 0.4)])
+      await L.drag(at(0.05, 0.1), at(0.3, 0.4)); await L.page.waitForTimeout(250)
+      expect([(await secsNow()).length - n0, (await hist7()) - h0, await L.selected()]).toEqual([1, 1, ['section_area']])
+      // Custom shape: the pen
+      await (await sectionsList(L)).getByRole('menuitem', { name: 'Custom shape', exact: true }).click(); await L.page.waitForTimeout(150)
+      expect([await menu.count(), await L.S('return S.getState().activeTool')]).toEqual([0, 'section_pen'])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      // a zone row: the list closes (its placing — the zones agent's tests)
+      for (const z of ['Office', 'Custom zone']) {
+        await (await sectionsList(L)).getByRole('menuitem', { name: z, exact: true }).click(); await L.page.waitForTimeout(200)
+        expect([z, await menu.count()]).toEqual([z, 0])
+        await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      }
+    }, T)
+
   })
 })

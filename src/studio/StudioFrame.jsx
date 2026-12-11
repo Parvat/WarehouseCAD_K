@@ -2,11 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TextSizePanel } from './textSizeCard'
 import { POP_GAP } from './Popover'
 import { useCanvasStore } from '../store/useCanvasStore'
-import { generateBlocked } from '../utils/sectionEdit'
-import { regenBuilding } from '../generate/regenerate'
 import { useShallow } from 'zustand/react/shallow'
-import { useLayoutCheck, runLayoutCheck, checkLabel, exportWithCheck, shownCheck } from '../utils/layoutCheck'
-import { ExportCheckDialog } from '../components/RightPanel/LayoutCheckPanel'
+import { useLayoutCheck, runLayoutCheck, checkLabel, shownCheck } from '../utils/layoutCheck'
 import { RulesPanel } from '../components/Rules/RulesPanel'
 import { LayoutMenu, doZoom } from '../components/Toolbar/TopBar'
 import { GeneratePanel } from '../components/Generate/GeneratePanel'
@@ -30,14 +27,14 @@ import { T_FS, T_FW } from './type.js'
 import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 /* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1; round2: design/round2-final.png):
-   the canvas fills the window and these islands float on it — top-left (logo, project name ▾, Auto-saved), the left
-   bar's foot (Generate / Regenerate, Export — round2: was the top-right bar, gone), the right panel (240 wide, from the
+   the canvas fills the window and these islands float on it — top-left (logo, project name ▾, Auto-saved), the right
+   panel (240 wide, from the
    top down to just above the bottom-right bar, then it scrolls inside; Summary and Properties, or Generate), bottom-left
    (Hub, zoom, then Undo and Redo) and bottom-right (exactly the panel's width, its right edge on the panel's: View, Text,
-   Layers as icons, Check with its dots, ?). The rail, its flyout and the tool pill (with Fit after Sections) are the
-   library's (components/LeftPanel/FloatingToolbar.jsx, studio mode). */
+   Layers as icons, Check with its dots, ?). The rail (zones-fix: with its Sections list, and Generate / Export at its
+   foot — studio/RailActions.jsx), its flyout and the tool pill (with Fit after Pan) are the library's
+   (components/LeftPanel/FloatingToolbar.jsx, studio mode). */
 
-const RACK = /^rack_/
 
 /* a transparent island button: 32 (top bar) or 30 (bottom bars) square or padded, radius 6 */
 const ghost = (extra) => ({ border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', ...extra })
@@ -82,28 +79,6 @@ function CheckDots({ onDot }) {
   const all = { errors: p.errors || [], warnings: p.warnings || [], notes: p.reminders || [] }
   if (!all.errors.length && !all.warnings.length && !all.notes.length) return null
   return <span data-check-dots style={{ display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4 }}><Dots p={all} onDot={onDot} /></span>
-}
-
-/* (round2 — move only) Generate / Regenerate and Export: the foot of the left bar — the rail's column, just above the
-   bottom-left bar (was the top-right bar, removed). Their own icon, text, colour and size, as they were. */
-function LeftActions() {
-  const { exportAsPDF, hasRacks } = useCanvasStore(useShallow(s => ({ exportAsPDF: s.exportAsPDF, hasRacks: s.objects.some(o => RACK.test(o.type || '')) })))
-  // 2 or more sections in the building: Generate is off — each section is filled with Fill racking (STUDIO.md §7a Sections)
-  const blocked = useCanvasStore(s => generateBlocked(s.objects, regenBuilding(s.objects, s.selectedIds)))
-  const card = useViewPrefs(s => s.card)
-  /* STUDIO.md §7: "Generate" on an empty plan, "Regenerate" when racks exist */
-  const genLabel = hasRacks ? 'Regenerate' : 'Generate'
-  return (
-    <div className="st-island" data-island="left-actions" style={{ left: 16, bottom: 'calc(68px + var(--tally-lift, 0px))', flexDirection: 'column', alignItems: 'stretch', gap: 4, padding: 6 }}>
-      <button type="button" aria-label={genLabel} aria-pressed={card === 'generate'} disabled={!!blocked} title={blocked || undefined} onClick={() => useViewPrefs.getState().setCard(card === 'generate' ? 'tabs' : 'generate')}
-        style={ghost({ height: 32, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6', gap: 6 })}>
-        <Icon name="Generate" active />{genLabel}
-      </button>
-      <ExportCheckDialog onExport={exportAsPDF} />
-      <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
-        style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
-    </div>
-  )
 }
 
 /* (panels-simple) The right panel: 240 wide — the Summary card always, the Properties card under it while something is
@@ -323,7 +298,6 @@ export function StudioFrame({ onHub }) {
   return (
     <>
       <TopLeft onHub={onHub} />
-      <LeftActions />
       <RightCard />
       <PanelWindow />
       <BottomLeft onHub={onHub} />
