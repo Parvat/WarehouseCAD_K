@@ -748,7 +748,7 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     const hIdx = tab.indexOf('role="separator" aria-orientation="horizontal" aria-label="Resize drawing"')
     expect([tBox > 0, hIdx > tBox, tSwap > hIdx]).toEqual([true, true, true])                          // sheet | handle | list or editor
     expect(/role="toolbar"|aria-label="Fit"|BEAM \{/.test(tab)).toBe(false)                               // no toolbar above it
-    expect(tab).toMatch(/margin: '0 12px', height: sheetH, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient\(#EFEEE9 1px, transparent 1px\), linear-gradient\(90deg, #EFEEE9 1px, transparent 1px\)', backgroundSize: '14px 14px'/)
+    expect(tab).toMatch(/margin: '0 12px', height: sheetH, flexShrink: 0, display: 'flex', flexDirection: 'column', borderRadius: 8, overflow: 'hidden', backgroundColor: SX\.white, backgroundImage: `linear-gradient\(\$\{CX\.sheetGrid\} 1px, transparent 1px\), linear-gradient\(90deg, \$\{CX\.sheetGrid\} 1px, transparent 1px\)`, backgroundSize: '14px 14px'/)   // (style-pass: the same white sheet and #EFEEE9 grid, from style.js SX.white / CX.sheetGrid)
     expect(tab).toMatch(/view=\{view\} height=\{sheetH\} controls=\{false\} fullSignal=\{fullSignal\}\s+readOnly=\{!e\}/)   // read-only in the list; beams drag only in the editor
     // its height: the mockup's (420 under the list, 290 over the editor) shortened to leave the list or the form room; once dragged, the user's share
     expect(tab).toMatch(/const SHEET_LIST = 420, SHEET_EDIT = 290/)
@@ -770,7 +770,7 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     expect(/elevSplit|SPLIT/.test(src('store/useCanvasStore.js') + src('utils/project.js'))).toBe(false)   // never in the layout
     // 2A. the list (C2): "In this layout" with Depth and Full screen; 48h rows (swatch, name, sub line, DEFAULT, More); Apply (primary) and New (ghost)
     const listUi = tab.slice(tab.indexOf('function List('), tab.indexOf('function Editor('))
-    expect(['>In this layout</span>', '<SheetButtons view={view} onFull={onFull} />', 'role="list" aria-label="Elevation list"', 'height: 48, flexShrink: 0', "background: on ? C.active : 'transparent'", '{counts.get(t.id) || 0}</span> bays', '>DEFAULT</span>', 'startSheet(store, t.id)', '<Icon name="Edit" />', '<IconBtn name="More" ', 'Apply to ${rowsSelected} selected row', 'Select rows to apply', '<Plus />New</Btn>'].map(k => listUi.indexOf(k)).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1]))).toBe(true)
+    expect(['>In this layout</span>', '<SheetButtons view={view} onFull={onFull} />', 'role="list" aria-label="Elevation list"', 'height: 48, flexShrink: 0', "background: on ? C.active : 'transparent'", '{counts.get(t.id) || 0}</span> bays', '>DEFAULT</span>', 'startSheet(store, t.id)', '<Icon size={ICON.card} name="Edit" />', '<IconBtn name="More" ', 'Apply to ${rowsSelected} selected row', 'Select rows to apply', '<Plus />New</Btn>'].map(k => listUi.indexOf(k)).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1]))).toBe(true)
     expect(listUi).toMatch(/onClick=\{\(\) => \{ useElevTab\.setState\(\{ activeId: t\.id \}\); usePbPick\.setState\(\{ key: 'beam' \}\) \}\}/)   // a click picks it; Apply assigns (pb-round3 5: and leaves a rack-style row)
     expect(listUi.includes("{ceil?.name ? `${ceil.name} · ` : ''}{face !== faceDefault ? `${face}″ beam · ` : ''}")).toBe(true)   // the sub line: ceiling · beam if not the default · bays
     expect(listUi).toMatch(/<Btn kind="primary" disabled=\{!canApply\}/)                                   // Apply: disabled (45%) with no row selected
@@ -793,7 +793,7 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     expect(drw).toMatch(/\{controls && <div style=\{\{ position: 'absolute', top: 6, right: 6/)
     // the one grid here is full screen's sheet (job 2c: the card's white sheet, its 14px grid)
     expect((drw.match(/linear-gradient/g) || []).length).toBe(2)
-    expect(drw).toMatch(/const SHEET_BG = \{ backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient\(#EFEEE9 1px, transparent 1px\), linear-gradient\(90deg, #EFEEE9 1px, transparent 1px\)', backgroundSize: '14px 14px' \}/)
+    expect(drw).toMatch(/const SHEET_BG = \{ backgroundColor: SX\.white, backgroundImage: `linear-gradient\(\$\{CX\.sheetGrid\} 1px, transparent 1px\), linear-gradient\(90deg, \$\{CX\.sheetGrid\} 1px, transparent 1px\)`, backgroundSize: '14px 14px' \}/)   // (style-pass: the same values from style.js)
     // reminders are blue: the clear-height note; the same-as note offers the existing one
     expect(tab).toMatch(/<Note level="note" role="note" aria-label="Clear height not set">/)
     expect(tab).toMatch(/const same = sameElevation\(dT, d, e\.id\)/)

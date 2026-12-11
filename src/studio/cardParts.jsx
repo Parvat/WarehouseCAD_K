@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import { T_FS, T_FW, T_FONT, T_HEADING } from './type.js'
-import { C as SX, LINE_W, ICON } from '../theme/style.js'
+import { C as SX, LINE_W, ICON, SPACE } from '../theme/style.js'
 import { useUnits, isDefaultUnits, parseLength, fmtLength } from '../utils/units'   // (units)
 
 /* The right card's parts (STUDIO.md §3, §5; every value from design/studio/Studio.dc.html — C1 props, C5 check,
@@ -74,7 +74,7 @@ export const Grid2 = ({ children }) => <div style={{ display: 'grid', gridTempla
 
 /* the field's box: inset, no border, radius 6, 30 high; mono 12 for numbers, PJS 13 for words */
 export const fieldBox = (words = false) => ({
-  height: 30, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: 6,
+  height: SPACE.ctrlH, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: SPACE.ctrlRadius,
   background: C.inset, color: C.strong, outline: 'none',
   ...(words ? { fontFamily: 'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value } : { fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }),
 })
@@ -197,16 +197,16 @@ export const ToggleRow = ({ label, on, onClick, aria, title }) => (
   <Row label={label} title={title}><Toggle on={on} onClick={onClick} label={aria || label} /></Row>
 )
 
-/** The segmented control (C4 Row direction): inset track, padding 2, radius 6; 28 high segments, radius 4. */
+/** The segmented control (C4 Row direction): inset track, padding 2, radius 7 (STYLE.md: controls 30 high); 26 high segments, radius 5. */
 export function Seg({ options, value, onChange, aria, mono = false }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'flex', padding: 2, borderRadius: 6, background: C.inset, minWidth: 0 }}>
+    <div role="group" aria-label={aria} style={{ display: 'flex', padding: 2, borderRadius: SPACE.ctrlRadius, background: C.inset, minWidth: 0 }}>
       {options.map(o => {
         const on = o.on ?? (value === o.value)
         return (
           <button key={String(o.value ?? o.label)} type="button" aria-pressed={on} aria-label={o.aria} title={o.title} disabled={o.disabled}
             onClick={() => (o.onClick ? o.onClick() : onChange(o.value))}
-            style={{ flex: 1, minWidth: 0, height: 28, border: 0, borderRadius: 4, background: on ? C.active : 'transparent', color: on ? C.accent : C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: mono ? MONO : 'inherit', cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>
+            style={{ flex: 1, minWidth: 0, height: SPACE.ctrlH - 4, border: 0, borderRadius: SPACE.ctrlRadius - 2, background: on ? C.active : 'transparent', color: on ? C.accent : C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: mono ? MONO : 'inherit', cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>
             {o.label}
           </button>
         )
@@ -215,7 +215,7 @@ export function Seg({ options, value, onChange, aria, mono = false }) {
   )
 }
 
-/** Card buttons, 36 high, radius 8: primary (accent), ghost (separator line), inset, danger (ghost, danger text). */
+/** Card buttons, 30 high, radius 7 (STYLE.md §3): primary (accent), ghost (separator line), inset, danger (ghost, danger text). */
 export function Btn({ kind = 'ghost', children, style, ...rest }) {
   const k = {
     primary: { border: 0, background: C.accentBg, color: C.onAccent, fontWeight: T_FW.button },
@@ -224,14 +224,14 @@ export function Btn({ kind = 'ghost', children, style, ...rest }) {
     danger:  { border: `${LINE_W.line}px solid ${C.separator}`, background: 'transparent', color: C.danger },
   }[kind]
   /* hover: a secondary / inset / danger button turns the inset fill; the mint primary does not change (studio.css .st-hov) */
-  return <button type="button" className={kind === 'primary' ? undefined : 'st-hov'} {...rest} style={{ height: 36, padding: '0 14px', borderRadius: 8, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', ...k, ...style }}>{children}</button>
+  return <button type="button" className={kind === 'primary' ? undefined : 'st-hov'} {...rest} style={{ height: SPACE.ctrlH, padding: '0 14px', borderRadius: SPACE.ctrlRadius, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', ...k, ...style }}>{children}</button>
 }
 
-/** An icon button in the card (28 square, transparent; the danger icon for Delete). */
-export function IconBtn({ name, label, onClick, active, danger, title, kind = 'tool', size = 28, color }) {
+/** An icon button in the card (30 square, radius 7, transparent; the danger icon for Delete). */
+export function IconBtn({ name, label, onClick, active, danger, title, kind = 'tool', size = SPACE.barBtn, color }) {
   return (
     <button type="button" className="st-hov" aria-label={label} title={title || label} aria-pressed={active == null ? undefined : !!active} onClick={onClick}
-      style={{ width: size, height: size, border: 0, borderRadius: 6, background: active ? C.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
+      style={{ width: size, height: size, border: 0, borderRadius: SPACE.ctrlRadius, background: active ? C.active : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
       <Icon size={ICON.card} name={name} kind={kind} active={!!active} color={danger ? C.danger : color} />
     </button>
   )

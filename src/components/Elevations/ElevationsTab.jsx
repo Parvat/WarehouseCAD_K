@@ -18,7 +18,7 @@ import { bayLedger } from '../../utils/bayLedger'
 import { ElevationDrawing, elevFullOpen } from './ElevationDrawing'
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from '../../studio/tally'
 import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
-import { C as SX, SHADOW, CX, LINE_W, ICON, STATE } from '../../theme/style.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON, STATE, SPACE } from '../../theme/style.js'
 import { PushbackSheet, StyleRows, StyleView, rackStyles, usePbPick } from '../../studio/PushbackElevation'   // (pb-round2 2; pb-round3 5)
 
 /* ── The Elevations tab (STUDIO.md §5, §7; design/studio/Studio.dc.html panels "elev" C2 and "edit" C3) ─────────────
@@ -114,7 +114,7 @@ function RowMenu({ t, T, anchor, onClose, onDelete }) {
       style={{ ...menuRow, color: danger ? C.danger : C.text, opacity: disabled ? STATE.disabledOpacity : 1, cursor: disabled ? 'default' : 'pointer' }}><span style={{ flex: 1 }}>{label}</span></button>
   )
   return createPortal(
-    <div ref={ref} role="menu" aria-label={`${nameOf(T, t)} menu`} data-card-dark style={{ position: 'fixed', left, ...pos, zIndex: 500, width: MENU_W, padding: 6, borderRadius: 10, background: C.island, border: `${LINE_W.line}px solid ${SX.divider}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-ui)' }}>
+    <div ref={ref} role="menu" aria-label={`${nameOf(T, t)} menu`} data-card-dark style={{ position: 'fixed', left, ...pos, zIndex: 500, width: MENU_W, padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, background: C.island, border: `${LINE_W.line}px solid ${SX.divider}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-ui)' }}>
       {item('Full edit', () => startFull(store, t.id))}
       <label style={{ ...menuRow, cursor: 'default' }}><span style={{ flex: 1 }}>Colour</span><input aria-label="Elevation colour" type="color" value={tint(t.color)} onChange={e => recolorElevation(store, t.id, e.target.value)} style={{ width: 28, height: 22, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }} /></label>
       {item('Duplicate', () => duplicateElevation(store, t.id))}

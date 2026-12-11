@@ -24,22 +24,23 @@ describe('SC — parts', () => {
     const p = read('studio/cardParts.jsx')
     expect(p).toMatch(/padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 4/)          // C1 head
     expect(p).toMatch(/padding: '12px 16px', display: 'flex', flexDirection: 'column', gap/)                  // a block
-    expect(p).toMatch(/height: 30, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: 6,/)
+    expect(p).toMatch(/height: SPACE\.ctrlH, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: SPACE\.ctrlRadius,/)   // (style-pass: 30 high, radius 7 — was radius 6)
     expect(p).toMatch(/background: C\.inset, color: C\.strong/)
     expect(p).toMatch(/gridTemplateColumns: 'repeat\(2, minmax\(0, 1fr\)\)', gap: 10/)
-    expect(html(createElement(BigFigure, { value: '216', unit: 'positions', right: '216 usable' }))).toMatch(/font-size:24px;font-weight:600;color:#F2F4F1">216<\/span>.*color:#9AA29C">positions<\/span>.*color:#7BD3A4">216 usable/)
+    expect(html(createElement(BigFigure, { value: '216', unit: 'positions', right: '216 usable' }))).toMatch(/font-size:24px;font-weight:600;color:#E8EAE6">216<\/span>.*color:#A9B0AA">positions<\/span>.*color:#BDF2CF">216 usable/)   // (style-pass: STYLE.md text / secondary / on — was #F2F4F1, #9AA29C, #7BD3A4)
     const on = html(createElement(Toggle, { on: true })), off = html(createElement(Toggle, { on: false }))
-    expect(on).toMatch(/width:30px;height:18px;border-radius:9px.*background:#7BD3A4/)
-    expect(on).toMatch(/right:2px;width:14px;height:14px;border-radius:7px;background:#0F2A1F/)
-    expect(off).toMatch(/background:#3A403C/)
-    expect(off).toMatch(/left:2px;width:14px;height:14px;border-radius:7px;background:#C9CEC9/)
-    expect(html(createElement(Tag, { level: 'error' }))).toMatch(/height:18px;padding:0 6px;.*border-radius:4px;background:#4A231B;color:#FFB4A3;font-size:11px;font-weight:400;flex-shrink:0">Error</)
-    expect(html(createElement(CountChip, { level: 'warning', n: 2 }))).toMatch(/height:20px;padding:0 7px;.*border-radius:10px;background:#3A2E17;color:#F2C77A;.*font-size:11px;font-weight:400">2</)
-    expect(html(createElement(Totals, { items: [{ label: 'usable', value: '3,642', accent: true }] }))).toMatch(/font-size:12.5px;font-weight:400;color:#7BD3A4">3,642<\/span><span style="color:#9AA29C;font-size:11px;font-weight:400">usable/)
-    expect(html(createElement(Note, { level: 'note', children: 'x' }))).toMatch(/padding:8px 10px;border-radius:6px;background:#1E2E4A;color:#A9C4FF;font-size:12.5px;font-weight:400/)
-    expect(html(createElement(Head, { caption: 'Zone · Office' }))).toMatch(/border-bottom:1px solid #2E3431/)
+    expect(on).toMatch(/width:30px;height:18px;border-radius:9px.*background:#3FA66B/)   // (style-pass: switches on = the accent — was #7BD3A4)
+    expect(on).toMatch(/right:2px;width:14px;height:14px;border-radius:7px;background:#FFFFFF/)   // (style-pass: white knob on the accent — was #0F2A1F on mint)
+    expect(off).toMatch(/background:#3A403D/)
+    expect(off).toMatch(/left:2px;width:14px;height:14px;border-radius:7px;background:#C9CFCA/)   // (style-pass: STYLE.md's border / icon idle — was #3A403C, #C9CEC9)
+    expect(html(createElement(Tag, { level: 'error' }))).toMatch(/height:18px;padding:0 6px;.*border-radius:4px;background:#4A2326;color:#FF8A8A;font-size:11px;font-weight:400;flex-shrink:0">Error</)
+    expect(html(createElement(CountChip, { level: 'warning', n: 2 }))).toMatch(/height:20px;padding:0 7px;.*border-radius:10px;background:#4A3A1C;color:#F2B84B;.*font-size:11px;font-weight:400">2</)
+    expect(html(createElement(Totals, { items: [{ label: 'usable', value: '3,642', accent: true }] }))).toMatch(/font-size:12.5px;font-weight:400;color:#BDF2CF">3,642<\/span><span style="color:#A9B0AA;font-size:11px;font-weight:400">usable/)
+    expect(html(createElement(Note, { level: 'note', children: 'x' }))).toMatch(/padding:8px 10px;border-radius:6px;background:#1F2F4A;color:#8DB4FF;font-size:12.5px;font-weight:400/)   // (style-pass: STYLE.md's dot colours — error #4A2326/#FF8A8A, warning #4A3A1C/#F2B84B, info #1F2F4A/#8DB4FF; was #4A231B/#FFB4A3, #3A2E17/#F2C77A, #1E2E4A/#A9C4FF)
+    expect(html(createElement(Head, { caption: 'Zone · Office' }))).toMatch(/border-bottom:1px solid #323835/)   // (style-pass: STYLE.md's divider — was #2E3431)
     // being edited = a 1px select border; selects / inputs in the card leave the old light rules
-    expect(read('studio/studio.css')).toMatch(/\.st-field:focus, \.st-field:focus-visible \{ outline:none !important; box-shadow:inset 0 0 0 1px #2E7D5B; \}/)
+    // (style-pass §8: the one focus ring — 2 px #3A6EA5, offset 2, never removed; was: no outline, an inset 1px #2E7D5B)
+    expect(read('studio/studio.css')).toMatch(/:focus-visible, \.st-field:focus, \.st-field:focus-visible \{ outline:var\(--sx-focus-ring\) solid var\(--sx-select\) !important; outline-offset:var\(--sx-focus-offset\) !important; \}/)
   })
   it('SC-format: lengths read as the mockups write them — 8′ 0″, 40′ 0″, 6″', () => {
     expect([ftIn(96), ftIn(42), ftIn(480), ftIn(102), ftIn(6)]).toEqual(['8′ 0″', '3′ 6″', '40′ 0″', '8′ 6″', '6″'])
@@ -108,7 +109,7 @@ describe('SC — icons and colours', () => {
 describe('SC — hover', () => {
   it('SC-hover: list rows, the More row, Check items, secondary / inset / danger and icon buttons turn #2A2F2C; toggles, swatches, the active segment, a picked row and the mint primary do not', () => {
     const css = read('studio/studio.css'), p = read('studio/cardParts.jsx')
-    expect(css).toMatch(/\[data-card-dark\] \.st-hov:hover:not\(:disabled\):not\(\[data-on\]\):not\(\[aria-pressed="true"\]\) \{ background:#2A2F2C !important; \}/)
+    expect(css).toMatch(/\[data-card-dark\] \.st-hov:hover:not\(:disabled\):not\(\[data-on\]\):not\(\[aria-pressed="true"\]\) \{ background:var\(--sx-field-hover\) !important; \}/)   // (style-pass §8: one step lighter, #323835 — was #2A2F2C)
     expect(p).toMatch(/className=\{kind === 'primary' \? undefined : 'st-hov'\}/)
     expect(p).toMatch(/<button type="button" className="st-hov" aria-expanded=\{open\}/)          // the More row (Fold)
     expect(p).toMatch(/<button type="button" className="st-hov" aria-label=\{label\}/)            // icon buttons

@@ -134,6 +134,8 @@ fieldset[data-locked] :is(input, select, textarea, button) { opacity:var(--sx-di
 @keyframes sx-open { from { opacity:0; translate:0 var(--sx-slide) } to { opacity:1; translate:0 0 } }
 @keyframes sx-fade { from { opacity:0 } to { opacity:1 } }
 :is([data-popover], [data-panel-window], [role="menu"], [data-panel-card], [data-size-list], [data-selection-bar]),
+/* numbers line up (§8: tabular figures in tables — BOM, Tally; Inter's tnum, everywhere in the chrome so a value never jiggles) */
+table, [data-island], [data-selection-bar], [data-panel-card], [data-panel-window], [data-popover], [role="dialog"], input { font-variant-numeric:tabular-nums; }
 [data-theme] > [role="dialog"], [data-theme] div[role="dialog"][aria-modal="true"] { animation:sx-open var(--sx-open) var(--sx-ease) both; }
 
 /* the Add door bar's Row fields sliding in (door-row round, design/doorbar.png) */

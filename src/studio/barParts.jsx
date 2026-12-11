@@ -80,7 +80,7 @@ export const btnClass = (primary = false) => (primary ? 'st-primary' : 'st-ghost
 export function CloseBtn({ label = 'Close', title, onClick }) {
   return (
     <button type="button" aria-label={label} title={title || label} onClick={onClick}
-      style={{ width: 28, height: 28, border: 0, borderRadius: 6, padding: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      style={{ width: BTN, height: BTN, border: 0, borderRadius: R, padding: 0, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
       <Icon name="Close" color={B.muted} />
     </button>
   )

@@ -166,7 +166,7 @@ describe('SBR — the mode bars and the notices', () => {
 
   it('SBR-mode-bars: Row group, Split and Fill racking at the top — fixed, top 76, translateX(-62%), radius 12 — with their name, what to do and ✕ (Esc too): C8 Ask | Auto apply and Apply to N, C9 the hint and Esc to finish, C10 Rows ↔ | Rows ↕, Aisle, rows · pos', async () => {
     const P = await import('../../studio/barParts')
-    expect([P.modePill.position, P.modePill.top, P.modePill.transform, P.modePill.borderRadius, P.modePill.boxShadow]).toEqual(['fixed', 76, 'translateX(-62%)', 12, '0 10px 28px rgba(15,18,16,.22)'])
+    expect([P.modePill.position, P.modePill.top, P.modePill.transform, P.modePill.borderRadius, P.modePill.boxShadow]).toEqual(['fixed', 76, 'translateX(-62%)', 10, '0 6px 20px rgba(0,0,0,.25)'])   // (style-pass: bars radius 10, shadow 0 6 20 rgba(0,0,0,.25) — was 12 and 0 10 28)
     const RGB = await import('../../canvas2/RowGroupBar'), RG = await import('../../utils/rowGroupTool')
     RG.useRowGroup.setState({ keys: ['a', 'b', 'c'], pending: { summary: { text: 'Apply to the other 2 rows?', apply: 2, warned: [], skipped: [], narrowLost: 48 } } })
     const g = (await ssr(RGB.RowGroupBar))
@@ -197,7 +197,7 @@ describe('SBR — the mode bars and the notices', () => {
     expect(src).toMatch(/const stack = \{\s*position: 'fixed', left: '50%', bottom: 'calc\(76px \+ var\(--tally-lift, 0px\)\)', transform: 'translateX\(-50%\)', zIndex: 150,/)   // (tally round: above the open Tally drawer — was: bottom: 76)
     AT.useAreaPrompt.setState({ question: null, note: 'Office moved · 12 bays removed · 9 restored' })
     const z = (await ssr(RGB.RowGroupBar))
-    expect(z).toMatch(/aria-label="Zone change"[\s\S]*Office moved<\/span><span> · <span[^>]*>12<\/span> bays removed<\/span><span> · <span[^>]*color:#7BD3A4[^>]*>9<\/span> restored[\s\S]*>Undo<\/button>[\s\S]*aria-label="Dismiss"/)
+    expect(z).toMatch(/aria-label="Zone change"[\s\S]*Office moved<\/span><span> · <span[^>]*>12<\/span> bays removed<\/span><span> · <span[^>]*color:#BDF2CF[^>]*>9<\/span> restored[\s\S]*>Undo<\/button>[\s\S]*aria-label="Dismiss"/)
     expect(src).toMatch(/<NoticePill label="Zone change" onUndo=\{undo\(dismissAreaNote\)\} onClose=\{dismissAreaNote\} closeLabel="Dismiss">/)
     expect(src).toMatch(/const undo = \(then\) => \(\) => \{ useCanvasStore\.getState\(\)\.undo\(\); then\?\.\(\) \}/)
     AT.useAreaPrompt.setState({ note: null })
@@ -218,7 +218,7 @@ describe('SBR — the mode bars and the notices', () => {
     // the notice's look (C6): 36 high, radius 10, Undo 26h in the accent
     const P = read('studio/barParts.jsx')
     expect(P).toMatch(/minHeight: 36, boxSizing: 'border-box'[\s\S]*?borderRadius: 10/)
-    expect(P).toMatch(/height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: B\.inset, color: B\.accent, fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Undo/)
+    expect(P).toMatch(/height: 26, padding: '0 10px', border: 0, borderRadius: R, background: B\.inset, color: B\.accent, fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Undo/)
     // the old bars are gone
     expect(read('canvas2/Canvas2.jsx')).not.toMatch(/AreaPrompt/)
   })

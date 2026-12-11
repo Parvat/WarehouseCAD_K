@@ -16110,7 +16110,7 @@ describe('REG — the hand check by real clicks', () => {
      *  textarea or a button with words. → { n: how many, bad: those whose computed size / weight is not one of the scale's pairs }.
      *  Not scanned: drawings (svg, the canvas) — CAD text (CLAUDE.md Rule 8). */
     const r2FontScan = () => L.page.evaluate(() => {
-      const OK = new Set(['13/600', '11/400', '12.5/400', '12.5/500', '24/600'])
+      const OK = new Set(['13/600', '11/400', '12.5/400', '12.5/500', '24/600', '10.5/600'])   // (style-pass: + STYLE.md's section heading 10.5/600 caps)
       const roots = [...document.querySelectorAll('[data-island], [data-selection-bar], [role="dialog"], [data-popover], [role="menu"], .st-island, .st-pill')]
       const seen = new Set(), bad = []
       let n = 0
@@ -16445,5 +16445,48 @@ describe('REG — the hand check by real clicks', () => {
       }
     }, T)
 
+
+    /* ── style-pass chrome ── */
+    // (style-pass, design/STYLE.md §1–3 and §8) the chrome's look: every colour, size, weight and line width a token
+    // (src/theme/style.js, its CSS twins --sx-* in src/studio/studio.css), and the states seen in the running app.
+    const styleOnce = name === 'older-horizontal' ? it : () => {}
+    styleOnce('REG-style-tokens-chrome: no colour literal, font size, font weight or line width in the chrome (src/studio, src/components but the protected Canvas/*.jsx, src/*.css) that is not a token; the --sx-* twins equal style.js; the dead files stay unused', async () => {
+      const S = await import('./handCheck/styleScan.js')
+      expect(S.ALLOW_FILES).toEqual(['src/studio/iconData.js'])                        // generated from Icons.dc.html (its own inks)
+      expect(S.DEAD_FILES).toEqual(['src/components/LeftPanel/WarehouseObjectPicker.jsx'])   // imported by nothing
+      expect(S.chromeFiles().some(f => /components\/Canvas\//.test(f))).toBe(false)
+      expect(S.chromeFiles().length).toBeGreaterThan(60)
+      expect(S.scanChrome()).toEqual([])
+      expect(await S.twinsDiffer()).toEqual([])
+      expect(S.deadFiles()).toEqual([])
+    })
+    styleOnce('REG-style-chrome (click): Inter in the chrome; the canvas #F2F1EC; bars 40 high, radius 10, the float shadow; panel cards no shadow; the focus ring 2 px #3A6EA5 offset 2; an icon-only button\'s tooltip dark, 12 px, radius 6, after 400 ms (not before)', async () => {
+      await open()
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      const bl = L.page.locator('[data-island="bottom-left"]')
+      const cs = (loc, keys) => loc.evaluate((el, ks) => { const c = getComputedStyle(el); return ks.map(k => c[k]) }, keys)
+      expect((await cs(bl, ['fontFamily']))[0]).toMatch(/^"?Inter"?/)
+      expect(await cs(bl, ['height', 'borderTopLeftRadius', 'boxShadow'])).toEqual(['40px', '10px', 'rgba(0, 0, 0, 0.25) 0px 6px 20px 0px'])
+      expect(await L.page.locator('#canvas2-container').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(242, 241, 236)')
+      expect(await L.page.locator('[data-panel-card]').first().evaluate(el => getComputedStyle(el).boxShadow)).toBe('none')
+      // the tooltip: Undo (icon only) — nothing at 200 ms, the dark tip at 400+
+      const undo = bl.getByRole('button', { name: 'Undo', exact: true })
+      const box = await undo.boundingBox()
+      await L.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await L.page.waitForTimeout(200)
+      const tip = L.page.locator('[data-sx-tip]')
+      expect(await tip.count()).toBe(0)
+      await L.page.waitForTimeout(450)
+      expect(await tip.count()).toBe(1)
+      expect(await tip.textContent()).toBe('Undo (Ctrl+Z)')
+      expect(await cs(tip, ['backgroundColor', 'fontSize', 'borderTopLeftRadius', 'paddingTop', 'paddingLeft'])).toEqual(['rgb(31, 35, 33)', '12px', '6px', '6px', '8px'])
+      expect(await undo.getAttribute('title')).toBe(null)                                   // the browser's own tip never shows as well
+      await L.page.mouse.move(5, 890); await L.page.waitForTimeout(150)
+      expect([await tip.count(), await undo.getAttribute('title')]).toEqual([0, 'Undo (Ctrl+Z)'])   // its title back
+      // the focus ring: a keyboard-focused button
+      await undo.focus(); await L.page.keyboard.press('Shift+Tab'); await L.page.keyboard.press('Tab')
+      const ring = await L.page.evaluate(() => { const c = getComputedStyle(document.activeElement); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.outlineOffset] })
+      expect(ring).toEqual(['solid', '2px', 'rgb(58, 110, 165)', '2px'])
+    }, T)
   })
 })

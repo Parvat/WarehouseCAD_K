@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { RACK_FAMILIES } from '../render/rackFamily'
 import { textOwnsKey } from '../utils/typing'
 import { T_FS, T_FW, T_HEADING } from './type.js'
-import { C as SX, SHADOW, ICON, STATE } from '../theme/style.js'
+import { C as SX, SHADOW, ICON, STATE, SPACE } from '../theme/style.js'
 
 /* (rack-design) The racking library — design/rack-library.png. A compact dark flyout right of the rail, as wide as its
    longest name: a search box, then the rack types in their colour families (PALLET, LANE, FLOW, OTHER), each a 28 px row
@@ -125,7 +125,7 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
   let idx = -1
   return (
     <div ref={ref} className="st-island" role="menu" aria-label="Racking library" data-island="flyout" data-rack-library=""
-      style={{ left: 72, top: 76, width: 'max-content', flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto', overflowX: 'hidden' }}>
+      style={{ left: 72, top: 76, width: 'max-content', flexDirection: 'column', alignItems: 'stretch', padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto', overflowX: 'hidden' }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, height: 28, padding: '0 8px', borderRadius: 6, background: SX.field, color: SX.label, marginBottom: 2 }}>
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M7.6 7.6 11 11" stroke="currentColor" strokeWidth="1.3" /></svg>
         <input ref={searchRef} type="search" role="searchbox" aria-label="Search racking" placeholder="Search racking" value={q}

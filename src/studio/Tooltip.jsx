@@ -2,7 +2,8 @@
 // 400 ms (studio.css .sx-tip). Mounted once (App.jsx). Every control that carries a `title` — every icon-only button, and a
 // disabled one whose title says why — shows it here instead of the browser's own: while the pointer is on the control its
 // title moves to data-tip-title (so the browser's tooltip never shows as well) and comes back the moment it leaves.
-// Nothing about the control changes: its name, its handlers, its title once the pointer is off it.
+// Nothing about the control changes: its name, its handlers, its title once the pointer is off it. An icon-only button with
+// a name (aria-label) but no title — no text of its own, or one sign like − / + — shows its name.
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { TOOLTIP } from '../theme/style.js'
@@ -29,14 +30,15 @@ export function TooltipLayer() {
       el = null; clearTimeout(timer); setTip(null); setAt(null)
     }
     const over = (e) => {
-      const t = e.target instanceof Element ? e.target.closest('[title], [data-tip-title]') : null
+      const t = e.target instanceof Element ? e.target.closest('[title], [data-tip-title], button[aria-label]') : null
       if (t === el) return
       restore()
       if (!t || t.closest(SKIP) || t === document.documentElement || t === document.body) return
-      const text = t.getAttribute('title')
+      const titled = t.hasAttribute('title')
+      const text = titled ? t.getAttribute('title') : (t.textContent.trim().length <= 1 ? t.getAttribute('aria-label') : '')
       if (!text) return
       el = t
-      t.setAttribute('data-tip-title', text); t.removeAttribute('title')
+      if (titled) { t.setAttribute('data-tip-title', text); t.removeAttribute('title') }
       timer = setTimeout(() => { if (el === t && t.isConnected) setTip({ text, r: t.getBoundingClientRect() }) }, TOOLTIP.delay)
     }
     const out = (e) => { if (el && !(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) restore() }

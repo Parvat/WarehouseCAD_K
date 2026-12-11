@@ -14,15 +14,15 @@ const walk = (d) => readdirSync(d).flatMap(n => { const f = join(d, n); return s
 const SRC = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')
 
 describe('TH — type and tokens', () => {
-  it('TH-fonts: no Inter, Montserrat, DM Mono / DM Sans or IBM Plex Mono is loaded or drawn with — only the retired-face table maps old saved text to its successor', () => {
-    const bad = /Montserrat|\bInter\b|IBM[ +]Plex|DM[ +]Mono|DM Sans/
+  it('TH-fonts: no Montserrat, DM Mono / DM Sans or IBM Plex Mono is loaded or drawn with — only the retired-face table maps old saved text to its successor; (style-pass) the chrome is Inter (STYLE.md §2)', () => {
+    const bad = /Montserrat|IBM[ +]Plex|DM[ +]Mono|DM Sans/   // (style-pass: Inter left this list — STYLE.md's chrome font)
     const hits = walk(SRC).filter(f => /\.(jsx?|css)$/.test(f) && !/components[\\/]Canvas[\\/]FloorPlan\.jsx$/.test(f))
       .filter(f => bad.test(readFileSync(f, 'utf8'))).map(f => f.slice(SRC.length))
     expect(hits).toEqual([])
     expect(bad.test(read('../index.html'))).toBe(false)
     expect(bad.test(read('../tailwind.config.js'))).toBe(false)
     expect(read('store/useCanvasStore.js')).toMatch(/textSettings: { fontFamily:'Plus Jakarta Sans'/)
-    expect(read('../index.html')).toMatch(/family=JetBrains\+Mono:wght@400;500&family=Oswald:wght@500;600;700&family=Plus\+Jakarta\+Sans:wght@400;500;600;700/)
+    expect(read('../index.html')).toMatch(/family=Inter:wght@400;500;600&family=JetBrains\+Mono:wght@400;500&family=Oswald:wght@500;600;700&family=Plus\+Jakarta\+Sans:wght@400;500;600;700/)   // (style-pass: + Inter)
     // a text object saved in a retired face draws in its successor; the font list is the app's three
     expect(TEXT_FONTS).toEqual(['Plus Jakarta Sans', 'Oswald', 'JetBrains Mono'])
     expect(['Montserrat', 'Inter, sans-serif', "'DM Mono'", 'IBM Plex Mono', 'monospace', undefined, 'Comic Sans', 'Oswald', 'JetBrains Mono'].map(textFace))
@@ -30,20 +30,21 @@ describe('TH — type and tokens', () => {
     expect(read('canvas2/shapes.jsx')).toMatch(/fontFamily=\{textFace\(obj\.fontFamily\)\}/)
   })
 
-  it('TH-tokens: one token block with THEME.md\'s exact values; no obsidian / studio / blueprint; the app names map onto them; the theme switcher is gone', () => {
+  it('TH-tokens: one token block — (style-pass) every name on a STYLE.md --sx-* twin; no obsidian / studio / blueprint; the app names map onto them; the theme switcher is gone', () => {
     const css = read('index.css')
     expect(/\[data-theme="[a-z]+"\]/.test(css)).toBe(false)
     expect(css.match(/:root, \[data-theme\] \{/g)).toHaveLength(1)
     const a = css.indexOf(':root, [data-theme] {'), block = css.slice(a, css.indexOf('\n}', a))
     const v = (name) => (block.match(new RegExp(`--${name}:([^;]+);`)) || [])[1]?.trim()
+    // (style-pass) was THEME.md's light values (bg #F2F1EC, pine #14392B, ink #171A18, blue #1B4FD8, …); now STYLE.md's dark set via --sx-*
     expect({ bg: v('bg'), bg2: v('bg2'), paper: v('paper'), pine: v('pine'), ink: v('ink'), steel: v('steel'), line: v('line'), blue: v('blue'), amber: v('amber'), flag: v('flag') })
-      .toEqual({ bg: '#F2F1EC', bg2: '#EAE8E1', paper: '#FFFFFF', pine: '#14392B', ink: '#171A18', steel: '#767C74', line: '#DEDACF', blue: '#1B4FD8', amber: '#D98324', flag: '#A8341C' })
+      .toEqual({ bg: 'var(--sx-canvas)', bg2: 'var(--sx-field)', paper: 'var(--sx-white)', pine: 'var(--sx-on-bg)', ink: 'var(--sx-text)', steel: 'var(--sx-label)', line: 'var(--sx-border)', blue: 'var(--sx-select)', amber: 'var(--sx-warn-dot-text)', flag: 'var(--sx-error-dot-text)' })
     expect([v('error-bd'), v('error-bg'), v('error-fg'), v('warn-bd'), v('warn-bg'), v('warn-fg'), v('note-bd'), v('note-bg'), v('note-fg')])
-      .toEqual(['#A8341C', '#F5E7E3', '#6B2413', '#C07A12', '#F8F0DF', '#6B4A0B', '#1B4FD8', '#E9EEFB', '#1B3A8C'])
-    expect([v('font-ui'), v('font-display'), v('font-mono')]).toEqual(["'Plus Jakarta Sans', system-ui, sans-serif", "'Oswald', sans-serif", "'JetBrains Mono', ui-monospace, monospace"])
-    expect([v('text'), v('text3'), v('border'), v('surface2'), v('accent'), v('accent-solid'), v('red')]).toEqual(['var(--ink)', 'var(--steel)', 'var(--line)', 'var(--bg2)', 'var(--pine)', 'var(--pine)', 'var(--flag)'])
-    // the plan canvas reads these three — unchanged
-    expect([v('canvas-bg'), v('grid-major'), v('grid-minor')]).toEqual(['#EDEBE4', 'rgba(20,57,43,0.18)', 'rgba(20,57,43,0.08)'])
+      .toEqual(['var(--sx-error)', 'var(--sx-error-dot-bg)', 'var(--sx-error-dot-text)', 'var(--sx-warn)', 'var(--sx-warn-dot-bg)', 'var(--sx-warn-dot-text)', 'var(--sx-select)', 'var(--sx-info-dot-bg)', 'var(--sx-info-dot-text)'])
+    expect([v('font-ui'), v('font-display'), v('font-mono')]).toEqual(['var(--sx-font)', 'var(--sx-font)', 'var(--sx-font)'])
+    expect([v('text'), v('text3'), v('border'), v('surface2'), v('accent'), v('accent-solid'), v('red')]).toEqual(['var(--sx-text)', 'var(--sx-label)', 'var(--sx-border)', 'var(--sx-field)', 'var(--sx-on-bg)', 'var(--sx-on-bg)', 'var(--sx-error-dot-text)'])
+    // the plan canvas reads these three (style-pass: the canvas STYLE.md's #F2F1EC; the grid lines kept, in style.js CX)
+    expect([v('canvas-bg'), v('grid-major'), v('grid-minor')]).toEqual(['var(--sx-canvas)', 'var(--sxk-grid-major)', 'var(--sxk-grid-minor)'])
     const top = read('components/Toolbar/TopBar.jsx')
     expect(/obsidian|blueprint|label="Theme"/.test(top)).toBe(false)
     // panels select in pine: nothing in the components draws with --blue any more
@@ -53,7 +54,7 @@ describe('TH — type and tokens', () => {
 
   it('TH-select: canvas selection and handles are one token, THEME blue — the CSS --select-blue and theme/tokens.js SELECT_BLUE agree', () => {
     const css = read('index.css')
-    expect((css.match(/--select-blue:(#[0-9A-F]{6});/) || [])[1]).toBe(SELECT_BLUE)
+    expect(css).toMatch(/--select-blue:var\(--sx-select\);/)   // (style-pass: was the hex #1B4FD8; now STYLE.md's #3A6EA5 twin)
     expect(SELECT_BLUE).toBe('#1B4FD8')
     expect(selectTint(0.1)).toBe('rgba(27,79,216,0.1)')
     expect([HANDLE_ACCENT, OVERLAY.edge]).toEqual([SELECT_BLUE, SELECT_BLUE])
@@ -121,7 +122,7 @@ describe('TH — broken items', () => {
     expect(dlg).toMatch(/if \(e\.key === 'Escape'\) \{ e\.stopPropagation\(\); close\(\) \}/)
     expect(dlg).toMatch(/onMouseDown=\{e => \{ if \(e\.target === e\.currentTarget\) close\(\) \}\}/)
     expect(dlg).toMatch(/background: 'var\(--overlay\)'/)
-    expect(dlg).toMatch(/background: 'var\(--paper\)', border: '1px solid var\(--line\)', borderRadius: 2/)
+    expect(dlg).toMatch(/background: SX\.panel, border: 'none', borderRadius: SPACE\.popupRadius, boxShadow: SHADOW\.float/)   // (style-pass: was var(--paper), 1px var(--line), radius 2)
   })
 
   it('TH-menu (B8): the top-bar menu is a menu — roles, focus on open, arrow keys / Home / End', () => {

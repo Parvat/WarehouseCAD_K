@@ -85,7 +85,7 @@ export function BomTable({ bom, picked, onPick, wide = false }) {
                 </span>
               </td>
             </tr>
-            {!g.lines.length && <tr><td colSpan={3} style={{ ...cell, borderTop: 'none', color: C.muted }}>No racks</td></tr>}
+            {!g.lines.length && <tr><td colSpan={3} style={{ ...cell, borderTop: 'none', color: C.muted }}>No racks yet. Generate a layout or place a rack.</td></tr>}
             {g.lines.map((l, j) => {
               const first = l.part !== last; last = l.part
               const key = g.id + '|' + l.key, on = picked === key, top = j === 0 ? { borderTop: 'none' } : null
@@ -202,7 +202,7 @@ export function LaneTables({ bom, wide = false }) {
 
 /** A card's parts: one line each — the part on one line, its quantity on the right (beams with their pairs). */
 function PartLines({ g, picked, onPick }) {
-  if (!g.lines.length) return <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '0 12px 10px' }}>No racks</span>
+  if (!g.lines.length) return <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '0 12px 10px' }}>No racks yet. Generate a layout or place a rack.</span>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', padding: '0 4px 6px' }}>
       {g.lines.map(l => {

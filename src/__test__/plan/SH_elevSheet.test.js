@@ -200,7 +200,7 @@ describe('SH-7 — Front | Depth in full screen', () => {
     expect(head).toMatch(/\[\['front', 'Front'\], \['side', 'Depth'\]\]/)
     expect(head).toMatch(/aria-pressed=\{on\} onClick=\{\(\) => onView\(v\)\} style=\{\{ height: 24, [^}]*background: on \? C\.separator : 'transparent', color: on \? C\.strong : C\.muted/)
     const { C } = await import('../../studio/cardParts')
-    expect([C.inset, C.separator, C.strong]).toEqual(['#2A2F2C', '#3A403C', '#F2F4F1'])
+    expect([C.inset, C.separator, C.strong]).toEqual(['#2A2F2C', '#3A403D', '#E8EAE6'])   // (style-pass: STYLE.md's border and text — was #3A403C, #F2F4F1)
     // one state: the card's (useElevTab.view) — the card's Depth button and full screen's control both write it
     expect(tab).toMatch(/onView=\{\(v\) => useElevTab\.setState\(\{ view: v \}\)\} \/>/)
     expect(tab).toMatch(/onClick=\{\(\) => useElevTab\.setState\(\{ view: side \? 'front' : 'side' \}\)\}/)
@@ -213,7 +213,7 @@ describe('SH-7 — Front | Depth in full screen', () => {
     globalThis.document.activeElement = null
     expect(T.textOwnsKey({ key: 'd', target: { tagName: 'INPUT', isContentEditable: false } })).toBe(true)   // typing: the text's
     // Depth: the pencil disabled with its title; the drawing read-only there
-    expect(head).toMatch(/aria-label="Edit on the sheet" title=\{side \? 'Edit in Front view' : 'Edit on sheet'\} disabled=\{side\} onClick=\{side \? undefined : props\.onEdit\} style=\{\{[^}]*cursor: side \? 'not-allowed' : 'pointer', opacity: side \? 0\.45 : 1/)
+    expect(head).toMatch(/aria-label="Edit on the sheet" title=\{side \? 'Edit in Front view' : 'Edit on sheet'\} disabled=\{side\} onClick=\{side \? undefined : props\.onEdit\} style=\{\{[^}]*cursor: side \? 'default' : 'pointer', opacity: side \? STATE\.disabledOpacity : 1/)   // (style-pass §8: was not-allowed and 0.45)
     expect(dr).toMatch(/<DrawingCore \{\.\.\.props\} sheetEdit=\{sheetEdit && !side\} readOnly=\{props\.readOnly \|\| \(sheetEdit && side\)\} fill height=\{null\}/)
   })
 })

@@ -59,7 +59,7 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
   }, [onClose])
   return (
     <div ref={ref} className="st-island" role="menu" aria-label={`${section.label} library`} data-island="flyout"
-      style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
+      style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
       <span style={{ padding: '6px 8px 6px', ...T_HEADING }}>{section.label}</span>
       {items.map(it => {
         const onKeep = keepAll && (!keeps || keeps(it)) ? keepAll : null   // (dealer-fixes-a, round 2) `keeps`: the items a double-click keeps on
@@ -102,7 +102,7 @@ export function SectionsFlyout({ section, rect, pen, zones, onZone, onClose }) {
   const label = (t) => <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
   return (
     <div ref={ref} className="st-island" role="menu" aria-label={section.label} data-island="flyout" data-sections-list
-      style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
+      style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
       <span style={{ padding: '6px 8px 6px', ...T_HEADING }}>{section.label}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <button type="button" role="menuitem" aria-label="Section" title="Section — drag a box (R)" aria-pressed={!!rect.on}

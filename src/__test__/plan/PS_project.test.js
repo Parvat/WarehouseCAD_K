@@ -394,7 +394,7 @@ describe('PS — the project', () => {
     // the panel: the amber note in the pallet box — the selected rows, else (editing) the rows using it
     expect(tab).toMatch(/frameDepthNote\(pallet\.depthIn, rows\.map\(r => r\.depthIn \?\? 42\), selRacks\.length \? 'Selected rows' : 'Rows using it'\)/)
     // C3: the warning box — "60″ pallet needs about 54″ frames. Rows are 42″." with its amber action
-    expect(tab).toMatch(/\{depthNote && \(\s*<div role="note" aria-label="Pallet depth" title=\{depthNote\} style=\{\{[^}]*background: '#3A2E17', color: '#F2C77A'/)
+    expect(tab).toMatch(/\{depthNote && \(\s*<div role="note" aria-label="Pallet depth" title=\{depthNote\} style=\{\{[^}]*background: SX\.warnDotBg, color: SX\.warnDotText/)   // (style-pass: STYLE.md's warning dot colours #4A3A1C / #F2B84B — was #3A2E17 / #F2C77A)
     expect(tab.includes("{pallet.depthIn}″ pallet needs about {need}″ frames. Rows are {short.map(x => `${x}″`).join(', ')}.")).toBe(true)
     expect(src('components/Elevations/ElevationDrawing.jsx')).toMatch(/palletDIn: entry\.palletDIn/)
     expect(src('export/pdfExport.js')).toMatch(/const pal = palletFor\(T, type\)\r?\n\s*const opts = \{ palletWIn: pal\?\.faceIn \|\| e\.palletWIn, palletDIn: pal\?\.depthIn \?\? null,/)
@@ -460,7 +460,7 @@ describe('PS — the project', () => {
     const tab = src('components/Elevations/ElevationsTab.jsx')
     expect(tab).toMatch(/onClick=\{\(\) => deepenRows\(store, rows\.map\(r => r\.id\), to\)\}/)
     expect(tab).toMatch(/Set to \{to\}″/)
-    expect(tab).toMatch(/background: '#F2C77A', color: '#3A2E17'/)                                       // the warning's action (STUDIO.md §2)
+    expect(tab).toMatch(/background: SX\.warnDotText, color: SX\.warnDotBg/)   // (style-pass: was #F2C77A / #3A2E17)                                       // the warning's action (STUDIO.md §2)
     expect(/drawFix|FIX_H/.test(tab)).toBe(false)                                                     // no button on the drawing (C2)
     expect(tab).toMatch(/<FixButton rows=\{rows\.filter\(r => \(r\.depthIn \?\? 42\) < need - 1e-6\)\} to=\{frameDepthFor\(pallet\.depthIn, frameDepths\)\}/)
     expect((tab.match(/deepenRows\(/g) || []).length).toBe(1)                                  // never without the click

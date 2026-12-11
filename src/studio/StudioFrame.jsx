@@ -24,7 +24,7 @@ import { LayerBody } from '../components/RightPanel/LayerPanel'
 import { useHelp, toggleHelp, closeHelp, HelpBody } from './HelpCard'
 import { useClearanceView, setShowClearances } from '../canvas2/clearanceView'
 import { T_FS, T_FW } from './type.js'
-import { C as SX } from '../theme/style.js'
+import { C as SX, SPACE } from '../theme/style.js'
 import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 /* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1; round2: design/round2-final.png):
@@ -38,7 +38,7 @@ import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 
 /* a transparent island button: 32 (top bar) or 30 (bottom bars) square or padded, radius 6 */
-const ghost = (extra) => ({ border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', ...extra })
+const ghost = (extra) => ({ border: 0, borderRadius: SPACE.ctrlRadius, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', ...extra })
 
 function TopLeft({ onHub }) {
   const name = useCanvasStore(s => s.currentFilename)
@@ -55,7 +55,7 @@ function TopLeft({ onHub }) {
   const menuAt = (el) => { const r = el?.getBoundingClientRect(); return r ? { left: r.left, top: r.bottom + POP_GAP } : { left: 120, top: 66 } }
   return (
     <div ref={wrap}>
-      <div className="st-island" data-island="top-left" style={{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' }}>
+      <div className="st-island" data-island="top-left" style={{ left: 16, top: 16, height: SPACE.barH, gap: 10, padding: '0 12px 0 14px' }}>
         <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0l6 6-6 6-6-6z" fill={SX.accent} /></svg>
         <span style={{ fontWeight: T_FW.title, fontSize: T_FS.title }}>Trace</span>
         <span style={{ width: 1, height: 18, background: SX.border }} />
@@ -114,7 +114,7 @@ function BottomLeft({ onHub }) {
   const zoom = useCanvasStore(s => s.zoom)
   const { undo, redo } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo })))
   return (
-    <div className="st-island" data-island="bottom-left" style={{ left: 16, bottom: 'calc(20px + var(--tally-lift, 0px))', height: 40, gap: 2, padding: '0 4px' }}>
+    <div className="st-island" data-island="bottom-left" style={{ left: 16, bottom: 'calc(20px + var(--tally-lift, 0px))', height: SPACE.barH, gap: 2, padding: '0 4px' }}>
       <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.iconIdle })}>Hub</button>
       <span style={{ width: 1, height: 18, background: SX.border }} />
       <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: SX.iconIdle, fontSize: T_FS.value, fontWeight: T_FW.value })}>−</button>
@@ -122,8 +122,8 @@ function BottomLeft({ onHub }) {
       <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: SX.iconIdle, fontSize: T_FS.value, fontWeight: T_FW.value })}>+</button>
       {/* (round2 — move only) Undo and Redo, after the zoom with a thin divider (were in the top-right bar) */}
       <span style={{ width: 1, height: 18, background: SX.border, margin: '0 4px' }} />
-      <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
-      <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo} style={ghost({ width: 32, height: 32 })}><Icon name="Redo" /></button>
+      <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: SPACE.barBtn, height: SPACE.barBtn })}><Icon name="Undo" /></button>
+      <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo} style={ghost({ width: SPACE.barBtn, height: SPACE.barBtn })}><Icon name="Redo" /></button>
     </div>
   )
 }
@@ -225,7 +225,7 @@ function BottomRight() {
     </div>
   )
   return (
-    <div className="st-island" data-island="bottom-right" style={{ right: 16, bottom: 'calc(20px + var(--tally-island-lift, 0px))', width: PANEL_W, height: 40, gap: 2, padding: '0 4px', justifyContent: 'space-between' }}>
+    <div className="st-island" data-island="bottom-right" style={{ right: 16, bottom: 'calc(20px + var(--tally-island-lift, 0px))', width: PANEL_W, height: SPACE.barH, gap: 2, padding: '0 4px', justifyContent: 'space-between' }}>
       {/* View: the display switches (STUDIO.md §1) */}
       <span ref={viewWrap} style={{ display: 'flex' }}>
         <button type="button" aria-label="View" title="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={ico(view)}><Icon name="View" active={view} /></button>

@@ -17,7 +17,7 @@ describe('SB — the sheet (C2, C3)', () => {
   it('SB-sheet: the drawing sits on a white sheet with a 14px #EFEEE9 grid and radius 8, nothing on it but the drawing; a grab handle under it; 420 high under the list and 290 over the editor until dragged; double-click forgets the drag', async () => {
     const tab = read('components/Elevations/ElevationsTab.jsx')
     const sheet = between(tab, 'data-drawing-box data-sheet', 'role="separator"')
-    expect(sheet).toMatch(/margin: '0 12px', height: sheetH,[^}]*borderRadius: 8, overflow: 'hidden', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient\(#EFEEE9 1px, transparent 1px\), linear-gradient\(90deg, #EFEEE9 1px, transparent 1px\)', backgroundSize: '14px 14px'/)
+    expect(sheet).toMatch(/margin: '0 12px', height: sheetH,[^}]*borderRadius: 8, overflow: 'hidden', backgroundColor: SX\.white, backgroundImage: `linear-gradient\(\$\{CX\.sheetGrid\} 1px, transparent 1px\), linear-gradient\(90deg, \$\{CX\.sheetGrid\} 1px, transparent 1px\)`, backgroundSize: '14px 14px'/)   // (style-pass: tokens, same values)
     expect(/<button|<Btn|FixButton|IconBtn/.test(sheet)).toBe(false)                                   // no buttons on the drawing
     expect(sheet).toMatch(/controls=\{false\}/)
     expect(tab).toMatch(/const SHEET_LIST = 420, SHEET_EDIT = 290/)
@@ -76,7 +76,7 @@ describe('SB — the list (C2)', () => {
     expect(list).toMatch(/<span style=\{\{ fontFamily: MONO \}\}>\{counts\.get\(t\.id\) \|\| 0\}<\/span> bays/)
     expect(list).toMatch(/background: C\.island, color: C\.accent, fontSize: T_FS\.label, fontWeight: T_FW\.label, letterSpacing: '\.06em'[^>]*>DEFAULT<\/span>/)
     expect(list).toMatch(/<IconBtn name="More" label=\{`\$\{name\} menu`\}/)
-    expect(list).toMatch(/<Btn kind="primary" disabled=\{!canApply\}[\s\S]*opacity: canApply \? 1 : 0\.45, cursor: canApply \? 'pointer' : 'not-allowed'/)
+    expect(list).toMatch(/<Btn kind="primary" disabled=\{!canApply\}[\s\S]*opacity: canApply \? 1 : STATE\.disabledOpacity, cursor: canApply \? 'pointer' : 'default'/)   // (style-pass §8: was 0.45 and not-allowed — disabled 40 %, cursor default, a tooltip saying why)
     expect(list).toMatch(/<Btn kind="ghost" disabled=\{!pr\} onClick=\{\(\) => startNew\(store\)\}[^>]*><Plus \/>New<\/Btn>/)
     // a picked row has no hover change (STUDIO.md §5): it carries data-on, the hover rule skips it
     expect(list).toMatch(/className="st-hov" data-on=\{on \|\| undefined\}/)
@@ -87,7 +87,7 @@ describe('SB — the list (C2)', () => {
     expect(/item\('Edit'/.test(menu)).toBe(false)
     const order = ['aria-label="Elevation colour"', "item('Duplicate',", "item('Set as default',", "item('Remove unused elevations', () => removeUnused(store))", "item('Delete',"]
     expect(order.map(k => menu.indexOf(k)).every((v, i, a) => v > 0 && (i === 0 || v > a[i - 1]))).toBe(true)
-    expect(menu).toMatch(/width: MENU_W, padding: 6, borderRadius: 10, background: C\.island, border: '1px solid #323835', boxShadow: '0 16px 40px rgba\(15,18,16,\.3\)'/)
+    expect(menu).toMatch(/width: MENU_W, padding: SPACE\.popupPad, borderRadius: SPACE\.popupRadius, background: C\.island, border: `\$\{LINE_W\.line\}px solid \$\{SX\.divider\}`, boxShadow: SHADOW\.float/)   // (style-pass: popups radius 12, padding 10, shadow 0 6 20 rgba(0,0,0,.25) — was 6 / 10 / 0 16 40)
     expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/const menuRow = \{ height: 34, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 0, borderRadius: 6,/)
   })
 })
@@ -103,7 +103,7 @@ describe('SB — the editor (C3)', () => {
     expect(ed).toMatch(/\[\['depthIn', 'Depth', 'in'\], \['faceIn', 'Width', 'in'\], \['heightIn', 'Height', 'in'\], \['weightLb', 'Weight', 'lb'\]\]/)
     expect(ed).toMatch(/role="group" aria-label="Rack" style=\{box\}>\s*<span style=\{caption\}>Rack<\/span>/)
     expect(ed.indexOf('aria-label="Pallet depth"') > ed.indexOf('aria-label="Rack"')).toBe(true)          // the frame warning inside the Rack box
-    expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/background: '#F2C77A', color: '#3A2E17', fontSize: T_FS\.button, fontWeight: T_FW\.button[\s\S]{0,120}Set to \{to\}″/)
+    expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/background: SX\.warnDotText, color: SX\.warnDotBg, fontSize: T_FS\.button, fontWeight: T_FW\.button[\s\S]{0,120}Set to \{to\}″/)
     expect(ed).toMatch(/<Btn kind="ghost" onClick=\{cancelEdit\}>Cancel<\/Btn>\s*<Btn kind="primary" onClick=\{save\} style=\{\{ flex: 1 \}\}>Save elevation<\/Btn>/)
     expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/const shown = e \? \{ \.\.\.e\.draft, id: e\.id \|\| 'draft' \} : active/)   // the sheet follows the draft
   })
@@ -193,7 +193,7 @@ describe('SB — the Generate card\'s note, footer and Start over', () => {
     expect(frame).toMatch(/right: 16, top: PANEL_TOP, width: CARD_W, maxHeight, flexDirection: 'column'/)   // (round2: top 16 — was 76)   // (panels-simple: Generate keeps its 300; the panel is 240)
     expect(frame).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{PANEL_TOP \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 84px\)'/)   // (ui-polish-4: 12px above the bottom-right island on the open Tally drawer; round2: from the top, 8px above the bar — was: 76 and 152px)
     expect(/height: full \?/.test(frame)).toBe(false)                                                 // every state as tall as its content
-    expect(card).toMatch(/<Icon name="Generate" active \/>/)
+    expect(card).toMatch(/<Icon size=\{ICON\.card\} name="Generate" active \/>/)   // (style-pass: 16 in cards)
     expect(card).toMatch(/aria-label="Close" onClick=\{\(\) => onClose\?\.\(\)\}/)
     expect(card).toMatch(/<Btn kind="ghost" onClick=\{\(\) => onClose\?\.\(\)\}>Cancel<\/Btn>\s*<Btn kind="primary" onClick=\{run\}/)
     expect(/position: 'fixed'|role="dialog"|var\(--surface\)/.test(card)).toBe(false)

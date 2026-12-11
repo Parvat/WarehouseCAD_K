@@ -6,7 +6,7 @@ import { useLayoutCheck, goToIssue, exportAnyway, showIssues, remindersLabel } f
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 import { openSetup } from '../../utils/project'
 import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
-import { C as SX, LINE_W, ICON } from '../../theme/style.js'
+import { C as SX, LINE_W, ICON, SPACE, SHADOW } from '../../theme/style.js'
 
 /* "Check layout" (utils/layoutCheck.js): the last check's problems, grouped
    ERRORS / WARNINGS. Clicking one selects its object(s) and zooms to the spot. REMINDERS (something the project
@@ -76,7 +76,7 @@ export function LayoutCheckPanel() {
 /* PDF export with errors: asked, never blocked. */
 /* THEME.md overlay: dimmed backdrop, white box, 1px line, radius 2; X, Esc and a click outside close it (nothing
    exported, the result stays for the top bar's count). */
-const dlgBtn = { height: 36, padding: '0 14px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: T_FS.button, fontWeight: T_FW.button }
+const dlgBtn = { height: SPACE.ctrlH, padding: '0 14px', borderRadius: SPACE.ctrlRadius, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: T_FS.button, fontWeight: T_FW.button }
 export function ExportCheckDialog({ onExport }) {
   const ask = useLayoutCheck(s => s.askExport)
   const close = () => useLayoutCheck.setState({ askExport: null })
@@ -93,22 +93,22 @@ export function ExportCheckDialog({ onExport }) {
       position: 'fixed', inset: 0, zIndex: 200, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24,
     }}>
       <div role="alertdialog" aria-modal="true" aria-label="Export anyway?" aria-labelledby="export-ask-title"
-        style={{ width: 400, maxWidth: '100%', background: 'var(--paper)', border: `${LINE_W.line}px solid var(--line)`, borderRadius: 2, fontFamily: 'var(--font-ui)', color: 'var(--ink)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: `${LINE_W.line}px solid var(--line)` }}>
+        style={{ width: 400, maxWidth: '100%', background: SX.panel, border: 'none', borderRadius: SPACE.popupRadius, boxShadow: SHADOW.float, fontFamily: 'var(--font-ui)', color: SX.text }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: `${LINE_W.line}px solid ${SX.divider}` }}>
           <span id="export-ask-title" style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Export with errors</span>
           <button type="button" aria-label="Close" title="Close (Esc)" onClick={close}
-            style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', borderRadius: 2, background: 'transparent', color: 'var(--steel)', cursor: 'pointer' }}>
+            style={{ width: SPACE.barBtn, height: SPACE.barBtn, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', borderRadius: SPACE.ctrlRadius, background: 'transparent', color: SX.iconIdle, cursor: 'pointer' }}>
             <Icon name="Close" size={16} color="currentColor" />
           </button>
         </div>
         <div style={{ padding: '16px', fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.5 }}>{n} error{n === 1 ? '' : 's'} found. Export anyway?</div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '0 16px 16px' }}>
           <button type="button" onClick={showIssues}
-            style={{ ...dlgBtn, border: `${LINE_W.line}px solid var(--line)`, background: 'var(--paper)', color: 'var(--ink)' }}>
+            style={{ ...dlgBtn, border: 'none', background: SX.field, color: SX.text }}>
             Show issues
           </button>
           <button type="button" onClick={() => exportAnyway(onExport)}
-            style={{ ...dlgBtn, border: `${LINE_W.line}px solid var(--pine)`, background: 'var(--pine)', color: SX.white }}>
+            style={{ ...dlgBtn, border: 'none', background: SX.accent, color: SX.panel }}>
             Export anyway
           </button>
         </div>

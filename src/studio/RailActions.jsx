@@ -8,7 +8,7 @@ import { ExportCheckDialog } from '../components/RightPanel/LayoutCheckPanel'
 import { useViewPrefs } from './viewPrefs'
 import { Icon } from './Icon'
 import { T_FS, T_FW } from './type.js'
-import { C as SX, SHADOW } from '../theme/style.js'
+import { C as SX, SHADOW, SPACE } from '../theme/style.js'
 
 /* (zones-fix) Generate / Regenerate and Export: the foot of the left tool bar (the rail), under a divider — was the
    floating `left-actions` island above the bottom-left bar (round2), before that the top-right bar. The rail is 48 wide:
@@ -47,7 +47,7 @@ export function RailActions() {
       </div>
       <ExportCheckDialog onExport={exportAsPDF} />
       <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
-        style={{ width: 44, height: 32, padding: 0, border: 0, borderRadius: 6, background: SX.accent, color: SX.panel, fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
+        style={{ width: 44, height: SPACE.ctrlH, padding: 0, border: 0, borderRadius: SPACE.ctrlRadius, background: SX.accent, color: SX.panel, fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
     </div>
   )
 }

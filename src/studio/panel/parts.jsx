@@ -30,7 +30,7 @@ export const MIXED = 'Mixed'
 export function Card({ children, aria, style, ...rest }) {
   return (
     <section aria-label={aria} data-panel-card={aria} {...rest}
-      style={{ width: '100%', boxSizing: 'border-box', background: P.card, borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', color: P.text, fontFamily: FONT, boxShadow: SHADOW.float, minWidth: 0, ...style }}>
+      style={{ width: '100%', boxSizing: 'border-box', background: P.card, borderRadius: SPACE.cardRadius, padding: SPACE.cardPad, display: 'flex', flexDirection: 'column', color: P.text, fontFamily: FONT, boxShadow: SHADOW.card, minWidth: 0, ...style }}>
       {children}
     </section>
   )
@@ -182,13 +182,13 @@ export function ToggleRow({ label, on, onClick, aria, title, disabled }) {
 /** The 30 px switch of two or three: [{ value, label, on?, aria? }]. */
 export function Seg({ options, value, onChange, aria, disabled }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'flex', height: 30, padding: 2, boxSizing: 'border-box', borderRadius: 6, background: P.inset, minWidth: 0 }}>
+    <div role="group" aria-label={aria} style={{ display: 'flex', height: SPACE.ctrlH, padding: 2, boxSizing: 'border-box', borderRadius: SPACE.ctrlRadius, background: P.inset, minWidth: 0 }}>
       {options.map(o => {
         const on = o.on ?? value === o.value
         return (
           // (its own name: inside a Field's <label> the first button would otherwise be named by the label's caption)
           <button key={String(o.value)} type="button" aria-pressed={on} aria-label={o.aria ?? (typeof o.label === 'string' ? o.label : undefined)} disabled={disabled || o.disabled} title={o.title} onClick={() => onChange(o.value)}
-            style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{o.label}</button>
+            style={{ flex: 1, minWidth: 0, border: 0, borderRadius: SPACE.ctrlRadius - 2, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{o.label}</button>
         )
       })}
     </div>
@@ -202,7 +202,7 @@ export function Btn({ children, style, kind = 'line', win, ...rest }) {
   const k = kind === 'fill' ? { border: 0, background: P.inset } : { border: `${LINE_W.line}px solid ${P.border}`, background: 'transparent' }
   const w = win ? { 'aria-pressed': on, 'data-win-btn': winKey(win), onClick: () => toggleWindow(win) } : null
   return <button type="button" className="st-hov" {...rest} {...w}
-    style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
+    style={{ height: SPACE.ctrlH, padding: '0 10px', borderRadius: SPACE.ctrlRadius, fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
 }
 
 /* ── one shared list of colours (Line, Fill, Colour) ── */
@@ -228,7 +228,7 @@ export function ColourField({ value, onPick, aria, none = false, disabled }) {
       </button>
       {open && el && (
         <Popover anchor={el} onClose={close} role="listbox" label={`${aria} colours`}
-          style={{ padding: 4, background: P.card, border: `${LINE_W.line}px solid ${P.border}`, borderRadius: 8, boxShadow: SHADOW.float, width: Math.max(140, el.getBoundingClientRect().width) }}>
+          style={{ padding: SPACE.popupPad, background: P.card, border: `${LINE_W.line}px solid ${P.border}`, borderRadius: SPACE.popupRadius, boxShadow: SHADOW.float, width: Math.max(140, el.getBoundingClientRect().width) }}>
           {[...(none ? [{ name: 'None', c: null }, ...FILL_LIST] : COLOURS)].map(o => (
             <button key={o.name} type="button" role="option" aria-selected={same(o.c, value) || (!o.c && !value)} data-colour={o.c || 'none'} onClick={() => { onPick(o.c); close() }}
               className="st-hov" style={{ width: '100%', height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', border: 0, borderRadius: 4, background: 'transparent', color: P.text, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', textAlign: 'left' }}>
