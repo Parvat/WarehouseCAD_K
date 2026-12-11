@@ -588,7 +588,8 @@ export function SelectionBar() {
   const column = useColumnPick(s => s.pick)
   const what = useMemo(() => barFor(objects, selectedIds, activeWall, activeBaySelection, gridSize, column), [objects, selectedIds, activeWall, activeBaySelection, gridSize, column])
   // not in the Row group (no edit row: its mode bar — STUDIO.md §7a Modes), nor while an apply is asked
-  const hidden = !what || !isPlainTool(activeTool) || dragging || !!placing || pending
+  // (round2) bays picked: no floating bar at all — Delete (Del), the elevation (the card's Levels) and Split (S) stay
+  const hidden = !what || what.kind === 'bay' || what.kind === 'bays' || !isPlainTool(activeTool) || dragging || !!placing || pending
   useLayoutEffect(() => {
     if (hidden || !ref.current) return
     const w = ref.current.offsetWidth, h = ref.current.offsetHeight

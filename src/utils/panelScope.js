@@ -77,7 +77,7 @@ export function lineNames(objects, T, gridSize, rackIds) {
 export function lostLine(f) {
   if (!f.lost) return `of ${n(f.positions)} · none lost`
   const reasons = Object.entries(f.lostBy || {}).filter(([, v]) => v > 0)
-  const word = { column: 'lost to columns', narrow: 'lost to narrow aisles', zone: 'lost to zones', blocked: 'blocked', other: 'lost' }
+  const word = { column: 'lost to columns', narrow: 'lost to narrow aisles', zone: 'lost to zones', other: 'lost' }
   return `of ${n(f.positions)} · ${n(f.lost)} ${reasons.length === 1 ? word[reasons[0][0]] : 'lost'}`
 }
 

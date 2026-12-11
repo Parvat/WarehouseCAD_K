@@ -13,7 +13,6 @@ import { aisleLabelBoxes, chipSolids, blockedFaceOps, uprightOps, markOpBoxes } 
 import { useColumnCheck } from '../generate/useColumnCheck'
 import { BlockedFaceMarks, firstById } from './BlockedFaceMarks'
 import { narrowAisleBlocks, blockedKeys } from '../generate/narrowAisles'
-import { blockedMarks } from '../utils/blockedBays'   // (panels-simple) Block this bay
 import { useDragPreview, previewObjects, withFlue } from './dragPreview'
 import { UprightConflictMarks } from './UprightConflictMarks'
 import { OversizedBayMarks } from './OversizedBayMarks'
@@ -216,9 +215,7 @@ function OverlaysView({
   /* The X marks: a column's (in the rack, in a pick zone) and a face with less than the pick width in front of it
      (narrowAisles.js — a rack-to-rack aisle, or a zone / the wall) — the same mark, the same loss off usable. */
   const xMarks = useMemo(() => {
-    const cols0 = pickBlocks.length ? [...rackConflicts, ...pickBlocks] : rackConflicts
-    // (panels-simple) a blocked bay: the same X on each of its positions
-    const blocked = blockedMarks(pObjects), cols = blocked.length ? [...cols0, ...blocked] : cols0
+    const cols = pickBlocks.length ? [...rackConflicts, ...pickBlocks] : rackConflicts
     if (!marksOn) return cols
     const narrow = narrowAisleBlocks(pObjects, { profile: mhe, gridSize, already: blockedKeys({ rackConflicts, pickBlocks }), elevations })
     return narrow.length ? [...cols, ...narrow] : cols

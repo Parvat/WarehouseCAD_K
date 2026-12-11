@@ -20,7 +20,6 @@ import { useViewPrefs } from '../viewPrefs'
 import { useColumnCheck } from '../../generate/useColumnCheck'
 import { useClearanceView, setShowClearances } from '../../canvas2/clearanceView'
 import { positionsPerBeam } from '../../utils/palletFit'
-import { blockedOf, setBlocked } from '../../utils/blockedBays'
 import { isDeep } from '../../utils/deep'
 import { DeepFields, RowGroupMain } from '../cards'
 import { RowsFields } from '../rowsCard'
@@ -144,7 +143,7 @@ function LevelsField({ sameAsRow = false }) {
   // a bay: "Same as row" while none of its bay-sides has its own elevation
   const own = sameAsRow && [...cells].some(([id, list]) => { const r = objects.find(o => o.id === id); return r && list.some(([s, b]) => typeIdAt(r, b, s, T) !== rowType(r, s, T)) })
   const value = sameAsRow && !own ? '__row' : types.length === 1 ? types[0].id : '__mixed'
-  const name = (t) => nameOf(T, t)
+  const name = (t) => levelsLabel(T, t)
   const pick = (v) => {
     if (v === '__mixed') return
     const st = S()
@@ -165,7 +164,16 @@ function LevelsField({ sameAsRow = false }) {
     </Field>
   )
 }
+/** (round2) An elevation as the Levels list shows it: its level count and its name — 5 · Main (an auto name's own count
+ *  not said twice: 5 levels · 48×40 → 5 · 48×40; 4 levels → 4 levels). */
+export function levelsLabel(T, t) {
+  const n = (t.levels || []).length, name = String(nameOf(T, t) || '')
+  const rest = name.replace(new RegExp('^' + n + ' levels?(?: · )?'), '')
+  return rest ? n + ' · ' + rest : n + (n === 1 ? ' level' : ' levels')
+}
 const rowType = (r, s, T) => { const v = r.elevSides?.[s] ?? r.elevType ?? '*'; return v === '*' ? T.defaultId : v }
+/** (round2) a button beside a field: at the bottom of its grid row, so its bottom lines up with the field's box */
+const BtnCell = ({ children }) => <div data-btn-cell style={{ display: 'flex', alignItems: 'flex-end', minWidth: 0 }}>{children}</div>
 const ElevationBtn = () => <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation onClick={() => openWindow('elevation')} style={{ width: '100%' }}>Elevation</Btn>
 
 /* ── a rack row / back-to-back (or several rows) ── */
@@ -187,7 +195,7 @@ function setBaysOf(racks, count, beam, gs) {
     if (c === beams.length) continue
     const nb = c > beams.length ? [...beams, ...Array(c - beams.length).fill(beam)] : beams.slice(0, c)
     const w = ((upIn * (nb.length + 1) + nb.reduce((s, b) => s + b, 0)) / 12) * gs
-    patches.set(r.id, withAnchoredPosition(r, { beams: nb, width: w, ...(blockedOf(r).some(b => b >= c) ? { blockedBays: blockedOf(r).filter(b => b < c) } : {}) }))
+    patches.set(r.id, withAnchoredPosition(r, { beams: nb, width: w }))
   }
   commitMany(patches)
 }
@@ -237,7 +245,7 @@ function RackCard({ racks }) {
           }}>{up === MIXED && <option value="__m">{MIXED}</option>}{[3, 4].map(u => <option key={u} value={String(u)}>{u}″</option>)}</Select></Field>
         ) : <Field label="Flue"><Shown muted>{MIXED}</Shown></Field>}
         {!multi && <LevelsField />}
-        <Field label=" "><ElevationBtn /></Field>
+        <BtnCell><ElevationBtn /></BtnCell>
       </Grid>
       {/* a double-deep rack: Number deep, Deep spacing, Back-to-back (its old card's — they had no other click path) */}
       {racks.length === 1 && isDeep(racks[0]) && <DeepFields obj={racks[0]} showLevels={false} />}
@@ -265,8 +273,8 @@ function SideCard({ rack, side }) {
         <BeamField racks={[rack]} newBeam={newBeam} setNewBeam={setNewBeam} />
         <Field label="Depth"><LenBox aria="Rack depth" inch value={rack.depthIn ?? 42} onCommit={v => setRackDepths(useCanvasStore, [rack.id], v)} /></Field>
         <LevelsField />
-        <Field label=" "><ElevationBtn /></Field>
-        <Field label=" "><Btn aria-label="Both sides" title="Select the whole back-to-back" onClick={() => selectRows(useCanvasStore, [rack.id])} style={{ width: '100%' }}>Both sides</Btn></Field>
+        <BtnCell><ElevationBtn /></BtnCell>
+        <BtnCell><Btn aria-label="Both sides" title="Select the whole back-to-back" onClick={() => selectRows(useCanvasStore, [rack.id])} style={{ width: '100%' }}>Both sides</Btn></BtnCell>
       </Grid>
       <Look><Grid><LayerField objs={[rack]} /></Grid></Look>
       <Show><RowNumberToggle /></Show>
@@ -282,7 +290,6 @@ function BayCard({ bays }) {
   const list = bays.map(e => ({ ...e, r: byId.get(e.objId) })).filter(e => e.r)
   const beam = same(list, e => e.r.beams[e.bayIdx])
   const per = same(list, e => positionsPerBeam(e.r.beams[e.bayIdx], e.r.palletWIn || 40))
-  const blocked = list.length > 0 && list.every(e => blockedOf(e.r).includes(e.bayIdx))
   const setBeam = (v) => {
     const by = new Map()
     for (const e of list) { if (!by.has(e.objId)) by.set(e.objId, new Set()); by.get(e.objId).add(e.bayIdx) }
@@ -305,14 +312,9 @@ function BayCard({ bays }) {
         </Select></Field>
         <Field label="Pallets per level"><Shown aria="Pallets per level">{per}</Shown></Field>
         <LevelsField sameAsRow />
-        <Field label=" "><ElevationBtn /></Field>
+        <BtnCell><ElevationBtn /></BtnCell>
       </Grid>
       <div style={{ marginTop: 8 }}><Btn aria-label="Select row" onClick={() => selectRows(useCanvasStore, owners)} style={{ width: '100%' }}>Select row</Btn></div>
-      <Show>
-        <ToggleRow label={list.length === 1 ? 'Block this bay' : 'Block these bays'} aria="Block this bay" on={blocked}
-          onClick={() => setBlocked(useCanvasStore, list.map(e => ({ objId: e.objId, bayIdx: e.bayIdx })), !blocked)}
-          title="Blocked: the bay counts 0 positions and is drawn with an X; the BOM still builds it" />
-      </Show>
     </>
   )
 }

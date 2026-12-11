@@ -98,6 +98,17 @@ export function ceilingOf(table, type) {
   const set = c.clearHeightIn > 0
   return { clearHeightIn: set ? c.clearHeightIn : ASSUMED_CLEAR_IN, sprinklerIn: c.sprinklerIn > 0 ? c.sprinklerIn : null, id: c.id, name: c.name, assumed: !set }
 }
+/** (round2 9b) The building rack `r` stands in: its parent, else the one whose box holds its centre, else the layout's only one. */
+export function rackBuilding(objects, r) {
+  const fps = (objects || []).filter(o => typeof o?.type === 'string' && o.type.startsWith('fp_'))
+  if (!r || !fps.length) return null
+  const p = fps.find(f => f.id === r.parentId)
+  if (p) return p
+  const cx = r.x + (r.width || 0) / 2, cy = r.y + (r.height || 0) / 2
+  return fps.find(f => cx >= f.x && cx <= f.x + f.width && cy >= f.y && cy <= f.y + f.height) || (fps.length === 1 ? fps[0] : null)
+}
+/** (round2 9b) The clear height (in) set on building `fp` (its card's Clear height — `clearHeightIn`), or null: not set. */
+export const buildingClearIn = (fp) => (Number.isFinite(fp?.clearHeightIn) && fp.clearHeightIn > 0 ? fp.clearHeightIn : null)
 /** The top of type `t`'s top load (in): the top beam + its pallet; with no load on the top level, the top of the upright. */
 export function topOfLoad(t) {
   const top = [...t.levels].sort((a, b) => a.beamIn - b.beamIn).pop()
@@ -508,9 +519,18 @@ export function elevationIssues(objects, T) {
     const ceil = ceilingOf(T, t)
     // no clear height set (24' assumed — for drawing the elevation only): no clear-height or sprinkler check at all;
     // Check layout's reminders say so (utils/project.js projectReminders)
-    if (ceil?.assumed) { /* nothing checked against a guess */ }
-    else if (ceil) floors.set('ceiling', { fp: { id: 'ceiling', clearHeightFt: ceil.clearHeightIn ? ceil.clearHeightIn / 12 : null, sprinklerFt: ceil.sprinklerIn ? ceil.sprinklerIn / 12 : null }, ids: [...ids] })
-    else for (const id of ids) { const r = objects.find(o => o.id === id); const fp = r && objects.find(o => o.id === r.parentId && ((Number.isFinite(o.clearHeightFt) && o.clearHeightFt > 0) || (Number.isFinite(o.sprinklerFt) && o.sprinklerFt > 0))); if (fp) { if (!floors.has(fp.id)) floors.set(fp.id, { fp, ids: [] }); floors.get(fp.id).ids.push(id) } }
+    // (round2 9b) the clear height: the building's own (its card's Clear height) where it has one, else the project's
+    // (the elevation's ceiling); the sprinklers stay the project's
+    if (ceil) {
+      for (const id of ids) {
+        const r = objects.find(o => o.id === id), fp = r && rackBuilding(objects, r), own = buildingClearIn(fp)
+        if (own == null && ceil.assumed) continue   // nothing checked against a guess
+        const key = own != null ? fp.id : 'ceiling'
+        if (!floors.has(key)) floors.set(key, { fp: { id: key, clearHeightFt: (own ?? ceil.clearHeightIn) / 12, sprinklerFt: !ceil.assumed && ceil.sprinklerIn ? ceil.sprinklerIn / 12 : null }, ids: [] })
+        floors.get(key).ids.push(id)
+      }
+    }
+    else for (const id of ids) { const r = objects.find(o => o.id === id); const fp0 = r && rackBuilding(objects, r), own = buildingClearIn(fp0), fp = own != null ? { id: fp0.id, clearHeightFt: own / 12, sprinklerFt: fp0.sprinklerFt } : r && objects.find(o => o.id === r.parentId && ((Number.isFinite(o.clearHeightFt) && o.clearHeightFt > 0) || (Number.isFinite(o.sprinklerFt) && o.sprinklerFt > 0))); if (fp) { if (!floors.has(fp.id)) floors.set(fp.id, { fp, ids: [] }); floors.get(fp.id).ids.push(id) } }
     const sprClr = sprinklerClearance(T), zLoad = topOfLoad(t)
     for (const { fp, ids: inFp } of floors.values()) {
       const b = { clearHeightIn: fp.clearHeightFt > 0 ? fp.clearHeightFt * 12 : null, sprinklerIn: fp.sprinklerFt > 0 ? fp.sprinklerFt * 12 : null }

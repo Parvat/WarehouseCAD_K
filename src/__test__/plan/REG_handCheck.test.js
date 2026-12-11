@@ -465,7 +465,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([(await levelOf()).one, (await L.bar())?.kind, (await L.outlines()).map(o => [o.dashed, o.width])]).toEqual([[], 'rack', [[false, 2]]])
       expect(await L.page.evaluate(() => window.Konva.stages[0].find('.bay-pick').length)).toBe(0)
       await L.click(a.half)
-      expect([(await L.bayOf(a.r.id)).idx, (await L.bar())?.kind, (await L.outlines()).map(o => [o.dashed, o.width])]).toEqual([bay, 'bay', [[true, 1]]])
+      expect([(await L.bayOf(a.r.id)).idx, (await L.bar())?.kind, (await L.outlines()).map(o => [o.dashed, o.width])]).toEqual([bay, undefined, [[true, 1]]])   // (round2) a bay: no floating bar (was 'bay')
       expect(await L.page.evaluate(() => window.Konva.stages[0].find('.bay-pick').length)).toBeGreaterThan(0)
       b = await openNow(ids, a.r.id)
       await L.click(b.half)
@@ -479,7 +479,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.click(a.half); await L.click(a.half)                                      // a bay
       b = await openNow(ids, a.r.id)
       await L.shiftClick(b.half)                                                        // a bay in another row
-      expect([(await levelOf()).multi, (await levelOf()).ids, (await L.bar())?.kind]).toEqual([2, [a.r.id, b.r.id].sort(), 'bays'])
+      expect([(await levelOf()).multi, (await levelOf()).ids, (await L.bar())?.kind]).toEqual([2, [a.r.id, b.r.id].sort(), undefined])   // (round2) bays: no floating bar (was 'bays')
       // (panels-simple: the narrower right panel fits the plan at another zoom — the first floor spot by the top-left corner now
       // sits within the wall's press reach, a building click; the open floor nearest the building's middle instead)
       const fpm = await fpOf(), fl = await L.floorPoint({ x: fpm.x + fpm.width / 2, y: fpm.y + fpm.height / 2 })
@@ -15020,39 +15020,16 @@ describe('REG — the hand check by real clicks', () => {
       expect([await f.getAttribute('data-bad'), await L.S('return S.getState().objects.find(o => o.id === arg).beams.length', p.r.id), await pnHist()]).toEqual(['true', n0, h0])
     }, T)
 
-    onceIt('REG-panel-bay (click): a bay picked (the second click) — Beam, Pallets per level, Levels (Same as row first), Elevation, Select row, Block this bay; blocked: the Summary\'s usable drops by the bay\'s positions, the bay is drawn with X marks, the BOM is the same; one undo brings it back', async () => {
+    // (round2, PP) Block this bay removed — its part of this test with it (the switch, the X marks, the loss, the save)
+    onceIt('REG-panel-bay (click): a bay picked (the second click) — Beam, Pallets per level, Levels (Same as row first), Elevation, Select row; no Block this bay', async () => {
       await open()
       const p = await pnPair(); await L.click(p.half)
       expect(await pnKind()).toBe('bay')
       expect(await pnProps().getByRole('combobox', { name: 'Levels', exact: true }).locator('option').first().innerText()).toBe('Same as row')
       for (const name of ['Pallets per level']) expect(await pnProps().getByLabel(name, { exact: true }).count()).toBe(1)
       expect(await pnProps().getByRole('button', { name: 'Select row', exact: true }).count()).toBe(1)
-      const big = async () => Number((await pnSum().locator('[data-summary-big]').innerText()).replace(/[^\d]/g, ''))
-            const bomOf = 'return import("/src/utils/bom.js").then(B => JSON.stringify(B.computeBom(S.getState().objects, S.getState().elevations, { gridSize: S.getState().gridSize })))'
-      const bom0 = await L.S(bomOf)
-      const bay = await L.S('return import("/src/canvas2/selectionLevel.js").then(SL2 => { const e = SL2.pickedBays(S.getState())[0]; return { id: e.objId, b: e.bayIdx } })')
-      const pos = await L.S('return import("/src/utils/bayLedger.js").then(B => B.bayPositionsAt(S.getState().objects.find(o => o.id === arg.id), arg.b, S.getState().elevations))', bay)
-      expect(pos).toBeGreaterThan(0)
-      // the losses the summary counts (generate/usableCapacity.js lostPositions): this bay's, and the layout's usable
-      const lostOf = 'return Promise.all([import("/src/generate/usableCapacity.js"), import("/src/generate/columnCheck.js")]).then(([U, C]) => { const st = S.getState(), l = U.lostPositions(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }); return { blocked: l.filter(c => c.reason === "blocked" && c.rackId === arg.id && c.bayIndex === arg.b).reduce((t, c) => t + c.n, 0), other: l.filter(c => c.reason !== "blocked" && c.rackId === arg.id && c.bayIndex === arg.b).length, usable: U.usableCapacity(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }).usable } })'
-      const reds = () => L.page.evaluate(() => (window.Konva?.stages?.[0]?.find('Line') || []).filter(l => l.isVisible() && String(l.stroke?.() || '').toUpperCase() === '#C0392B').length)
-      const l0 = await L.S(lostOf, bay), x0 = await reds()
-      const h0 = await pnHist()
-      await pnProps().getByRole('switch', { name: 'Block this bay' }).click(); await L.page.waitForTimeout(500)
-      expect(await L.S('return S.getState().objects.find(o => o.id === arg.id).blockedBays', bay)).toEqual([bay.b])
-      expect(await pnHist()).toBe(h0 + 1)
-      const l1 = await L.S(lostOf, bay)
-      expect([l1.blocked, l1.other]).toEqual([pos, 0])                                  // the whole bay lost, nothing else counted on it
-      expect(l1.usable).toBeLessThanOrEqual(l0.usable)
-      expect(Number((await pnSum().locator('[data-summary-big]').innerText()).replace(/[^d]/g, ''))).toBe(0)   // the bay: 0 usable
-      expect(await reds()).toBeGreaterThan(x0)                                           // its X marks drawn
-      expect(await L.S(bomOf)).toBe(bom0)                                                 // the BOM: the same
-      // saved and opened again: still blocked
-      const saved = await L.S('return SL.serializeScene(S.getState())')
-      expect(JSON.parse(saved).objects.find(o => o.id === bay.id).blockedBays).toEqual([bay.b])
-      await pnUndo()
-      expect(await L.S('return S.getState().objects.find(o => o.id === arg.id).blockedBays ?? null', bay)).toBe(null)
-      expect(await L.S(lostOf, bay)).toEqual(l0)
+      expect(await pnProps().getByRole('button', { name: 'Elevation', exact: true }).count()).toBe(1)
+      expect(await pnProps().getByRole('switch', { name: 'Block this bay' }).count()).toBe(0)
     }, T)
 
     onceIt('REG-panel-building (click): a wall clicked — the building card: Name, Width, Length, Clear height and Sprinklers ("not set"), Wall 3/6/9/12 in, Racks run, the area in sq ft; Clear height typed is saved, one undo', async () => {
@@ -15197,6 +15174,185 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.getByRole('dialog', { name: 'Elevations window' }).count()).toBe(1)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
       expect([await L.page.getByRole('dialog', { name: 'Elevations window' }).count(), await pnSel(), await pnView()]).toEqual([0, sel0, v0])
+    }, T)
+
+    /* ── round2 rack ── */
+    const r2Rack = (id) => L.S('const r = S.getState().objects.find(o => o.id === arg); return { elevType: r.elevType ?? null, elevSides: r.elevSides ?? null, elevBays: r.elevBays ?? null, levels: r.levels }', id)
+    const r2Types = () => L.S('const T = S.getState().elevations; return { def: T.defaultId, types: T.types.map(t => ({ id: t.id, name: t.name, named: !!t.named, n: t.levels.length })) }')
+    const r2Label = (n, name) => { const rest = String(name).replace(new RegExp('^' + n + ' levels?(?: · )?'), ''); return rest ? `${n} · ${rest}` : `${n} level${n === 1 ? '' : 's'}` }
+    const r2Win = () => L.page.getByRole('dialog', { name: 'Elevations window' })
+    const r2OpenWin = async () => { if (!(await r2Win().count())) { await pnSum().getByRole('button', { name: 'Elevations', exact: true }).click(); await L.page.waitForTimeout(500) } expect(await r2Win().count()).toBe(1) }
+    const r2CloseWin = async () => { if (await r2Win().count()) { await L.page.getByRole('button', { name: 'Close Elevations' }).click(); await L.page.waitForTimeout(250) } }
+    const r2Row = (id) => r2Win().locator(`[role="listitem"][data-type-id="${id}"]`)
+    const r2Menu = async (id, item) => {
+      await r2Row(id).locator('button[aria-label$=" menu"]').click(); await L.page.waitForTimeout(250)
+      await L.page.getByRole('menuitem', { name: item, exact: true }).click(); await L.page.waitForTimeout(400)
+    }
+
+    onceIt('REG-round2-rack-levels (click): a rack row — Levels and Elevation on one line, their bottoms aligned; Levels shows the elevation as "count · name"; a second elevation (Duplicate in the Elevations window) picked in Levels is the rack\'s, one undo; Double-deep, several-rows and Row group fields only on such a rack', async () => {
+      await open()
+      const p = await pnPair()
+      expect(await pnKind()).toBe('rack')
+      const lv = pnProps().getByRole('combobox', { name: 'Levels', exact: true }), el = pnProps().getByRole('button', { name: 'Elevation', exact: true })
+      const a = await lv.boundingBox(), b = await el.boundingBox()
+      expect(Math.abs((a.y + a.height) - (b.y + b.height))).toBeLessThanOrEqual(1)                // bottoms aligned
+      expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1)                                          // one line
+      expect(b.x).toBeGreaterThan(a.x + a.width)                                                  // the button right of the list
+      // the shown text: the rack's elevation, count and name
+      let T = await r2Types()
+      const cur = T.types.find(t => t.id === T.def)
+      expect(await lv.evaluate(s => s.options[s.selectedIndex].textContent)).toBe(r2Label(cur.n, cur.name))
+      // a second elevation: Duplicate in the Elevations window (Summary → Elevations)
+      await r2OpenWin()
+      await r2Menu(cur.id, 'Duplicate')
+      T = await r2Types()
+      expect(T.types.length).toBe(2)
+      const copy = T.types.find(t => t.id !== cur.id)
+      await r2CloseWin()
+      if ((await pnKind()) !== 'rack') { await L.page.keyboard.press('Escape'); await L.click(p.half) }
+      // picked in Levels: the rack's, one undo
+      const h0 = await pnHist()
+      await lv.selectOption(copy.id); await L.page.waitForTimeout(400)
+      expect((await r2Rack(p.r.id)).elevType).toBe(copy.id)
+      expect(await pnHist()).toBe(h0 + 1)
+      expect(await lv.evaluate(s => s.options[s.selectedIndex].textContent)).toBe(r2Label(copy.n, copy.name))
+      await pnUndo()
+      expect((await r2Rack(p.r.id)).elevType).toBe(null)
+      // one ordinary rack: no Double-deep fields, no several-rows fields, no Row group card
+      await L.page.keyboard.press('Escape'); await L.click(p.half); await L.page.waitForTimeout(250)
+      expect(await pnKind()).toBe('rack')
+      for (const name of ['Number deep', 'Deep spacing (in)', 'Back-to-back']) expect(await pnProps().getByLabel(name, { exact: true }).count()).toBe(0)
+      expect(await pnProps().locator('[data-row-group-card]').count()).toBe(0)
+      expect(await pnProps().getByRole('combobox', { name: 'Elevation', exact: true }).count()).toBe(0)   // RowsFields' own
+      // two rows: the several-rows fields
+      const other = await L.S('const st = S.getState(), rs = st.objects.filter(o => o.type === "rack_double_row" && o.id !== arg); const r = rs[0]; const b = H.worldBoundsOf(r, st.objects); return { id: r.id, x: b.x + b.width / 2, y: b.y + b.height / 4 }', p.r.id)
+      await L.shiftClick(other); await L.page.waitForTimeout(300)
+      if ((await L.S('return S.getState().selectedIds.length')) === 2) {
+        expect(await pnProps().getByRole('combobox', { name: 'Elevation', exact: true }).count()).toBe(1)
+        for (const name of ['Number deep', 'Deep spacing (in)']) expect(await pnProps().getByLabel(name, { exact: true }).count()).toBe(0)
+      }
+    }, T)
+
+    onceIt('REG-round2-saved-elevations (click): the Elevations window (Summary → Elevations) — New: a pallet height typed, named Main, Save: one more elevation, one undo; renamed (its menu → Full edit) to Main 2; picked on a rack (its row, Apply) and in the rack\'s Levels; Delete on it while a rack uses it asks first, naming the count — Cancel keeps it, Delete removes it and the rack takes the default; one undo brings both back', async () => {
+      await open()
+      const p = await pnPair()
+      let T0 = await r2Types()
+      await r2OpenWin()
+      // create
+      let h = await pnHist()
+      await r2Win().getByRole('button', { name: 'New', exact: true }).click(); await L.page.waitForTimeout(300)
+      const ph = r2Win().getByRole('textbox', { name: 'Pallet height (in)' })
+      const ph0 = Number(await ph.inputValue())
+      await ph.click(); await ph.fill(String(ph0 + 12)); await ph.press('Enter'); await L.page.waitForTimeout(250)
+      const nm = r2Win().getByRole('textbox', { name: 'Elevation name' })
+      await nm.click(); await nm.fill('Main')
+      await r2Win().getByRole('button', { name: 'Save elevation' }).click(); await L.page.waitForTimeout(400)
+      let T = await r2Types()
+      expect(T.types.length).toBe(T0.types.length + 1)
+      const made = T.types.find(t => !T0.types.some(x => x.id === t.id))
+      expect([made.name, made.named]).toEqual(['Main', true])
+      expect(await pnHist()).toBe(h + 1)
+      expect(await r2Row(made.id).count()).toBe(1)
+      // rename: its menu → Full edit → the name → Save
+      h = await pnHist()
+      await r2Menu(made.id, 'Full edit')
+      await nm.click(); await nm.fill('Main 2')
+      await r2Win().getByRole('button', { name: 'Save elevation' }).click(); await L.page.waitForTimeout(400)
+      T = await r2Types()
+      expect(T.types.find(t => t.id === made.id).name).toBe('Main 2')
+      expect(T.types.length).toBe(T0.types.length + 1)
+      expect(await pnHist()).toBe(h + 1)
+      // pick it on the selected rack: its row, then Apply
+      h = await pnHist()
+      await r2Row(made.id).click(); await L.page.waitForTimeout(200)
+      await r2Win().getByRole('button', { name: /^Apply to 1 selected row/ }).click(); await L.page.waitForTimeout(400)
+      expect((await r2Rack(p.r.id)).elevType).toBe(made.id)
+      expect(await pnHist()).toBe(h + 1)
+      await r2CloseWin()
+      await pnUndo()
+      expect((await r2Rack(p.r.id)).elevType).toBe(null)
+      // and in the rack card's Levels
+      await L.page.keyboard.press('Escape'); await L.click(p.half); await L.page.waitForTimeout(250)
+      const lv = pnProps().getByRole('combobox', { name: 'Levels', exact: true })
+      await lv.selectOption(made.id); await L.page.waitForTimeout(400)
+      expect((await r2Rack(p.r.id)).elevType).toBe(made.id)
+      expect(await lv.evaluate(s => s.options[s.selectedIndex].textContent)).toBe(r2Label(made.n, 'Main 2'))
+      // delete while in use: asked first
+      await r2OpenWin()
+      await r2Menu(made.id, 'Delete')
+      const ask = r2Win().getByRole('alertdialog', { name: 'Delete elevation?' })
+      expect(await ask.count()).toBe(1)
+      expect(await ask.innerText()).toMatch(/Delete Main 2\? 1 rack uses it — it takes .+ \(the default\)\./)
+      await ask.getByRole('button', { name: 'Cancel' }).click(); await L.page.waitForTimeout(250)
+      expect([await ask.count(), (await r2Types()).types.length]).toEqual([0, T0.types.length + 1])
+      h = await pnHist()
+      await r2Menu(made.id, 'Delete')
+      await ask.getByRole('button', { name: 'Delete', exact: true }).click(); await L.page.waitForTimeout(400)
+      T = await r2Types()
+      expect(T.types.some(t => t.id === made.id)).toBe(false)
+      expect((await r2Rack(p.r.id)).elevType).toBe(null)                                     // the rack: the default
+      expect(await pnHist()).toBe(h + 1)
+      await r2CloseWin()
+      await pnUndo()
+      expect((await r2Types()).types.some(t => t.id === made.id)).toBe(true)
+      expect((await r2Rack(p.r.id)).elevType).toBe(made.id)
+      // an elevation no rack uses: deleted at once, nothing asked
+      await r2OpenWin()
+      await r2Menu(made.id, 'Duplicate')
+      const dup = (await r2Types()).types.find(t => t.id !== made.id && !T0.types.some(x => x.id === t.id))
+      await r2Menu(dup.id, 'Delete')
+      expect([await ask.count(), (await r2Types()).types.some(t => t.id === dup.id)]).toEqual([0, false])
+    }, T)
+
+    onceIt('REG-round2-no-block-bay (click): a bay picked — no Block this bay, no floating bar; a file saved with blocked bays opens with every bay a normal one: usable and BOM as with none, no X marks', async () => {
+      await open()
+      const p = await pnPair(); await L.click(p.half); await L.page.waitForTimeout(250)
+      expect(await pnKind()).toBe('bay')
+      expect(await pnProps().getByRole('switch', { name: 'Block this bay' }).count()).toBe(0)
+      expect(await pnProps().getByText(/Block (this|these) bay/).count()).toBe(0)
+      expect(await L.page.locator('[data-selection-bar]').count()).toBe(0)
+      // several bays: no bar either
+      const p2 = await L.S('const st = S.getState(), r = st.objects.find(o => o.id === arg); const rot = ((r.rotation || 0) * Math.PI) / 180, cx = r.x + r.width / 2, cy = r.y + r.height / 2, lx = -r.width / 7, ly = -r.height / 4; return { x: cx + lx * Math.cos(rot) - ly * Math.sin(rot), y: cy + lx * Math.sin(rot) + ly * Math.cos(rot) }', p.r.id)
+      await L.shiftClick(p2); await L.page.waitForTimeout(250)
+      if ((await L.S('return (S.getState().activeBaySelection || []).length')) > 1) expect(await L.page.locator('[data-selection-bar]').count()).toBe(0)
+      // an older file with blocked bays
+      const calc = 'return Promise.all([import("/src/generate/usableCapacity.js"), import("/src/generate/columnCheck.js"), import("/src/utils/bom.js")]).then(([U, C, B]) => { const st = S.getState(); return { usable: U.usableCapacity(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }).usable, bom: JSON.stringify(B.computeBom(st.objects, st.elevations, { gridSize: st.gridSize })), blocked: st.objects.filter(o => o.blockedBays !== undefined).length } })'
+      await L.page.keyboard.press('Escape')
+      const before = await L.S(calc)
+      const reds = () => L.page.evaluate(() => (window.Konva?.stages?.[0]?.find('Line') || []).filter(l => l.isVisible() && String(l.stroke?.() || '').toUpperCase() === '#C0392B').length)
+      const x0 = await reds()
+      const file = JSON.parse(await L.S('return SL.serializeScene(S.getState())'))
+      const racks = file.objects.filter(o => o.type === 'rack_double_row')
+      for (const r of racks.slice(0, 3)) r.blockedBays = [0, Math.min(2, r.beams.length - 1)]
+      const B = await import('./handCheck/browser.js')
+      L = await B.openLayout(app, JSON.stringify(file))
+      const after = await L.S(calc)
+      expect(after).toEqual({ ...before, blocked: 0 })
+      expect(await reds()).toBe(x0)
+    }, T)
+
+    onceIt('REG-round2-clear-height (click): the building card\'s Clear height is what the clear-height rule reads — typed lower than the uprights, Check has the clear-height error for its racks; cleared, the project\'s again (as before)', async () => {
+      await open()
+      const fp = await fpOf()
+      const issues = 'return import("/src/utils/elevations.js").then(E => { const st = S.getState(); return E.elevationIssues(st.objects, st.elevations).filter(e => e.kind === "elev-height" || e.kind === "elev-load-clear").map(e => e.kind + ":" + e.ids.length).sort() })'
+      const checkKinds = 'const st = S.getState(), r = LC.checkLayout(st.objects, { gridSize: st.gridSize || 40, elevations: st.elevations }); return [...(r.errors || []), ...(r.warnings || [])].filter(e => e.kind === "elev-height" || e.kind === "elev-load-clear").map(e => e.kind).sort()'
+      const i0 = await L.S(issues)
+      await L.page.keyboard.press('Escape'); await L.click({ x: fp.x + fp.width / 2, y: fp.y })
+      expect(await pnKind()).toBe('building')
+      const h0 = await pnHist()
+      await pnType('Clear height', "8'")
+      expect([await L.S('return S.getState().objects.find(o => o.id === arg).clearHeightIn', fp.id), await pnHist()]).toEqual([96, h0 + 1])
+      const i1 = await L.S(issues)
+      const racks = await L.S('return S.getState().objects.filter(o => o.type && o.type.startsWith("rack_") && Array.isArray(o.beams)).length')
+      expect(i1.length).toBeGreaterThan(0)
+      expect(i1.some(k => Number(k.split(':')[1]) > 0 && Number(k.split(':')[1]) <= racks)).toBe(true)
+      const ck0 = await L.S(checkKinds)
+      expect((await L.S(checkKinds)).length).toBeGreaterThan(0)   // Check: the clear-height error
+      void ck0
+      // the elevation drawing reads it too
+      expect(await L.S('return import("/src/utils/project.js").then(P => { const st = S.getState(), r = st.objects.find(o => Array.isArray(o.beams)); return P.ceilingFor(st.elevations, null, st.objects, r.parentId).clearHeightIn })')).toBe(96)
+      await pnUndo()
+      expect(await L.S(issues)).toEqual(i0)
     }, T)
   })
 })

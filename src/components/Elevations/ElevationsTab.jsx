@@ -93,7 +93,7 @@ function SheetButtons({ view, onFull }) {
 const MENU_W = 240, MENU_H = 250
 const menuRow = { height: 34, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 0, borderRadius: 6, background: 'transparent', fontSize: 13, color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', width: '100%' }
 const menuLine = <span style={{ height: 1, background: C.divider, margin: '4px 6px' }} />
-function RowMenu({ t, T, anchor, onClose }) {
+function RowMenu({ t, T, anchor, onClose, onDelete }) {
   const ref = useRef(null)
   const host = document.querySelector('[data-theme]') || document.body
   const r = anchor.getBoundingClientRect()
@@ -119,7 +119,7 @@ function RowMenu({ t, T, anchor, onClose }) {
       {item('Set as default', () => defaultElevation(store, t.id), { disabled: isDefault })}
       {menuLine}
       {item('Remove unused elevations', () => removeUnused(store))}
-      {item('Delete', () => deleteElevation(store, t.id), { disabled: last, danger: true })}
+      {item('Delete', () => onDelete(t.id), { disabled: last, danger: true })}
     </div>,
     host,
   )
@@ -239,6 +239,17 @@ function FixButton({ rows, to, label }) {
 function List({ T, active, counts, made, rowsSelected, view, onFull, styles = [], pickedKey = null }) {
   const [menu, setMenu] = useState(null)              // { id, el (the row) } — its menu open
   const closeMenu = useCallback(() => setMenu(null), [])
+  /* (round2 9c) Delete on an elevation racks use: asked first, naming how many racks and what they take instead (the default
+     — the first left when the default itself goes); one undo brings it back. Unused: deleted at once, as before. */
+  const objects = useCanvasStore(s => s.objects)
+  const [ask, setAsk] = useState(null)                // { id, n, name, to } — the delete being asked
+  const askDelete = (id) => {
+    const t = typeById(T, id); if (!t) return
+    const n = racksUsing(objects, T, id).length
+    if (!n) { deleteElevation(store, id); return }
+    const rest = T.types.filter(x => x.id !== id), to = id === T.defaultId ? rest[0] : typeById(T, T.defaultId)
+    setAsk({ id, n, name: nameOf(T, t), to: to ? nameOf(T, to) : '' })
+  }
   const pr = projectOf(T), faceDefault = advancedOf(pr).beamFaceIn
   const [flash, setFlash] = useState(false)
   useEffect(() => { if (!made?.id) return; setFlash(true); const k = setTimeout(() => setFlash(false), 1600); return () => clearTimeout(k) }, [made])
@@ -274,12 +285,21 @@ function List({ T, active, counts, made, rowsSelected, view, onFull, styles = []
               <span onClick={(ev) => { ev.stopPropagation(); const el = ev.currentTarget.closest('[role="listitem"]'); setMenu(m => (m?.id === t.id ? null : { id: t.id, el })) }} style={{ display: 'flex' }}>
                 <IconBtn name="More" label={`${name} menu`} title="More" />
               </span>
-              {menu?.id === t.id && <RowMenu t={t} T={T} anchor={menu.el} onClose={closeMenu} />}
+              {menu?.id === t.id && <RowMenu t={t} T={T} anchor={menu.el} onClose={closeMenu} onDelete={askDelete} />}
             </div>
           )
         })}
         <StyleRows styles={styles} pickedKey={pickedKey} />
       </div>
+      {ask && (
+        <div role="alertdialog" aria-label="Delete elevation?" data-elev-delete-ask={ask.id} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 8, background: '#3A2E17', color: '#F2C77A', fontSize: 12, lineHeight: 1.45, flexShrink: 0 }}>
+          <span>Delete <strong>{ask.name}</strong>? {ask.n} rack{ask.n === 1 ? ' uses' : 's use'} it — {ask.n === 1 ? 'it takes' : 'they take'} <strong>{ask.to}</strong>{ask.id === T.defaultId ? ' (the new default)' : ' (the default)'}.</span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <Btn kind="danger" onClick={() => { const id = ask.id; setAsk(null); deleteElevation(store, id) }} style={{ flex: 1 }}>Delete</Btn>
+            <Btn kind="ghost" autoFocus onClick={() => setAsk(null)} style={{ flex: 1 }}>Cancel</Btn>
+          </span>
+        </div>
+      )}
       <div style={{ marginTop: 8, display: 'flex', gap: 8, flexShrink: 0 }}>
         <Btn kind="primary" disabled={!canApply} title={canApply ? undefined : 'Select rows on the plan, pick an elevation, then apply'} onClick={() => active && assignSelected(store, active.id) && useElevTab.setState({ made: null })}
           style={{ flex: 1, opacity: canApply ? 1 : 0.45, cursor: canApply ? 'pointer' : 'not-allowed' }}>

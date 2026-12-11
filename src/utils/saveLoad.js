@@ -53,6 +53,9 @@ export function serializeScene(s) {
   })
 }
 
+/** A rack without the retired Block this bay field (blockedBays). */
+const unblocked = (o) => { const { blockedBays, ...rest } = o; void blockedBays; return rest }
+
 /** Apply a parsed scene back to the store state (immer draft) */
 export function deserializeScene(json, s) {
   let data
@@ -73,6 +76,8 @@ export function deserializeScene(json, s) {
     .map(o => (o && hasCorners(o) && isDrawn(o) && o.corners == null ? { ...o, corners: 'round' } : o))
     // (dealer-fixes-a) the old "Column / Pillar" is gone from the library: a saved one loads as a Column, checked against racks
     .map(o => pillarToColumn(o, data.gridSize || s.gridSize || 40))
+    // (round2) Block this bay is gone: a bay saved blocked loads as a normal bay (counted, no X)
+    .map(o => (o && o.blockedBays !== undefined ? unblocked(o) : o))
   // (dealer-fixes-a, round 3, item 1) a column grid standing in no building (its building deleted before the grid went with it) goes
   { const gone = new Set(orphanGrids(s.objects)); if (gone.size) s.objects = s.objects.filter(o => !gone.has(o.id)) }
   // (dealer-fixes-a, round 4, item B) every column is part of the grid: a single column saved before joins its building's grid (within 3 in)

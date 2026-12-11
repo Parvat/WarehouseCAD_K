@@ -56,8 +56,11 @@ export const palletById = (pr, id) => (pr && id ? pr.pallets.find(c => c.id === 
 export function ceilingFor(table, type, objects = null, parentId = null) {
   const pr = projectOf(table)
   const c = (type && ceilingById(pr, type.ceilingId)) || defaultCeiling(pr)
-  if (c) { const set = c.clearHeightIn > 0; return { clearHeightIn: set ? c.clearHeightIn : ASSUMED_CLEAR_IN, sprinklerIn: c.sprinklerIn > 0 ? c.sprinklerIn : null, id: c.id, name: c.name, assumed: !set } }
-  if (pr) return { clearHeightIn: ASSUMED_CLEAR_IN, sprinklerIn: null, id: null, name: null, assumed: true }
+  // (round2 9b) the building's own clear height (its card's), where it has one, over the project's
+  const isFp0 = (o) => typeof o?.type === 'string' && o.type.startsWith('fp_')
+  const own = pr && objects ? (() => { const f = objects.find(o => o.id === parentId && isFp0(o)) || (objects.filter(isFp0).length === 1 ? objects.find(isFp0) : null); return f && f.clearHeightIn > 0 ? f.clearHeightIn : null })() : null
+  if (c) { const set = c.clearHeightIn > 0 || own != null; return { clearHeightIn: own ?? (set ? c.clearHeightIn : ASSUMED_CLEAR_IN), sprinklerIn: c.sprinklerIn > 0 ? c.sprinklerIn : null, id: c.id, name: c.name, assumed: !set } }
+  if (pr) return { clearHeightIn: own ?? ASSUMED_CLEAR_IN, sprinklerIn: null, id: null, name: null, assumed: own == null }
   if (!objects) return null
   const isFp = (o) => typeof o.type === 'string' && o.type.startsWith('fp_')
   const fp = objects.find(o => o.id === parentId && isFp(o)) || objects.find(isFp)
@@ -217,15 +220,18 @@ export function palletInUse(table, id) {
 /** What the project leaves unset, for Check layout's reminders → [{ severity: 'reminder', kind, ceilingId, text }]:
  *  per ceiling in use (the default when no elevation yet), a clear height not set (24' assumed) and a sprinkler
  *  height not set. */
-export function projectReminders(table) {
+export function projectReminders(table, objects = null) {
   const pr = projectOf(table)
   if (!pr) return []
+  // (round2 9b) every building with its own clear height (its card's): the project's is not read — no reminder for it
+  const fps = (objects || []).filter(o => typeof o?.type === 'string' && o.type.startsWith('fp_'))
+  const allOwn = fps.length > 0 && fps.every(f => f.clearHeightIn > 0)
   const resolve = (t) => (ceilingById(pr, t?.ceilingId) || defaultCeiling(pr))?.id ?? null
   const ids = new Set(table?.types?.length ? table.types.map(resolve) : [resolve(null)])
   const many = pr.ceilings.length > 1, ft = Math.round(ASSUMED_CLEAR_IN / 12), out = []
   for (const id of ids) {
     const c = ceilingById(pr, id), of = many && c ? ' for ' + c.name : ''
-    if (!(c?.clearHeightIn > 0)) out.push({ severity: 'reminder', kind: 'unset-clear', ceilingId: id, text: `Clear height not set${of} — elevations assume ${ft}'` })
+    if (!(c?.clearHeightIn > 0) && !allOwn) out.push({ severity: 'reminder', kind: 'unset-clear', ceilingId: id, text: `Clear height not set${of} — elevations assume ${ft}'` })
     if (!(c?.sprinklerIn > 0)) out.push({ severity: 'reminder', kind: 'unset-sprinkler', ceilingId: id, text: `Sprinkler height not set${of} — sprinkler clearance not checked` })
   }
   return out

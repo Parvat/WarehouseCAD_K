@@ -62,7 +62,7 @@ import { oversizedBayIndices } from './capacity'
 import { buildingOutline, boxOnFloor } from './floorGeom'
 import { fmtLen, fmtLenDown, sectionLabel, failingCrossAisles } from './copyChange'
 import { getColumnCheckView } from '../generate/columnCheckView'
-import { elevationIssues, ceilingOf, sprinklerClearance, levelsResolver } from './elevations'
+import { elevationIssues, ceilingOf, sprinklerClearance, levelsResolver, rackBuilding, buildingClearIn } from './elevations'
 import { getRackCapacity } from './capacity'
 import { laneSpec, laneChange } from '../racks/laneEngine'
 import { chainIssues } from '../racks/depthChain'   // (pb-round4 2)
@@ -594,10 +594,14 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       warnings.push({ severity: 'warning', kind: 'pb-chain', ids: [r.id], box: b, highlight: [outline(b, HL.amber)], target: { id: r.id }, ...say(tag, `${tag} ${c.text.replace(/\.$/, '')}`, c.fix) })
     }
   }
-  { const ceil = ceilingOf(elevations, null)
-    if (ceil && !ceil.assumed) {
+  { const ceil0 = ceilingOf(elevations, null)
+    if (ceil0) {
       const sprClr = sprinklerClearance(elevations), levelsAt = levelsResolver(elevations)
       for (const r of racks.filter(q => q.type === 'rack_pushback')) {
+        // (round2 9b) the clear height: the rack's building's own where it has one, else the project's (none set: not checked)
+        const own = buildingClearIn(rackBuilding(objects, r))
+        if (own == null && ceil0.assumed) continue
+        const ceil = { clearHeightIn: own ?? ceil0.clearHeightIn, sprinklerIn: ceil0.assumed ? null : ceil0.sprinklerIn }
         const s = laneSpec(r, gridSize), V = Math.max(1, getRackCapacity(r, undefined, levelsAt)?.levels ?? s.levels), top = pbTopPallet(s, V)
         const overClear = ceil.clearHeightIn > 0 && top > ceil.clearHeightIn + 1e-6
         const overSpr = !overClear && ceil.sprinklerIn > 0 && top > ceil.sprinklerIn - sprClr + 1e-6
@@ -675,7 +679,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
       ...say(`${what}${nth} on ${tag}`, `${what}${nth} on ${tag} is too close to ${by}: ${short(m.clear)} clear, needs ${len(m.need)}`, fix) })
   }
 
-  const reminders = projectReminders(elevations)
+  const reminders = projectReminders(elevations, objects)
   return { errors: errors.sort(byKind), warnings: warnings.sort(byKind), ...(reminders.length ? { reminders } : {}) }
 }
 
