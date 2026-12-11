@@ -89,7 +89,7 @@ describe('TH — broken items', () => {
     expect(ft.includes('zIndex:9998')).toBe(false)
     expect(ft).toMatch(/const tooTall = !horizontal && vertH > 0 && vertH > floatFreeHeight\(/)
     // Studio: the top bar and the Hub button are islands now (src/studio/StudioFrame.jsx)
-    expect(read('studio/StudioFrame.jsx')).toMatch(/data-island="top-left" style=\{\{ left: 16, top: 16, height: 44/)
+    expect(read('studio/StudioFrame.jsx')).toMatch(/data-island="top-left" style=\{\{ left: 16, top: 16, height: SPACE\.barH/)   // (style-pass: bars 40 — was 44)
     expect(read('studio/StudioFrame.jsx')).toMatch(/<button type="button" title="Back to hub" onClick=\{onHub\}/)
   })
 

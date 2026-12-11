@@ -175,7 +175,7 @@ function BarPopup({ label, width, children, style }) {
   }, [])
   return (
     <div ref={ref} className="st-island" role="dialog" aria-label={label} data-card-dark data-bar-popup={at ? (at.up ? 'up' : 'left') : undefined}
-      style={overIsland({ right: at ? at.right : 16, width, padding: 8, gap: 2, maxHeight: 'calc(100vh - 84px - var(--tally-island-lift, 0px))', overflowY: 'auto', visibility: at ? 'visible' : 'hidden', ...style })}>
+      style={overIsland({ right: at ? at.right : 16, width, padding: SPACE.popupPad, borderRadius: SPACE.popupRadius, gap: 2, maxHeight: 'calc(100vh - 84px - var(--tally-island-lift, 0px))', overflowY: 'auto', visibility: at ? 'visible' : 'hidden', ...style })}>
       {children}
     </div>
   )

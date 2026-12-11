@@ -139,7 +139,7 @@ describe('SF-5 — Apply', () => {
   it('SF-apply: with no row selected the button reads "Select rows to apply", dimmed; with rows "Apply to N selected rows"', () => {
     const list = between(read('components/Elevations/ElevationsTab.jsx'), 'function List(', 'function SheetRow(')
     expect(list).toMatch(/\{rowsSelected \? `Apply to \$\{rowsSelected\} selected row\$\{rowsSelected === 1 \? '' : 's'\}` : 'Select rows to apply'\}/)
-    expect(list).toMatch(/<Btn kind="primary" disabled=\{!canApply\}[\s\S]*opacity: canApply \? 1 : 0\.45/)
+    expect(list).toMatch(/<Btn kind="primary" disabled=\{!canApply\}[\s\S]*opacity: canApply \? 1 : STATE\.disabledOpacity/)   // (style-pass §8: 40 % — was 0.45)
   })
 })
 

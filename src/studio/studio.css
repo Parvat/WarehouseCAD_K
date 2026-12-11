@@ -78,7 +78,7 @@
 :is(.st-island, .st-pill, [data-island], [data-selection-bar], [data-panel-card], [data-popover], [data-panel-window],
   [role="dialog"], [role="menu"], [data-card-dark]) :is(button, select, input, textarea, [role="option"], [role="menuitem"], .st-hov) {
   transition: background-color var(--sx-hover) var(--sx-ease), color var(--sx-hover) var(--sx-ease),
-    border-color var(--sx-hover) var(--sx-ease), opacity var(--sx-hover) var(--sx-ease);
+    border-color var(--sx-hover) var(--sx-ease);   /* (opacity not eased: disabled shows at once) */
 }
 /* Hover: an icon button (no fill of its own) takes the field fill; a field or a filled button one step lighter
    (#2A2F2C → #323835). Not a pressed / on control, the accent buttons, a switch, a swatch. */

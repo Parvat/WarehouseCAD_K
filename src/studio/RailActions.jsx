@@ -40,7 +40,7 @@ export function RailActions() {
       <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
         <button type="button" aria-label={genLabel} aria-pressed={on} disabled={!!blocked} title={blocked || undefined}
           onClick={() => useViewPrefs.getState().setCard(on ? 'tabs' : 'generate')}
-          style={{ width: 36, height: 36, border: 0, borderRadius: 6, background: on ? SX.onBg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+          style={{ width: SPACE.barBtn, height: SPACE.barBtn, border: 0, borderRadius: SPACE.ctrlRadius, background: on ? SX.onBg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
           <Icon name="Generate" active />
         </button>
         {hover && !blocked && <RailHint label={genLabel} />}

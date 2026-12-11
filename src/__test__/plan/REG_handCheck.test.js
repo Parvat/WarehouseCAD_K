@@ -613,10 +613,12 @@ describe('REG — the hand check by real clicks', () => {
       const lum = (rgb) => { const [r, g, b2] = rgb.match(/\d+/g).map(Number); return 0.2126 * r + 0.7152 * g + 0.0722 * b2 }
       const hoverLighter = async (loc) => {
         await L.page.mouse.move(5, 890); await L.page.waitForTimeout(100)
-        const before = await loc.evaluate(e => getComputedStyle(e).backgroundColor)
-        await loc.hover(); await L.page.waitForTimeout(100)
-        const after = await loc.evaluate(e => getComputedStyle(e).backgroundColor)
-        return lum(after) - lum(before)
+        // (style-pass: the accent brightens — filter brightness(1.1), STYLE.md has no lighter accent — so the look is the fill × its brightness)
+        const seen = (e) => { const c = getComputedStyle(e), m = /brightness\(([\d.]+)\)/.exec(c.filter); return [c.backgroundColor, m ? +m[1] : 1] }
+        const [b0, k0] = await loc.evaluate(seen)
+        await loc.hover(); await L.page.waitForTimeout(150)
+        const [b1, k1] = await loc.evaluate(seen)
+        return lum(b1) * k1 - lum(b0) * k0
       }
       const apply = L.page.getByRole('button', { name: 'Apply to the other rows' }), skip = L.page.getByRole('button', { name: 'Skip' })
       expect(await apply.count()).toBe(1)
@@ -624,7 +626,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await hoverLighter(skip)).toBeGreaterThan(0)
       expect(await hoverLighter(L.page.getByRole('button', { name: 'Export' }))).toBeGreaterThan(0)
       const dis = await apply.evaluate(e => { e.disabled = true; const cs = getComputedStyle(e); const out = { opacity: cs.opacity, color: cs.color, bg: cs.backgroundColor }; e.disabled = false; return out })
-      expect([dis.opacity, dis.color, dis.bg]).toEqual(['0.45', 'rgb(15, 42, 31)', 'rgb(123, 211, 164)'])
+      expect([dis.opacity, dis.color, dis.bg]).toEqual(['0.4', 'rgb(31, 35, 33)', 'rgb(63, 166, 107)'])   // (style-pass §8: disabled 40 %; the accent #3FA66B with #1F2321 text — was 0.45, mint #7BD3A4 / #0F2A1F)
     }, T)
 
     /* ── E: a back-to-back pair is one section until both facing bays go ── */
@@ -2396,7 +2398,7 @@ describe('REG — the hand check by real clicks', () => {
       // the bar: disabled, 45 %, titled Locked; a real click on each changes nothing
       for (const name of ['Rotate', 'Split', 'Row group']) {
         const b = bar.getByRole('button', { name, exact: true })
-        expect([name, await b.isDisabled(), await b.getAttribute('title'), await b.evaluate(el => getComputedStyle(el).opacity)]).toEqual([name, true, 'Locked', '0.45'])
+        expect([name, await b.isDisabled(), await b.getAttribute('title'), await b.evaluate(el => getComputedStyle(el).opacity)]).toEqual([name, true, 'Locked', '0.4'])   // (style-pass §8: disabled 40 % — was 45 %)
         const box = await b.boundingBox()
         await L.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await L.page.waitForTimeout(150)
         expect([name, await snap(), await L.S('return S.getState().activeTool')]).toEqual([name, s0, 'select'])
@@ -2410,7 +2412,7 @@ describe('REG — the hand check by real clicks', () => {
       // a Properties field: Bays — disabled, 45 %, titled Locked; a click and typing change nothing
       // (panels-simple: a text box in the Properties card; the locked card's fields greyed together — its fieldset at 45 %)
       const bays = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Bays', exact: true })
-      expect([await bays.isDisabled(), await bays.evaluate(el => el.closest('[title]')?.getAttribute('title')), await bays.evaluate(el => getComputedStyle(el.closest('fieldset') || el).opacity)]).toEqual([true, 'Locked', '0.45'])
+      expect([await bays.isDisabled(), await bays.evaluate(el => el.closest('[title]')?.getAttribute('title')), await bays.evaluate(el => getComputedStyle(el.closest('fieldset') || el).opacity)]).toEqual([true, 'Locked', '0.4'])   // (style-pass: 40 %)
       const fb = await bays.boundingBox()
       await L.page.mouse.click(fb.x + fb.width / 2, fb.y + fb.height / 2)
       await L.page.keyboard.type('2'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(200)
@@ -2455,7 +2457,7 @@ describe('REG — the hand check by real clicks', () => {
       await bar.getByRole('button', { name: 'Lock' }).click(); await L.page.waitForTimeout(150)
       const snap = () => L.S('const st = S.getState(); return JSON.stringify({ o: st.objects.find(x => x.id === arg), h: st.historyIndex })', id)
       const s0 = await snap()
-      expect([await chip.isDisabled(), await chip.getAttribute('title'), await chip.evaluate(el => getComputedStyle(el).opacity)]).toEqual([true, 'Locked', '0.45'])
+      expect([await chip.isDisabled(), await chip.getAttribute('title'), await chip.evaluate(el => getComputedStyle(el).opacity)]).toEqual([true, 'Locked', '0.4'])   // (style-pass: 40 %)
       const box = await chip.boundingBox()
       await L.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await L.page.waitForTimeout(200)
       expect([await L.page.getByRole('menu', { name: 'Elevations' }).count(), await snap()]).toEqual([0, s0])
@@ -2533,7 +2535,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.S('return S.getState().selectedIds')).toEqual([id])
       for (const how of ['bar', 'Ctrl+L', 'menu']) {
         await flip(how, 'Lock')
-        expect([how, await state()]).toEqual([how, { sel: [id], nothing: 0, lock: 'Unlock', off: [[true, '0.45'], [true, '0.45'], [true, '0.45']], bays: [true, '0.45'] }])
+        expect([how, await state()]).toEqual([how, { sel: [id], nothing: 0, lock: 'Unlock', off: [[true, '0.4'], [true, '0.4'], [true, '0.4']], bays: [true, '0.4'] }])   // (style-pass: 40 %)
         await flip(how, 'Unlock')
         expect([how, await state()]).toEqual([how, { sel: [id], nothing: 0, lock: 'Lock', off: [[false, '1'], [false, '1'], [false, '1']], bays: [false, '1'] }])
       }
@@ -2604,7 +2606,7 @@ describe('REG — the hand check by real clicks', () => {
       await btn.click(); await L.page.waitForTimeout(150)
       const card = layersCard()
       const cb = await card.boundingBox(), ib = await island.boundingBox()
-      expect([cb.y + cb.height <= ib.y, await card.evaluate(el => getComputedStyle(el).borderRadius), await card.evaluate(el => getComputedStyle(el).backgroundColor)]).toEqual([true, '10px', 'rgb(31, 35, 33)'])
+      expect([cb.y + cb.height <= ib.y, await card.evaluate(el => getComputedStyle(el).borderRadius), await card.evaluate(el => getComputedStyle(el).backgroundColor)]).toEqual([true, '12px', 'rgb(31, 35, 33)'])   // (style-pass: popups radius 12 — was 10)
       expect(await card.locator('[data-layer]').evaluateAll(rs => rs.map(r => r.getAttribute('data-layer')))).toEqual(['building', 'columns', 'zones', 'sections', 'racking', 'aisles', 'checks', 'notes'])   // + Sections (the Section tool)
       for (const r of await card.locator('[data-layer]').all()) expect([await r.getByRole('switch', { name: /^(Show|Hide) / }).count(), await r.getByRole('button', { name: /^(Lock|Unlock) / }).count()]).toEqual([1, 1])
       // the show toggle and the padlock work
@@ -2686,7 +2688,7 @@ describe('REG — the hand check by real clicks', () => {
     it('REG-bar-hints (click): one faint hint line (11px, muted) in the selection bar per state — rows, bays, a column on an unlocked layer; none on a locked layer’s column; the Row group keeps its mode bar’s', async () => {
       await open()
       const hint = async () => { const h = L.page.locator('[data-selection-bar] [data-bar-hint]'); return (await h.count()) ? [await h.textContent(), await h.evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).color])] : null }
-      const mut = ['11px', 'rgb(154, 162, 156)']
+      const mut = ['11px', 'rgb(169, 176, 170)']   // (style-pass: STYLE.md's secondary #A9B0AA — was #9AA29C)
       const a = await pairPoints()
       await L.click(a.far)
       expect(await hint()).toEqual(['Shift+click to add rows · drag to move', mut])
@@ -2749,11 +2751,11 @@ describe('REG — the hand check by real clicks', () => {
       await openLayers()
       await layersCard().getByRole('button', { name: 'Lock Racking layer' }).click(); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)                 // closes the card only
-      expect([await racking(), await look()]).toEqual([true, { sel: [id], lock: 'Unlock', rotate: [true, '0.45', 'Locked'], bays: [true, '0.45', 'Locked'] }])
+      expect([await racking(), await look()]).toEqual([true, { sel: [id], lock: 'Unlock', rotate: [true, '0.4', 'Locked'], bays: [true, '0.4', 'Locked'] }])   // (style-pass: 40 %)
       // another rack: a click selects it, greyed; a drag moves nothing
       const other = (await openRacks()).find(x => x !== id), o = await obj7(other), at = rackAt(o, -0.3, -0.25)
       await L.click(at)
-      expect(await look()).toEqual({ sel: [other], lock: 'Unlock', rotate: [true, '0.45', 'Locked'], bays: [true, '0.45', 'Locked'] })
+      expect(await look()).toEqual({ sel: [other], lock: 'Unlock', rotate: [true, '0.4', 'Locked'], bays: [true, '0.4', 'Locked'] })
       await L.drag(at, { x: at.x + 3 * gs, y: at.y + 3 * gs })
       const geo = (r) => [r.x, r.y, r.width, r.height, r.rotation || 0, (r.beams || []).join()]   // where it stands (a press may still mark its bay)
       expect(geo(await obj7(other))).toEqual(geo(o))
@@ -9032,13 +9034,13 @@ describe('REG — the hand check by real clicks', () => {
           hatch: { lines: [...new Set([...q('Hatched').querySelectorAll('g[clip-path] line, g[clipPath] line, line')].map(l => l.getAttribute('stroke') || l.parentNode.getAttribute('stroke')))], on: bg(q('Hatched')) },
         }
       }) }
-      const GREEN = 'rgb(46, 74, 60)'
+      const GREEN = 'rgb(47, 79, 62)'   // (style-pass: pressed / on #2F4F3E — was #2E4A3C)
       // a colour first: green
       await selBar().getByRole('button', { name: 'Fill colour' }).click(); await wait(150)
       await popNow().getByRole('button', { name: '#27AE60', exact: true }).click(); await wait(200)
       await selBar().getByRole('button', { name: 'Tinted' }).click(); await wait(200)
       let P = await pics()
-      expect([P.none.slash, P.none.rect, P.tint.fill, P.tint.on, P.none.on !== GREEN]).toEqual([['#E5484D'], 'none', '#27AE60', GREEN, true])
+      expect([P.none.slash, P.none.rect, P.tint.fill, P.tint.on, P.none.on !== GREEN]).toEqual([['#D64545'], 'none', '#27AE60', GREEN, true])   // (style-pass: the slash STYLE.md's error red — was #E5484D)
       expect((await konva('.drawn-fill')).length).toBeGreaterThan(0)
       // Hatched: its lines in the fill colour, active; the plan hatched in it
       await selBar().getByRole('button', { name: 'Hatched' }).click(); await wait(200)
@@ -15877,12 +15879,12 @@ describe('REG — the hand check by real clicks', () => {
       const btn = bar.getByRole('button', { name: 'Zone colour' })
       await btn.click(); await wait(200)
       const list = L.page.getByRole('listbox', { name: 'Zone colour colours' })
-      expect(await list.getByRole('option').evaluateAll(os => os.map(o => o.getAttribute('aria-label')))).toEqual(['Black', 'Grey', 'Navy', 'Blue', 'Ice blue', 'Teal', 'Green', 'Orange', 'Red', 'Purple'])
+      expect(await list.getByRole('option').evaluateAll(os => os.map(o => o.getAttribute('aria-label')))).toEqual(['Navy', 'Blue', 'Teal', 'Green', 'Orange', 'Red', 'Purple', 'Brown', 'Grey', 'Black'])   // (style-pass: STYLE.md's line colour list, its order — was Black, Grey, Navy, Blue, Ice blue, Teal, Green, Orange, Red, Purple)
       const bb = await btn.boundingBox(), lb = await list.boundingBox()
       expect([lb.y >= bb.y + bb.height - 1 && lb.y - (bb.y + bb.height) < 12, Math.abs(lb.x - bb.x) < 2]).toEqual([true, true])
       await list.getByRole('option', { name: 'Green' }).click(); await wait(250)
       const z1 = await r2Obj(z.id)
-      expect([z1.stroke, z1.fill, (await L.S('return S.getState().historyIndex')) - h0, await list.count(), await btn.getAttribute('data-zone-colour-button')]).toEqual(['#2E9E5B', '#2E9E5B22', 1, 0, '#2E9E5B'])
+      expect([z1.stroke, z1.fill, (await L.S('return S.getState().historyIndex')) - h0, await list.count(), await btn.getAttribute('data-zone-colour-button')]).toEqual(['#3FA66B', '#3FA66B22', 1, 0, '#3FA66B'])   // (style-pass: STYLE.md's green — was #2E9E5B)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await wait(300)
       expect((await r2Obj(z.id)).stroke).toBe(z.stroke)
       await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
@@ -15933,7 +15935,7 @@ describe('REG — the hand check by real clicks', () => {
       // the bottom-left bar: zoom, a thin divider, Undo, Redo
       const bl = L.page.locator('[data-island="bottom-left"]')
       expect(await bl.getByRole('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim()))).toEqual(['Hub', 'Zoom out', 'Zoom in', 'Undo', 'Redo'])
-      expect(await bl.getByRole('button', { name: 'Undo' }).evaluate(b => { const p = b.previousElementSibling, c = getComputedStyle(p); return [p.tagName, c.width, c.height, getComputedStyle(b).height, !!b.querySelector('svg')] })).toEqual(['SPAN', '1px', '18px', '32px', true])
+      expect(await bl.getByRole('button', { name: 'Undo' }).evaluate(b => { const p = b.previousElementSibling, c = getComputedStyle(p); return [p.tagName, c.width, c.height, getComputedStyle(b).height, !!b.querySelector('svg')] })).toEqual(['SPAN', '1px', '18px', '30px', true])   // (style-pass: bar buttons 30 — was 32)
       await pnPair()
       const n0 = await L.S('return S.getState().objects.length')
       await L.page.mouse.move(5, 600); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(300)
@@ -15953,11 +15955,11 @@ describe('REG — the hand check by real clicks', () => {
       expect(await railL.evaluate(r => { const kids = [...r.children]; const i = kids.findIndex(k => k.matches('[data-rail-actions]')); return [i === kids.length - 1, kids[i - 1].tagName, kids[i - 1].getBoundingClientRect().height] })).toEqual([true, 'SPAN', 1])
       const gen = la.getByRole('button', { name: 'Regenerate' }), exp = la.getByRole('button', { name: 'Export' })
       // Regenerate: its icon (the green Generate glyph) as a 36 px rail button, its name in the hover hint (12.5, white on green)
-      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.width, c.height, !!b.querySelector('svg')] })).toEqual(['36px', '36px', true])
+      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.width, c.height, !!b.querySelector('svg')] })).toEqual(['30px', '30px', true])   // (style-pass: bar buttons 30 — was 36)
       await gen.hover(); await L.page.waitForTimeout(150)
-      expect(await la.getByRole('tooltip').evaluate(t => { const c = getComputedStyle(t); return [t.textContent, c.fontSize, c.color] })).toEqual(['Regenerate', '12.5px', 'rgb(255, 255, 255)'])
+      expect(await la.getByRole('tooltip').evaluate(t => { const c = getComputedStyle(t); return [t.textContent, c.fontSize, c.color] })).toEqual(['Regenerate', '12px', 'rgb(232, 234, 230)'])   // (style-pass §8: the one tooltip, dark, 12 px — was the green hint 12.5 white)
       // Export: its green button and word at the button size, the word whole inside it
-      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color, b.textContent, b.scrollWidth <= b.clientWidth] })).toEqual(['32px', '12.5px', '500', 'rgb(123, 211, 164)', 'rgb(15, 42, 31)', 'Export', true])
+      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color, b.textContent, b.scrollWidth <= b.clientWidth] })).toEqual(['30px', '12.5px', '500', 'rgb(63, 166, 107)', 'rgb(31, 35, 33)', 'Export', true])   // (style-pass: 30 high, the accent #3FA66B with #1F2321 — was 32, mint #7BD3A4 / #0F2A1F)
       await gen.click(); await L.page.waitForTimeout(300)
       expect([await gen.getAttribute('aria-pressed'), await L.page.locator('div[aria-label="Generate"]').count()]).toEqual(['true', 1])
       await gen.click(); await L.page.waitForTimeout(300)
@@ -16066,7 +16068,7 @@ describe('REG — the hand check by real clicks', () => {
       for (const [b, win] of [[bom, 'BOM window'], [els, 'Elevations window']]) {
         const w = L.page.getByRole('dialog', { name: win })
         await b.click(); await L.page.waitForTimeout(400)
-        expect([win, await w.count(), await b.getAttribute('aria-pressed'), await b.evaluate(x => getComputedStyle(x).backgroundColor)]).toEqual([win, 1, 'true', 'rgb(46, 74, 60)'])
+        expect([win, await w.count(), await b.getAttribute('aria-pressed'), await b.evaluate(x => getComputedStyle(x).backgroundColor)]).toEqual([win, 1, 'true', 'rgb(47, 79, 62)'])   // (style-pass: pressed #2F4F3E — was #2E4A3C)
         const wb = await r2Box(w)
         await L.page.mouse.click(wb.x + wb.width / 2, wb.y + 14); await L.page.waitForTimeout(200)   // inside (its title): kept
         expect(await w.count()).toBe(1)
@@ -16356,7 +16358,7 @@ describe('REG — the hand check by real clicks', () => {
       const pT = await L.toScreen({ x: z.x + 20 * gs, y: z.y })
       await L.page.mouse.move(pT.x, pT.y - 20); await L.page.mouse.move(pT.x, pT.y, { steps: 3 }); await L.page.mouse.click(pT.x, pT.y); await wait(300)
       const src = await zfObj(z.id)
-      expect([src.stroke, src.fill, src.doors.length]).toEqual(['#E07B22', '#E07B2222', 1])
+      expect([src.stroke, src.fill, src.doors.length]).toEqual(['#E07B2A', '#E07B2A22', 1])   // (style-pass: STYLE.md's orange — was #E07B22)
       await L.page.keyboard.press('Escape'); await wait(100)
       await L.S('S.getState().selectObject(arg, false)', z.id); await wait(200)
       const n0 = (await zfZones()).length, h0 = await zfHist()
