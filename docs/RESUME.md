@@ -12,7 +12,11 @@ view back; a dot filters to its colour); the top bar's Check shows the whole lay
 as windows over the plan, the selection kept. New data: Block this bay (an X, off usable, BOM unchanged), building Clear
 height and Sprinklers (stored), door Number (meta.doorNo). The order commands are in the right-click menu only. Also: the
 REG-gen-lock flake fixed (utils/busyJob.js one more pause after the last step; canvas2/fontReflow.js). Tests REG-panel-*.
-Fields with no data yet were left out — the questions in the run's final report.
+Fields with no data yet were left out — the questions in the run's final report. Moved, still reachable: saved
+elevations (Summary card's Elevations button → Elevations window), push-back depth chain / Max deep / install table /
+ceiling bar (Properties → Details window, its Elevation), BOM setups and Manage setups (BOM window), reminder notes (Check
+list; a click opens Project setup), Deleted columns + Restore (column grid card). Not reachable now: FEATURES.md §5, the
+"Not reachable after panels-simple" row.
 
 **2026-11-25 run:** rack-fixes and rack-followup are merged (master e5c7c4c), with the 2026-11-24 overnight rack-design work. **rack-round2** (branch, full suite 4558 / 4558) is done and waiting for PP's hand-check in [MORNING.md](MORNING.md): face aisles for every rack type, rack numbers placed clear and lettered per type (D, T, P, F, C, S, M), moving a rack leaves nothing behind, a zone no longer removes racks on its own (Remove racks / Keep), the text drag checked (it was the resize handle), usable for every type, aisle chips past the end when they do not fit.
 

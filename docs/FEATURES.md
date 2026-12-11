@@ -101,6 +101,7 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Building Clear height and Sprinklers | 1 | Partial — stored and shown; the clear-height rule still reads the project ceiling |
 | Door number (unique per building, saved) | 1 | Done |
 | Panel fields with no data yet: rack Line / Fill / Pallet slots / Label size, beam-rack BOM setup, lane arrows, building outside sizes and name on plan, grid lines and letters, aisle width on plan, door clear area and number on plan, zone pattern / name on plan / area, dimension text size and colour | 1 | Todo — questions for PP (panels-simple) |
+| Not reachable after panels-simple (the old tabs had them): Text Font, Underline, Strikethrough, Line height, Letter spacing; the summary's lost-by-reason breakdown, positions per 1,000 sq ft, frames and rack-line counts, one line per elevation; building size, clear height and sprinklers with nothing selected | 1 | Todo — questions for PP (panels-simple) |
 
 ## 6. Layers
 
