@@ -645,6 +645,9 @@ function TextCard({ obj }) {
       <Field label="Size"><CardSize aria="Text size" inches={inches} onCommit={v => { if (v > 0) set({ textIn: v, fontSize: (v / 12) * gs }) }} /></Field>
       <Field label="Colour"><ColourField aria="Text colour" value={obj.fill || '#1F2321'} onPick={c => set({ fill: c || '#1F2321' })} /></Field>
       <Field label="Style" span={2}><Seg aria="Style" value={obj.bold ? 'bold' : 'normal'} onChange={v => set({ bold: v === 'bold' })} options={[{ value: 'normal', label: 'Normal' }, { value: 'bold', label: 'Bold' }]} /></Field>
+      {/* (round2 8) Italic — it was only in the floating bar, which keeps no text options now */}
+      <Field label="Slant" span={2}><Seg aria="Slant" value={obj.italic ? 'italic' : 'upright'} onChange={v => (v === 'italic') !== !!obj.italic && set({ italic: v === 'italic' })}
+        options={[{ value: 'upright', label: 'Upright', aria: 'Upright' }, { value: 'italic', label: 'Italic', aria: 'Italic' }]} /></Field>
       {/* (panels-simple REG fallout — restored from the old text card, d1-bar 3 / d1-final 7 / d1-fixes 4) the lines' alignment
           inside the box, the Box frame (its border and fill), a turn in 90° steps — each one undo */}
       <Field label="Align" span={2}><Seg aria="Align" value={obj.align || 'left'} onChange={a => alignTexts(useCanvasStore, [obj.id], a)}

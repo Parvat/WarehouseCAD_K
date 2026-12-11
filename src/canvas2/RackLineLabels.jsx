@@ -5,8 +5,9 @@
 // the top line, R17 by the bottom one); one running up and down keeps one label for both, "R2–R3", at its top. Drawn like the aisle width labels: a
 // size in feet (the Label size — render/labelSize.js), drawings' words style (Plus Jakarta Sans, #767C74). A label never
 // overlaps another or a dimension label (the aisle and cross-aisle width labels): it shifts along the line's end, else
-// it is left out — never grouped into a range (labels-final). Like every label they are drawing-size and show only while
-// 11 px or more on screen (CLAUDE.md Rule 8 — canvas2/minText.js). Pure paint (never listens); hidden with the
+// it is left out — never grouped into a range (labels-final). A vertical row's label is turned 90° along it (round2 item 5,
+// frame 5 B); where even turned labels would touch on screen, each run shows its first, last and every 5th (thinRowLabels —
+// CLAUDE.md Rule 8, the one exception to 'no hiding'). Pure paint (never listens); hidden with the
 // Racking layer, and by the View card's Row numbers (on by default; shown anyway while the Tally drawer or its Pop out is open —
 // studio/viewPrefs.js). Each label's Konva name is `rack-line-label`.
 
@@ -20,7 +21,7 @@ import { useViewPrefs } from '../studio/viewPrefs'
 import { useLabelPrefs } from './labelPrefs'
 import { labelScale } from '../render/labelSize'
 import { aisleLabelBoxes } from '../render/labelOps'
-import { useLiveObjects } from './live'
+import { useLiveObjects, useLiveView } from './live'
 import { MIN_TEXT_PX } from './minText'
 import { useTextSizes, textLz } from '../utils/textSizes'
 import { checkedNos } from '../studio/tally'
@@ -30,7 +31,7 @@ import { useDragPreview } from './dragPreview'   // (drag-perf-bar)
 import { RACK_NUMBER } from '../render/rackFamily'   // (rack-design) the rack numbers' colour
 
 const WORDS = RACK_NUMBER, TICK = '#2E7D5B', FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
-import { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls } from './rowLabelPlace'   // (lane-fixes 8) the placement, pure: the canvas and the PDF
+import { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls, thinRowLabels, thinZoom } from './rowLabelPlace'   // (lane-fixes 8) the placement, pure: the canvas and the PDF
 import { aisleWarnProfile } from './hitTest'   // (bom-setups B1)
 export { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls }
 void MIN_TEXT_PX
@@ -63,13 +64,19 @@ export function RackLineLabels() {
   const { gs, layers, T } = useCanvasStore(useShallow(s => ({ gs: s.gridSize || 40, layers: s.layers, T: s.elevations })))
   const shown = useViewPrefs(s => s.rowLabels || s.bomFull)
   const labelSize = useLabelPrefs(s => s.labelSize)
-  // (Rule 8, labels-final) placed and drawn at their natural drawing size; under 11 px on screen they hide (minText)
+  // (Rule 8) placed and drawn at their real drawing size (round2: thinned only where they would touch on screen)
   const sizes = useTextSizes(s => s.sizes)
   const lz = textLz('row', gs, null, sizes), fs = ROW_LABEL_PX / lz, fsL = fs, k0 = 1
   const lines = useMemo(() => rackLinesNow(objects, gs), [objects, gs])
   const avoid = useMemo(() => (shown && lines.length ? aisleLabelBoxes(objects, gs, labelSize, { profile: aisleWarnProfile(layers) }) : []), [shown, lines.length, objects, gs, labelSize, sizes, layers])   // (bom-setups B1) as drawn
   const namer = useMemo(() => lineNamer(objects, T, gs), [objects, T, gs])
-  const places = useMemo(() => placeRowLabels(lines, fsL, avoid, namer, objects, gs), [lines, fsL, avoid, namer, objects, gs])
+  const placed = useMemo(() => placeRowLabels(lines, fsL, avoid, namer, objects, gs), [lines, fsL, avoid, namer, objects, gs])
+  /* (round2 5, frame 5 C) where even the turned labels would touch on screen (zoomed far out, or over each other at their real
+     size): the first, the last and every 5th of each run — the rest come back when zoomed in (thinRowLabels). The zoom is
+     read only below the zoom where they start to touch, so panning and zooming above it re-render nothing here. */
+  const tz = useMemo(() => thinZoom(placed), [placed])
+  const thinAt = useLiveView(s => (s.zoom < tz ? s.zoom : 0))
+  const places = useMemo(() => (thinAt ? thinRowLabels(placed, thinAt) : placed), [placed, thinAt])
   // Per section (row-numbering fixes): each chip filled with its section's colour, the text white or dark to read on it
   const secOf = useMemo(() => lineSections(objects, T, gs), [objects, T, gs])
   // the Tally's tallied lines (studio/tally.js): a small green tick just before the label (every line it names checked)
@@ -86,13 +93,18 @@ export function RackLineLabels() {
     const ids = p.key.split(':')[0].split(','), n = ids.filter(id => movingIds.has(id)).length
     return n === 0 ? 'still' : n === ids.length ? 'moving' : 'hidden'
   }
-  const draw = (list) => list.map(p => {
+  // (round2 5) a turned label (a line up and down): drawn as a label across in its own frame, turned a quarter to read upward,
+  // its start next to the row (its box: p.w across × p.h along)
+  const turn = (p, el) => <Group key={p.key} name="rack-line-turned" x={p.x} y={p.y + p.h} rotation={-90} listening={false}>{el}</Group>
+  const local = (p) => ({ ...p, x: 0, y: 0, w: p.h, h: p.w, align: 'left' })
+  const draw = (list) => list.map(p => (p.turned ? turn(p, draw1(local(p))) : draw1(p)))
+  const draw1 = (p) => {
         const col = secOf ? secOf.get(p.nos[0])?.color : null
         const my = p.y + p.h / 2, w0 = p.w / k0, h0 = p.h / k0
         // a plain label: at its right end (a line across) or its middle
         if (!col) return <Text key={p.key} name="rack-line-label" text={p.text} x={p.align === 'right' ? p.x + p.w - w0 : p.x + p.w / 2 - w0 / 2} y={my - h0 / 2} width={w0} height={h0} align={p.align} verticalAlign="middle"
           fontSize={fs} fontFamily={FONT} fill={WORDS} listening={false} perfectDrawEnabled={false} />
-        const twL = p.text.length * fsL * 0.62 + fsL * 0.5, cxL = (p.align === 'right' ? p.x + p.w - twL : p.x + p.w / 2 - twL / 2) + twL / 2, tw = twL / k0
+        const twL = p.text.length * fsL * 0.62 + fsL * 0.5, cxL = (p.align === 'right' ? p.x + p.w - twL : p.align === 'left' ? p.x : p.x + p.w / 2 - twL / 2) + twL / 2, tw = twL / k0
         return (
           // (Rule 8) a chip is a label: under 11 px its chip and text hide together (canvas2/minText.js)
           <Group key={p.key} listening={false} minLabel={{ fs, at: { x: cxL, y: my }, box: { w: tw, h: h0 } }}>
@@ -101,17 +113,20 @@ export function RackLineLabels() {
               fontSize={fs} fontFamily={FONT} fontStyle="600" fill={chipText(col)} listening={false} perfectDrawEnabled={false} />
           </Group>
         )
-      })
+      }
   const still = places.filter(p => moveOf(p) === 'still'), moving = places.filter(p => moveOf(p) === 'moving')
   return (
     <Group name="rack-line-labels" listening={false}>
       {draw(still)}
       {void moving}
-      {still.filter(p => p.nos.length && p.nos.every(n => checked.has(n))).map(p => {
-        const tw = p.text.length * fsL * 0.62, start = p.align === 'right' ? p.x + p.w - tw : p.x + p.w / 2 - tw / 2
-        const c = start - fsL * 1.05 + fsL / 2, my = p.y + p.h / 2
-        return <Text key={'t' + p.key} name="rack-line-tick" text="✓" x={c - fs / 2} y={my - p.h / k0 / 2} width={fs} height={p.h / k0} align="center" verticalAlign="middle"
+      {still.filter(p => p.nos.length && p.nos.every(n => checked.has(n))).map(p0 => {
+        // (round2 5) a turned label's tick: after its text (away from the row), in its turned frame
+        const p = p0.turned ? local(p0) : p0
+        const tw = p.text.length * fsL * 0.62, start = p.align === 'right' ? p.x + p.w - tw : p.align === 'left' ? p.x : p.x + p.w / 2 - tw / 2
+        const c = p0.turned ? start + tw + fsL * 0.6 : start - fsL * 1.05 + fsL / 2, my = p.y + p.h / 2
+        const tick = <Text key={'t' + p.key} name="rack-line-tick" text="✓" x={c - fs / 2} y={my - p.h / k0 / 2} width={fs} height={p.h / k0} align="center" verticalAlign="middle"
           fontSize={fs} fontStyle="700" fontFamily={FONT} fill={TICK} listening={false} perfectDrawEnabled={false} />
+        return p0.turned ? turn({ ...p0, key: 't' + p0.key }, tick) : tick
       })}
     </Group>
   )

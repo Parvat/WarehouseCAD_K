@@ -3251,7 +3251,7 @@ describe('REG — the hand check by real clicks', () => {
       const count = () => drawer.locator('[data-tally-count]').textContent()
       const M = await drawer.locator('th[data-tally-col]').count()
       const planTicks = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; return st.find('.rack-line-tick').map(t => { const c = t.getClientRect(); return { x: c.x, y: c.y + c.height / 2 } }) })
-      const labelOf = (no) => L.page.evaluate((no) => { const re = new RegExp('(^|–)R' + no + '(–|$)'); const n = window.Konva.stages[0].find('.rack-line-label').find(x => re.test(x.text())); if (!n) return null; const c = n.getClientRect(); return { x0: c.x, x1: c.x + c.width, y: c.y + c.height / 2, text: n.text() } }, no)
+      const labelOf = (no) => L.page.evaluate((no) => { const re = new RegExp('(^|–)R' + no + '(–|$)'); const n = window.Konva.stages[0].find('.rack-line-label').find(x => re.test(x.text())); if (!n) return null; const c = n.getClientRect(), turned = !!n.findAncestor('.rack-line-turned'); return { x0: c.x, x1: c.x + c.width, x: c.x + c.width / 2, y: c.y + c.height / 2, turned, text: n.text() } }, no)
       // (small-bugs) every check waits for the drawer and the plan to settle — never a fixed pause (stable under load)
       await expect.poll(async () => [await count(), await planTicks()], { timeout: 15000, interval: 200 }).toEqual([`0 / ${M} checked`, []])
       // a single row's line, labelled on its own (so its tick is its own)
@@ -3267,7 +3267,9 @@ describe('REG — the hand check by real clicks', () => {
       expect(op).toBeLessThan(0.6)
       await expect.poll(async () => (await planTicks()).length, { timeout: 15000, interval: 200 }).toBe(1)
       const lb = await labelOf(a.no), ts = await planTicks()
-      expect([ts[0].x < lb.x1, Math.abs(ts[0].y - lb.y) < 3]).toEqual([true, true])
+      // (round2 5) a turned label (rows up and down) reads upward — its tick sits past its top end, on its line
+      if (lb.turned) expect([ts[0].y < lb.y, Math.abs(ts[0].x - lb.x) < 3]).toEqual([true, true])
+      else expect([ts[0].x < lb.x1, Math.abs(ts[0].y - lb.y) < 3]).toEqual([true, true])
       // Clear checks
       await drawer.getByRole('button', { name: 'Clear checks' }).click()
       await expect.poll(async () => [await tick(a.no).getAttribute('aria-checked'), await count(), (await planTicks()).length], { timeout: 15000, interval: 200 }).toEqual(['false', `0 / ${M} checked`, 0])
@@ -3302,7 +3304,8 @@ describe('REG — the hand check by real clicks', () => {
       const read = () => L.page.evaluate(() => {
         const st = window.Konva.stages[0], box = (n) => { const r = n.getClientRect(); return { x0: r.x, y0: r.y, x1: r.x + r.width, y1: r.y + r.height } }
         return {
-          labels: st.find('.rack-line-label').map(n => ({ text: n.text(), x: n.x() + n.width() / 2, y: n.y() + n.height() / 2, fill: n.fill(), px: n.fontSize() * n.getAbsoluteScale().x, ...box(n) })),
+          // (round2 5) its middle in drawing units — a turned label's node sits in its turned frame
+          labels: st.find('.rack-line-label').map(n => { const w = n.getClientRect({ relativeTo: n.getLayer() }); return { text: n.text(), x: w.x + w.width / 2, y: w.y + w.height / 2, fill: n.fill(), px: n.fontSize() * n.getAbsoluteScale().y, ...box(n) } }),
           dims: st.find(n => /^(aisle|cross-aisle):/.test(n.name())).map(box),
         }
       })
@@ -3347,7 +3350,10 @@ describe('REG — the hand check by real clicks', () => {
       const spread = (ls) => ls.flatMap(l => { const m = l.text.match(/^R(\d+)(?:–R(\d+))?$/); const a0 = Number(m[1]), a1 = m[2] ? Number(m[2]) : a0; return Array.from({ length: a1 - a0 + 1 }, (_, i) => a0 + i) }).sort((p, q) => p - q)
       const drawnFar = await L.page.evaluate(() => window.Konva.stages[0].find('.rack-line-label').map(t => t._mtRect).filter(Boolean))
       const overFar = drawnFar.some((p, i) => drawnFar.some((q, j) => j > i && p.x < q.x + q.w - 0.5 && q.x < p.x + p.w - 0.5 && p.y < q.y + q.h - 0.5 && q.y < p.y + p.h - 0.5))
-      expect([spread(far).join(), far.every(l => l.px < labels[0].px), overFar]).toEqual([spread(labels).join(), true, false])
+      /* (round2 5, frame 5 C — PP; was: every number named, by its own label or a range) where even the turned labels would
+         touch on screen, each run of touching labels shows its first, its last and every 5th — the rest come back zoomed in */
+      const kept = await L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom).map(p => p.text).sort() })')
+      expect([far.map(l => l.text).sort(), far.every(l => labels.some(m => m.text === l.text)), far.every(l => l.px < labels[0].px), overFar]).toEqual([kept, true, true, false])
       await L.page.getByRole('button', { name: 'Fit', exact: true }).click(); await L.page.waitForTimeout(300)
       // sequential by position (rule changed — was: a number once given stayed): a row deleted (click, Delete) — the
       // numbers are R1 to Rn again, no gaps, in position order, the plan's the same; Undo puts them back as they were
@@ -3404,7 +3410,8 @@ describe('REG — the hand check by real clicks', () => {
         expect([id, await L.S('return S.getState().objects.some(o => o.id === arg)', id)]).toEqual([id, false])
       }
       // the plan: one label per row, at its start (ui-polish-2 — was: one at each end); their order by position reads R1 … R14
-      const labels = await L.page.evaluate(() => window.Konva.stages[0].find('.rack-line-label').map(n => ({ text: n.text(), x: n.x() + n.width() / 2, y: n.y() + n.height() / 2 })))
+      // (round2 5) measured where drawn, in drawing units — a turned label's node sits in its turned frame (was: its own x / y)
+      const labels = await L.page.evaluate(() => window.Konva.stages[0].find('.rack-line-label').map(n => { const c = n.getClientRect({ relativeTo: n.getLayer() }); return { text: n.text(), x: c.x + c.width / 2, y: c.y + c.height / 2 } }))
       expect(labels.length).toBe(14)
       const ends = new Map()
       for (const l of labels) { const k = l.text; if (!ends.has(k) || (vertical ? l.y < ends.get(k).y : l.x < ends.get(k).x)) ends.set(k, l) }
@@ -7369,9 +7376,12 @@ describe('REG — the hand check by real clicks', () => {
         const at = (z, k) => views[z].find(l => l.key === k)
         for (const k of keys) {
           const ls = [0.1, 0.5, 2].map(z => at(z, k))
-          if (ls.some(l => !l)) { diffs.push([sel, k, 'not at every zoom', ls.map(Boolean)]); continue }
-          const [p, q, r] = ls, tol = 0.6 / 0.1                                         // half a screen px at 10 %, in world px
-          for (const o of [q, r]) if (['x', 'y', 'w', 'h'].some(c => Math.abs(o[c] - p[c]) > tol) || Math.abs(o.fs - p.fs) > 1e-6) diffs.push([sel, k, [p.x, p.y, p.w, p.h, p.fs].map(Math.round), [o.x, o.y, o.w, o.h, o.fs].map(Math.round)])
+          /* (round2 5 — CLAUDE.md Rule 8's one exception) a row number may be left out at a lower zoom where the turned labels
+             would touch (first, last and every 5th shown) — never moved: it is there at 200 %, and wherever shown at one place */
+          const rowNo = /^rack-line-label /.test(k)
+          if (rowNo ? !ls[2] : ls.some(l => !l)) { diffs.push([sel, k, 'not at every zoom', ls.map(Boolean)]); continue }
+          const [p, q, r] = rowNo ? [ls[2], ls[0], ls[1]] : ls, tol = 0.6 / 0.1        // half a screen px at 10 %, in world px
+          for (const o of [q, r].filter(Boolean)) if (['x', 'y', 'w', 'h'].some(c => Math.abs(o[c] - p[c]) > tol) || Math.abs(o.fs - p.fs) > 1e-6) diffs.push([sel, k, [p.x, p.y, p.w, p.h, p.fs].map(Math.round), [o.x, o.y, o.w, o.h, o.fs].map(Math.round)])
         }
         // no two labels over each other at their real size (more than a few hundredths of a foot each way), at 200 %
         const ls = [...new Map(views[2].map(l => [l.grp, l])).values()]
@@ -7872,10 +7882,11 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.mouse.click(500, 780); await L.page.waitForTimeout(200); await L.page.keyboard.type('seed'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
       const seed = (await drawnNow()).slice(-1)[0]
       expect(seed.textIn).toBe(18)
-      const tb = L.page.locator('[data-selection-bar="drawn"]')
+      // (round2 8: no text options in the floating bar — the Properties card's)
+      const tb = L.page.getByRole('region', { name: 'Properties' })
       await tb.getByRole('button', { name: 'Text size sizes' }).click(); await L.page.waitForTimeout(150)
       await L.page.getByRole('listbox', { name: 'Text size sizes' }).getByRole('option', { name: '36', exact: true }).click(); await L.page.waitForTimeout(150)
-      await tb.getByRole('button', { name: 'Bold' }).click(); await L.page.waitForTimeout(100)
+      await tb.getByRole('group', { name: 'Style' }).getByRole('button', { name: 'Bold' }).click(); await L.page.waitForTimeout(100)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Delete'); await L.page.waitForTimeout(200)
       await L.page.keyboard.press('t'); await L.page.waitForTimeout(200)
       const h0 = await hist7()
@@ -7894,7 +7905,7 @@ describe('REG — the hand check by real clicks', () => {
       // a second text, Right; a click elsewhere finishes it and starts a third — the tool kept on (d1-fixes: Draw → a
       // double-click on Text; T alone finishes after one text). (d1-polish) Right from the first text's selection bar: the
       // next texts start right-aligned (the last text style)
-      await L.page.locator('[data-selection-bar="drawn"]').getByRole('button', { name: 'Align right' }).click(); await L.page.waitForTimeout(150)
+      await L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Align right' }).click(); await L.page.waitForTimeout(150)   // (round2 8: the card's)
       await L.page.getByRole('button', { name: 'Draw', exact: true }).click(); await L.page.waitForTimeout(300)
       await L.page.getByRole('menu', { name: 'Draw library' }).getByRole('menuitem', { name: 'Text' }).dblclick(); await L.page.waitForTimeout(300)
       expect(await L.S('return S.getState().activeTool')).toBe('text')
@@ -8105,14 +8116,14 @@ describe('REG — the hand check by real clicks', () => {
       const lay = (o) => L.S('return import("/src/canvas2/handleGeometry.js").then(M => { const l = M.computeHandleLayout(arg, S.getState().zoom); return [l.canRotate, !!l.rotateHandle] })', o)
       expect(await lay(rect)).toEqual([false, false])
       expect(await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Rotate 90°' }).count()).toBe(0)
-      // a text: no handle either; Rotate 90° in its bar
+      // a text: no handle either; Rotate text 90° in its card (round2 8: no text options in the floating bar — was: Rotate 90° in its bar)
       await L.page.keyboard.press('t'); await L.page.waitForTimeout(150)
       await L.page.mouse.click(400, 690); await L.page.waitForTimeout(200)
       await L.page.keyboard.type('Bay 7'); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
       const t = (await drawnNow()).slice(-1)[0]
       expect([await selIds(), await lay(t)]).toEqual([[t.id], [false, false]])
       let h = await hist7()
-      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Rotate 90°' }).click(); await L.page.waitForTimeout(200)
+      await L.page.locator('[data-island="right-card"]').getByRole('button', { name: 'Rotate text 90°' }).click(); await L.page.waitForTimeout(200)
       expect([(await L.S('return S.getState().objects.find(o => o.id === arg).rotation', t.id)), (await hist7()) - h]).toEqual([90, 1])
       // drawn turned: its node turned 90°
       expect(await L.page.evaluate((id) => { const st = window.Konva.stages[0]; const g = st.findOne(n => n.name() === 'obj:' + id) || st.find('.drawn-text')[0]?.getParent(); return g ? Math.round(g.rotation()) : null }, t.id)).toBe(90)
@@ -8123,10 +8134,10 @@ describe('REG — the hand check by real clicks', () => {
       await card.getByRole('button', { name: 'Rotate text 90°' }).click(); await L.page.waitForTimeout(200)
       expect([(await L.S('return S.getState().objects.find(o => o.id === arg).rotation', t.id)), (await hist7()) - h]).toEqual([180, 1])
       // back to 90 by two more turns (270, 0, 90 — the steps wrap), then picked where it is drawn: a point on its turned box
-      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Rotate 90°' }).click(); await L.page.waitForTimeout(150)
-      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Rotate 90°' }).click(); await L.page.waitForTimeout(150)
+      await L.page.locator('[data-island="right-card"]').getByRole('button', { name: 'Rotate text 90°' }).click(); await L.page.waitForTimeout(150)
+      await L.page.locator('[data-island="right-card"]').getByRole('button', { name: 'Rotate text 90°' }).click(); await L.page.waitForTimeout(150)
       expect(await L.S('return S.getState().objects.find(o => o.id === arg).rotation', t.id)).toBe(0)
-      await L.page.locator('[data-selection-bar]').getByRole('button', { name: 'Rotate 90°' }).click(); await L.page.waitForTimeout(150)
+      await L.page.locator('[data-island="right-card"]').getByRole('button', { name: 'Rotate text 90°' }).click(); await L.page.waitForTimeout(150)
       const t90 = await L.S('return S.getState().objects.find(o => o.id === arg)', t.id)
       const tb = await L.S('return import("/src/utils/canvas.js").then(M => M.getObjectBounds(arg))', t90)
       // the turned box: centred where the flat one was, standing upright — a point near its top end, off the flat box
@@ -8693,13 +8704,14 @@ describe('REG — the hand check by real clicks', () => {
       o = await objNow(t.id)
       expect([o.boxed, (await konva('.text-box')).length, (await hist7()) - h0]).toEqual([true, 1, 1])
       expect((await planSvg()).includes('<rect')).toBe(true)
-      // a double-click on it: its words to edit; all removed, Esc — deleted; Ctrl+Z brings it back
+      // a double-click on it: its words to edit; all removed, Enter — deleted; Ctrl+Z brings it back (round2 8: Enter applies
+      // an edit in place, Esc cancels it — was: Esc finished it)
       const tb = await L.S('return import("/src/utils/canvas.js").then(M => M.getObjectBounds(arg))', o)
       const tc = await L.toScreen({ x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 })
       await L.page.keyboard.press('Escape'); await wait()
       await L.page.mouse.dblclick(tc.x, tc.y); await wait(300)
       expect(await L.page.locator('[data-text-editor]').inputValue()).toBe('Keep this aisle clear at all times')
-      await L.page.keyboard.press('Control+a'); await L.page.keyboard.press('Backspace'); await L.page.keyboard.press('Escape'); await wait(300)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.press('Backspace'); await L.page.keyboard.press('Enter'); await wait(300)
       expect(await objNow(t.id)).toBe(null)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await wait(300)
       expect(!!(await objNow(t.id))).toBe(true)
@@ -8811,7 +8823,8 @@ describe('REG — the hand check by real clicks', () => {
       for (const t of [await drawText(['Fire riser', "keep 3' clear of it"], [{ x: 150, y: 680 }, { x: 330, y: 700 }]), await drawText(['AB', 'ABCDEFGHIJ'])]) {
         await L.S('S.getState().selectObject(arg, false)', t.id); await wait(250)
         const b0 = await boundsOf(t.id)
-        for (const [where, label, want] of [['bar', 'Align centre', 'center'], ['bar', 'Align right', 'right'], ['card', 'Align left', 'left'], ['bar', 'Align centre', 'center']]) {
+        // (round2 8: no text options in the floating bar — the card's alone; was: the bar's Align centre / right too)
+        for (const [where, label, want] of [['card', 'Align center', 'center'], ['card', 'Align right', 'right'], ['card', 'Align left', 'left'], ['card', 'Align center', 'center']]) {
           const h0 = await hist7()
           await (where === 'bar' ? selBar() : card).getByRole('button', { name: label, exact: true }).click(); await wait(200)
           const b = await boundsOf(t.id), o = await objNow(t.id)
@@ -8845,7 +8858,8 @@ describe('REG — the hand check by real clicks', () => {
       // is #7B4FD6, the old swatch grid's #9B51E0 is not in it)
       const pickOpt = (id, key, col) => async (pop) => { const h0 = await hist7(); await pop.locator(`[data-colour="${col}"]`).click(); await wait(200); expect([key, (await objNow(id))[key], (await hist7()) - h0, await popNow().count()]).toEqual([key, col, 1, 0]) }
       await check('text card colour', L.page.getByRole('region', { name: 'Properties' }).getByRole('button', { name: 'Text colour' }), pickOpt(t.id, 'fill', '#7B4FD6'))
-      await check('text bar colour', selBar().getByRole('button', { name: 'Text colour' }), pick(t.id, 'fill', '#E5484D'))
+      // (round2 8: no text options in the floating bar — was: the bar's Text colour checked here too)
+      expect(await selBar().getByRole('button', { name: 'Text colour' }).count()).toBe(0)
       // (d1-polish: the Draw bar and its Stroke are gone)
     }, T)
 
@@ -8868,9 +8882,9 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('Escape')
       const t = await drawText(['Fire riser'])
       selId = t.id
-      await check('selection bar text size', selBar().getByRole('combobox', { name: 'Text size' }), selBar().getByRole('button', { name: 'Text size sizes' }), sizeList)
+      // (round2 8: no text options in the floating bar — was: its Text size and Text colour checked here too)
+      expect(await selBar().getByRole('button', { name: /^Text (size sizes|colour)$/ }).count()).toBe(0)
       await check('card text size', card.getByRole('combobox', { name: 'Text size' }), card.getByRole('button', { name: 'Text size sizes' }), sizeList)
-      await check('bar text colour', selBar().getByRole('button', { name: 'Text colour' }), selBar().getByRole('button', { name: 'Text colour' }), popNow)
       await L.page.keyboard.press('Escape')
       const r = await drawRectB()
       selId = r.id
@@ -8943,12 +8957,15 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape')
       const t = await drawText(['Fire riser'])
       await L.S('S.getState().selectObject(arg, false)', t.id); await wait(250)
-      expect(await labels()).toEqual(['Text size sizes', 'Bold', 'Italic', 'Text colour', 'Align left', 'Align centre', 'Align right', 'Rotate 90°', 'Lock', 'Duplicate', 'Delete', 'More'])
-      await once('size 24', async () => { await selBar().getByRole('button', { name: 'Text size sizes' }).click(); await wait(150); await L.page.locator('[data-size-list] [data-size="24"]').click() }, async () => { const o = await objNow(t.id); return o.textIn === 24 && Math.abs(o.fontSize - 2 * gs) < 1e-6 })
-      await once('bold', () => selBar().getByRole('button', { name: 'Bold' }).click(), async () => (await objNow(t.id)).bold === true)
-      await once('italic', () => selBar().getByRole('button', { name: 'Italic' }).click(), async () => (await objNow(t.id)).italic === true)
-      await once('rotate', () => selBar().getByRole('button', { name: 'Rotate 90°' }).click(), async () => (await objNow(t.id)).rotation === 90)
-      await once('align right', () => selBar().getByRole('button', { name: 'Align right' }).click(), async () => (await objNow(t.id)).align === 'right')
+      /* (round2 8 — PP: no text options in the floating bar; was: size, B, I, colour, left / centre / right, rotate 90 before
+         Lock) its bar: Lock, Duplicate, Delete, More; every option in its Properties card, one undo each */
+      expect(await labels()).toEqual(['Lock', 'Duplicate', 'Delete', 'More'])
+      const tc = L.page.getByRole('region', { name: 'Properties' })
+      await once('size 24', async () => { await tc.getByRole('button', { name: 'Text size sizes' }).click(); await wait(150); await L.page.locator('[data-size-list] [data-size="24"]').click() }, async () => { const o = await objNow(t.id); return o.textIn === 24 && Math.abs(o.fontSize - 2 * gs) < 1e-6 })
+      await once('bold', () => tc.getByRole('group', { name: 'Style' }).getByRole('button', { name: 'Bold' }).click(), async () => (await objNow(t.id)).bold === true)
+      await once('italic', () => tc.getByRole('button', { name: 'Italic', exact: true }).click(), async () => (await objNow(t.id)).italic === true)
+      await once('rotate', () => tc.getByRole('button', { name: 'Rotate text 90°' }).click(), async () => (await objNow(t.id)).rotation === 90)
+      await once('align right', () => tc.getByRole('button', { name: 'Align right' }).click(), async () => (await objNow(t.id)).align === 'right')
     }, T)
 
     it('REG-fill-pictures (click): the fill buttons are pictures of their result (fill.png) — None an empty square with a red slash, Tinted a square in the fill colour, Hatched 45° lines in the fill colour — the active one green; the fill colour swatch sets the colour Tinted and Hatched use, on the plan too (d1-bar 7)', async () => {
@@ -9330,11 +9347,13 @@ describe('REG — the hand check by real clicks', () => {
       expect([l2.stroke, l2.strokeWidth, l2.dashed, await selIds()]).toEqual(['#E5484D', 6, true, [l2.id]])
       const r = await drawRectB({ x: 600, y: 670 }, { x: 700, y: 740 })
       expect([r.stroke, r.strokeWidth, r.dashed]).toEqual(['#1F2321', 2, false])
-      // a text sized 36 and bold on its bar: the next text starts 36, bold
+      // a text sized 36 and bold in its card (round2 8: no text options in the floating bar — was: on its bar): the next text
+      // starts 36, bold
       await L.page.keyboard.press('Escape')
       const t1 = await drawText(['One'], null, { x: 200, y: 780 })
-      await selBar().getByRole('button', { name: 'Text size sizes' }).click(); await wait(150); await L.page.locator('[data-size-list] [data-size="36"]').click(); await wait(150)
-      await selBar().getByRole('button', { name: 'Bold' }).click(); await wait(150)
+      const tcard = L.page.getByRole('region', { name: 'Properties' })
+      await tcard.getByRole('button', { name: 'Text size sizes' }).click(); await wait(150); await L.page.locator('[data-size-list] [data-size="36"]').click(); await wait(150)
+      await tcard.getByRole('group', { name: 'Style' }).getByRole('button', { name: 'Bold' }).click(); await wait(150)
       await L.page.keyboard.press('Escape')
       const t2 = await drawText(['Two'], null, { x: 500, y: 790 })
       expect([t1.textIn, t2.textIn, t2.bold]).toEqual([18, 36, true])
@@ -13331,10 +13350,15 @@ describe('REG — the hand check by real clicks', () => {
       const at = () => L.page.evaluate((b) => { const st = window.Konva.stages[0], k = window.__hc.S.getState(); return st.find(n => /^aisle:/.test(n.name() || '')).map(g => { const r = g.findOne('.label-pill'); if (!r) return null; const x = r.x() + r.width() / 2, y = r.y() + r.height() / 2; void k; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h }) }, fp)
       const n0 = (await at()).length
       for (const s of [48, 72]) { await size('Aisle widths', s); const a = await at(); expect([a.length, a.every(v => v === true)]).toEqual([n0, true]) }
-      const nums = () => L.page.evaluate(() => window.Konva.stages[0].find('.rack-line-label').length)
+      /* (round2 5 — PP) the numbers named, not the label count: a back-to-back pair whose labels would touch is one label (R16–R17),
+         and where even those would touch on screen each run keeps its first, last and every 5th (thinRowLabels) — was: as many
+         labels at 48 as at 18 */
+      const nums = () => L.page.evaluate(() => [...new Set(window.Konva.stages[0].find('.rack-line-label').flatMap(n => (n.text().match(/\d+/g) || []).map(Number)))].sort((a, b) => a - b))
+      const thinned = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return [...new Set(R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom).flatMap(p => (p.text.match(/\\d+/g) || []).map(Number)))].sort((a, b) => a - b) })')
       await size('Aisle widths', 18); const m = await nums()
       await size('Row numbers', 48)
-      expect(await nums()).toBe(m)
+      const t48 = await thinned()
+      expect([await nums(), t48.every(v => m.includes(v)), t48.includes(m[0]), t48.includes(m[m.length - 1])]).toEqual([t48, true, true, true])
       await size('Row numbers', 18)
     }, T)
 
@@ -15197,6 +15221,212 @@ describe('REG — the hand check by real clicks', () => {
       expect(await L.page.getByRole('dialog', { name: 'Elevations window' }).count()).toBe(1)
       await L.page.mouse.move(5, 890); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
       expect([await L.page.getByRole('dialog', { name: 'Elevations window' }).count(), await pnSel(), await pnView()]).toEqual([0, sel0, v0])
+    }, T)
+
+    /* ── round2 labels (items 5, 8, 9a): row numbers turned along the row (frame 5 B), thinned only where even turned they
+       would touch (C); edit in place by a double-click (dimension numbers, texts, shapes' sizes, any registered label); a
+       door's own Number on the plan and the PDF ── */
+    /** the row labels drawn now: { text, turned, rot, r (screen rect) } */
+    const lb2Rows = () => L.page.evaluate(() => {
+      const st = window.Konva.stages[0]; st.draw()
+      return st.find('.rack-line-label').filter(t => t.isVisible()).map(t => { const g = t.findAncestor('.rack-line-turned'), c = t.getClientRect(); return { text: t.text(), turned: !!g, rot: g ? Math.round(g.rotation()) : 0, r: { x: c.x, y: c.y, w: c.width, h: c.height } } })
+    })
+    const lb2Over = (ls) => { const out = []; for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) { const a = ls[i].r, b = ls[j].r; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5) out.push(ls[i].text + ' × ' + ls[j].text) } return out }
+    const lb2Pdf = () => L.S('return import("/src/export/pdfExport.js").then(M => M.buildLayoutSVG(S.getState().objects, S.getState().layers, S.getState().gridSize || 40, { title: "t", elevations: S.getState().elevations }).svg)')
+    const lb2View = (z, fx = 0.5, fy = 0.4) => L.S('const st = S.getState(), fp = st.objects.find(o => /^fp_/.test(o.type)), z = arg.z; S.setState({ zoom: z, panX: 640 - (fp.x + fp.width * arg.fx) * z, panY: 420 - (fp.y + fp.height * arg.fy) * z })', { z, fx, fy }).then(() => L.page.waitForTimeout(350))
+
+    it('REG-r2-row-turned (click): row numbers run along their row — turned 90° (reading upward) for rows running up and down, one line, never staggered into a second line; none over another; nothing left out at 50 % and 200 %; the PDF prints every one, turned the same (round2 5, frame 5 B)', async () => {
+      await open()
+      const vert = name.endsWith('vertical')
+      // a real click on a row first: the labels are the plan's, not a selection's
+      const { half } = await pairPoints()
+      await L.click(half); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(150)
+      const pdf = await lb2Pdf(), printed = [...pdf.matchAll(/data-rack-number="([^"]+)"/g)].map(m => m[1]).sort(), turnedPdf = (pdf.match(/data-rack-turned="1"/g) || []).length
+      for (const z of [0.5, 2]) {
+        await lb2View(z)
+        const ls = await lb2Rows()
+        // every label on the plan (the whole layout: off-screen ones are drawn too), the same as the PDF prints
+        expect([z, ls.map(l => l.text).sort()]).toEqual([z, printed])
+        if (vert) expect([z, ls.every(l => l.turned && l.rot === -90 && l.r.h > l.r.w), ls.filter(l => /–/.test(l.text)).length > 0]).toEqual([z, true, true])
+        else expect([z, ls.filter(l => l.turned).length]).toEqual([z, 0])
+        expect([z, ls.filter(l => /\n/.test(l.text))]).toEqual([z, []])                // one line
+        expect([z, lb2Over(ls)]).toEqual([z, []])
+      }
+      expect(turnedPdf).toBe(vert ? printed.length : 0)
+    }, T)
+
+    it('REG-r2-row-thin (click): where even the turned labels would touch — a Row numbers size typed so big they are over each other, or zoomed far out — each run shows its first, its last and every 5th, none over another; a size back to 18 (Reset) or zoomed in: all come back, each where it was; the PDF still prints every one (round2 5, frame 5 C — CLAUDE.md Rule 8\'s one exception)', async () => {
+      await open()
+      await lb2View(0.5)
+      const all = (await lb2Rows()).map(l => l.text).sort()
+      expect(all.length).toBeGreaterThan(5)
+      const island = L.page.locator('[data-island="bottom-right"]')
+      await island.getByRole('button', { name: 'Text', exact: true }).click(); await L.page.waitForTimeout(250)
+      const panel = L.page.getByRole('dialog', { name: 'Text card' })
+      const f = panel.getByRole('combobox', { name: 'Row numbers text size' })
+      await f.fill('240'); await f.press('Enter'); await L.page.waitForTimeout(400)
+      const big = await lb2Rows()
+      expect([big.length < all.length, big.length >= 2, lb2Over(big)]).toEqual([true, true, []])
+      // the PDF prints every number (a pair across may share one label at that size: R2–R3)
+      const nosOf = (ts) => ts.flatMap(t => t.split('–')).sort()
+      const printedBig = [...(await lb2Pdf()).matchAll(/data-rack-number="([^"]+)"/g)].map(m => m[1])
+      expect(nosOf(printedBig)).toEqual(nosOf(all))
+      /* the ones kept: each run of touching labels' first and last along it and every 5th (rowLabelPlace.js thinRowLabels on the
+         labels as placed) — the layout's two outermost always among them */
+      const kept = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(), ps = P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), k = R.thinRowLabels(ps, st.zoom), along = (p) => (p.turned ? p.x : p.y), s = [...ps].sort((a, b) => along(a) - along(b)); return { kept: k.map(p => p.text).sort(), ends: [s[0].text, s[s.length - 1].text], n: ps.length } })')
+      let want = await kept()
+      expect(big.map(l => l.text).sort()).toEqual(want.kept)
+      expect(want.ends.every(t => want.kept.includes(t))).toBe(true)
+      await panel.getByRole('button', { name: 'Reset text sizes' }).click(); await L.page.waitForTimeout(400)
+      expect((await lb2Rows()).map(l => l.text).sort()).toEqual(all)
+      /* zoomed far out: below the zoom where two neighbours come within 2 screen px — thinned; zoomed in, all back, unmoved. At
+         18 that is under the plan's least zoom (1 %), so a size (typed) where it is a zoom the plan reaches */
+      const world = async () => { const v = await L.S('const s = S.getState(); return { z: s.zoom, x: s.panX, y: s.panY }'); return (await lb2Rows()).map(l => ({ t: l.text, x: (l.r.x - v.x) / v.z, y: (l.r.y - v.y) / v.z, w: l.r.w / v.z, h: l.r.h / v.z })) }
+      const gapOf = (w) => { let g = Infinity; for (let i = 0; i < w.length; i++) for (let j = i + 1; j < w.length; j++) { const a = w[i], b = w[j]; const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0), gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h), 0); g = Math.min(g, Math.max(gx, gy)) } return g }
+      let tz = 0, size = 0
+      const tried = []
+      for (const sz of [216, 192, 168, 144, 132, 120, 108, 96, 84, 72, 60, 48]) {
+        await f.fill(String(sz)); await f.press('Enter'); await L.page.waitForTimeout(350)
+        await lb2View(0.5)
+        want = await kept()
+        const w = await world()
+        const g = gapOf(w)
+        tried.push([sz, w.length, want.n, Math.round(g)])
+        if (w.length !== want.n) continue                                               // over each other at that size
+        if (g > 0 && 2 / g >= 0.025) { tz = 2 / g; size = sz; break }
+      }
+      expect([size > 0, tried]).toEqual([true, tried])
+      await lb2View(tz / 2)
+      const far = await world()
+      expect([far.length < want.n, far.length >= 2, (await kept()).kept]).toEqual([true, true, far.map(l => l.t).sort()])
+      await lb2View(Math.min(2, tz * 3))
+      const near = await world()
+      expect(near.length).toBe(want.n)
+      const moved = far.filter(p => { const q = near.find(l => l.t === p.t); return !q || Math.abs(q.x - p.x) > 4 / (tz / 2) || Math.abs(q.y - p.y) > 4 / (tz / 2) })
+      expect(moved).toEqual([])
+      await panel.getByRole('button', { name: 'Reset text sizes' }).click(); await L.page.waitForTimeout(300)
+    }, T)
+
+    it('REG-r2-door-number (click): a door\'s Number typed in its card (D12) is the number in its badge on the plan — in full, a pill for a long one — and in the PDF; the other doors keep their counted numbers; one undo (round2 9a)', async () => {
+      await open()
+      await L.S('return import("/src/utils/doorTool.js").then(D => { const st = S.getState(), gs = st.gridSize || 40, fp = st.objects.find(o => /^fp_/.test(o.type)), T = D.doorTypes(), add = []; for (const t of [0.3, 0.45, 0.6]) { const spec = T.find(x => x.id === "struct_loading_dock"), at = D.doorAt([...st.objects, ...add], { x: fp.x + fp.width * t, y: fp.y }, spec, gs, 40); if (at) add.push(D.doorObject(at, spec, () => "r2door-" + t)) } S.setState({ objects: [...st.objects, ...add] }); S.getState().commitObjectUpdate(fp.id, {}); return add.length })')
+      const d = await L.S('const st = S.getState(); return st.objects.filter(o => o.type === "struct_loading_dock").sort((p, q) => p.x - q.x)[1]')
+      await L.S('const st = S.getState(), z = 0.6; S.setState({ zoom: z, panX: 640 - (arg.x + arg.width / 2) * z, panY: 380 - (arg.y + arg.height) * z })', d); await L.page.waitForTimeout(350)
+      const badges = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => /^door-badge:/.test(n.name())).map(g => ({ key: g.name(), text: g.findOne('Text')?.text(), pill: g.find('Rect').length > 0 })) })
+      const b0 = await badges()
+      expect(b0.length).toBe(3)
+      // the door clicked where it is drawn (deep in its clear space), its card's Number typed
+      await L.click({ x: d.x + d.width * 0.3, y: d.y + d.height * 0.85 })
+      expect(await L.S('return S.getState().selectedIds')).toEqual([d.id])
+      const h0 = await L.S('return S.getState().historyIndex')
+      const box = L.page.getByRole('region', { name: 'Properties' }).getByRole('textbox', { name: 'Door number' })
+      await box.fill('D12'); await box.press('Enter'); await L.page.waitForTimeout(350)
+      expect([await L.S('return S.getState().objects.find(o => o.id === arg).meta.doorNo', d.id), (await L.S('return S.getState().historyIndex')) - h0]).toEqual(['D12', 1])
+      const b1 = await badges()
+      expect(b1.find(b => b.key === 'door-badge:b:' + d.id)).toMatchObject({ text: 'D12' })
+      // the others: counted on, plain numbers (utils/doorWall.js doorNumbers — the typed one takes no number of theirs)
+      expect(b1.filter(b => b.key !== 'door-badge:b:' + d.id).map(b => /^\d+$/.test(b.text))).toEqual([true, true])
+      // a long one: a pill, in full
+      await box.fill('Dock A'); await box.press('Enter'); await L.page.waitForTimeout(350)
+      expect((await badges()).find(b => b.key === 'door-badge:b:' + d.id)).toEqual({ key: 'door-badge:b:' + d.id, text: 'Dock A', pill: true })
+      expect((await lb2Pdf()).includes('>Dock A</text>')).toBe(true)
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(300)
+      expect((await badges()).find(b => b.key === 'door-badge:b:' + d.id).text).toBe('D12')
+    }, T)
+
+    it('REG-r2-edit-dim (click): a dimension number double-clicked opens its box right there, its whole value selected — typing replaces it; Enter applies (one undo), Esc cancels; an aisle selected shows no floating bar (its Lock in its card) (round2 8)', async () => {
+      await open()
+      // an aisle's value, brought to the middle of the plan
+      const s0 = await L.S('return import("/src/canvas2/gapSpots.js").then(G => G.gapSpotsAll().find(s => s.kind === "aisle") || null)')
+      expect(s0).toBeTruthy()
+      await L.S('const st = S.getState(), z = 0.4; S.setState({ zoom: z, panX: 640 - (arg.box.x + arg.box.w / 2) * z, panY: 420 - (arg.box.y + arg.box.h / 2) * z })', s0); await L.page.waitForTimeout(400)
+      const spot = () => L.S('return import("/src/canvas2/gapSpots.js").then(G => G.gapSpotsAll().find(s => s.key === arg) || null)', s0.key)
+      const s1 = await spot(), gs = await L.S('return S.getState().gridSize || 40')
+      const p = await L.toScreen({ x: s1.box.x + s1.box.w / 2, y: s1.box.y + s1.box.h / 2 })
+      const ft0 = (s1.gapHi - s1.gapLo) / gs
+      const input = L.page.locator('[data-gap-edit] input')
+      // Esc: nothing changed
+      const h0 = await L.S('return S.getState().historyIndex')
+      await L.page.mouse.dblclick(p.x, p.y); await L.page.waitForTimeout(350)
+      const sel = await input.evaluate(i => [i.selectionStart, i.selectionEnd, i.value.length, document.activeElement === i])
+      expect([sel[0], sel[1] === sel[2], sel[3]]).toEqual([0, true, true])
+      await L.page.keyboard.type(String(Math.round(ft0) + 5)); await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(300)
+      expect([await input.count(), (await L.S('return S.getState().historyIndex')) - h0, Math.abs(((await spot()).gapHi - (await spot()).gapLo) / gs - ft0) < 1e-6]).toEqual([0, 0, true])
+      // the aisle selected by the first click: no floating bar
+      expect(await L.bar()).toBe(null)
+      // Enter: the gap a foot narrower, one undo
+      await L.page.mouse.dblclick(p.x, p.y); await L.page.waitForTimeout(350)
+      await L.page.keyboard.type(String(ft0 - 1)); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(400)
+      const s2 = await spot()
+      expect([await input.count(), (await L.S('return S.getState().historyIndex')) - h0, Math.abs((s2.gapHi - s2.gapLo) / gs - (ft0 - 1)) < 0.01]).toEqual([0, 1, true])
+    }, T)
+
+    it('REG-r2-edit-text (click): a text double-clicked is typed right there — Enter applies (one undo), Shift+Enter a new line, Esc cancels (its words as they were, nothing in the history); its floating bar has no text options (Lock, Duplicate, Delete, More) — size, colour, Bold, Italic, alignment and the turn are in its card (round2 8)', async () => {
+      if (name !== 'older-horizontal' && name !== 'crowded-vertical') return
+      await open(); await drawView()
+      const t = await drawText(['Dock 4'])
+      await L.S('S.getState().selectObject(arg, false)', t.id); await wait(250)
+      expect(await selBar().locator('button').evaluateAll(b => b.map(x => x.getAttribute('aria-label')))).toEqual(['Lock', 'Duplicate', 'Delete', 'More'])
+      const card = L.page.getByRole('region', { name: 'Properties' })
+      for (const [role, n] of [['combobox', 'Text size'], ['button', 'Text colour'], ['button', 'Bold'], ['button', 'Italic'], ['button', 'Align right'], ['button', 'Rotate text 90°']]) expect([n, await card.getByRole(role, { name: n, exact: true }).count()]).toEqual([n, 1])
+      const tb = await boundsOf(t.id), tc = await L.toScreen({ x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 })
+      await L.page.keyboard.press('Escape'); await wait()
+      // Esc cancels
+      let h0 = await hist7()
+      await L.page.mouse.dblclick(tc.x, tc.y); await wait(300)
+      const ed = L.page.locator('[data-text-editor]')
+      expect(await ed.inputValue()).toBe('Dock 4')
+      // the box is over the text (in place)
+      const eb = await ed.boundingBox()
+      expect(Math.abs(eb.x + eb.width / 2 - tc.x) < eb.width && Math.abs(eb.y + eb.height / 2 - tc.y) < eb.height).toBe(true)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('Gone'); await L.page.keyboard.press('Escape'); await wait(300)
+      expect([(await objNow(t.id)).text, (await hist7()) - h0, await ed.count(), await L.S('return S.getState().activeTool')]).toEqual(['Dock 4', 0, 0, 'select'])
+      // Enter applies; Shift+Enter a new line first
+      h0 = await hist7()
+      await L.page.mouse.dblclick(tc.x, tc.y); await wait(300)
+      await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('Dock 5'); await L.page.keyboard.press('Shift+Enter'); await L.page.keyboard.type('fast lane'); await L.page.keyboard.press('Enter'); await wait(300)
+      expect([(await objNow(t.id)).text, (await hist7()) - h0, await ed.count()]).toEqual(['Dock 5\nfast lane', 1, 0])
+    }, T)
+
+    it('REG-r2-edit-shape-dim (click): a rectangle\'s width shown with its ruler, double-clicked: its box right there (Shape width), the value all selected; 20′ + Enter makes it 20 ft wide (one undo); Esc cancels (round2 8)', async () => {
+      if (name !== 'older-horizontal' && name !== 'crowded-vertical') return
+      await open(); await drawView()
+      const r = await drawRectB()
+      await selBar().getByRole('button', { name: 'Dimensions' }).click(); await wait(250)
+      expect((await objNow(r.id)).showDims).toBe(true)
+      const at = () => L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const n = st.findOne('.shape-dim-w'); if (!n) return null; const c = n.getClientRect(), b = st.container().getBoundingClientRect(); return { x: b.left + c.x + c.width / 2, y: b.top + c.y + c.height / 2 } })
+      await L.page.keyboard.press('Escape'); await wait()
+      const p = await at(), gs = await gs7()
+      expect(p).toBeTruthy()
+      const box = L.page.getByRole('textbox', { name: 'Shape width' })
+      let h0 = await hist7()
+      await L.page.mouse.dblclick(p.x, p.y); await wait(300)
+      expect(await box.evaluate(i => [i.selectionStart === 0 && i.selectionEnd === i.value.length, document.activeElement === i])).toEqual([true, true])
+      await L.page.keyboard.type("33'"); await L.page.keyboard.press('Escape'); await wait(250)
+      expect([await box.count(), (await objNow(r.id)).width, (await hist7()) - h0]).toEqual([0, r.width, 0])
+      await L.page.mouse.dblclick(p.x, p.y); await wait(300)
+      await L.page.keyboard.type("20'"); await L.page.keyboard.press('Enter'); await wait(300)
+      expect([await box.count(), Math.abs((await objNow(r.id)).width - 20 * gs) < 1e-6, (await hist7()) - h0]).toEqual([0, true, 1])
+    }, T)
+
+    it('REG-r2-edit-api (click): any label plugs into edit in place (canvas2/planEdit.js registerPlanLabel — the zones\' names and sizes use it): a double-click on its box opens the box with its value, Enter calls its commit with the typed text, a refusal keeps the box open with the reason, Esc cancels (round2 8)', async () => {
+      if (name !== 'older-horizontal') return
+      await open()
+      const fl = await L.floorPoint()
+      const z = await L.S('return S.getState().zoom')
+      await L.S('return import("/src/canvas2/planEdit.js").then(M => { window.__r2got = []; const b = { x: arg.x - 40 / arg.z, y: arg.y - 10 / arg.z, w: 80 / arg.z, h: 20 / arg.z }; window.__r2off = M.registerPlanLabel("r2-test", ({ world }) => M.inBox(world, b) ? { key: "r2", box: b, value: "Frozen", aria: "Zone name", commit: (v) => { if (v === "No") return "Not that name"; window.__r2got.push(v); return true } } : null) })', { ...fl, z })
+      const p = await L.toScreen(fl)
+      const box = L.page.getByRole('textbox', { name: 'Zone name' })
+      await L.page.mouse.dblclick(p.x, p.y); await L.page.waitForTimeout(300)
+      expect([await box.inputValue(), await box.evaluate(i => i.selectionStart === 0 && i.selectionEnd === i.value.length)]).toEqual(['Frozen', true])
+      await L.page.keyboard.type('No'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(200)
+      expect([await box.count(), await L.page.locator('[data-plan-edit-error]').textContent()]).toEqual([1, 'Not that name'])
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      expect([await box.count(), await L.page.evaluate(() => window.__r2got)]).toEqual([0, []])
+      await L.page.mouse.dblclick(p.x, p.y); await L.page.waitForTimeout(300)
+      await L.page.keyboard.type('Chill'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(200)
+      expect([await box.count(), await L.page.evaluate(() => window.__r2got)]).toEqual([0, ['Chill']])
+      await L.page.evaluate(() => window.__r2off())
     }, T)
   })
 })

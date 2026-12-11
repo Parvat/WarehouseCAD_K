@@ -89,7 +89,8 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     const zone = { id: 'z', type: 'zone_office', x: fp.x + 400, y: fp.y + 400, width: 1600, height: 1200, rotation: 0, label: 'Office' }
     const aisle = st.objects.find(o => o.type === 'aisle')
     expect(SB.barFor([...st.objects, zone], ['z'], null).kind).toBe('zone')
-    if (aisle) expect(SB.barFor(st.objects, [aisle.id], null).kind).toBe('aisle')
+    // (round2 item 8 — PP: dimension options leave the floating bar; its Lock is the card header's) an aisle label: no bar — was: kind 'aisle'
+    if (aisle) expect(SB.barFor(st.objects, [aisle.id], null)).toBe(null)
     // (D1) a text and a drawn shape: their own bar (Lock · Duplicate · Delete) — was: nothing for a text
     expect(SB.barFor([...st.objects, { id: 't', type: 'text', x: 0, y: 0, width: 10, height: 10 }], ['t'], null).kind).toBe('drawn')
     expect(SB.barFor([...st.objects, { id: 'l', type: 'line', x1: 0, y1: 0, x2: 50, y2: 0 }], ['l'], null).kind).toBe('drawn')

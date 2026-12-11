@@ -34,9 +34,8 @@ import { FillOptionsBar } from './FillBar'
 import { SplitBar } from './SplitBar'
 import { DoorBar, DoorPreview, DoorGapLive, RowPreview, useDoorGapKeys } from './DoorBar'
 import { DrawPreview, TextEditor, useDrawKeys, ShapePointHandles, TextBoxDraft } from './DrawBar'
-import { useDrawTool, shapeOfTool, twoPoint, snapPoint, commitShape, startText, commitText, closesAt, editText, addPolylinePoint, RECT_CLICK_IN, noteLead } from '../utils/drawTool'
+import { useDrawTool, shapeOfTool, twoPoint, snapPoint, commitShape, startText, commitText, closesAt, addPolylinePoint, RECT_CLICK_IN, noteLead } from '../utils/drawTool'
 import { isPointShape, sideAt, pointAt } from '../render/drawnShapes'
-import { pickAt } from './hitTest'
 import { rowWallAt, rowCountOn, hoverRow, dropRow, fillRow } from '../utils/doorRowTool'
 import { DOOR_TOOL, hoverDoor, placeDoor, clearDoorHover, useDoorTool } from '../utils/doorTool'
 import { SelectionBar, FloorMenu, openFloorMenu } from '../studio/SelectionBar'
@@ -67,6 +66,9 @@ import { DIM_TOOL, useDimTool, resetDimTool, dimToolClick } from '../utils/userD
 import * as HT from './hitTest'
 import * as CPK from './columnPick'
 import { GapEdit } from './GapEdit'   // (dimensions D)
+import { PlanEditBox } from './PlanEditBox'   // (round2 8) edit in place
+import { editLabelAt } from './planEdit'
+import { installPlanLabels } from './planLabels'
 import { CrossAislePick } from './CrossAislePick'
 import { CrossAisleBandPreview, CrossAisleBar, liveBand } from './CrossAisleBand'
 import { CROSS_AISLE_TOOL, useCrossAisleTool, commitCut } from '../utils/crossAisleCut'
@@ -77,6 +79,7 @@ import { SmartGuideLines } from './SmartGuideLines'   // (gen-lock)
 
 // the canvas text, measured for the tests (CLAUDE.md Rule 8 — the CAD text model: canvas2/minText.js)
 installMinText()
+installPlanLabels()
 
 /* ── STEP 1 · the canvas surface ─────────────────────────────────────────────
    A Konva Stage that owns its own pointer events. No router, no forwarding, no
@@ -652,9 +655,8 @@ export function Canvas2() {
         const si = sideAt(sel, w.x, w.y, Math.max(2, (sel.strokeWidth || 2) / 2 + 3) / z)
         if (si >= 0) { addPolylinePoint(useCanvasStore, sel.id, si, w); return }
       }
-      const hit = pickAt(st.objects, st.layers, w.x, w.y, z, st.gridSize || 40)
-      const o = hit.id && st.objects.find(q => q.id === hit.id)
-      if (o && o.type === 'text' && !o.locked) { editText(useCanvasStore, o.id); return }
+      // (round2 8) edit in place: the label under it — a dimension number, a text, a shape's size, a zone's name … (planEdit.js)
+      if (editLabelAt(w, z, st)) return
     }
     onDblClick(e)
   }
@@ -840,6 +842,8 @@ export function Canvas2() {
       <DoorGapEdit />
       {/* (dimensions D) an automatic dimension typed (GapEdit.jsx) */}
       <GapEdit />
+      {/* (round2 8) any plan label double-clicked: its edit box, right there (planEdit.js) */}
+      <PlanEditBox />
       {/* a gridline drag's bay, typed (DragBay.jsx); the chain's hover hint */}
       <DragBayBox />
       <ChainHint />

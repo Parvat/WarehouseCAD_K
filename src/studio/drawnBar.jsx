@@ -4,15 +4,14 @@
 //                                          hatched · fill colour | lock · duplicate · delete
 //   line                                   Line | stroke colour · width ▾ · solid · dashed | length · angle | lock ·
 //                                          duplicate · delete
-//   text                                   Text | size ▾ · B · I · colour | left · centre · right · rotate 90 | lock ·
-//                                          duplicate · delete
+//   text                                   Text | lock · duplicate · delete (round2 8: no text options here — its card's)
 // Every change is ONE undo (drawTool.js styleDrawn); the card keeps all of these and more. Lock, Duplicate, Delete and
 // Rotate are §9's icons (iconData.js); the strokes, fills and alignments are drawn pictures of what they make, as the
 // mockup draws them — the icon set has none.
 import { useCallback, useState } from 'react'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { toggleLock, isLockedIn } from '../utils/layers'
-import { styleDrawn, alignTexts, rotateTexts, angleShown, setDrawnLength, setDrawnAngle, feetOf } from '../utils/drawTool'
+import { styleDrawn, angleShown, setDrawnLength, setDrawnAngle, feetOf } from '../utils/drawTool'
 import { drawnGeom, hasEnds, endsOf, hasCorners, roundOn, blockSize, BLOCK_SIZES, drawnLength, canDim } from '../render/drawnShapes'
 import { ftIn } from '../utils/bom'
 import { B, MONO, Sep, IconBtn } from './barParts'
@@ -57,13 +56,6 @@ export const PicHatch = ({ c }) => svg(
     <g clipPath="url(#pic-hatch-clip)" stroke={c} strokeWidth="1.2">{[-6, -2, 2, 6, 10, 14].map(d => <line key={d} x1={3 + d} y1="15" x2={15 + d} y2="3" />)}</g>
     <rect x="3.5" y="3.5" width="11" height="11" rx="1.5" fill="none" stroke={INK} strokeWidth="1.2" />
   </g>)
-const PicAlign = ({ a }) => {
-  const rows = [[12, 0], [8, 1], [12, 0], [8, 1]]
-  return svg(<g stroke={INK} strokeWidth="1.4" strokeLinecap="round">{rows.map(([w], i) => {
-    const y = 4.5 + i * 3, x0 = a === 'left' ? 3 : a === 'right' ? 15 - w : 9 - w / 2
-    return <line key={i} x1={x0} y1={y} x2={x0 + w} y2={y} />
-  })}</g>)
-}
 
 /** Stroke width ▾ — 1 2 3 4 6 8 px as line pictures, a popover attached to its button (the bar's and the card's). */
 export function WidthPick({ value, onPick, locked }) {
@@ -204,40 +196,13 @@ function FillColour({ objs, ids, locked }) {
   return <Swatch round="dot" label="Fill colour" value={colour} locked={locked} onPick={(c) => { if (c) set(q => (!q.noFill && q.fill ? { fill: c } : { fill: c, noFill: false, fillStyle: 'tint' })) }} />
 }
 
-/** Size ▾ · B · I · colour | left · centre · right · rotate 90 — texts. */
-function TextGroup({ objs, ids, locked, gs }) {
-  const o = objs[0], set = (u) => styleDrawn(store, ids, u)
-  const inches = o.textIn || Math.round(((o.fontSize || 14) / gs) * 12 * 100) / 100
-  const a = o.align || 'left'
-  const letter = (k, ch, label, extra) => (
-    <PicBtn label={label} title={label} on={!!o[k]} locked={locked} onClick={() => set({ [k]: !o[k] })}>
-      <span aria-hidden="true" style={{ fontSize: 14, color: o[k] ? B.accent : INK, ...extra }}>{ch}</span>
-    </PicBtn>
-  )
-  return (
-    <>
-      <span style={{ display: 'inline-flex', ...(locked ? { opacity: 0.45, pointerEvents: 'none' } : null) }}>
-        <SizeInput inches={inches} aria="Text size" onCommit={(v) => { if (v > 0) set({ textIn: v, fontSize: (v / 12) * gs }) }} />
-      </span>
-      {letter('bold', 'B', 'Bold', { fontWeight: 700 })}
-      {letter('italic', 'I', 'Italic', { fontStyle: 'italic', fontFamily: 'Georgia, serif' })}
-      <Swatch round="ring" label="Text colour" value={o.fill || '#1F2321'} locked={locked} onPick={(c) => set({ fill: c || '#1F2321' })} />
-      <Sep />
-      {[['left', 'Align left'], ['center', 'Align centre'], ['right', 'Align right']].map(([v, l]) => (
-        <PicBtn key={v} label={l} title={l} on={a === v} locked={locked} onClick={() => alignTexts(store, ids, v)}><PicAlign a={v} /></PicBtn>
-      ))}
-      <IconBtn name="Rotate" label="Rotate 90°" title="Rotate 90°" onClick={() => rotateTexts(store, ids)} locked={locked} />
-    </>
-  )
-}
-
 /** The bar for drawn shapes and texts (several: their count). */
 export function DrawnBar({ objs }) {
   const layers = useCanvasStore(s => s.layers), gs = useCanvasStore(s => s.gridSize) || 40
   const locked = objs.every(o => isLockedIn(layers, o)), ids = objs.map(o => o.id)
   const kinds = [...new Set(objs.map(nameOf))]
   const blocks = objs.every(o => o.type === 'block_arrow'), anyBlock = objs.some(o => o.type === 'block_arrow')
-  const texts = objs.every(o => o.type === 'text'), noText = !objs.some(o => o.type === 'text') && !anyBlock
+  const noText = !objs.some(o => o.type === 'text') && !anyBlock
   const lines = objs.every(o => o.type === 'line')
   const closed = noText && !lines && objs.every(o => o.type !== 'line' && o.type !== 'elbow' && drawnGeom(o).closed)
   // (d2-arrows) the end style (a line, an open polyline, an elbow) and the corners (not a circle, not a block arrow)
@@ -258,10 +223,11 @@ export function DrawnBar({ objs }) {
       {ends && <EndsPick objs={objs} ids={ids} locked={locked} />}
       {blocks && <BlockGroup objs={objs} ids={ids} locked={locked} gs={gs} />}
       {/* (d1-trim) a line, an arrow, an elbow arrow: annotations — no length or angle fields */}
-      {texts && <TextGroup objs={objs} ids={ids} locked={locked} gs={gs} />}
+      {/* (round2 8 — PP) no text options in the floating bar: a text's size, B, I, colour, alignment and turn are in its
+          Properties card (panel/PropsCard.jsx TextCard); its words are typed again by a double-click on the plan */}
       {/* (shape-dims) the ruler: its dimensions shown (design/dimtoggle.png) — every shape selected that has some, one undo */}
       {objs.some(canDim) && <DimsBtn objs={objs.filter(canDim)} locked={locked} />}
-      {(noText || texts || blocks) && <Sep />}
+      {(noText || blocks) && <Sep />}
       <LockDupDel locked={locked} obj={objs[0]} />
     </>
   )

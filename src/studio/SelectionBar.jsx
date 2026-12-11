@@ -61,7 +61,8 @@ import { dimReach } from '../render/buildingDims'
      several rows   Apply elevation ▾ | Row group · Delete
      zone           W × L | Lock · Duplicate · Delete
      column grid    none — Show clearances and the lock are in its Properties card (col-grid round; a column picked too)
-     aisle label    Lock
+     aisle label    none (round2 8 — typed in place; its Lock in the card)
+     text           Text | Lock · Duplicate · Delete · ⋯ (round2 8 — its options in the card; drawnBar.jsx)
      building/wall  Thickness 3″ 6″ 9″ 12″ | Add door · Wall clearance
    Not drawn while another tool is on, during a drag or a placement, or while a Row group is open (its mode bar is).
    ⋯ More: Lock, the order, Copy, Cut — the card's More → Object / Arrange. The floor's right-click menu (FloorMenu):
@@ -101,7 +102,9 @@ export function barFor(objects, selectedIds, activeWall, activeBaySelection = []
     if (o.type === 'section_area') return { kind: 'section', objs: sel }
     if (o.type === 'column_grid') return { kind: o.single ? 'single-column' : 'column', objs: sel }
     if (isColumn(o)) return null
-    if (o.type === 'aisle') return { kind: 'aisle', objs: sel }
+    // (round2 8 — PP) a dimension (an aisle's width): no floating bar — typed in place on the plan (a click or a double-click
+    // on its value), its Lock in its Properties card (was: a bar with Lock)
+    if (o.type === 'aisle') return null
     if (FP.has(o.type)) return { kind: 'building', objs: sel }
     return null
   }

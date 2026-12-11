@@ -138,21 +138,28 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
     // on every door of the wall.
     const chainFar = (line - w.at) * inward + Math.max(tick, fsV * 0.7)
     const per = ds.map((d, i) => {
-      const c = main[i], near = nearOf(c), num = String(nums.get(d.id) || '').replace(/^[A-Z]+/, '')
+      // (round2 9a) a door's own Number (its card's Number, meta.doorNo) shown as typed — "D12", "Dock A"; the counted ones
+      // as before (just the number)
+      const own = d.meta?.doorNo != null && String(d.meta.doorNo).trim() !== '' ? String(d.meta.doorNo).trim() : null
+      const c = main[i], near = nearOf(c), num = own ?? String(nums.get(d.id) || '').replace(/^[A-Z]+/, '')
       const fb = d.labelSizeIn > 0 ? (d.labelSizeIn / 12) * gridSize : fsB          // (its own Text size, if set)
-      const r = Math.max(0.6 * fb, textW(num, fb) / 2 + 0.16 * fb)
-      const fitsIn = (near - w.at) * inward + depthOf(c) - margin - 2 * r >= chainFar + margin - 1e-6 && 2 * (r + margin) <= hi(c) - lo(c) + 1e-6
-      return { d, c, S: doorShades(d.stroke || '#6366f1'), num, r, near, fitsIn, fb }
+      // a short number: a round badge snug round it; a longer one (4 characters or more): a pill, as tall as the round one
+      const round = num.length <= 3, ry = round ? Math.max(0.6 * fb, textW(num, fb) / 2 + 0.16 * fb) : 0.6 * fb
+      const rx = round ? ry : textW(num, fb) / 2 + 0.36 * fb
+      const ra = X ? rx : ry, rc = X ? ry : rx                                      // half its size along the wall, across it
+      const fitsIn = (near - w.at) * inward + depthOf(c) - margin - 2 * rc >= chainFar + margin - 1e-6 && 2 * (ra + margin) <= hi(c) - lo(c) + 1e-6
+      return { d, c, S: doorShades(d.stroke || '#6366f1'), num, rx, ry, ra, rc, round, near, fitsIn, fb }
     })
     const allIn = per.every(p => !p.num || p.fitsIn)
     for (const p of per) {
-      const { d, c, S, num, r, near, fb } = p
+      const { d, c, S, num, rx, ry, ra, rc, round, near, fb } = p
       if (!num) continue
-      const edge = near + inward * depthOf(c), sq = (q) => ({ x: q.x - r, y: q.y - r, w: 2 * r, h: 2 * r })
-      const bc = allIn ? P(X ? hi(c) - r - margin : lo(c) + r + margin, edge - inward * (r + margin)) : P(X ? hi(c) : lo(c), edge)
+      const edge = near + inward * depthOf(c), sq = (q) => ({ x: q.x - rx, y: q.y - ry, w: 2 * rx, h: 2 * ry })
+      const bc = allIn ? P(X ? hi(c) - ra - margin : lo(c) + ra + margin, edge - inward * (rc + margin)) : P(X ? hi(c) : lo(c), edge)
       const tb = sq(bc)
       out.labels.push({ kind: 'badge', key: 'b:' + d.id, id: d.id, fs: fb, at: bc, box: tb, wallKey: key, ops: [
-        { op: 'circle', x: bc.x, y: bc.y, r, fill: S.light, stroke: S.mid, strokeWidth: u },
+        round ? { op: 'circle', x: bc.x, y: bc.y, r: rx, fill: S.light, stroke: S.mid, strokeWidth: u }
+          : { op: 'rect', x: tb.x, y: tb.y, w: tb.w, h: tb.h, cornerRadius: ry, fill: S.light, stroke: S.mid, strokeWidth: u },
         { op: 'text', x: tb.x, y: tb.y, w: tb.w, h: tb.h, text: num, fontSize: fb, fill: S.dark, fontFamily: FONT, fontStyle: '500' },
       ] })
       placed.push(tb)

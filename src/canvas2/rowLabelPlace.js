@@ -25,13 +25,18 @@ export const ROW_LABEL_PX = 10
 export const rowLabelFs = (lz) => ROW_LABEL_PX / lz
 const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
-/** The labels to draw (world px): [{ key, text, x, y, w, h, align }] — one per line or pair, at its start, off each other
- *  and off `avoid` (boxes); `fs`: the font size (world px). */
-export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n) {
+/** The labels to draw (world px): [{ key, text, x, y, w, h, align, turned }] — one per line or pair, at its start, off each
+ *  other where its end has room and off `avoid` (boxes); `fs`: the font size (world px). `turned` (a line up and down): the
+ *  box is the turned text's, drawn reading upward with its start next to the row (round2 5). */
+export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n, { keepBlocked = false } = {}) {
   const groups = new Map()
   // a pair up and down: its two lines one label; across: each line its own (beside its own band)
-  for (const l of lines) { const k = l.ids.join(',') + (l.vert ? '' : ':' + l.ws); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l) }
   const h = fs * 1.25, gap = fs * 0.5, placed = [], out = []
+  // (round2 5) across, a pair whose two labels would touch (a big text height): its one R16–R17, centred on the pair — one
+  // line, never a second line further out (was: dealer-fixes-a 5's stagger)
+  const mid = (l) => (l.s0 + l.s1) / 2
+  const close = (l) => !l.vert && lines.some(q => q !== l && !q.vert && q.ids.join(',') === l.ids.join(',') && Math.abs(mid(q) - mid(l)) < h + fs * 0.1)
+  for (const l of lines) { const k = l.ids.join(',') + (l.vert || close(l) ? '' : ':' + l.ws); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l) }
   for (const [k, ls] of groups) {
     const nos = ls.map(l => l.no).sort((a, b) => a - b), l0 = ls[0]
     // its name (the BOM tab's numbering — utils/lineNames.js): R6, or per section L2
@@ -41,20 +46,65 @@ export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n) {
     // along the line's end: the middle, then stepping either way while the label still sits beside the end
     const steps = [0]
     for (let d = h; d <= half + h / 2; d += h) steps.push(d, -d)
-    let at = null
-    /* (dealer-fixes-a 5) no room beside its end (a big text height: the next row's number is there): a step further out, level
-       with its row — it used to be left out, so every second number went at a bigger size */
-    for (let k = 0; k < 4 && !at; k++) for (const d of k ? [0] : steps) {
-      const b = l0.vert ? { x: c + d - w / 2, y: l0.r0 - gap - h - k * (h + gap), w, h } : { x: l0.r0 - gap - w - k * (w + gap), y: c + d - h / 2, w, h }
-      if (!placed.some(p => meets(p, b)) && !avoid.some(p => meets(p, b))) { at = b; break }
-    }
-    // (labels-final, Rule 8) no room beside its end: left out until the zoom gives it room — never grouped into a range
-    // (was: collapsed into R10–R13). A back-to-back pair up and down keeps its one R2–R3: it is one object.
-    if (!at) continue
+    /* (round2 5, frame 5 B — was: dealer-fixes-a 5, a step further out when the next row's number was there: two staggered
+       lines) a line up and down: its label TURNED to run along it (the box is the turned text's: h across, w along), one line
+       beside its start end; a line across: beside its end, as ever. Never a second line further out. */
+    const boxAt = (d) => (l0.vert ? { x: c + d - h / 2, y: l0.r0 - gap - w, w: h, h: w } : { x: l0.r0 - gap - w, y: c + d - h / 2, w, h })
+    // the first spot clear of the other labels and of avoid; none clear of the labels: the first clear of avoid (where two
+    // still touch, thinRowLabels shows the first, the last and every 5th)
+    const free = steps.map(boxAt).filter(b => !avoid.some(p => meets(p, b)))
+    let at = free.find(b => !placed.some(p => meets(p, b))) || free[0] || null
+    // (labels-final, Rule 8) no room beside its end off the aisle labels: left out on the plan — never grouped into a range.
+    // (round2 5) The PDF prints every label (`keepBlocked`): such a one at the middle of its end. A back-to-back pair up and
+    // down keeps its one R2–R3: it is one object.
+    let blocked = false
+    if (!at) { if (!keepBlocked) continue; at = boxAt(0); blocked = true }
     placed.push(at)
-    out.push({ key: k, text, nos, ...at, align: l0.vert ? 'center' : 'right', vert: l0.vert, r0: l0.r0, s0, s1 })
+    out.push({ key: k, text, nos, ...at, align: l0.vert ? 'center' : 'right', vert: l0.vert, turned: !!l0.vert, r0: l0.r0, s0, s1, ...(blocked ? { blocked } : null) })
   }
   return out
+}
+
+/** (round2 5, frame 5 C) The row labels the canvas shows at zoom `zoom`: where neighbouring labels would touch on screen
+ *  (closer than `gapPx` screen px — over each other at their real size, or zoomed far out), each run of touching labels
+ *  shows its first, its last and every 5th along the run, none of those over another; zoomed in, they all come back.
+ *  `places`: placeRowLabels'. The PDF prints every label (never thinned). */
+export function thinRowLabels(places, zoom = 1, gapPx = 2) {
+  if (!places || places.length < 2) return places || []
+  const g = gapPx / Math.max(zoom, 1e-9) / 2
+  const near = (a, b) => a.x - g < b.x + b.w + g && b.x - g < a.x + a.w + g && a.y - g < b.y + b.h + g && b.y - g < a.y + a.h + g
+  const n = places.length, up = places.map((_, i) => i)
+  const root = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i] } return i }
+  let any = false
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (near(places[i], places[j])) { any = true; up[root(i)] = root(j) }
+  if (!any) return places
+  const runs = new Map()
+  for (let i = 0; i < n; i++) { const r = root(i); if (!runs.has(r)) runs.set(r, []); runs.get(r).push(i) }
+  const keep = new Set()
+  for (const run of runs.values()) {
+    if (run.length === 1) { keep.add(run[0]); continue }
+    // along the run: across the rows (a turned label: by x; one beside a line across: by y)
+    const along = (i) => (places[i].turned ? places[i].x + places[i].w / 2 : places[i].y + places[i].h / 2)
+    run.sort((a, b) => along(a) - along(b))
+    const want = [run[0], run[run.length - 1], ...run.filter((_, k) => k > 0 && k < run.length - 1 && k % 5 === 0)]
+    const kept = []
+    for (const i of want) if (!kept.some(q => near(places[q], places[i]))) kept.push(i)
+    for (const i of kept) keep.add(i)
+  }
+  return places.filter((_, i) => keep.has(i))
+}
+/** The zoom below which `places` start to thin (thinRowLabels): 0 when they never touch. Cheap to recompute only when the
+ *  labels change, so the canvas re-thins only when the zoom crosses it. */
+export function thinZoom(places, gapPx = 2) {
+  let z = 0
+  for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) {
+    const a = places[i], b = places[j]
+    const gx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w), 0), gy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h), 0)
+    // they touch at zoom k when both gaps are under gapPx / k: k < gapPx / max(gx, gy)
+    const d = Math.max(gx, gy)
+    z = Math.max(z, d > 0 ? gapPx / d : Infinity)
+  }
+  return z
 }
 
 /* (rack-followup 5) The numbers of the racks that are not beam racks (rackNumbersNow — a drive-in … a shelving unit),
@@ -196,12 +246,12 @@ export function otherLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n, o
 }
 /** rowLabelPlaces for every rack's number: the beam lines first (as ever), then the others clear of them (otherAvoid,
  *  otherLabelPlaces). */
-export function placeRowLabels(lines, fs, avoid = [], name, objects = [], gs = 40) {
+export function placeRowLabels(lines, fs, avoid = [], name, objects = [], gs = 40, { keepBlocked = false } = {}) {
   const beam = lines.filter(l => !l.other), oth = lines.filter(l => l.other)
   // (text-and-overlap) a beam line's number never on a column either (the demo's R6 sat on a wall column): it slides along
   // its end off it, as off an aisle label — no column near: exactly where it was
   const cols = objects.length ? layoutColumns(objects, gs).map(c => ({ x: c.x, y: c.y, w: c.w, h: c.h })) : []
-  const p0 = rowLabelPlaces(beam, fs, cols.length ? [...avoid, ...cols] : avoid, name)
+  const p0 = rowLabelPlaces(beam, fs, cols.length ? [...avoid, ...cols] : avoid, name, { keepBlocked })   // (round2 5) the PDF: every one
   // (lane-fixes 6) a beam number that straddles a wall goes just outside it, centred on the row (the other types' rule)
   const p1 = objects.length ? beamOffWalls(p0, fs, [...avoid, ...cols], objects, gs) : p0
   if (!oth.length) return p1

@@ -265,23 +265,27 @@ export function rowNumberPlaces(objects, gridSize, elevations = null, { layerMap
   const fs = rowLabelFs(textLz('row', gridSize))
   // (bom-setups B1) the aisle chips as printed — a failing one with what it needs (graded as the plan grades them)
   let warn = null; try { warn = aisleWarnProfile(layerMap || [{ id: 'checks', visible: true }]) } catch { /* plain */ }
-  return placeRowLabels(lines, fs, aisleLabelBoxes(objects, gridSize, useLabelPrefs.getState().labelSize, { profile: warn }), lineNamer(objects, elevations, gridSize), objects, gridSize).map(p => ({ ...p, fs }))
+  return placeRowLabels(lines, fs, aisleLabelBoxes(objects, gridSize, useLabelPrefs.getState().labelSize, { profile: warn }), lineNamer(objects, elevations, gridSize), objects, gridSize, { keepBlocked: true }).map(p => ({ ...p, fs }))   // (round2 5) every one printed
 }
 export function rowNumbersSVG(places, objects, gridSize, elevations = null) {
   if (!places.length) return ''
   const secOf = lineSections(objects, elevations, gridSize)
   const font = `font-family="'Plus Jakarta Sans', sans-serif"`
-  return '<g data-rack-numbers="1">' + places.map(p => {
+  const one = (p) => {
     const fs = p.fs, my = p.y + p.h / 2, col = secOf ? secOf.get(p.nos[0])?.color : null
     if (!col) {
-      const x = p.align === 'right' ? p.x + p.w : p.x + p.w / 2
-      return `<text data-rack-number="${esc(p.text)}" x="${x}" y="${my}" font-size="${fs}" ${font} fill="${RACK_NUMBER}" text-anchor="${p.align === 'right' ? 'end' : 'middle'}" dominant-baseline="central">${esc(p.text)}</text>`
+      const x = p.align === 'right' ? p.x + p.w : p.align === 'left' ? p.x : p.x + p.w / 2
+      return `<text data-rack-number="${esc(p.text)}" x="${x}" y="${my}" font-size="${fs}" ${font} fill="${RACK_NUMBER}" text-anchor="${p.align === 'right' ? 'end' : p.align === 'left' ? 'start' : 'middle'}" dominant-baseline="central">${esc(p.text)}</text>`
     }
     // a chip (Per section): as RackLineLabels draws it
-    const tw = p.text.length * fs * 0.62 + fs * 0.5, cx = (p.align === 'right' ? p.x + p.w - tw : p.x + p.w / 2 - tw / 2) + tw / 2
+    const tw = p.text.length * fs * 0.62 + fs * 0.5, cx = (p.align === 'right' ? p.x + p.w - tw : p.align === 'left' ? p.x : p.x + p.w / 2 - tw / 2) + tw / 2
     return `<rect x="${cx - tw / 2}" y="${my - p.h / 2}" width="${tw}" height="${p.h}" rx="${fs * 0.25}" fill="${col}"/>` +
       `<text data-rack-number="${esc(p.text)}" x="${cx}" y="${my}" font-size="${fs}" ${font} font-weight="600" fill="${chipText(col)}" text-anchor="middle" dominant-baseline="central">${esc(p.text)}</text>`
-  }).join('') + '</g>'
+  }
+  // (round2 5, frame 5 B) a line up and down: its label turned to run along it, as the plan draws it — every one printed
+  return '<g data-rack-numbers="1">' + places.map(p => (p.turned
+    ? `<g data-rack-turned="1" transform="translate(${p.x} ${p.y + p.h}) rotate(-90)">${one({ ...p, x: 0, y: 0, w: p.h, h: p.w, align: 'left' })}</g>`
+    : one(p))).join('') + '</g>'
 }
 
 /* ── A column grid's gridlines, bubbles and dimension chains (render/columnAnnot.js) — always on the PDF (col-grid). */
