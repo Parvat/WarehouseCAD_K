@@ -8949,7 +8949,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([await card.getByRole('button', { name: 'Stroke width' }).count(), await card.getByRole('button', { name: 'Hatched', exact: true }).count(), await card.getByRole('spinbutton', { name: 'Width (ft)' }).count()]).toEqual([1, 1, 1])
       // a line: the stroke set and its length · angle
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('l'); await wait()
-      await L.page.mouse.click(150, 790); await L.page.mouse.click(450, 790); await wait(300)
+      await L.page.mouse.click(170, 790); await L.page.mouse.click(450, 790); await wait(300)   // (round2: x 170 — was 150, now under Regenerate / Export at the left bar's foot)
       const ln = await lastDrawn(), gs = await gs7()
       // (d2-arrows: + the end style, and Square | Round line ends)
       expect(await labels()).toEqual(['Stroke colour', 'Stroke width', 'Solid', 'Dashed', 'Square', 'Round', 'End style', 'Dimensions', 'Lock', 'Duplicate', 'Delete', 'More'])
@@ -9044,7 +9044,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(Math.abs(w10 - w30) < 1).toBe(true)
       // two clicks, Shift: level; a typed length: exactly 25 ft
       await pickDraw('Arrow')
-      await L.page.mouse.click(150, 760); await L.page.keyboard.down('Shift'); await L.page.mouse.click(300, 772); await L.page.keyboard.up('Shift'); await wait(250)
+      await L.page.mouse.click(170, 760); await L.page.keyboard.down('Shift'); await L.page.mouse.click(300, 772); await L.page.keyboard.up('Shift'); await wait(250)   // (round2: x 170 — was 150, now under Regenerate / Export at the left bar's foot)
       const b = await lastDrawn()
       expect([b.ends, Math.abs(b.y2 - b.y1) < 1e-6]).toEqual(['end', true])
       await pickDraw('Arrow')
@@ -9067,7 +9067,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.keyboard.press('Escape')
       // a Line's bar and an open Polyline's have it; a closed one's not
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('l'); await wait()
-      await L.page.mouse.click(150, 790); await L.page.mouse.click(300, 790); await wait(250)
+      await L.page.mouse.click(170, 790); await L.page.mouse.click(300, 790); await wait(250)   // (round2: x 170 — was 150, now under Regenerate / Export at the left bar's foot)
       expect(await selBar().getByRole('button', { name: 'End style' }).count()).toBe(1)
       await L.page.keyboard.press('Escape')
       const op = await drawPoly([[400, 790], [500, 790], [520, 740]], false)
@@ -9215,7 +9215,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([(await objNow(e.id)).corners, (await firstCut(e.id)).q]).toEqual(['round', 1])
       // a line: flat or round ends
       await L.page.keyboard.press('Escape'); await L.page.keyboard.press('l'); await wait()
-      await L.page.mouse.click(150, 795); await L.page.mouse.click(350, 795); await wait(250)
+      await L.page.mouse.click(170, 795); await L.page.mouse.click(350, 795); await wait(250)   // (round2: x 170 — was 150, now under Regenerate / Export at the left bar's foot)
       const ln = await lastDrawn()
       const cap = async () => (await nodeAttrs('drawn-shape', ['lineCap']))[(await L.S('return S.getState().objects.filter(o => ["line","rect","circle","polyline","polygon","elbow","block_arrow"].includes(o.type)).map(o => o.id)')).indexOf(ln.id)]?.lineCap
       expect(await cap()).toBe('butt')
@@ -9360,7 +9360,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(JSON.parse(doc).drawStyles.line).toMatchObject({ stroke: '#E5484D', strokeWidth: 6, dashed: true })
       const B = await import('./handCheck/browser.js'); L = await B.openLayout(app, doc)
       await drawView(); await L.page.keyboard.press('l'); await wait()
-      await L.page.mouse.click(150, 760); await L.page.mouse.click(300, 760); await wait(250)
+      await L.page.mouse.click(170, 760); await L.page.mouse.click(300, 760); await wait(250)   // (round2: x 170 — was 150, now under Regenerate / Export at the left bar's foot)
       const l3 = await lastDrawn()
       expect([l3.stroke, l3.strokeWidth, l3.dashed]).toEqual(['#E5484D', 6, true])
     }, T)
