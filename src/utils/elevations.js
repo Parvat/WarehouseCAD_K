@@ -489,8 +489,8 @@ export function legendCounts(objects, T, counted = null) {
 /** What doesn't fit, per type in use: [{ kind: 'elev-fit' | 'elev-height', typeId, text, level? }]. A pallet plus
  *  the clearance must fit from the top of its beam (the floor) to the underside of the next beam — its top less the
  *  type's beam face height (the top level has no beam above it: a top load standing above the frame is normal); the top of the
- *  upright must be under the clear height of the building the type's racks stand in (`clearHeightFt` on the floor
- *  plan; none set: not checked); the top of the top load too ('elev-load-clear'), and at least the sprinkler clearance
+ *  upright must be under the clear height of the building the type's racks stand in (round2: its card's Clear height,
+ *  `clearHeightIn`, else the project's ceiling; with no project the old `clearHeightFt`; none set: not checked); the top of the top load too ('elev-load-clear'), and at least the sprinkler clearance
  *  (the table's setting, 18") under the building's sprinkler heads (`sprinklerFt`; 'elev-sprinkler'). */
 export function elevationIssues(objects, T) {
   if (!T) return []

@@ -401,7 +401,7 @@ describe('PS — the project', () => {
     // the row menu: portalled to the themed root, fixed, over everything — below the row, flipped above near the bottom
     expect(tab).toMatch(/return createPortal\(\s*<div ref=\{ref\} role="menu"[^>]*position: 'fixed', left, \.\.\.pos, zIndex: 500/)
     expect(tab).toMatch(/const host = document\.querySelector\('\[data-theme\]'\) \|\| document\.body/)
-    expect(tab).toMatch(/<RowMenu t=\{t\} T=\{T\} anchor=\{menu\.el\} onClose=\{closeMenu\} \/>/)
+    expect(tab).toMatch(/<RowMenu t=\{t\} T=\{T\} anchor=\{menu\.el\} onClose=\{closeMenu\} onDelete=\{askDelete\} \/>/)   // (round2 9c) Delete asks first when racks use it
     expect(tab).toMatch(/const pos = r\.bottom \+ 6 \+ MENU_H > window\.innerHeight - 8 \? \{ bottom: window\.innerHeight - r\.top \+ 6 \} : \{ top: r\.bottom \+ 6 \}/)
   })
 
