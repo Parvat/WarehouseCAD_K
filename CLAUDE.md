@@ -3,6 +3,11 @@
 **Companion doc:** `CODEBASE.md` (architecture, file map, data shapes, store API).
 This file holds the rules; `CODEBASE.md` holds the map.
 
+**Style (PP, style-pass):** every UI or drawing change follows `design/STYLE.md` (reference `design/style.png`); its values
+live in one place in code, `src/theme/style.js` — no other hard-coded colour, size, weight or line width. Values not in
+STYLE.md: ask, never invent. Before reporting any UI change, screenshot the same scene in the app next to its mockup, fix
+the differences, and attach both images (side by side) in the final reply.
+
 ---
 
 ## Critical Rules
