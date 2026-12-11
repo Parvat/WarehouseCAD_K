@@ -6,6 +6,7 @@ import { PALETTE_COLORS } from '../../constants'
 import { Icon } from '../../studio/Icon'
 import { C, MONO, SecLabel, Hint, Seg, Row, Toggle, fieldBox } from '../../studio/cardParts'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../../theme/style.js'
 
 /* Fill & stroke — a body for the card's "More" fold. */
 export function ColorBody() {
@@ -107,7 +108,7 @@ export function ColorBody() {
   const chip = (
     <span style={{
       width:22, height:22, borderRadius:6, flexShrink:0,
-      border:`3px solid ${strokeColor}`,
+      border:`${CX.sampleStroke}px solid ${strokeColor}`,
       background: noFill ? 'transparent' : fillColor,
       backgroundImage: noFill ? stripes(6) : undefined,
       boxShadow:`0 0 0 1px ${C.separator}`,
@@ -154,10 +155,10 @@ export function ColorBody() {
             position:'fixed', zIndex:200,
             top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: pos?.width ?? 248,
             visibility: pos ? 'visible' : 'hidden',
-            background:C.island, border:`1px solid ${C.separator}`,
-            borderRadius:8, boxShadow:'0 8px 24px rgba(15,18,16,.18)',
+            background:C.island, border:`${LINE_W.line}px solid ${C.separator}`,
+            borderRadius:8, boxShadow:SHADOW.float,
             padding:12, display:'flex', flexDirection:'column', gap:10,
-            color:C.text, fontFamily:"'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value,
+            color:C.text, fontFamily:'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value,
           }}>
 
             {/* Which channel am I editing */}
@@ -181,7 +182,7 @@ export function ColorBody() {
               <input type="text" value={color}
                 onChange={e => setColor(e.target.value)}
                 className="st-field" style={{ ...fieldBox(), flex:1 }} />
-              <input type="color" value={color.length === 7 ? color : '#000000'}
+              <input type="color" value={color.length === 7 ? color : CX.black}
                 onChange={e => setColor(e.target.value)}
                 style={{ width:30, height:30, flexShrink:0, borderRadius:6, cursor:'pointer', border:0, padding:3, background:C.inset }} />
             </div>
@@ -204,7 +205,7 @@ export function ColorBody() {
               <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color:C.muted, width:52, flexShrink:0 }}>Opacity</span>
               <input type="range" min="0" max="100" value={opacity}
                 onChange={e => setOpacity(Number(e.target.value))}
-                style={{ flex:1, minWidth:0, accentColor:C.accent, height:4 }} />
+                style={{ flex:1, minWidth:0, accentColor:C.accentBg, height:4 }} />
               <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily:MONO, color:C.strong, width:36, textAlign:'right' }}>{opacity}%</span>
             </div>
 
@@ -222,8 +223,8 @@ export function ColorBody() {
 
             {/* Quick values */}
             <Seg options={[
-              { label:'White', on:false, onClick:() => setColor('#ffffff') },
-              { label:'Black', on:false, onClick:() => setColor('#000000') },
+              { label:'White', on:false, onClick:() => setColor(SX.white) },
+              { label:'Black', on:false, onClick:() => setColor(CX.black) },
               { label:'None',  on:(noFill && active === 'fill'), onClick:() => { if (active === 'fill') toggleNoFill(true) } },
             ]} />
 

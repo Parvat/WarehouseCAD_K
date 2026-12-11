@@ -70,6 +70,7 @@ import { openPlaceGrid } from '../../studio/PlaceColumnGrid'
 import { oneColumn } from '../../utils/oneColumn'
 import { columnToolOpts } from '../../utils/columnTool'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { C as SX, SHADOW, CX, LINE_W, ICON } from '../../theme/style.js'
 
 /* One glyph per preset — the text badges ate the popover's width. */
 const PEN_ICONS = { pencil: Pencil, marker: PenTool, highlighter: Highlighter, technical: Ruler }
@@ -393,8 +394,8 @@ function FloatingPanel({ ariaLabel, pos, setPos, defaultPos, horizontal, onSize,
         position:'fixed', left:p.x, top:p.y, zIndex:FLOAT_Z,
         display:'flex', flexDirection: horizontal ? 'row' : 'column',
         alignItems: horizontal ? 'center' : 'stretch',
-        background:'var(--panel-bg)', border:'0.5px solid var(--panel-border)',
-        borderRadius:11, boxShadow:'0 8px 22px rgba(11,16,29,0.14)',
+        background:'var(--panel-bg)', border:`${LINE_W.line}px solid var(--panel-border)`,
+        borderRadius:11, boxShadow:SHADOW.float,
         userSelect:'none', touchAction:'none',
         cursor: dragging ? 'grabbing' : 'default',
       }}>
@@ -409,7 +410,7 @@ function FloatingPanel({ ariaLabel, pos, setPos, defaultPos, horizontal, onSize,
           cursor: dragging ? 'grabbing' : 'grab', color:'var(--panel-text4)',
           ...(horizontal ? { width:24, alignSelf:'stretch' } : { height:24 }),
         }}>
-        <Gripper size={16} strokeWidth={2} absoluteStrokeWidth/>
+        <Gripper size={16} strokeWidth={ICON.stroke} absoluteStrokeWidth/>
       </div>
       {children}
     </div>
@@ -474,7 +475,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
         fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
         background: on ? 'var(--panel-hover)' : 'transparent',
         color:      on ? 'var(--text)'        : 'var(--panel-text2)',
-        border:`1px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
+        border:`${LINE_W.line}px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
       }}>{kids}</button>
   )
   const pen = PEN_TYPES[prefs.pen] || PEN_TYPES.pencil
@@ -489,8 +490,8 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
         position:'absolute', zIndex:10000, width:244,
         ...(place === 'above' ? { bottom:'100%', left:0, marginBottom:12 } : horizontal ? { top:'100%', left:0, marginTop:6 } : { left:'100%', top:0, marginLeft:6 }),
         display:'flex', flexDirection:'column', gap:7, padding:'10px 11px 11px',
-        background:'var(--panel-bg)', border:'0.5px solid var(--panel-border)',
-        borderRadius:11, boxShadow:'0 8px 22px rgba(11,16,29,0.14)',
+        background:'var(--panel-bg)', border:`${LINE_W.line}px solid var(--panel-border)`,
+        borderRadius:11, boxShadow:SHADOW.float,
       }}>
       {row('Pen', PEN_ORDER.map(k => {
         const P = PEN_TYPES[k], Icon = PEN_ICONS[k], active = prefs.pen === k
@@ -506,7 +507,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
               display:'flex', alignItems:'center', justifyContent:'center',
               background: active ? 'var(--accent-solid)' : 'transparent',
               color:      active ? 'var(--accent-fg)'    : 'var(--panel-text2)',
-              border:`1px solid ${active ? 'transparent' : 'var(--panel-border)'}`,
+              border:`${LINE_W.line}px solid ${active ? 'transparent' : 'var(--panel-border)'}`,
               transition:'background .12s, color .12s',
             }}>
             <Icon size={16} strokeWidth={ICON_STROKE} absoluteStrokeWidth/>
@@ -524,7 +525,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
         <input type="number" min={pen.min} max={pen.max} step="0.5" aria-label="Exact stroke width"
           value={prefs.width} onChange={e => setWidth(e.target.value)}
           style={{ width:50, height:24, borderRadius:6, padding:'0 6px',
-            background:'var(--surface2)', border:'1px solid var(--panel-border)',
+            background:'var(--surface2)', border:`${LINE_W.line}px solid var(--panel-border)`,
             fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', color:'var(--text)', outline:'none' }}/>
       </>)}
       <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', color:'var(--panel-text4)',
@@ -536,11 +537,11 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
         {PALETTE_COLORS.slice(0, 8).map(c => (
           <button key={c} aria-label={`Color ${c}`} title={c} onClick={() => setStrokeColor(c)}
             style={{ width:18, height:18, borderRadius:4, cursor:'pointer', background:c,
-              border:`1.5px solid ${strokeColor === c ? 'var(--text)' : 'transparent'}` }}/>
+              border:`${LINE_W.mid}px solid ${strokeColor === c ? 'var(--text)' : 'transparent'}` }}/>
         ))}
-        <input type="color" aria-label="Custom color" value={/^#[0-9a-f]{6}$/i.test(strokeColor) ? strokeColor : '#888888'}
+        <input type="color" aria-label="Custom color" value={/^#[0-9a-f]{6}$/i.test(strokeColor) ? strokeColor : CX.colorFallback}
           onChange={e => setStrokeColor(e.target.value)}
-          style={{ width:22, height:20, padding:0, border:'1px solid var(--panel-border)',
+          style={{ width:22, height:20, padding:0, border:`${LINE_W.line}px solid var(--panel-border)`,
             borderRadius:4, background:'transparent', cursor:'pointer' }}/>
       </>)}
 
@@ -561,7 +562,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
               fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
               background: on ? 'var(--panel-hover)' : 'transparent',
               color:      on ? 'var(--text)'        : 'var(--panel-text2)',
-              border:`1px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
+              border:`${LINE_W.line}px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
             }}>{j}</button>
         )
       }))}
@@ -672,9 +673,9 @@ function ViewToggle({ mode, onChange }) {
         style={{
           width:24, height:22, padding:0, border:'none', borderRadius:5, cursor:'pointer',
           display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
-          background: on ? '#FFFFFF' : 'transparent',
+          background: on ? SX.white : 'transparent',
           color:      on ? 'var(--text)' : 'var(--panel-text4)',
-          boxShadow:  on ? '0 1px 2px rgba(11,16,29,0.12)' : 'none',
+          boxShadow:  on ? SHADOW.float : 'none',
           transition:'background .12s, color .12s, box-shadow .12s',
         }}>
         <Glyph size={13} strokeWidth={ICON_STROKE} absoluteStrokeWidth/>
@@ -697,7 +698,7 @@ function PinDot({ id, pinned, onTogglePin, style }) {
     <span data-pin onClick={e => onTogglePin(id, e)} title={on ? 'Unpin' : 'Pin'}
       style={{
         display:'flex', alignItems:'center', justifyContent:'center', cursor:'pointer',
-        color: on ? 'var(--pin-accent)' : '#B4B0A4', flexShrink:0,
+        color: on ? 'var(--pin-accent)' : CX.pinIdle, flexShrink:0,
         opacity: on ? 1 : 0, transition:'opacity .12s', ...style,
       }}>
       <Pin size={12} strokeWidth={ICON_STROKE} absoluteStrokeWidth fill={on ? 'currentColor' : 'none'}/>
@@ -1003,12 +1004,12 @@ export function FloatingToolbar({ studio = false } = {}) {
        (utils/placement.js); everything else is dropped at the view centre. (rack-followup 6) Every rack type follows the
        mouse too — a drive-in … a mezzanine: a ghost with snap (Alt: none), a click places one, Esc cancels */
     const place = (fields) => (ROW_TYPES.has(item.type) || item.type.startsWith('zone_') || item.type.startsWith('rack_')
-      ? startPlacement(useCanvasStore, [{ id: nanoid(), layerId: layerForType(item.type), strokeWidth: 1.5, opacity: 1, rotation: 0, noFill: false, ...fields }], { at: { x: wx, y: wy }, ...(placeOpts || {}) })
+      ? startPlacement(useCanvasStore, [{ id: nanoid(), layerId: layerForType(item.type), strokeWidth: CX.objectStroke, opacity: 1, rotation: 0, noFill: false, ...fields }], { at: { x: wx, y: wy }, ...(placeOpts || {}) })
       : addObject(fields))
     place({
       type:item.type, x, y:y2, width:w, height:h,
-      fill:(item.color||'#22c55e')+'22', stroke:item.color||'#22c55e',
-      strokeWidth:1.5, label:item.label, snapType:item.snapType,
+      fill:(item.color||CX.catItem.green)+'22', stroke:item.color||CX.catItem.green,
+      strokeWidth:CX.objectStroke, label:item.label, snapType:item.snapType,
       aisleMin:item.aisleMin||variant.aisleMin, clearance:item.clearance,
       uprightWidth:uprightInches,
       ...(item.type==='rack_shelving'?{ unitWidthIn:48, shelfDepth:24, shelves:item.meta?.shelves||5 }:{}),
@@ -1081,12 +1082,12 @@ export function FloatingToolbar({ studio = false } = {}) {
      Headers run a shade deeper than their own children, so the hierarchy reads
      as "the header is the deepest thing in its group". */
   const CAT_COLOR = {
-    storage:'#165c45', mhe:'#f59e0b', structural:'#6366f1', safety:'#ef4444',
-    utilities:'#3b82f6', shapes:'#8A8578', fp:'#8A8578', zones:'#7c3aed',
+    storage:CX.catItem.storage, mhe:CX.catItem.mhe, structural:CX.catItem.structural, safety:CX.catItem.safety,
+    utilities:CX.catItem.utilities, shapes:CX.catItem.neutral, fp:CX.catItem.neutral, zones:CX.catItem.zones,
   }
   const CAT_HEADER = {
-    storage:'#0E4433', mhe:'#B87309', structural:'#4547C4', safety:'#C42B2B',
-    utilities:'#4547C4', shapes:'#6B675F', fp:'#6B675F', zones:'#5b21b6',
+    storage:CX.catHead.storage, mhe:CX.catHead.mhe, structural:CX.catHead.structural, safety:CX.catHead.safety,
+    utilities:CX.catHead.utilities, shapes:CX.catHead.neutral, fp:CX.catHead.neutral, zones:CX.catHead.zones,
   }
   /* Sections own their items directly — no intermediate category row, so
      "Racking > Racking > items" collapses to "Racking > items". */
@@ -1243,14 +1244,14 @@ export function FloatingToolbar({ studio = false } = {}) {
     <nav ref={toolbarRef} aria-label="Object library"
       style={{
         width:W, flexShrink:0, position:'relative', zIndex:30, minHeight:0,
-        background:'var(--panel-bg)', borderRight:'1px solid var(--panel-border)',
+        background:'var(--panel-bg)', borderRight:`${LINE_W.line}px solid var(--panel-border)`,
         transition: resizing ? 'none' : `width .32s ${MOVE}`,
       }}>
 
       {/* logo — anchored, never moves */}
       <span style={{
         position:'absolute', top:LOGO_Y, left:collapsed ? 13 : 9, width:24, height:24,
-        borderRadius:7, background:'#0B101D', color:'#FFFFFF', zIndex:6,
+        borderRadius:7, background:SX.panel, color:SX.white, zIndex:6,
         transition:T_MOVE,
         display:'flex', alignItems:'center', justifyContent:'center',
         fontSize: T_FS.button, fontWeight: T_FW.button, lineHeight:1,
@@ -1266,7 +1267,7 @@ export function FloatingToolbar({ studio = false } = {}) {
         top:  collapsed ? 50 : LOGO_Y - 3,
         left: collapsed ? 10 : panelW - 82,
         color:'var(--pin-accent)', active:trayOpen, onClick:() => setTrayOpen(o => !o),
-        children:<Pin size={20} strokeWidth={2} absoluteStrokeWidth fill={trayOpen?'currentColor':'none'}/>,
+        children:<Pin size={20} strokeWidth={ICON.stroke} absoluteStrokeWidth fill={trayOpen?'currentColor':'none'}/>,
       })}
       {/* Stable name, state carried by aria-pressed — the toolbar's own close
           button is the one called "Hide drawing tools", and two controls must
@@ -1275,7 +1276,7 @@ export function FloatingToolbar({ studio = false } = {}) {
         top:  collapsed ? 86 : LOGO_Y - 3,
         left: collapsed ? 10 : panelW - 48,
         color:'var(--panel-text2)', active:toolbarOpen, onClick:() => setToolbarOpen(o => !o),
-        children:<PencilRuler size={20} strokeWidth={2} absoluteStrokeWidth/>,
+        children:<PencilRuler size={20} strokeWidth={ICON.stroke} absoluteStrokeWidth/>,
       })}
 
       {/* chevron — circular, straddles the right edge in both states */}
@@ -1286,12 +1287,12 @@ export function FloatingToolbar({ studio = false } = {}) {
           position:'absolute', top:LOGO_Y - 2, left:W - 14, width:28, height:28,
           transition:T_MOVE, zIndex:9, borderRadius:'50%', padding:0, cursor:'pointer',
           background:'var(--panel-bg)', color:'var(--panel-text3)',
-          border:'1px solid var(--panel-border)', boxShadow:'0 1px 4px rgba(11,16,29,0.10)',
+          border:`${LINE_W.line}px solid var(--panel-border)`, boxShadow:SHADOW.float,
           display:'flex', alignItems:'center', justifyContent:'center',
         }}>
         {collapsed
-          ? <ChevronsRight size={20} strokeWidth={2} absoluteStrokeWidth/>
-          : <ChevronsLeft  size={20} strokeWidth={2} absoluteStrokeWidth/>}
+          ? <ChevronsRight size={20} strokeWidth={ICON.stroke} absoluteStrokeWidth/>
+          : <ChevronsLeft  size={20} strokeWidth={ICON.stroke} absoluteStrokeWidth/>}
       </button>
 
       {/* ── resize handle — 3px pill you can see, 24px strip you can hit ───── */}
@@ -1353,7 +1354,7 @@ export function FloatingToolbar({ studio = false } = {}) {
                   style={{ position:'absolute', left:8, color:'var(--panel-text4)', pointerEvents:'none' }}/>
                 <input ref={searchRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search"
                   style={{ width:'100%', height:28, boxSizing:'border-box', borderRadius:8,
-                    border:'0.5px solid var(--panel-border)', background:'#FFFFFF',
+                    border:`${LINE_W.line}px solid var(--panel-border)`, background:SX.white,
                     padding:'0 8px 0 26px', fontSize: T_FS.button, color:'var(--text)',
                     outline:'none', font:'inherit', fontWeight: T_FW.button }}/>
               </div>
@@ -1410,7 +1411,7 @@ export function FloatingToolbar({ studio = false } = {}) {
       {/* Footer — Undo/Redo moved out; the top bar and the drawing toolbar
           already own history, and three copies of it read as clutter. */}
       <div style={{ position:'absolute', left:0, right:0, bottom:0,
-        borderTop:'0.5px solid var(--panel-border)', padding: collapsed ? '6px 0' : '6px 4px',
+        borderTop:`${LINE_W.line}px solid var(--panel-border)`, padding: collapsed ? '6px 0' : '6px 4px',
         display:'flex', flexDirection:'column', alignItems: collapsed ? 'center' : 'stretch', gap:2 }}>
         {FOOTER_ITEMS.map(({ id, label, Icon }) => (
           <button key={id} aria-label={label} title={label}

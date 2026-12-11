@@ -24,6 +24,7 @@ import { LayerBody } from '../components/RightPanel/LayerPanel'
 import { useHelp, toggleHelp, closeHelp, HelpBody } from './HelpCard'
 import { useClearanceView, setShowClearances } from '../canvas2/clearanceView'
 import { T_FS, T_FW } from './type.js'
+import { C as SX } from '../theme/style.js'
 import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 /* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1; round2: design/round2-final.png):
@@ -55,14 +56,14 @@ function TopLeft({ onHub }) {
   return (
     <div ref={wrap}>
       <div className="st-island" data-island="top-left" style={{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' }}>
-        <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0l6 6-6 6-6-6z" fill="#7BD3A4" /></svg>
+        <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0l6 6-6 6-6-6z" fill={SX.accent} /></svg>
         <span style={{ fontWeight: T_FW.title, fontSize: T_FS.title }}>Trace</span>
-        <span style={{ width: 1, height: 18, background: '#3A403C' }} />
+        <span style={{ width: 1, height: 18, background: SX.border }} />
         <button ref={menuBtn} type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Layout menu" onClick={() => setMenu(m => !m)}
-          style={ghost({ height: 30, gap: 6, padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' })}>
-          {name || 'Untitled layout'}<Icon name="Chevron" size={12} color="#9AA29C" />
+          style={ghost({ height: 30, gap: 6, padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.text })}>
+          {name || 'Untitled layout'}<Icon name="Chevron" size={12} color={SX.text2} />
         </button>
-        <span style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: '#2A2F2C', color: '#9AA29C', fontSize: T_FS.value, fontWeight: T_FW.value }}>Auto-saved</span>
+        <span style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: SX.field, color: SX.text2, fontSize: T_FS.value, fontWeight: T_FW.value }}>Auto-saved</span>
       </div>
       {/* (d1-bar, Rule 9) attached to its button: directly below it, left-aligned with it */}
       {menu && <LayoutMenu style={menuAt(menuBtn.current)} onClose={() => setMenu(false)} onRules={() => setRules(true)} onHub={onHub} />}
@@ -114,13 +115,13 @@ function BottomLeft({ onHub }) {
   const { undo, redo } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo })))
   return (
     <div className="st-island" data-island="bottom-left" style={{ left: 16, bottom: 'calc(20px + var(--tally-lift, 0px))', height: 40, gap: 2, padding: '0 4px' }}>
-      <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#C9CEC9' })}>Hub</button>
-      <span style={{ width: 1, height: 18, background: '#3A403C' }} />
-      <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })}>−</button>
-      <span aria-label="Zoom" style={{ width: 44, textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })}>+</button>
+      <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.iconIdle })}>Hub</button>
+      <span style={{ width: 1, height: 18, background: SX.border }} />
+      <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: SX.iconIdle, fontSize: T_FS.value, fontWeight: T_FW.value })}>−</button>
+      <span aria-label="Zoom" style={{ width: 44, textAlign: 'center', fontFamily: 'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.text }}>{Math.round(zoom * 100)}%</span>
+      <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: SX.iconIdle, fontSize: T_FS.value, fontWeight: T_FW.value })}>+</button>
       {/* (round2 — move only) Undo and Redo, after the zoom with a thin divider (were in the top-right bar) */}
-      <span style={{ width: 1, height: 18, background: '#3A403C', margin: '0 4px' }} />
+      <span style={{ width: 1, height: 18, background: SX.border, margin: '0 4px' }} />
       <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
       <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo} style={ghost({ width: 32, height: 32 })}><Icon name="Redo" /></button>
     </div>
@@ -216,10 +217,10 @@ function BottomRight() {
   // (the Summary card's "Back to …" — the double-clicked problem's way back — is part of the list: it keeps it open)
   useCloses(checks, () => closeList(useCanvasStore), checkWrap, ', [data-panel-back]')
   useCloses(help, closeHelp, helpWrap)
-  const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', color: on ? '#7BD3A4' : '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })
+  const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? SX.onBg : 'transparent', color: on ? SX.onText : SX.iconIdle, fontSize: T_FS.value, fontWeight: T_FW.value })
   const ico = (on) => ({ ...tog(on), width: 28, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 })
   const sw = (label, on, onClick, title) => (
-    <div key={label} title={title} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 30, padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>
+    <div key={label} title={title} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 30, padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.text }}>
       <span>{label}</span><Toggle on={on} onClick={onClick} label={label} />
     </div>
   )
@@ -247,14 +248,14 @@ function BottomRight() {
                   turns right into this row (1.5px, a little lighter than the text, its corner rounded); the choices 8px after its end,
                   at the row labels' size, the one in force in the green accent, a dot between */}
               <svg aria-hidden data-numbering-branch width={12} height={22} viewBox="0 0 12 22" style={{ position: 'absolute', left: 10, top: -7, overflow: 'visible' }}>
-                <path d="M0.75 0 V15.25 A6 6 0 0 0 6.75 21.25 H12" fill="none" stroke="#6E756F" strokeWidth={1.5} strokeLinecap="round" />
+                <path d="M0.75 0 V15.25 A6 6 0 0 0 6.75 21.25 H12" fill="none" stroke={SX.label} strokeWidth={1.5} strokeLinecap="round" />
               </svg>
               <span role="group" aria-label="Line numbering" style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                 {[['continuous', 'Continuous'], ['section', 'Per section']].map(([v, label], i) => (
                   <span key={v} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {i > 0 && <span aria-hidden style={{ width: 3, height: 3, borderRadius: 2, background: '#4A514D' }} />}
+                    {i > 0 && <span aria-hidden style={{ width: 3, height: 3, borderRadius: 2, background: SX.border }} />}
                     <button type="button" aria-label={label} aria-pressed={numbering === v} disabled={!rowLabels} onClick={() => setLineNumbering(useCanvasStore, v)}
-                      style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: T_FS.value, fontWeight: T_FW.value, color: numbering === v ? '#7BD3A4' : '#9AA29C' }}>{label}</button>
+                      style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: T_FS.value, fontWeight: T_FW.value, color: numbering === v ? SX.onText : SX.text2 }}>{label}</button>
                   </span>
                 ))}
               </span>
@@ -274,7 +275,7 @@ function BottomRight() {
       </span>
       {/* Check: its check mark and the whole layout's dots (a dot opens the list of its colour) — one pressed pill */}
       <span ref={checkWrap} style={{ display: 'flex' }}>
-        <span data-check-btn style={{ display: 'flex', alignItems: 'center', height: 30, borderRadius: 6, background: checks ? '#2E4A3C' : 'transparent' }}>
+        <span data-check-btn style={{ display: 'flex', alignItems: 'center', height: 30, borderRadius: 6, background: checks ? SX.onBg : 'transparent' }}>
           <button type="button" aria-label={checkLabel(result)} title="Check — every problem in the layout; nothing is changed" aria-haspopup="dialog" aria-expanded={checks} aria-pressed={checks} onClick={() => check()}
             style={{ ...ico(false), background: 'transparent' }}><Icon name="Check" active={checks} /></button>
           <CheckDots onDot={(f) => check(f)} />

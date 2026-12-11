@@ -34,14 +34,14 @@ function DrawnStyleFields({ obj }) {
   const set = (u) => { useCanvasStore.getState().commitObjectUpdate(obj.id, u); rememberStylesOf(useCanvasStore, [obj.id]) }
   if (obj.type === 'block_arrow') return <BlockArrowFields obj={obj} set={set} />
   const fillOn = !obj.noFill && !!obj.fill, kind = !fillOn ? 'none' : obj.fillStyle === 'hatch' ? 'hatch' : 'tint'
-  const fillColor = obj.fill || obj.stroke || '#1F2321'
+  const fillColor = obj.fill || obj.stroke || SX.panel
   /* (drag-perf-bar) the bar's order: stroke and fill colour side by side, stroke width, solid or dashed, fill none · tinted ·
      hatched, corners, end style where it applies, the ruler */
   return (
     <>
       <Field label="Colour">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Swatch label="Stroke colour" value={obj.stroke || '#1F2321'} onPick={(c) => set({ stroke: c || '#1F2321' })} />
+          <Swatch label="Stroke colour" value={obj.stroke || SX.panel} onPick={(c) => set({ stroke: c || SX.panel })} />
           {closed && <Swatch label="Fill" none value={fillOn ? obj.fill : null} onPick={(c) => set(c ? { fill: c, noFill: false, fillStyle: obj.fillStyle || 'tint' } : { noFill: true })} />}
         </div>
       </Field>
@@ -97,7 +97,7 @@ function BlockArrowFields({ obj, set }) {
   return (
     <>
       <Field label="Fill">
-        <Swatch label="Fill colour" value={obj.fill || '#E07B22'} onPick={(c) => { if (c) set({ fill: c }) }} />
+        <Swatch label="Fill colour" value={obj.fill || CX.drawnFillDefault} onPick={(c) => { if (c) set({ fill: c }) }} />
       </Field>
       {/* (d1-polish) its size: a plain number (its body width in inches), a dropdown of 6 8 12 18 24 36 48 — no feet */}
       <Field label="Size"><SizeInput inches={blockSize(obj, gs)} aria="Block arrow size" options={BLOCK_SIZES} onCommit={(v) => { if (v > 0) set({ size: v, bodyW: undefined }) }} /></Field>
@@ -172,7 +172,7 @@ function TextBoxFields({ obj }) {
           { value: 'off', label: 'None', on: !obj.boxed, onClick: () => set({ boxed: false }) },
           { value: 'on', label: 'Box', on: !!obj.boxed, onClick: () => set({ boxed: true }) },
         ]} />
-        {obj.boxed && <Swatch label="Box border" value={obj.boxStroke || obj.fill || '#1F2321'} onPick={(c) => set({ boxStroke: c || null })} />}
+        {obj.boxed && <Swatch label="Box border" value={obj.boxStroke || obj.fill || SX.panel} onPick={(c) => set({ boxStroke: c || null })} />}
         {obj.boxed && <Swatch label="Box fill" none value={obj.boxFill || null} onPick={(c) => set({ boxFill: c || null })} />}
       </div>
     </Field>
@@ -208,6 +208,7 @@ import { LayoutSummary, SectionSummary, LineSummary, BaySummary, SelectionSummar
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { sizeUpdate, setBuildingSize } from '../../utils/buildingSize'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { C as SX, CX } from '../../theme/style.js'
 import { SetupField } from '../../studio/SetupField'   // (bom-setups) a shelving run's BOM setup
 import { Head, Sec, Grid2, Field, InlineField, TextInput, NumInput, SelectField, StaticField, Row, ToggleRow, Seg, Btn,
   IconBtn, Note, Hint, SecLabel, Fold, C, MONO, LockedFields } from '../../studio/cardParts'
@@ -617,7 +618,7 @@ export function PropertiesPanel({ bare = false } = {}) {
             <DimReadout label="Len" px={Math.hypot(obj.x2 - obj.x1, obj.y2 - obj.y1)} gridSize={gridSize} />
             {obj.type === 'arc' && (
               <Field label={<span style={{ display: 'flex' }}>Bend<span style={{ marginLeft: 'auto', fontFamily: MONO, color: C.strong }}>{(obj.bend ?? 0.35).toFixed(2)}</span></span>}>
-                <input type="range" min="-0.8" max="0.8" step="0.05" aria-label="Bend" value={obj.bend ?? 0.35} onChange={e => up('bend', Number(e.target.value))} style={{ accentColor: C.accent, width: '100%' }} />
+                <input type="range" min="-0.8" max="0.8" step="0.05" aria-label="Bend" value={obj.bend ?? 0.35} onChange={e => up('bend', Number(e.target.value))} style={{ accentColor: C.accentBg, width: '100%' }} />
               </Field>
             )}
           </>
@@ -698,7 +699,7 @@ function BuildingFields({ obj, up, commit, gridSize, updateObject }) {
       <Field label="Wall thickness">
         <Seg aria="Wall thickness" mono value={wallT} onChange={setWall} options={[0.25, 0.5, 0.75, 1].map(v => ({ value: v, label: `${v * 12}″` }))} />
       </Field>
-      <input type="range" min={0.25} max={2} step={0.25} value={wallT} aria-label="Wall thickness slider" onChange={e => setWall(Number(e.target.value))} style={{ accentColor: C.accent, width: '100%' }} />
+      <input type="range" min={0.25} max={2} step={0.25} value={wallT} aria-label="Wall thickness slider" onChange={e => setWall(Number(e.target.value))} style={{ accentColor: C.accentBg, width: '100%' }} />
       <ToggleRow label="Show clear interior dim" on={!!obj.showWallLabel} onClick={() => up('showWallLabel', !(obj.showWallLabel ?? false))} />
       <Row label={<span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Area</span>}>
         <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.strong }}>{Math.round(wFt * hFt).toLocaleString()} sq ft <span style={{ color: C.faint }}>({(wFt * hFt / 43560).toFixed(3)} ac)</span></span>
@@ -785,7 +786,7 @@ function TextFields({ obj, up, commit }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontFamily: MONO, color: C.strong, minWidth: 34 }}>{(obj.rotation || 0)}°</span>
           <button type="button" aria-label="Rotate text 90°" title="Rotate 90°" onClick={() => rotateTexts(useCanvasStore, [obj.id])}
-            style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: C.inset || 'rgba(255,255,255,0.06)', color: C.strong }}>Rotate 90°</button>
+            style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: C.inset, color: C.strong }}>Rotate 90°</button>
         </div>
       </Field>
       <Field label="Align">
@@ -795,7 +796,7 @@ function TextFields({ obj, up, commit }) {
       <Field label="Color">
         {/* (d1-bar) the colours open as a popover over the canvas, attached to the swatch (studio/Swatch.jsx) — never
             inside the card; writes obj.fill through this panel's own commit (text has one fill mechanism) */}
-        <Swatch label="Text colour" value={obj.fill || '#1F2321'} onPick={(c) => commit('fill', c || '#1F2321')} />
+        <Swatch label="Text colour" value={obj.fill || SX.panel} onPick={(c) => commit('fill', c || SX.panel)} />
       </Field>
       <Grid2>
         <Field label="Line height"><NumInput aria="Line height" value={obj.lineHeight ?? 1.25} step="0.05" onCommit={v => { up('lineHeight', v); commit('lineHeight', v) }} /></Field>
@@ -810,7 +811,7 @@ function Appearance({ obj, up, commit }) {
   const slider = (label, value, min, max, step, show, key) => (
     <Field label={<span style={{ display: 'flex' }}>{label}<span style={{ marginLeft: 'auto', fontFamily: MONO, color: C.strong }}>{show}</span></span>}>
       <input type="range" min={min} max={max} step={step} aria-label={label} value={value}
-        onChange={e => up(key, Number(e.target.value))} onMouseUp={e => commit(key, Number(e.target.value))} style={{ accentColor: C.accent, width: '100%' }} />
+        onChange={e => up(key, Number(e.target.value))} onMouseUp={e => commit(key, Number(e.target.value))} style={{ accentColor: C.accentBg, width: '100%' }} />
     </Field>
   )
   return (

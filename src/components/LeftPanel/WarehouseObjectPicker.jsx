@@ -9,14 +9,15 @@ import { objectContains } from '../../utils/canvas'
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 import { dropRotation } from '../../utils/rowRotation'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { CX } from '../../theme/style.js'
 
 const FP_TYPES_SET = new Set(['fp_rect','fp_l','fp_t','fp_u','fp_cross','fp_l_mirror'])
 
 // Snap type badge colors
 const SNAP_BADGE = {
   end:    { color: 'var(--green)', label: 'END'  },
-  wall:   { color: '#6366f1', label: 'WALL' },
-  grid:   { color: '#f59e0b', label: 'GRID' },
+  wall:   { color: CX.catItem.structural, label: 'WALL' },
+  grid:   { color: CX.catItem.mhe, label: 'GRID' },
   center: { color: 'var(--red)', label: 'CTR'  },
   free:   { color: 'var(--text3)', label: 'FREE' },
 }
@@ -498,7 +499,7 @@ export function WarehouseObjectPicker() {
                           <span style={{
                             fontSize: T_FS.label, fontFamily: 'var(--font-mono)', fontWeight: T_FW.label,
                             padding: '1px 4px', borderRadius: 2,
-                            background: '#f59e0b22', color: '#f59e0b',
+                            background: CX.catItem.mhe + '22', color: CX.catItem.mhe,
                             border: '1px solid #f59e0b44',
                           }}>{item.aisleMin}'+ AISLE</span>
                         )}

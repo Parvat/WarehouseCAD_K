@@ -17,6 +17,7 @@ import { useUnits, isDefaultUnits } from '../../utils/units'
 import { useViewPrefs } from '../../studio/viewPrefs'
 import { useRules } from '../../rules/useRules'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { LINE_W } from '../../theme/style.js'
 
 /* ── Generate / Regenerate, inside the right card (STUDIO.md §7; design/studio/Studio.dc.html panel "gen", C4) ──────
    Opened from the top bar's Generate / Regenerate (no modal); its X and Cancel go back to the card that was showing.
@@ -201,7 +202,7 @@ export function GeneratePanel({ onClose } = {}) {
         )}
       </div>
 
-      <div style={{ marginTop: 'auto', display: 'flex', gap: 8, padding: '12px 16px', borderTop: `1px solid ${C.divider}`, flexShrink: 0 }}>
+      <div style={{ marginTop: 'auto', display: 'flex', gap: 8, padding: '12px 16px', borderTop: `${LINE_W.line}px solid ${C.divider}`, flexShrink: 0 }}>
         <Btn kind="ghost" onClick={() => onClose?.()}>Cancel</Btn>
         <Btn kind="primary" onClick={run} disabled={generating || !!blocked} title={blocked || undefined} style={{ flex: 1, cursor: generating ? 'progress' : blocked ? 'not-allowed' : 'pointer', opacity: generating ? 0.75 : blocked ? 0.45 : 1 }}>
           {generating ? <>Generating… {Math.round(progress * 100)}%</> : label}

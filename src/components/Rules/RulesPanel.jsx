@@ -6,6 +6,7 @@ import { useRules } from '../../rules/useRules'
 import { resolveRules, setAt, unsetAt, explainValue } from '../../rules/resolve'
 import { DEFAULT_PROFILE_ID, LANE_TYPES, MHE_LABELS } from '../../rules/defaults'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { CX, LINE_W } from '../../theme/style.js'
 
 /* ── The rules form ──────────────────────────────────────────────────────────
    Opens the defaults, edits, saves, applies.
@@ -25,7 +26,7 @@ const S = {
 
 const input = {
   padding: '5px 7px', background: 'var(--surface2)',
-  border: '1px solid var(--border)', borderRadius: R,
+  border: `${LINE_W.line}px solid var(--border)`, borderRadius: R,
   color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: T_FS.label, fontWeight: T_FW.label,
   outline: 'none', minWidth: 0,
 }
@@ -38,7 +39,7 @@ function Section({ title, children }) {
       <div style={{
         fontFamily: 'var(--font-display)', fontSize: T_FS.label, fontWeight: T_FW.label,
         letterSpacing: '.10em', textTransform: 'uppercase', color: 'var(--text3)',
-        paddingBottom: 7, marginBottom: 10, borderBottom: '0.5px solid var(--border)',
+        paddingBottom: 7, marginBottom: 10, borderBottom: `${LINE_W.line}px solid var(--border)`,
       }}>{title}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>{children}</div>
     </div>
@@ -246,20 +247,20 @@ export function RulesPanel({ onClose }) {
   return createPortal(
     <div style={{
       position: 'fixed', inset: 0, zIndex: 300,
-      background: 'rgba(0,0,0,0.32)', display: 'flex',
+      background: CX.overlay, display: 'flex',
       alignItems: 'center', justifyContent: 'center', padding: 24,
     }} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div style={{
         width: 760, maxWidth: '100%', maxHeight: '100%',
         display: 'flex', flexDirection: 'column',
-        background: 'var(--surface)', border: '1px solid var(--border)',
+        background: 'var(--surface)', border: `${LINE_W.line}px solid var(--border)`,
         borderRadius: R, boxShadow: 'var(--shadow)', color: 'var(--text)',
         fontFamily: 'var(--font-ui)',
       }}>
 
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '11px 14px', borderBottom: '1px solid var(--border)' }}>
+          padding: '11px 14px', borderBottom: `${LINE_W.line}px solid var(--border)` }}>
           <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Rules profiles</span>
           <button onClick={onClose} aria-label="Close"
             style={{ background: 'none', border: 'none', cursor: 'pointer',
@@ -270,7 +271,7 @@ export function RulesPanel({ onClose }) {
 
         {/* ── Cascade selector ── */}
         <div style={{ display: 'flex', gap: 10, padding: '11px 14px',
-          borderBottom: '1px solid var(--border)', alignItems: 'flex-end' }}>
+          borderBottom: `${LINE_W.line}px solid var(--border)`, alignItems: 'flex-end' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={S.label}>DEALER PROFILE</div>
             <select value={profileId} style={{ ...input, width: '100%', marginTop: 3 }}
@@ -292,7 +293,7 @@ export function RulesPanel({ onClose }) {
         </div>
 
         {/* ── Which layer am I editing ── */}
-        <div style={{ padding: '8px 14px', borderBottom: '0.5px solid var(--border)',
+        <div style={{ padding: '8px 14px', borderBottom: `${LINE_W.line}px solid var(--border)`,
           ...S.mono, color: 'var(--text3)', display: 'flex', alignItems: 'center', gap: 6 }}>
           {editingLocked
             ? <><Icon name="Lock" size={11} color="currentColor" cut="var(--surface)" /> Trace Default is read-only — add a profile to change anything.</>
@@ -391,7 +392,7 @@ export function RulesPanel({ onClose }) {
         </div>
 
         {/* ── Validation + save ── */}
-        <div style={{ borderTop: '1px solid var(--border)', padding: '10px 14px' }}>
+        <div style={{ borderTop: `${LINE_W.line}px solid var(--border)`, padding: '10px 14px' }}>
           {(result.errors.length > 0 || result.warnings.length > 0) && (
             <div style={{ marginBottom: 9, display: 'flex', flexDirection: 'column', gap: 5,
               maxHeight: 110, overflowY: 'auto' }}>

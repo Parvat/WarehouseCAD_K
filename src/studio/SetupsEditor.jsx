@@ -30,7 +30,8 @@ import { laneLevels } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { laneTag } from './LaneCard'
 import { useUnits, parseLengthAs, showLengthAs, isDefaultUnits } from '../utils/units'
-import { T_FS, T_FW } from './type.js'
+import { T_FS, T_FW, T_HEADING } from './type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
 
 /** The editor's open state: { open, id (the setup shown), type }. */
 export const useSetupsEditor = create(() => ({ open: false, id: null, type: null }))
@@ -88,7 +89,7 @@ function sampleOf(type, gs) {
 
 const dot = (type) => <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: rackColors(type)?.icon || C.muted }} />
 const small = { height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }
-const ERR = '#FF9C86'
+const ERR = SX.errorDotText
 
 /** Always mounted (StudioFrame): the editor while it is open. */
 export function SetupsEditorHost() {
@@ -228,7 +229,7 @@ function SetupsEditor() {
   const mainGroups = groups.filter(g => inLayout.has(g.t)), otherGroups = groups.filter(g => !inLayout.has(g.t))
   const otherShown = otherOpen || (!!q && otherGroups.length > 0) || !inLayout.size
   const err = (k) => errors[k] || null   // shown as soon as the value is bad
-  const field = (k, extra) => ({ className: 'st-field', 'aria-invalid': err(k) ? 'true' : undefined, style: { ...fieldBox(false), ...(err(k) ? { boxShadow: `inset 0 0 0 1px ${ERR}` } : null), ...extra } })
+  const field = (k, extra) => ({ className: 'st-field', 'aria-invalid': err(k) ? 'true' : undefined, style: { ...fieldBox(false), ...(err(k) ? { boxShadow: `inset 0 0 0 ${LINE_W.mid}px ${SX.error}` } : null), ...extra } })
   const words = { ...fieldBox(true) }
   const isDefault = !draft.isNew && defaultOf(draft.type, st).id === draft.id
   const ro = draft.std
@@ -237,18 +238,18 @@ function SetupsEditor() {
   const head = { color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }
 
   return (
-    <div data-setups-modal style={{ position: 'fixed', inset: 0, zIndex: 220, background: 'rgb(15 18 16 / .55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+    <div data-setups-modal style={{ position: 'fixed', inset: 0, zIndex: 220, background: CX.overlay, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
       onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
       <div ref={panel} role="dialog" aria-label="BOM setups" aria-modal="true" data-card-dark onKeyDown={onKeyDown}
-        style={{ width: 'min(900px, 100%)', height: 'min(640px, calc(100vh - 48px))', display: 'flex', flexDirection: 'column', background: C.island, border: '1px solid #323835', borderRadius: 12, boxShadow: '0 18px 60px rgba(0,0,0,.35)', color: C.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `1px solid ${C.divider}` }}>
+        style={{ width: 'min(900px, 100%)', height: 'min(640px, calc(100vh - 48px))', display: 'flex', flexDirection: 'column', background: C.island, border: `${LINE_W.line}px solid ${SX.divider}`, borderRadius: 12, boxShadow: SHADOW.float, color: C.text, fontFamily: 'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
           <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, flex: 1 }}>BOM setups</span>
           <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>What each rack type turns into on your quote</span>
           <button type="button" aria-label="Close" onClick={close} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           {/* ── My setups ── */}
-          <div data-setup-list style={{ width: 236, flexShrink: 0, borderRight: `1px solid ${C.divider}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <div data-setup-list style={{ width: 236, flexShrink: 0, borderRight: `${LINE_W.line}px solid ${C.divider}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>My setups</span>
               <input type="search" aria-label="Search setups" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="st-field" style={words} />
@@ -257,7 +258,7 @@ function SetupsEditor() {
             <div style={{ overflowY: 'auto', flex: 1, padding: '0 6px 10px', display: 'flex', flexDirection: 'column' }}>
               {[...mainGroups, ...(otherShown ? otherGroups : [])].map((g) => (
                 <div key={g.t} role="group" data-setup-group={g.t} data-other={!inLayout.has(g.t) || undefined} aria-label={TYPE_NAMES[g.t] + ' setups'} style={{ marginBottom: 8, flexShrink: 0, order: inLayout.has(g.t) ? 0 : 2 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase' }}>{dot(g.t)}{TYPE_NAMES[g.t]}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', ...T_HEADING }}>{dot(g.t)}{TYPE_NAMES[g.t]}</div>
                   {g.list.map(s => {
                     const on = !draft.isNew && s.id === draft.id, def = defaultOf(g.t, st).id === s.id
                     return (
@@ -268,7 +269,7 @@ function SetupsEditor() {
                         <button type="button" data-setup-item={s.id} aria-current={on ? 'true' : undefined} className="st-hov" onClick={() => { if (!on) guard(() => show(s)) }}
                           style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, height: 28, border: 0, background: 'transparent', color: on ? C.strong : C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer', padding: 0 }}>
                           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                          {def && <span data-default-tag style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: '#2E4A3C', color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label }}>Default</span>}
+                          {def && <span data-default-tag style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: SX.onBg, color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label }}>Default</span>}
                         </button>
                       </div>
                     )
@@ -277,7 +278,7 @@ function SetupsEditor() {
               ))}
               {otherGroups.length > 0 && inLayout.size > 0 && (
                 <button type="button" aria-expanded={otherShown} data-other-types className="st-hov" onClick={() => setOtherOpen(v => !v)}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', border: 0, borderTop: `1px solid ${C.divider}`, background: 'transparent', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase', textAlign: 'left', cursor: 'pointer', order: 1, flexShrink: 0, margin: '4px 0' }}>
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', border: 0, borderTop: `${LINE_W.line}px solid ${C.divider}`, background: 'transparent', ...T_HEADING, textAlign: 'left', cursor: 'pointer', order: 1, flexShrink: 0, margin: '4px 0' }}>
                   <span style={{ flex: 1 }}>Other types</span>
                   <span style={{ display: 'flex', transform: otherShown ? 'rotate(180deg)' : 'none' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
                 </button>
@@ -291,7 +292,7 @@ function SetupsEditor() {
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 10 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
                 <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Name</span>
-                <input type="text" data-setup-field="name" aria-label="Setup name" disabled={ro} value={draft.name} onChange={e => set({ name: e.target.value })} {...field('name', { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value })} />
+                <input type="text" data-setup-field="name" aria-label="Setup name" disabled={ro} value={draft.name} onChange={e => set({ name: e.target.value })} {...field('name', { fontFamily: 'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value })} />
                 {err('name') && <span role="alert" style={{ color: ERR, fontSize: T_FS.label, fontWeight: T_FW.label }}>{err('name')}</span>}
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
@@ -325,7 +326,7 @@ function SetupsEditor() {
               </div>
               {draft.lines.map((l, i) => (
                 <div key={l.key} role="row" data-setup-line={i} aria-selected={selLine === i} onFocusCapture={() => setSelLine(i)} onMouseDown={() => setSelLine(i)}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 4, margin: -4, borderRadius: 6, background: selLine === i ? 'rgb(46 74 60 / .35)' : 'transparent' }}>
+                  style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: 4, margin: -4, borderRadius: 6, background: selLine === i ? SX.onBg : 'transparent' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, alignItems: 'start' }}>
                     <input type="text" aria-label={`Line ${i + 1} part`} disabled={ro} value={l.part} placeholder="Part name" onChange={e => setLine(i, { part: e.target.value })} className="st-field" style={words} />
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
@@ -383,19 +384,19 @@ function SetupsEditor() {
                 </div>
               ))}
               {!pv.rows.length && <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Nothing for this rack.</span>}
-              {pv.priced && <div data-preview-total style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, fontFamily: MONO, color: C.strong, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, paddingTop: 4 }}><span>Total</span><span>{money(pv.total)}</span></div>}
+              {pv.priced && <div data-preview-total style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, fontFamily: MONO, color: C.strong, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}`, paddingTop: 4 }}><span>Total</span><span>{money(pv.total)}</span></div>}
             </div>
             {msg && <Note level={msg.level} role="status" data-setup-msg>{msg.text}</Note>}
           </div>
         </div>
         {/* the footer, or the Discard bar */}
         {confirm
-          ? <div data-discard-bar role="alertdialog" aria-label="Discard changes?" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: `1px solid ${C.divider}`, background: '#3A2E17' }}>
-              <span style={{ flex: 1, color: '#F2C77A' }}>Discard changes?</span>
+          ? <div data-discard-bar role="alertdialog" aria-label="Discard changes?" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: `${LINE_W.line}px solid ${C.divider}`, background: SX.warnDotBg }}>
+              <span style={{ flex: 1, color: SX.warnDotText }}>Discard changes?</span>
               <Btn kind="danger" style={small} onClick={() => { const t = confirm.then; setConfirm(null); t() }}>Discard</Btn>
               <Btn kind="primary" style={small} autoFocus onClick={() => setConfirm(null)}>Keep editing</Btn>
             </div>
-          : <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '12px 18px', borderTop: `1px solid ${C.divider}`, flexWrap: 'wrap' }}>
+          : <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '12px 18px', borderTop: `${LINE_W.line}px solid ${C.divider}`, flexWrap: 'wrap' }}>
               <Btn kind="inset" style={small} disabled={draft.isNew || isDefault} onClick={() => { setDefault(draft.type, draft.id); setMsg({ level: 'note', text: `Default for ${TYPE_NAMES[draft.type]}: new racks use it.` }) }}>{isDefault ? `Default for ${TYPE_NAMES[draft.type]}` : `Set as default for ${TYPE_NAMES[draft.type]}`}</Btn>
               <Btn kind="inset" style={small} onClick={duplicate}>Duplicate</Btn>
               <Btn kind="inset" style={small} onClick={exportIt}>Export</Btn>

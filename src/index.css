@@ -20,84 +20,73 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
    component keeps its own hex. `[data-theme]` stays on the CAD's root div
    (App.jsx) because the portals look it up; any value gets these tokens. */
 :root, [data-theme] {
-  /* THEME.md §1 — ground, brand, text, lines, signal */
-  --bg:#F2F1EC; --bg2:#EAE8E1; --paper:#FFFFFF; --sand:#E7E4DB;
-  --pine:#14392B; --pine-2:#1D5340; --pine-3:#0C2620; --mint:#E7EFEA;
-  --ink:#171A18; --ink-2:#41483F; --steel:#767C74;
-  --line:#DEDACF; --line-2:#C3BEB1;
-  --blue:#1B4FD8;   /* dimensions, section numbers, focus, links — never selection in the panels */
-  --yellow:#F2C230; --gold:#C8A34A;
-  --amber:#D98324;  /* warnings */
-  --flag:#A8341C;   /* errors */
+  /* (style-pass) The chrome is design/STYLE.md's dark set: every name below now points at a --sx-* token
+     (src/studio/studio.css, the twins of src/theme/style.js) — the light THEME.md values are gone from the chrome.
+     Kept off STYLE (a drawing or the sheet, not chrome): --overlay, the --elev-* drawing inks, the grid lines — the
+     "chrome values NOT in STYLE.md" section of src/theme/style.js, their twins --sxk-* in studio.css. */
+  --bg:var(--sx-canvas); --bg2:var(--sx-field); --paper:var(--sx-white); --sand:var(--sx-field-hover);
+  --pine:var(--sx-on-bg); --pine-2:var(--sx-on-bg); --pine-3:var(--sx-panel); --mint:var(--sx-on-text);
+  --ink:var(--sx-text); --ink-2:var(--sx-text2); --steel:var(--sx-label);
+  --line:var(--sx-border); --line-2:var(--sx-border);
+  --blue:var(--sx-select);   /* dimensions, focus, links (STYLE.md #3A6EA5) — never selection in the panels */
+  --yellow:var(--sx-warn-dot-text); --gold:var(--sx-warn);
+  --amber:var(--sx-warn-dot-text);  /* warnings: never red */
+  --flag:var(--sx-error-dot-text);  /* errors: never amber */
 
-  /* THEME.md message boxes — left border 3px / background / text */
-  --error-bd:#A8341C; --error-bg:#F5E7E3; --error-fg:#6B2413;
-  --warn-bd:#C07A12;  --warn-bg:#F8F0DF;  --warn-fg:#6B4A0B;
-  --note-bd:#1B4FD8;  --note-bg:#E9EEFB;  --note-fg:#1B3A8C;
+  /* message boxes — left border / background / text: the dot colours (STYLE.md §1) */
+  --error-bd:var(--sx-error); --error-bg:var(--sx-error-dot-bg); --error-fg:var(--sx-error-dot-text);
+  --warn-bd:var(--sx-warn);  --warn-bg:var(--sx-warn-dot-bg);  --warn-fg:var(--sx-warn-dot-text);
+  --note-bd:var(--sx-select);  --note-bg:var(--sx-info-dot-bg);  --note-fg:var(--sx-info-dot-text);
 
-  /* overlay backdrop and the popover shadow (THEME.md §4, §5) */
-  --overlay:rgb(26 29 27 / .55);
-  --shadow-pop:0 6px 16px rgba(26,29,27,.13);
+  /* the modal backdrop (not in STYLE.md) and the popover shadow (§8) */
+  --overlay:var(--sxk-overlay);
+  --shadow-pop:var(--sx-shadow-float);
 
-  /* canvas selection and handles — THEME blue; src/theme/tokens.js SELECT_BLUE is the same value for Konva */
-  --select-blue:#1B4FD8;
+  /* canvas selection and handles (STYLE.md §6) */
+  --select-blue:var(--sx-select);
 
-  /* type (THEME.md §3) */
-  --font-ui:'Plus Jakarta Sans', system-ui, sans-serif;
-  --font-display:'Oswald', sans-serif;
-  --font-mono:'JetBrains Mono', ui-monospace, monospace;
+  /* type (STYLE.md §2): Inter only — numbers take tabular figures, not a second face */
+  --font-ui:var(--sx-font);
+  --font-display:var(--sx-font);
+  --font-mono:var(--sx-font);
 
   /* ── the app's working names ── */
-  --surface:#ECEAE1; --surface2:var(--bg2); --surface3:#DAD8CD;
-  --border:var(--line); --border2:var(--line-2);
-  /* selected chrome in the panels is pine */
-  --accent:var(--pine); --accent-dim:#E4E2D8; --accent-dimmer:#ECEAE1;
-  --accent-bdr:rgba(20,57,43,0.20);
-  --accent-solid:var(--pine); --accent-fg:#F2F1EC;
-  --blue-dim:rgba(27,79,216,0.10); --blue-bdr:rgba(27,79,216,0.30);
-  --green:#2F7A50; --red:var(--flag);
-  --green-dim:rgba(47,122,80,0.12);  --green-bdr:rgba(47,122,80,0.32);
-  --red-dim:rgba(168,52,28,0.10);    --red-bdr:rgba(168,52,28,0.30);
-  --purple:#8B5CF6; --purple-dim:rgba(139,92,246,0.12); --purple-bdr:rgba(139,92,246,0.30);
-  --text:var(--ink); --text2:var(--ink-2); --text3:var(--steel); --text4:#96A093;
+  --surface:var(--sx-panel); --surface2:var(--sx-field); --surface3:var(--sx-field-hover);
+  --border:var(--sx-border); --border2:var(--sx-border);
+  /* selected chrome: the pressed / on pair (§1) */
+  --accent:var(--sx-on-bg); --accent-dim:var(--sx-field); --accent-dimmer:var(--sx-field);
+  --accent-bdr:var(--sx-on-bg);
+  --accent-solid:var(--sx-on-bg); --accent-fg:var(--sx-on-text);
+  --blue-dim:var(--sx-info-dot-bg); --blue-bdr:var(--sx-select);
+  --green:var(--sx-all-clear); --red:var(--sx-error-dot-text);
+  --green-dim:var(--sx-on-bg);  --green-bdr:var(--sx-accent);
+  --red-dim:var(--sx-error-dot-bg);    --red-bdr:var(--sx-error);
+  --purple:var(--sx-info-dot-text); --purple-dim:var(--sx-info-dot-bg); --purple-bdr:var(--sx-select);
+  --text:var(--sx-text); --text2:var(--sx-text2); --text3:var(--sx-label); --text4:var(--sx-heading);
   /* the library panel's plane */
-  --panel-bg:#EFEDE6; --panel-hover:#E7E4DB; --panel-border:var(--line);
-  --panel-text2:var(--ink-2); --panel-text3:var(--steel); --panel-text4:#96A093;
-  --panel-label:#1B2620; --panel-muted:#57534B; --panel-branch:var(--line);
-  --pin-accent:var(--pine); --pin-bg:#E4EAE0;
-  --tile-bg:#E9E7DE; --tile-hover:#E1DFD4; --tool-muted:#7E8A7C;
+  --panel-bg:var(--sx-panel); --panel-hover:var(--sx-field); --panel-border:var(--sx-border);
+  --panel-text2:var(--sx-text2); --panel-text3:var(--sx-label); --panel-text4:var(--sx-heading);
+  --panel-label:var(--sx-text); --panel-muted:var(--sx-text2); --panel-branch:var(--sx-border);
+  --pin-accent:var(--sx-on-text); --pin-bg:var(--sx-on-bg);
+  --tile-bg:var(--sx-field); --tile-hover:var(--sx-field-hover); --tool-muted:var(--sx-label);
   /* the elevation drawing's frames and beams, ground and base plates, dimensions, clearances (ElevationEditor.jsx) */
-  --elev-frame:#123A2E; --elev-ink:#15181C; --elev-dim:#1B4FD8; --elev-clr:#A8341C;
-  /* the plan canvas (Canvas2.jsx reads these) — unchanged */
-  --canvas-bg:#EDEBE4;
-  --grid-major:rgba(20,57,43,0.18); --grid-minor:rgba(20,57,43,0.08);
-  --shadow:0 4px 24px rgba(20,57,43,0.08);
+  --elev-frame:var(--sxk-elev-frame); --elev-ink:var(--sxk-elev-ink); --elev-dim:var(--sx-select); --elev-clr:var(--sx-error);
+  /* the plan canvas (Canvas2.jsx reads these) */
+  --canvas-bg:var(--sx-canvas);
+  --grid-major:var(--sxk-grid-major); --grid-minor:var(--sxk-grid-minor);
+  --shadow:var(--sx-shadow-float);
 }
 [data-theme] { color:var(--text); background:var(--bg); font-family:var(--font-ui); }
 
 /* ── Focus & press states ──────────────────────────────────────────────────
-   Inputs across the app set inline `outline:none`, which removes the only
-   keyboard-navigation cue. Inline styles beat plain selectors, so the ring is
-   restored with !important. :focus-visible means mouse users never see it. */
-:focus-visible {
-  outline: 2px solid var(--accent) !important;
-  outline-offset: 2px !important;
-  border-radius: 4px;
-}
-/* Inputs sit flush in their containers — keep the ring tight to avoid clipping */
-input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline-offset: 0 !important;
-}
+   (style-pass) The focus ring is STYLE.md §8's — 2 px #3A6EA5, 2 px off — set once in src/studio/studio.css, never
+   removed. Pressed is the on fill there too; nothing scales (no bounce). */
 /* The inline canvas text editor is deliberately invisible — it sits directly
    over the glyphs it edits, and a focus ring would draw a box around them.
    The caret is the focus cue here, so the ring is not carrying any load. */
 [data-inline-text]:focus,
 [data-inline-text]:focus-visible {
   outline: none !important;
-}
-/* Physical press feedback. Excludes :disabled so dead controls stay inert. */
-button:not(:disabled):active {
-  transform: scale(0.97);
 }
 
 /* Canvas grid uses CSS vars */
@@ -149,5 +138,5 @@ select { background: var(--surface2) !important; color: var(--text) !important; 
 .no-spin::-webkit-outer-spin-button, .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .no-spin { -moz-appearance: textfield; appearance: textfield; }
 /* THEME.md: a compact field takes focus as a whole — 2px blue outline, the fill turns white; the unit stays inside */
-.t5-field:focus-within { outline: 2px solid var(--blue); outline-offset: 0; background: #fff !important; }
+.t5-field:focus-within { outline: var(--sx-focus-ring) solid var(--sx-select); outline-offset: var(--sx-focus-offset); background: var(--sx-white) !important; }
 .t5-field input:focus, .t5-field input:focus-visible { outline: none !important; box-shadow: none !important; }

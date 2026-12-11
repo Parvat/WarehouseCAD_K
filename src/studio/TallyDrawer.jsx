@@ -13,6 +13,7 @@ import { useSetups } from '../racks/setupStore'   // (bom-setups)
 import { setTallyFocus, setTallied, clearTallied, checkedNos } from './tally'
 import { useTally, closeTally, popOutTally, closeTallyModal, TALLY_LEFT, TALLY_RIGHT, TALLY_BOTTOM, TALLY_ISLAND_GAP, selectedLineNos, useShownTallyH } from './tally'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* The Tally (STUDIO.md §1, §7a BOM): the BOM tab's Tally opens a drawer docked at the bottom of the canvas — full width,
@@ -27,7 +28,7 @@ import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (dr
 
 const HL = C.select, HL_BG = C.select + '40'
 /* a tallied column: dimmed, a green tick in its header (tally-2) */
-const TICK = '#2E7D5B', DIM = 0.4
+const TICK = SX.accent, DIM = 0.4
 
 /** The drawer's By row table: the Bays row, then the parts; Part | Size fixed while the R columns scroll; compact R
  *  columns (min 36 px) so more lines fit before it scrolls. */
@@ -44,9 +45,9 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
     if (size !== fix.size || top !== fix.top) setFix({ size, top })
   })
   const lit = (no) => hover === no || cols.includes(no) || (section && section.nos.includes(no))
-  const cell = { padding: '5px 6px', minWidth: 36, fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
+  const cell = { padding: '5px 6px', minWidth: 36, fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
   const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontFamily: 'inherit', fontWeight: T_FW.label, position: 'sticky', top: 0, background: C.island, zIndex: 1 }
-  const stick = (left, edge) => ({ position: 'sticky', left, zIndex: 2, background: C.island, minWidth: 0, padding: '5px 10px', ...(edge ? { borderRight: `1px solid ${C.divider}` } : null) })
+  const stick = (left, edge) => ({ position: 'sticky', left, zIndex: 2, background: C.island, minWidth: 0, padding: '5px 10px', ...(edge ? { borderRight: `${LINE_W.line}px solid ${C.divider}` } : null) })
   const grand = { ...cell, padding: '5px 10px', color: C.accent, fontWeight: T_FW.value, background: C.active }
   const sum = (on) => ({ ...cell, padding: '5px 8px', color: C.strong, fontWeight: T_FW.value, background: on ? HL_BG : C.inset, cursor: 'pointer' })
   const rowCell = (no, extra) => (lit(no) ? { ...extra, background: HL_BG, color: C.strong } : extra)
@@ -59,7 +60,7 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
           <tr ref={headRef}>
             <th colSpan={2} style={{ ...head, ...stick(0, true), zIndex: 3 }} />
             {groups.map(g => <th key={g.id} colSpan={g.rows.length + (many ? 1 : 0)} data-tally-section={g.id}
-              style={{ ...head, textAlign: 'left', color: C.muted, fontSize: T_FS.label, letterSpacing: '.06em', fontWeight: T_FW.label, borderBottom: `1px solid ${C.separator}` }}>{groupLabel(g)}</th>)}
+              style={{ ...head, textAlign: 'left', color: C.muted, fontSize: T_FS.label, letterSpacing: '.06em', fontWeight: T_FW.label, borderBottom: `${LINE_W.line}px solid ${C.separator}` }}>{groupLabel(g)}</th>)}
             <th style={head} />
           </tr>
           <tr>
@@ -73,7 +74,7 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                     <button type="button" role="checkbox" aria-checked={checked.has(no)} aria-label={`Tallied R${no}`} title={checked.has(no) ? 'Tallied — click to uncheck' : 'Mark this line tallied'}
                       onClick={(e) => { e.stopPropagation(); const l = lineOf(no); if (l) setTallied(useCanvasStore, l, !checked.has(no)) }}
-                      style={{ width: 13, height: 13, padding: 0, border: `1px solid ${checked.has(no) ? TICK : C.faint}`, borderRadius: 3, background: checked.has(no) ? TICK : 'transparent', color: '#FFFFFF', fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      style={{ width: 13, height: 13, padding: 0, border: `${LINE_W.line}px solid ${checked.has(no) ? TICK : C.faint}`, borderRadius: 3, background: checked.has(no) ? TICK : 'transparent', color: SX.white, fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                       {checked.has(no) ? '✓' : ''}
                     </button>
                     {bom.names?.[no] || 'R' + no}
@@ -146,7 +147,7 @@ function Drawer({ bom, flags, xlsx }) {
       style={{ left: TALLY_LEFT, right: TALLY_RIGHT, bottom: TALLY_BOTTOM, height, flexDirection: 'column', alignItems: 'stretch', borderRadius: 10, overflow: 'hidden' }}>
       <div role="separator" aria-orientation="horizontal" aria-label="Resize tally" title="Drag to resize" onPointerDown={startEdge}
         style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 6, cursor: 'row-resize', zIndex: 5, touchAction: 'none' }} />
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 10px 16px', borderBottom: `1px solid ${C.divider}`, flexShrink: 0, minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 10px 16px', borderBottom: `${LINE_W.line}px solid ${C.divider}`, flexShrink: 0, minWidth: 0 }}>
         <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>Tally</span>
         <div style={{ width: 160, flexShrink: 0 }}>
           <Seg aria="Tally view" value={view} onChange={useTally.getState().setView} options={[{ value: 'summary', label: 'Summary' }, { value: 'rows', label: 'By row' }]} />
@@ -179,10 +180,10 @@ function Modal({ bom, flags, xlsx, csv }) {
   const [view, setView] = useState('summary')
   const root = document.querySelector('[data-theme]') || document.body
   return createPortal(
-    <div data-bom-modal style={{ position: 'fixed', inset: 0, zIndex: 210, background: 'rgb(15 18 16 / .55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
+    <div data-bom-modal style={{ position: 'fixed', inset: 0, zIndex: 210, background: CX.overlay, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
       onMouseDown={e => { if (e.target === e.currentTarget) closeTallyModal() }}>
-      <div role="dialog" aria-label="Bill of materials" data-card-dark style={{ width: view === 'rows' ? 'min(1400px, 100%)' : 'min(960px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', background: '#1F2321', border: '1px solid #323835', borderRadius: 12, boxShadow: '0 18px 60px rgba(0,0,0,.35)', color: C.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: `1px solid ${C.divider}` }}>
+      <div role="dialog" aria-label="Bill of materials" data-card-dark style={{ width: view === 'rows' ? 'min(1400px, 100%)' : 'min(960px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', background: SX.panel, border: `${LINE_W.line}px solid ${SX.divider}`, borderRadius: 12, boxShadow: SHADOW.float, color: C.text, fontFamily: 'var(--font-ui)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
           <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, flex: 1 }}>Bill of materials</span>
           <div style={{ width: 180 }}>
             <Seg aria="BOM view" value={view} onChange={setView} options={[{ value: 'summary', label: 'Summary' }, { value: 'rows', label: 'By row' }]} />

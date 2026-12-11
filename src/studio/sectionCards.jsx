@@ -12,6 +12,7 @@ import { CardLock } from './CardLock'
 import { Head, Sec, Grid2, Field, TextInput, NumInput, StaticField, Caption, Seg, SelectField, C, MONO, LockedFields } from './cardParts'
 import { mheProfiles, equipmentOf, CUSTOM, customProfile } from '../utils/equipment'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, LINE_W } from '../theme/style.js'
 
 /* Sections in the right card (STUDIO.md §7a Sections): a selected section's block — its Name (typed: one undo step),
    its Equipment (the aisle checks of its racks: the project's forklift by default, another of the forklift list, or
@@ -67,10 +68,10 @@ export function SectionMain({ obj }) {
           <Field label="Colour">
             <div role="group" aria-label="Section colour" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               <button type="button" aria-label="No colour" aria-pressed={!obj.color} title="No colour" onClick={() => setSectionColor(useCanvasStore, null)}
-                style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${!obj.color ? C.accent : C.separator}`, background: '#F4F8F5', cursor: 'pointer', padding: 0 }} />
+                style={{ width: 22, height: 22, borderRadius: 6, border: `${LINE_W.ring}px solid ${!obj.color ? C.accent : C.separator}`, background: SX.white, cursor: 'pointer', padding: 0 }} />
               {SECTION_COLORS.map(k => (
                 <button key={k.id} type="button" aria-label={`Colour ${k.name}`} aria-pressed={obj.color === k.id} title={k.name} onClick={() => setSectionColor(useCanvasStore, k.id)}
-                  style={{ width: 22, height: 22, borderRadius: 6, border: `2px solid ${obj.color === k.id ? C.strong : 'transparent'}`, background: k.c, cursor: 'pointer', padding: 0 }} />
+                  style={{ width: 22, height: 22, borderRadius: 6, border: `${LINE_W.ring}px solid ${obj.color === k.id ? C.strong : 'transparent'}`, background: k.c, cursor: 'pointer', padding: 0 }} />
               ))}
             </div>
           </Field>
@@ -95,7 +96,7 @@ export function SectionsList({ style } = {}) {
     return [...secs.map(s => ({ id: s.id, name: s.label || 'Section', swatch: colorOf(s)?.c || null, ...fig(m.bySection.get(s.id) || []) })), { id: null, name: 'Unassigned', ...fig(m.unassigned) }]
   }, [objects, gs, ledger, elevations])
   if (!rows.length) return null
-  const cell = { padding: '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}` }
+  const cell = { padding: '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}` }
   return (
     <Sec aria-label="Sections" gap={8} style={style}>
       <Caption>Sections</Caption>
@@ -110,7 +111,7 @@ export function SectionsList({ style } = {}) {
               <td style={{ ...cell, color: r.id ? C.strong : C.muted }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {/* its colour (none: an empty square; Unassigned has none) */}
-                  {r.id && <span data-section-swatch={r.swatch || 'none'} style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: r.swatch || 'transparent', border: r.swatch ? 'none' : `1px solid ${C.separator}` }} />}
+                  {r.id && <span data-section-swatch={r.swatch || 'none'} style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: r.swatch || 'transparent', border: r.swatch ? 'none' : `${LINE_W.line}px solid ${C.separator}` }} />}
                   {r.name}
                 </span>
               </td>

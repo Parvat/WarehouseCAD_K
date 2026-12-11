@@ -18,13 +18,14 @@ import { layerForType } from '../utils/layers'
 import { ftIn } from '../utils/bom'
 import { feetOf, inchesOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
 
 /** The dialog's state: the building it places into (null: closed), and the grid object's look from the library item. */
 export const usePlaceGrid = create(() => ({ fpId: null, look: null }))
 export const openPlaceGrid = (fpId, look = null) => usePlaceGrid.setState({ fpId, look })
 export const closePlaceGrid = () => usePlaceGrid.setState({ fpId: null, look: null })
 
-const PREVIEW_BG = '#191C1B', COLUMN = '#2B2F2C', PLACE = '#2E7D5B'
+const PREVIEW_BG = SX.panel, COLUMN = SX.field, PLACE = SX.accent
 const PREVIEW_W = 236, PREVIEW_H = 150
 
 /** One typed length: shown as feet-inches (50′, 12″), read on every keystroke; a bad entry keeps the last good value. */
@@ -72,7 +73,7 @@ export function PlaceColumnGrid() {
     const st = useCanvasStore.getState()
     st.addObject({
       type: 'column_grid', label: 'Column Grid', ...g.upd, showGrid: true, wallAttached: !!p.walls,
-      fill: (look?.color || '#6366f1') + '22', stroke: look?.color || '#6366f1', strokeWidth: 1.5, opacity: 1, rotation: 0,
+      fill: (look?.color || CX.structuralDefault) + '22', stroke: look?.color || CX.structuralDefault, strokeWidth: CX.objectStroke, opacity: 1, rotation: 0,
       layerId: layerForType('column_grid'), parentId: fp.id,
     })
     closePlaceGrid()
@@ -88,8 +89,8 @@ export function PlaceColumnGrid() {
   return (
     <div role="dialog" aria-modal="true" aria-label="Place column grid" data-place-grid
       onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && g.cols.length) place() }}
-      style={{ position: 'absolute', zIndex: 200, left: '50%', top: 80, transform: 'translateX(-50%)', width: 300, borderRadius: 14, background: C.island, color: C.text, boxShadow: '0 12px 32px rgba(0,0,0,.28)', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-      <div style={{ padding: '16px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `1px solid ${C.divider}` }}>
+      style={{ position: 'absolute', zIndex: 200, left: '50%', top: 80, transform: 'translateX(-50%)', width: 300, borderRadius: 14, background: C.island, color: C.text, boxShadow: SHADOW.float, overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: 'var(--font-ui)' }}>
+      <div style={{ padding: '16px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
         <span style={{ color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title }}>Place column grid</span>
         <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>Enter the building's grid. You can change it later in Properties.</span>
       </div>
@@ -114,9 +115,9 @@ export function PlaceColumnGrid() {
           <LenField label="Depth" aria="Grid column depth" value={p.dIn} onChange={set('dIn')} parse={inchesOf} show={inShow} min={1} />
         </Grid2>
       </Sec>
-      <div data-place-preview style={{ background: PREVIEW_BG, padding: '22px 16px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, borderBottom: `1px solid ${C.divider}` }}>
+      <div data-place-preview style={{ background: PREVIEW_BG, padding: '22px 16px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
         <svg width={pw} height={ph} viewBox={`${x0} ${y0} ${bw} ${bh}`} style={{ overflow: 'visible', display: 'block' }} aria-hidden="true">
-          <polygon points={poly.map(q => `${q.x},${q.y}`).join(' ')} fill="#FFFFFF" />
+          <polygon points={poly.map(q => `${q.x},${q.y}`).join(' ')} fill={SX.white} />
           {g.cols.map((c, i) => <rect key={i} data-preview-column="" x={c.x + c.w / 2 - 2 / k} y={c.y + c.h / 2 - 2 / k} width={4 / k} height={4 / k} fill={COLUMN} />)}
         </svg>
         <span data-place-count style={{ color: C.icon, fontSize: T_FS.value, fontWeight: T_FW.value }}>{count}</span>
@@ -124,7 +125,7 @@ export function PlaceColumnGrid() {
       </div>
       <div style={{ padding: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Btn kind="inset" onClick={closePlaceGrid} style={{ height: 30, color: C.icon }}>Cancel</Btn>
-        <Btn kind="primary" onClick={place} disabled={!g.cols.length} style={{ height: 30, background: PLACE, color: '#FFFFFF', opacity: g.cols.length ? 1 : 0.45 }}>Place grid</Btn>
+        <Btn kind="primary" onClick={place} disabled={!g.cols.length} style={{ height: 30, background: PLACE, color: SX.white, opacity: g.cols.length ? 1 : 0.45 }}>Place grid</Btn>
       </div>
     </div>
   )

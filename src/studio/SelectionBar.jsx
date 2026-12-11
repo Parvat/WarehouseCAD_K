@@ -54,6 +54,7 @@ import { Icon, hasIcon } from './Icon'
 import { copySelection, addBayTo, removeBayFrom, rotateQuarter, duplicateSelection, deleteSelection, cutSelection, pasteHere, groupSelectedRows, pickLibraryItem } from './selectionActions'
 import { dimReach } from '../render/buildingDims'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
 
 /* ── The selection bar (STUDIO.md §1, §6; design/studio/Studio.dc.html C1 and C6) ──────────────────────────────────
    A dark pill (radius 12) floating just above the selection — never over it: below it when there is no room above
@@ -372,10 +373,10 @@ function SectionSelBar({ obj }) {
   const k = colorOf(obj)
   return (
     <>
-      <Chip chipRef={ref} open={open} swatch={k ? k.c : '#F4F8F5'} label="Colour" title={locked ? 'Locked' : 'Colour'} locked={locked} onClick={() => setOpen(o => !o)}>{k ? k.name : 'No colour'}</Chip>
+      <Chip chipRef={ref} open={open} swatch={k ? k.c : SX.white} label="Colour" title={locked ? 'Locked' : 'Colour'} locked={locked} onClick={() => setOpen(o => !o)}>{k ? k.name : 'No colour'}</Chip>
       {open && !locked && (
         <Menu label="Section colour" anchor={ref.current} onClose={() => setOpen(false)}>
-          <MenuItem swatch="#F4F8F5" onClick={() => { setSectionColor(store, null); setOpen(false) }}>No colour</MenuItem>
+          <MenuItem swatch={SX.white} onClick={() => { setSectionColor(store, null); setOpen(false) }}>No colour</MenuItem>
           {SECTION_COLORS.map(c => <MenuItem key={c.id} swatch={c.c} onClick={() => { setSectionColor(store, c.id); setOpen(false) }}>{c.name}</MenuItem>)}
         </Menu>
       )}
@@ -418,8 +419,8 @@ function ZoneCovers({ obj }) {
   return (
     <>
       <Sep />
-      <span data-zone-covers style={{ padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#F2B8B0', whiteSpace: 'nowrap' }}>Covers {names.join(', ')}</span>
-      <button type="button" style={{ ...btn, background: '#C0392B', color: '#FFFFFF' }} onClick={() => removeZoneRacks(store, obj.id)}>Remove racks</button>
+      <span data-zone-covers style={{ padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.errorDotText, whiteSpace: 'nowrap' }}>Covers {names.join(', ')}</span>
+      <button type="button" style={{ ...btn, background: SX.error, color: SX.white }} onClick={() => removeZoneRacks(store, obj.id)}>Remove racks</button>
       <button type="button" style={{ ...btn, background: 'transparent', color: B.text }} onClick={() => useZoneKeep.setState({ [obj.id]: zoneGeo(obj) })}>Keep</button>
     </>
   )
@@ -451,15 +452,15 @@ function ZoneBar({ obj }) {
       <button ref={colRef} type="button" aria-label="Zone colour" aria-haspopup="listbox" aria-expanded={menu === 'colour'} title={locked ? 'Locked' : 'Colour'} disabled={locked} data-zone-colour-button={stroke}
         onClick={() => setMenu(m => (m === 'colour' ? null : 'colour'))}
         style={{ width: 32, height: 32, padding: 0, border: 0, borderRadius: 8, background: menu === 'colour' ? B.inset : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: locked ? 'not-allowed' : 'pointer', ...(locked ? { opacity: 0.45 } : null) }}>
-        <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, boxSizing: 'border-box', background: stroke, border: '2px solid #FFFFFF' }} />
+        <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: 10, boxSizing: 'border-box', background: stroke, border: `${LINE_W.ring}px solid ${SX.white}` }} />
       </button>
       {menu === 'colour' && !locked && colRef.current && (
         <Popover anchor={colRef.current} onClose={close} role="listbox" label="Zone colour colours"
-          style={{ padding: 10, background: B.island, border: `1px solid ${B.line}`, borderRadius: 12, boxShadow: '0 16px 40px rgba(15,18,16,.3)', display: 'grid', gridTemplateColumns: 'repeat(5, 28px)', gap: 10 }}>
+          style={{ padding: 10, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 12, boxShadow: SHADOW.float, display: 'grid', gridTemplateColumns: 'repeat(5, 28px)', gap: 10 }}>
           {COLOURS.map(c => {
             const on = sameColour(c.c, obj.stroke)
             return <button key={c.c} type="button" role="option" aria-label={c.name} aria-selected={on} title={c.name} data-colour={c.c} onClick={() => setColour(c.c)}
-              style={{ width: 28, height: 28, padding: 0, borderRadius: 14, boxSizing: 'border-box', background: c.c, border: on ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.18)', boxShadow: on ? `0 0 0 2px ${c.c}` : 'none', cursor: 'pointer' }} />
+              style={{ width: 28, height: 28, padding: 0, borderRadius: 14, boxSizing: 'border-box', background: c.c, border: on ? `${LINE_W.ring}px solid ${SX.white}` : `${LINE_W.line}px solid ${SX.border}`, boxShadow: on ? `0 0 0 2px ${c.c}` : 'none', cursor: 'pointer' }} />
           })}
         </Popover>
       )}

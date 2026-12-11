@@ -31,6 +31,7 @@ import { slideOffColumn } from '../utils/slideOffColumn'   // (fill-columns-e)
 import { doFix } from '../utils/checkWords'   // (bom-setups B2) Check's Fix button
 import { useRowGroup } from '../utils/rowGroupTool'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, LINE_W } from '../theme/style.js'
 import { setGroupBays, rowBays } from '../utils/groupBays'   // (dealer-fixes-a 1)
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
@@ -225,7 +226,7 @@ export function RowGroupMain({ obj, newBeam, setNewBeam, rows }) {
   const name = obj.rowIndex != null ? `row ${obj.rowIndex}` : 'this row'
   return (
     <>
-      <div aria-label="Row group edit" style={{ padding: '8px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `1px solid ${C.divider}` }}>
+      <div aria-label="Row group edit" style={{ padding: '8px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `${LINE_W.line}px solid ${C.divider}` }}>
         <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Editing {name} · changes go to all {rows.length}</span>
         <BigFigure value={n(total)} unit="positions in group" />
       </div>
@@ -313,7 +314,7 @@ export function CheckCard() {
                 <span style={{ order: 3, flexBasis: '100%', display: 'flex', padding: '0 10px 8px' }}>
                   <button type="button" className="st-hov" aria-label={`Fix: ${it.fix}`} data-fix={issueKey(it)} title={`${it.fix.charAt(0).toUpperCase() + it.fix.slice(1)} — Ctrl+Z puts it back`}
                     onClick={() => doFix(useCanvasStore, it.fixAction)}
-                    style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, background: C.accent, color: '#FFFFFF', fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, background: C.accentBg, color: C.onAccent, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     Fix</button>
                 </span>
               )}
@@ -336,7 +337,7 @@ export function CheckCard() {
           )
         })}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', padding: '10px 16px', borderTop: `1px solid ${C.divider}`, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '10px 16px', borderTop: `${LINE_W.line}px solid ${C.divider}`, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, flexShrink: 0 }}>
         Click an item to zoom to it<span style={{ marginLeft: 'auto', fontFamily: MONO, color: C.text }}>{n(f.usable)} / {n(f.gross)}</span>
       </div>
     </div>

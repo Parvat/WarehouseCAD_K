@@ -20,13 +20,14 @@ import { Popover } from './Popover'
 import { SizeInput } from './textSizeCard'
 import { duplicateSelection, deleteSelection } from './selectionActions'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../theme/style.js'
 import { MoreMenu } from './SelectionBar'   // (stacking) ⋯ More: Send to back, Bring to front …
 
 const store = useCanvasStore
 const NAMES = { line: 'Line', rect: 'Rectangle', circle: 'Circle', polyline: 'Polyline', polygon: 'Polyline', text: 'Text', elbow: 'Elbow arrow', block_arrow: 'Block arrow' }
 /** (d2-arrows) a line with an arrowhead is an Arrow */
 const nameOf = (o) => (o.type === 'line' && endsOf(o) !== 'none' ? 'Arrow' : NAMES[o.type] || 'Shape')
-const INK = '#E8EAE6'
+const INK = SX.text
 // (d1-polish) 1 2 3 4 6 8 px, shown as line pictures — the bar's and the card's
 export const STROKE_WIDTHS = [1, 2, 3, 4, 6, 8]
 
@@ -47,7 +48,7 @@ export const PicSolid = ({ c = INK }) => svg(<line x1="3" y1="9" x2="15" y2="9" 
 export const PicDashed = ({ c = INK }) => svg(<g fill={c}><circle cx="4" cy="9" r="1.3" /><circle cx="9" cy="9" r="1.3" /><circle cx="14" cy="9" r="1.3" /></g>)
 export const PicWidths = ({ c = INK }) => svg(<g stroke={c} strokeLinecap="round"><line x1="3" y1="4.5" x2="15" y2="4.5" strokeWidth="1" /><line x1="3" y1="9" x2="15" y2="9" strokeWidth="2" /><line x1="3" y1="13.5" x2="15" y2="13.5" strokeWidth="3" /></g>)
 /** None — an empty square with a red slash. */
-export const PicNone = () => svg(<g><rect x="3.5" y="3.5" width="11" height="11" rx="1.5" fill="none" stroke={INK} strokeWidth="1.2" /><line x1="4.5" y1="13.5" x2="13.5" y2="4.5" stroke="#E5484D" strokeWidth="1.4" strokeLinecap="round" /></g>)
+export const PicNone = () => svg(<g><rect x="3.5" y="3.5" width="11" height="11" rx="1.5" fill="none" stroke={INK} strokeWidth="1.2" /><line x1="4.5" y1="13.5" x2="13.5" y2="4.5" stroke={SX.error} strokeWidth="1.4" strokeLinecap="round" /></g>)
 /** Tinted — a square filled with the fill colour. */
 export const PicTint = ({ c }) => svg(<rect x="3.5" y="3.5" width="11" height="11" rx="1.5" fill={c} stroke={INK} strokeWidth="1.2" />)
 /** Hatched — a square of 45° lines in the fill colour. */
@@ -67,7 +68,7 @@ export function WidthPick({ value, onPick, locked }) {
       <PicBtn btnRef={setEl} label="Stroke width" title={'Stroke width · ' + value + ' px'} haspopup="listbox" expanded={open} on={open} locked={locked} onClick={() => setOpen(o => !o)}><PicWidths /></PicBtn>
       {open && el && (
         <Popover anchor={el} onClose={close} role="listbox" label="Stroke widths"
-          style={{ padding: 4, display: 'flex', flexDirection: 'column', gap: 2, background: B.island, border: `1px solid ${B.line}`, borderRadius: 10, boxShadow: '0 10px 28px rgba(15,18,16,.28)' }}>
+          style={{ padding: 4, display: 'flex', flexDirection: 'column', gap: 2, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 10, boxShadow: SHADOW.float }}>
           {STROKE_WIDTHS.map(w => (
             <button key={w} type="button" role="option" aria-selected={value === w} aria-label={w + ' px'} title={w + ' px'} onClick={() => { onPick(w); close() }}
               style={{ width: 56, height: 28, border: 0, borderRadius: 6, padding: '0 8px', display: 'flex', alignItems: 'center', cursor: 'pointer', background: value === w ? B.active : 'transparent' }}>
@@ -99,7 +100,7 @@ function EndsPick({ objs, ids, locked }) {
       <PicBtn btnRef={setEl} label="End style" title={'End style · ' + END_LABELS[cur]} haspopup="listbox" expanded={open} on={open} locked={locked} onClick={() => setOpen(o => !o)}><PicEnds e={cur === 'none' ? 'none' : cur} /></PicBtn>
       {open && el && (
         <Popover anchor={el} onClose={close} role="listbox" label="End styles"
-          style={{ padding: 4, display: 'flex', gap: 2, background: B.island, border: `1px solid ${B.line}`, borderRadius: 10, boxShadow: '0 10px 28px rgba(15,18,16,.28)' }}>
+          style={{ padding: 4, display: 'flex', gap: 2, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 10, boxShadow: SHADOW.float }}>
           {['none', 'end', 'start', 'both'].map(e => (
             <button key={e} type="button" role="option" aria-selected={cur === e} aria-label={END_LABELS[e]} title={END_LABELS[e]} data-ends={e} onClick={() => { styleDrawn(store, ids, { ends: e }); close() }}
               style={{ width: 32, height: 32, border: 0, borderRadius: 8, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: cur === e ? B.active : 'transparent' }}>
@@ -127,7 +128,7 @@ function BlockGroup({ objs, ids, locked, gs }) {
   const o = objs[0]
   return (
     <>
-      <Swatch round="dot" label="Fill colour" value={o.fill || '#E07B22'} locked={locked} onPick={(c) => { if (c) styleDrawn(store, ids, { fill: c }) }} />
+      <Swatch round="dot" label="Fill colour" value={o.fill || CX.drawnFillDefault} locked={locked} onPick={(c) => { if (c) styleDrawn(store, ids, { fill: c }) }} />
       <span style={{ display: 'inline-flex', ...(locked ? { opacity: 0.45, pointerEvents: 'none' } : null) }}>
         <SizeInput inches={blockSize(o, gs)} aria="Block arrow size" options={BLOCK_SIZES} onCommit={(v) => { if (v > 0) styleDrawn(store, ids, { size: v, bodyW: undefined }) }} />
       </span>
@@ -161,7 +162,7 @@ const LockDupDel = ({ locked, obj }) => (
 /** (drag-perf-bar) The stroke colour — first in the bar, beside the fill colour. */
 function StrokeColour({ objs, ids, locked }) {
   const o = objs[0], set = (u) => styleDrawn(store, ids, u)
-  return <Swatch round="ring" label="Stroke colour" value={o.stroke || '#1F2321'} locked={locked} onPick={(c) => set({ stroke: c || '#1F2321' })} />
+  return <Swatch round="ring" label="Stroke colour" value={o.stroke || SX.panel} locked={locked} onPick={(c) => set({ stroke: c || SX.panel })} />
 }
 /** Stroke width · solid · dashed. */
 function StrokeGroup({ objs, ids, locked }) {
@@ -179,12 +180,12 @@ function StrokeGroup({ objs, ids, locked }) {
  *  Fill is None, it switches Fill to Tinted in the same undo step. */
 function FillGroup({ objs, ids, locked }) {
   const o = objs[0], set = (u) => styleDrawn(store, ids, u)
-  const colour = o.fill || o.stroke || '#1F2321', seen = onDark(colour)
+  const colour = o.fill || o.stroke || SX.panel, seen = onDark(colour)
   const on = !o.noFill && !!o.fill, kind = !on ? 'none' : o.fillStyle === 'hatch' ? 'hatch' : 'tint'
   return (
     <>
       <PicBtn label="No fill" title="None — outline only" on={kind === 'none'} locked={locked} onClick={() => set({ noFill: true })}><PicNone /></PicBtn>
-      <PicBtn label="Tinted" title="Tinted — a light wash of the fill colour" on={kind === 'tint'} locked={locked} onClick={() => set(q => ({ fill: q.fill || colour, noFill: false, fillStyle: 'tint' }))}><PicTint c={seen === colour ? colour : '#4A514D'} /></PicBtn>
+      <PicBtn label="Tinted" title="Tinted — a light wash of the fill colour" on={kind === 'tint'} locked={locked} onClick={() => set(q => ({ fill: q.fill || colour, noFill: false, fillStyle: 'tint' }))}><PicTint c={seen === colour ? colour : SX.border} /></PicBtn>
       <PicBtn label="Hatched" title="Hatched — 45° lines in the fill colour" on={kind === 'hatch'} locked={locked} onClick={() => set(q => ({ fill: q.fill || colour, noFill: false, fillStyle: 'hatch' }))}><PicHatch c={seen} /></PicBtn>
     </>
   )
@@ -193,7 +194,7 @@ function FillGroup({ objs, ids, locked }) {
  *  use; picked while Fill is None, it switches Fill to Tinted in the same undo step. */
 function FillColour({ objs, ids, locked }) {
   const o = objs[0], set = (u) => styleDrawn(store, ids, u)
-  const colour = o.fill || o.stroke || '#1F2321'
+  const colour = o.fill || o.stroke || SX.panel
   return <Swatch round="dot" label="Fill colour" value={colour} locked={locked} onPick={(c) => { if (c) set(q => (!q.noFill && q.fill ? { fill: c } : { fill: c, noFill: false, fillStyle: 'tint' })) }} />
 }
 

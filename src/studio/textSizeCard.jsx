@@ -14,7 +14,8 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { TEXT_TYPES, TEXT_TYPE_KEYS, MIN_TEXT_IN, MAX_TEXT_IN, useTextSizes, textInches } from '../utils/textSizes'
 import { serializeScene, autoSave } from '../utils/saveLoad'
 import { Sec, Field, fieldBox, Btn } from './cardParts'
-import { T_FS, T_FW } from './type.js'
+import { T_FS, T_FW, T_HEADING } from './type.js'
+import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
 
 /** The sizes the dropdown offers (inches of text height). */
 export const SIZE_OPTIONS = [6, 8, 9, 10, 12, 14, 18, 24, 36, 48, 72]
@@ -96,7 +97,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
     <span ref={wrap} style={{ position: 'relative', display: 'inline-flex', width }}>
       <input ref={input} type="text" inputMode="decimal" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="none"
         aria-label={aria} value={text} placeholder={placeholder} className="st-field" aria-invalid={bad || undefined}
-        style={{ ...fieldBox(false), width: '100%', paddingRight: 22, ...inputStyle, ...(bad ? { outline: '1px solid #E5484D' } : null) }}
+        style={{ ...fieldBox(false), width: '100%', paddingRight: 22, ...inputStyle, ...(bad ? { outline: `${LINE_W.line}px solid ${SX.error}` } : null) }}
         onChange={e => setText(e.target.value)}
         onClick={() => { if (!open) openList() }}
         onBlur={() => { if (!open) done() }}
@@ -116,17 +117,17 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (open) { setOpen(false); return } setText(show); setBad(false); e.currentTarget.blur() }
         }} />
       <button type="button" tabIndex={-1} aria-label={aria + ' sizes'} onMouseDown={e => e.preventDefault()} onClick={() => (open ? setOpen(false) : openList())}
-        style={{ position: 'absolute', right: 2, top: 0, bottom: 0, width: 20, padding: 0, border: 0, background: 'transparent', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, cursor: 'pointer' }}>▾</button>
+        style={{ position: 'absolute', right: 2, top: 0, bottom: 0, width: 20, padding: 0, border: 0, background: 'transparent', color: SX.text2, fontSize: T_FS.label, fontWeight: T_FW.label, cursor: 'pointer' }}>▾</button>
       {open && pos && popHost() && createPortal(
         <div role="listbox" id={listId} aria-label={aria + ' sizes'} data-size-list data-card-dark
           style={{ position: 'fixed', left: pos.left, top: pos.top, width: Math.max(pos.width, 64), zIndex: 400, padding: 4, display: 'flex', flexDirection: 'column',
-            background: '#1F2321', border: '1px solid #323835', borderRadius: 8, boxShadow: '0 8px 24px rgba(15,18,16,.28)' }}>
+            background: SX.panel, border: `${LINE_W.line}px solid ${SX.divider}`, borderRadius: 8, boxShadow: SHADOW.float }}>
           {options.map((v, i) => {
             const cur = v === inches, lit = i === hi
             return (
               <div key={v} role="option" aria-selected={cur} data-size={v} onMouseDown={e => e.preventDefault()} onClick={() => pick(v)} onMouseEnter={() => setHi(i)}
                 style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value,
-                  fontFamily: "'JetBrains Mono', monospace", color: cur ? '#7BD3A4' : '#E8EAE6', background: cur ? '#2E4A3C' : lit ? '#2A2F2C' : 'transparent' }}>
+                  fontFamily: 'var(--font-ui)', color: cur ? SX.onText : SX.text, background: cur ? SX.onBg : lit ? SX.field : 'transparent' }}>
                 {format(v)}
               </div>
             )
@@ -134,7 +135,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
           {custom && (
             <div role="option" aria-selected={!options.includes(inches)} data-size="custom" onMouseDown={e => e.preventDefault()}
               onClick={() => { setOpen(false); setText(''); setBad(false); setTimeout(() => input.current?.focus(), 0) }}
-              style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, color: !options.includes(inches) ? '#7BD3A4' : '#E8EAE6' }}>
+              style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, color: !options.includes(inches) ? SX.onText : SX.text }}>
               Custom
             </div>
           )}
@@ -150,13 +151,13 @@ export function TextSizePanel() {
   const setSize = useTextSizes(s => s.setSize), resetAll = useTextSizes(s => s.resetAll)
   return (
     <div role="group" aria-label="Text size" data-text-size-panel style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 6px 2px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 28, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#9AA29C' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 28, ...T_HEADING }}>
         <span>Text size</span>
         <button type="button" aria-label="Reset text sizes" disabled={!Object.keys(sizes).length} onClick={() => { resetAll(); save() }}
-          style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, textTransform: 'none', letterSpacing: 0, color: Object.keys(sizes).length ? '#7BD3A4' : '#4A514D' }}>Reset</button>
+          style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, textTransform: 'none', letterSpacing: 0, color: Object.keys(sizes).length ? SX.onText : SX.border }}>Reset</button>
       </div>
       {TEXT_TYPE_KEYS.map(k => (
-        <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px', alignItems: 'center', gap: 8, minHeight: 30, fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>
+        <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px', alignItems: 'center', gap: 8, minHeight: 30, fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.text }}>
           <span style={{ minWidth: 0 }}>{TEXT_TYPES[k].name}</span>
           <SizeInput inches={sizes[k] || TEXT_TYPES[k].inches} aria={TEXT_TYPES[k].name + ' text size'} placeholder={sizeText(TEXT_TYPES[k].inches)}
             onCommit={(v) => { setSize(k, v == null ? null : v); save() }} />

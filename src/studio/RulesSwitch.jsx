@@ -10,6 +10,7 @@ import { projectOf, withProject, newProject, openSetup } from '../utils/project'
 import { runLayoutCheck } from '../utils/layoutCheck'
 import { textOwnsKey } from '../utils/typing'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
 
 /** Make set `id` the layout's (one undo) and run Check again. */
 export function switchRuleSet(store, id) {
@@ -52,9 +53,9 @@ export function RulesSwitch() {
       </button>
       {open && (
         <Popover anchor={btn.current} onClose={() => setOpen(false)} role="listbox" label="Rule sets" width={200}
-          style={{ background: '#1F2321', border: '1px solid #323835', borderRadius: 8, padding: 4, boxShadow: '0 10px 30px rgba(0,0,0,.35)' }}>
+          style={{ background: SX.panel, border: `${LINE_W.line}px solid ${SX.divider}`, borderRadius: 8, padding: 4, boxShadow: SHADOW.float }}>
           {items.map((it, i) => it.edit
-            ? <div key="edit" style={{ borderTop: `1px solid ${C.divider}`, marginTop: 4, paddingTop: 4 }}>
+            ? <div key="edit" style={{ borderTop: `${LINE_W.line}px solid ${C.divider}`, marginTop: 4, paddingTop: 4 }}>
                 <div role="option" aria-selected={hi === i} data-rules-edit onMouseEnter={() => setHi(i)} onClick={() => pick(it)}
                   style={{ height: 28, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>Edit rules…</div>
               </div>

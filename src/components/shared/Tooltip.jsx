@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import ReactDOM from 'react-dom'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { SHADOW, LINE_W } from '../../theme/style.js'
 
 export function Tooltip({ children, content }) {
   const [pos, setPos] = useState(null)
@@ -39,7 +40,7 @@ export function Tooltip({ children, content }) {
           transform: 'translateY(-50%)',
           zIndex: 9999,
           background: 'var(--surface2)',
-          border: '1px solid var(--border2)',
+          border: `${LINE_W.line}px solid var(--border2)`,
           borderRadius: 4,
           padding: '4px 8px',
           fontSize: T_FS.label, fontWeight: T_FW.label,
@@ -47,7 +48,7 @@ export function Tooltip({ children, content }) {
           color: 'var(--text)',
           whiteSpace: 'nowrap',
           pointerEvents: 'none',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+          boxShadow: SHADOW.float,
         }}>
           {content}
         </div>,

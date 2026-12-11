@@ -44,7 +44,7 @@ export function TextBody() {
         </Field>
         <Labeled label="Style">
           <Seg options={[
-            style('bold',      'Bold',      'B', { fontWeight: 600 }),
+            style('bold',      'Bold',      'B', { fontWeight: T_FW.title }),
             style('italic',    'Italic',    'I', { fontStyle: 'italic' }),
             style('underline', 'Underline', 'U', { textDecoration: 'underline' }),
           ]} />

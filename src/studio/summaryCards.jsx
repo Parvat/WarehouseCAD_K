@@ -25,6 +25,7 @@ import { Icon } from './Icon'
 import { useViewPrefs } from './viewPrefs'
 import { textLz } from '../utils/textSizes'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, LINE_W } from '../theme/style.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* Summary follows selection (STUDIO.md §7a): the right card's Properties tab shows the layout's figures under whatever is
@@ -35,14 +36,14 @@ import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (dr
    muted caption, mono numbers, 12px padding, a #2E3431 line between them. A click on Lost lights the racks that lose
    positions on the plan (Check layout's highlight: it stays until the next click on the canvas). */
 
-export const LOST_COLOR = '#FFB4A3'
+export const LOST_COLOR = SX.errorDotText
 const n = (v) => (v ?? 0).toLocaleString('en-US')
 const plural = (k, w) => `${n(k)} ${w}${k === 1 ? '' : 's'}`
 
 /** A summary block: the caption, then its lines. */
 export function Block({ label, aria, children, last }) {
   return (
-    <div aria-label={aria || label} data-summary-block={aria || label} style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8, borderBottom: last ? 'none' : `1px solid ${C.divider}`, minWidth: 0 }}>
+    <div aria-label={aria || label} data-summary-block={aria || label} style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8, borderBottom: last ? 'none' : `${LINE_W.line}px solid ${C.divider}`, minWidth: 0 }}>
       <Caption>{label}</Caption>
       {children}
     </div>
@@ -52,7 +53,7 @@ export function Block({ label, aria, children, last }) {
 export function Line({ label, value, sum, muted, swatch, children }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: T_FS.value, fontWeight: T_FW.value }}>
-      {swatch !== undefined && <span style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: swatch || 'transparent', border: swatch ? 'none' : `1px solid ${C.separator}` }} />}
+      {swatch !== undefined && <span style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: swatch || 'transparent', border: swatch ? 'none' : `${LINE_W.line}px solid ${C.separator}` }} />}
       <span style={{ color: C.muted, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{label}</span>
       <span data-sum={sum} style={{ marginLeft: 'auto', fontFamily: muted ? undefined : MONO, color: muted ? C.muted : C.strong, whiteSpace: 'nowrap' }}>{children ?? value}</span>
     </div>
@@ -105,7 +106,7 @@ export function StorageBlock({ f, objects, last }) {
       </div>
       {/* usable vs lost */}
       <div aria-label="Usable vs lost" style={{ display: 'flex', height: 4, borderRadius: 2, overflow: 'hidden', background: C.inset }}>
-        {tot > 0 && <span style={{ width: `${(Math.max(0, f.usable) / tot) * 100}%`, background: C.accent }} />}
+        {tot > 0 && <span style={{ width: `${(Math.max(0, f.usable) / tot) * 100}%`, background: C.accentBg }} />}
         {tot > 0 && <span style={{ width: `${(f.lost / tot) * 100}%`, background: LOST_COLOR }} />}
       </div>
       <Caption>Lost to</Caption>
@@ -195,7 +196,7 @@ export function AislesBlock({ objects, gs, profile, rackIds = null, section = nu
       <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Equipment</span>
       {a.equip.map(e => (
         <span key={e.text} data-equipment data-design-note={e.note && /^Designed/.test(e.text) ? '' : undefined}
-          style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: e.note ? '#F2C77A' : C.strong }}>{e.text}</span>
+          style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: e.note ? SX.warnDotText : C.strong }}>{e.text}</span>
       ))}
     </Block>
   )
@@ -226,9 +227,9 @@ export function SummaryFold({ children }) {
   const open = useViewPrefs(s => s.summaryOpen)
   return (
     // (open, its last block's own line closes it)
-    <div role="group" aria-label="Summary fold" style={{ display: 'flex', flexDirection: 'column', borderBottom: open ? 'none' : `1px solid ${C.divider}` }}>
+    <div role="group" aria-label="Summary fold" style={{ display: 'flex', flexDirection: 'column', borderBottom: open ? 'none' : `${LINE_W.line}px solid ${C.divider}` }}>
       <button type="button" className="st-hov" aria-expanded={open} aria-label="Summary" onClick={() => useViewPrefs.getState().setSummaryOpen(!open)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, borderBottom: open ? `1px solid ${C.divider}` : 'none', background: 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer' }}>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, borderBottom: open ? `${LINE_W.line}px solid ${C.divider}` : 'none', background: 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ flex: 1 }}>Summary</span>
         <span style={{ display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
       </button>
@@ -247,7 +248,7 @@ export function LayoutSummary() {
   const each = useMemo(() => buildingsOf(objects).map(b => { const s = scopeFigures(D, { rackIds: b.rackIds }); return { id: b.id, title: buildingTitle(b), positions: s.positions, usable: s.usable } }), [D, objects])
   return (
     <div aria-label="Layout summary" style={{ display: 'contents' }}>
-      {each.length > 0 && <div data-summary-block="Buildings" style={{ padding: '12px 16px', borderBottom: `1px solid ${C.divider}` }}><BuildingRows list={each} caption="Buildings" /></div>}
+      {each.length > 0 && <div data-summary-block="Buildings" style={{ padding: '12px 16px', borderBottom: `${LINE_W.line}px solid ${C.divider}` }}><BuildingRows list={each} caption="Buildings" /></div>}
       <StorageBlock f={f} objects={objects} />
       <BuildingBlock objects={objects} T={T} gs={gs} />
       <RackingBlock f={f} T={T} show={['lines', 'bays', 'frames', 'elevations']} />

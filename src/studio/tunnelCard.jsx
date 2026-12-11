@@ -7,6 +7,7 @@ import { typeAt } from '../utils/elevations'
 import { elevationLayout, toSVG } from '../utils/elevationDrawing'
 import { Head, Sec, Field, NumInput, TextInput, Row, Hint, Btn, C, MONO } from './cardParts'
 import { T_FS, T_FW } from './type.js'
+import { C as SX } from '../theme/style.js'
 
 const feetOf = (t) => parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"').replace(/\s*ft\s*/g, "'").replace(/\s*in\s*/g, '"'))
 
@@ -35,7 +36,7 @@ export function TunnelCard() {
         </Field>
         <Row label="Result"><span data-tunnel-keeps style={{ fontFamily: MONO, color: C.strong, fontSize: T_FS.value, fontWeight: T_FW.value }}>{tunnelWords({ n: t.n, keeps })}</span></Row>
         <Row label="Rows"><span data-tunnel-rows style={{ fontFamily: MONO, color: C.strong, fontSize: T_FS.value, fontWeight: T_FW.value }}>{rows} rows · {bays} bays</span></Row>
-        {svg && <div aria-label="Tunnel elevation" data-tunnel-elevation style={{ background: '#FFFFFF', borderRadius: 8, padding: 4 }} dangerouslySetInnerHTML={{ __html: svg }} />}
+        {svg && <div aria-label="Tunnel elevation" data-tunnel-elevation style={{ background: SX.white, borderRadius: 8, padding: 4 }} dangerouslySetInnerHTML={{ __html: svg }} />}
         <Hint>Drag it along the run to move it a bay at a time. Its frames stay; the levels above it are kept.</Hint>
         <Btn kind="ghost" aria-label="Delete tunnel" title="Delete (Del) — the levels and the row's bay length come back" onClick={() => deleteTunnel(useCanvasStore, t)}>Delete</Btn>
       </Sec>

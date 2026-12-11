@@ -2,8 +2,9 @@ import { useCanvasStore } from '../../store/useCanvasStore'
 import { useShallow } from 'zustand/react/shallow'
 import { C, MONO, SecLabel, Btn, IconBtn, Hint } from '../../studio/cardParts'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { CX } from '../../theme/style.js'
 
-const COLORS = ['#4a9eff','#22c55e','#f0b429','#a855f7','#ef4444','#ec4899','#14b8a6']
+const COLORS = CX.labelColours
 
 /* Zone labels — a body for the card's "More" fold. The dot keeps the label's own colour (data). */
 export function LabelsBody() {

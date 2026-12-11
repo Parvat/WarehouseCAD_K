@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useCanvasStore } from '../../../store/useCanvasStore'
 import { LABEL_SIZES, LABEL_SIZE_NAMES, MIN_LABEL_IN, MAX_LABEL_IN } from '../../../render/labelSize'
 import { C, fieldBox, Seg, Btn, SecLabel, Hint } from '../../../studio/cardParts'
+import { C as SX, LINE_W } from '../../../theme/style.js'
 
 /* ── An aisle's own label size ────────────────────────────────────────────────
    Selected aisles can override the global Label size for their own width
@@ -84,10 +85,10 @@ export function AisleLabelSize({ ids }) {
         <input type="text" value={text} placeholder="custom (inches)" aria-label="Custom aisle label size (inches)" className="st-field"
           onChange={e => { setText(e.target.value); setBad(false) }}
           onKeyDown={e => { if (e.key === 'Enter') applyCustom() }}
-          style={{ ...fieldBox(), flex: 1, ...(bad ? { boxShadow: `inset 0 0 0 1px ${C.danger}` } : null) }} />
+          style={{ ...fieldBox(), flex: 1, ...(bad ? { boxShadow: `inset 0 0 0 ${LINE_W.mid}px ${SX.error}` } : null) }} />
         <Btn kind="inset" onClick={applyCustom} style={{ height: 30, padding: '0 12px', borderRadius: 6 }}>Set</Btn>
       </div>
-      {bad && <Hint style={{ color: C.danger }}>{MIN_LABEL_IN}–{MAX_LABEL_IN} in, e.g. 30 or 2.5'</Hint>}
+      {bad && <span role="alert" className="sx-field-msg">{MIN_LABEL_IN}–{MAX_LABEL_IN} in, e.g. 30 or 2.5'</span>}
       <Hint>{status}</Hint>
       <Btn kind="ghost" style={{ width: '100%', ...(current === undefined ? { color: C.faint, cursor: 'not-allowed' } : null) }} disabled={current === undefined}
         title={current === undefined ? 'Pick one size for the selection first' : 'Give every aisle this label size'}

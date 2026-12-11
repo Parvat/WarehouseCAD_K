@@ -8,6 +8,7 @@ import { ExportCheckDialog } from '../components/RightPanel/LayoutCheckPanel'
 import { useViewPrefs } from './viewPrefs'
 import { Icon } from './Icon'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW } from '../theme/style.js'
 
 /* (zones-fix) Generate / Regenerate and Export: the foot of the left tool bar (the rail), under a divider — was the
    floating `left-actions` island above the bottom-left bar (round2), before that the top-right bar. The rail is 48 wide:
@@ -20,7 +21,7 @@ const RACK = /^rack_/
 /* the hover hint to the right of a rail button: the tool pill's hint (green, white text) */
 function RailHint({ label }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', left: 'calc(100% + 10px)', top: '50%', transform: 'translateY(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', borderRadius: 13, background: '#2E7D5B', color: '#FFFFFF', fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: '0 6px 16px rgba(15,18,16,.2)', pointerEvents: 'none', zIndex: 5 }}>
+    <span role="tooltip" style={{ position: 'absolute', left: 'calc(100% + 10px)', top: '50%', transform: 'translateY(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', borderRadius: 13, background: SX.accent, color: SX.white, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: SHADOW.float, pointerEvents: 'none', zIndex: 5 }}>
       {label}
     </span>
   )
@@ -39,14 +40,14 @@ export function RailActions() {
       <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
         <button type="button" aria-label={genLabel} aria-pressed={on} disabled={!!blocked} title={blocked || undefined}
           onClick={() => useViewPrefs.getState().setCard(on ? 'tabs' : 'generate')}
-          style={{ width: 36, height: 36, border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+          style={{ width: 36, height: 36, border: 0, borderRadius: 6, background: on ? SX.onBg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
           <Icon name="Generate" active />
         </button>
         {hover && !blocked && <RailHint label={genLabel} />}
       </div>
       <ExportCheckDialog onExport={exportAsPDF} />
       <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
-        style={{ width: 44, height: 32, padding: 0, border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
+        style={{ width: 44, height: 32, padding: 0, border: 0, borderRadius: 6, background: SX.accent, color: SX.panel, fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
     </div>
   )
 }

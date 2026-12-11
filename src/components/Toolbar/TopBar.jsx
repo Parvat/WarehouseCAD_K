@@ -14,6 +14,7 @@ import { textOwnsKey } from '../../utils/typing'
 import { useGenFields, startOverLayout } from '../../utils/genFields'
 import { useRules } from '../../rules/useRules'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { C as SX, LINE_W } from '../../theme/style.js'
 
 /* The layout menu (Studio, STUDIO.md §1: the project name ▾ in the top-left island opens it). It holds everything the
    old top bar's "Settings and more" menu held — File, Edit, View, Standards, Appearance — so no action is lost while
@@ -43,7 +44,7 @@ function MenuGroup({ label, children, first }) {
   return (
     <div role="group" aria-label={label} style={{
       padding:'14px 12px',
-      borderTop: first ? 'none' : '0.5px solid var(--border)',
+      borderTop: first ? 'none' : `${LINE_W.line}px solid var(--border)`,
     }}>
       <MenuLabel>{label}</MenuLabel>
       {children}
@@ -180,7 +181,7 @@ export function LayoutMenu({ onClose, onRules, onHub, style }) {
   return (
     <div role="menu" aria-label="Layout menu" ref={menuBox} onKeyDown={onMenuKey} style={{
       position:'fixed', width:296, zIndex:160,
-      background:C.bg, border:`0.5px solid ${C.border}`, borderRadius:12,
+      background:C.bg, border:`${LINE_W.line}px solid ${C.border}`, borderRadius:12,
       boxShadow:'var(--shadow)', color:C.text, fontFamily:'var(--font-ui)',
       maxHeight:'calc(100vh - 90px)', overflowY:'auto', ...style,
     }}>
@@ -195,8 +196,8 @@ export function LayoutMenu({ onClose, onRules, onHub, style }) {
             <div role="group" aria-label="Start over with a new building" style={{ padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: C.text }}>
               <span>Everything in this layout goes. A new {gen.widthFt}′ × {gen.lengthFt}′ building is drawn and generated (the Generate card's size).</span>
               <span style={{ display: 'flex', gap: 6 }}>
-                <button type="button" role="menuitem" onClick={() => setConfirmStart(false)} style={{ flex: 1, height: 28, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                <button type="button" role="menuitem" onClick={startOver} style={{ flex: 1, height: 28, borderRadius: 6, border: 0, background: 'var(--red, #C0452A)', color: '#fff', cursor: 'pointer', fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: 'inherit' }}>Start over</button>
+                <button type="button" role="menuitem" onClick={() => setConfirmStart(false)} style={{ flex: 1, height: 28, borderRadius: 6, border: `${LINE_W.line}px solid var(--border)`, background: 'transparent', color: 'inherit', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                <button type="button" role="menuitem" onClick={startOver} style={{ flex: 1, height: 28, borderRadius: 6, border: 0, background: "var(--red)", color: SX.white, cursor: 'pointer', fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: 'inherit' }}>Start over</button>
               </span>
             </div>
           )}

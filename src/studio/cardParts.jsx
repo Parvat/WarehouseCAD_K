@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
-import { T_FS, T_FW } from './type.js'
+import { T_FS, T_FW, T_FONT, T_HEADING } from './type.js'
+import { C as SX, LINE_W } from '../theme/style.js'
 import { useUnits, isDefaultUnits, parseLength, fmtLength } from '../utils/units'   // (units)
 
 /* The right card's parts (STUDIO.md §3, §5; every value from design/studio/Studio.dc.html — C1 props, C5 check,
@@ -15,16 +16,19 @@ import { useUnits, isDefaultUnits, parseLength, fmtLength } from '../utils/units
      Totals — the Layout figures; Tag — a level tag; Note — a message box; Fold — a collapsible section
    Fields are written on Enter / blur exactly as before; being edited = a 1px select border (#2E7D5B). */
 
+/* (style-pass) the Studio names, now design/STYLE.md's values (src/theme/style.js): `accent` is the on / positive text
+   (#BDF2CF), `accentBg` the accent fill (Export, Apply, a switch on — #3FA66B) with `onAccent` on it. */
 export const C = {
-  island: '#1F2321', inset: '#2A2F2C', divider: '#2E3431', separator: '#3A403C', active: '#2E4A3C',
-  strong: '#F2F4F1', text: '#E8EAE6', icon: '#C9CEC9', muted: '#9AA29C', faint: '#7E8680',
-  accent: '#7BD3A4', onAccent: '#0F2A1F', select: '#2E7D5B', danger: '#FF9C86',
+  island: SX.panel, inset: SX.field, divider: SX.divider, separator: SX.border, active: SX.onBg,
+  strong: SX.text, text: SX.text, icon: SX.iconIdle, muted: SX.text2, faint: SX.label,
+  accent: SX.onText, accentBg: SX.accent, onAccent: SX.panel, select: SX.select, danger: SX.errorDotText,
 }
-export const MONO = "'JetBrains Mono', monospace"
+/** (style-pass) numbers are Inter with tabular figures (STYLE.md §2: one face) — the name stays for its callers */
+export const MONO = T_FONT
 export const LEVEL = {
-  error:   { bg: '#4A231B', fg: '#FFB4A3', title: '#FFD9CF', label: 'Error' },
-  warning: { bg: '#3A2E17', fg: '#F2C77A', label: 'Warning' },
-  note:    { bg: '#1E2E4A', fg: '#A9C4FF', label: 'Note' },
+  error:   { bg: SX.errorDotBg, fg: SX.errorDotText, title: SX.errorDotText, label: 'Error' },
+  warning: { bg: SX.warnDotBg, fg: SX.warnDotText, label: 'Warning' },
+  note:    { bg: SX.infoDotBg, fg: SX.infoDotText, label: 'Note' },
 }
 
 /** The card's top block (C1): the caption line, then whatever follows (the big figure). */
@@ -32,7 +36,7 @@ export const LEVEL = {
  *  (studio/CardLock.jsx; doors-edit round: every object type's card head has one). */
 export function Head({ caption, children, last, right }) {
   return (
-    <div style={{ padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: last ? 'none' : `1px solid ${C.divider}` }}>
+    <div style={{ padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: last ? 'none' : `${LINE_W.line}px solid ${C.divider}` }}>
       {right
         ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{caption}</span>{right}</div>
         : caption != null && <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{caption}</span>}
@@ -55,7 +59,7 @@ export function BigFigure({ value, unit, right }) {
 /** A card block: padding 12px 16px, a 1px line under it unless it is the last. */
 export function Sec({ children, gap = 10, last, label, style, ...rest }) {
   return (
-    <div {...rest} style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap, borderBottom: last ? 'none' : `1px solid ${C.divider}`, minWidth: 0, ...style }}>
+    <div {...rest} style={{ padding: '12px 16px', display: 'flex', flexDirection: 'column', gap, borderBottom: last ? 'none' : `${LINE_W.line}px solid ${C.divider}`, minWidth: 0, ...style }}>
       {label != null && <SecLabel>{label}</SecLabel>}
       {children}
     </div>
@@ -63,7 +67,7 @@ export function Sec({ children, gap = 10, last, label, style, ...rest }) {
 }
 export const SecLabel = ({ children }) => <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{children}</span>
 /** A summary block's caption (STUDIO.md §7a Summary): 11px, uppercase, muted. */
-export const Caption = ({ children }) => <span data-caption style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase' }}>{children}</span>
+export const Caption = ({ children }) => <span data-caption style={{ ...T_HEADING }}>{children}</span>
 export const Hint = ({ children, style }) => <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, ...style }}>{children}</span>
 
 export const Grid2 = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{children}</div>
@@ -72,7 +76,7 @@ export const Grid2 = ({ children }) => <div style={{ display: 'grid', gridTempla
 export const fieldBox = (words = false) => ({
   height: 30, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: 6,
   background: C.inset, color: C.strong, outline: 'none',
-  ...(words ? { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value } : { fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }),
+  ...(words ? { fontFamily: 'var(--font-ui)', fontSize: T_FS.value, fontWeight: T_FW.value } : { fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }),
 })
 
 /** Label above, field below (C1 Bays / Beam, C6 Width / Length). */
@@ -184,8 +188,8 @@ export function Row({ label, children, title }) {
 export function Toggle({ on, onClick, label }) {
   return (
     <button type="button" role="switch" aria-checked={!!on} aria-label={label} onClick={onClick}
-      style={{ width: 30, height: 18, borderRadius: 9, border: 0, padding: 0, flexShrink: 0, position: 'relative', cursor: 'pointer', background: on ? C.accent : C.separator }}>
-      <span style={{ position: 'absolute', top: 2, ...(on ? { right: 2 } : { left: 2 }), width: 14, height: 14, borderRadius: 7, background: on ? C.onAccent : C.icon }} />
+      style={{ width: 30, height: 18, borderRadius: 9, border: 0, padding: 0, flexShrink: 0, position: 'relative', cursor: 'pointer', background: on ? C.accentBg : C.separator }}>
+      <span style={{ position: 'absolute', top: 2, ...(on ? { right: 2 } : { left: 2 }), width: 14, height: 14, borderRadius: 7, background: on ? SX.white : C.icon }} />
     </button>
   )
 }
@@ -214,10 +218,10 @@ export function Seg({ options, value, onChange, aria, mono = false }) {
 /** Card buttons, 36 high, radius 8: primary (accent), ghost (separator line), inset, danger (ghost, danger text). */
 export function Btn({ kind = 'ghost', children, style, ...rest }) {
   const k = {
-    primary: { border: 0, background: C.accent, color: C.onAccent, fontWeight: T_FW.button },
-    ghost:   { border: `1px solid ${C.separator}`, background: 'transparent', color: C.text },
+    primary: { border: 0, background: C.accentBg, color: C.onAccent, fontWeight: T_FW.button },
+    ghost:   { border: `${LINE_W.line}px solid ${C.separator}`, background: 'transparent', color: C.text },
     inset:   { border: 0, background: C.inset, color: C.text },
-    danger:  { border: `1px solid ${C.separator}`, background: 'transparent', color: C.danger },
+    danger:  { border: `${LINE_W.line}px solid ${C.separator}`, background: 'transparent', color: C.danger },
   }[kind]
   /* hover: a secondary / inset / danger button turns the inset fill; the mint primary does not change (studio.css .st-hov) */
   return <button type="button" className={kind === 'primary' ? undefined : 'st-hov'} {...rest} style={{ height: 36, padding: '0 14px', borderRadius: 8, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', ...k, ...style }}>{children}</button>
@@ -264,7 +268,7 @@ export const Note = ({ level = 'note', children, style, ...rest }) => (
 export function Fold({ title, children, defaultOpen = false, aria, last, gap = 10 }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div role="group" aria-label={aria || title} style={{ borderBottom: last ? 'none' : `1px solid ${C.divider}` }}>
+    <div role="group" aria-label={aria || title} style={{ borderBottom: last ? 'none' : `${LINE_W.line}px solid ${C.divider}` }}>
       <button type="button" className="st-hov" aria-expanded={open} onClick={() => setOpen(o => !o)}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, background: 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ flex: 1 }}>{title}</span>

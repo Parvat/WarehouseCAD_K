@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
 import { anchorPlace } from './Popover'
-import { T_FS, T_FW } from './type.js'
+import { T_FS, T_FW, T_FONT } from './type.js'
+import { C as SX, SHADOW, SPACE, STATE, LINE_W } from '../theme/style.js'
 
 /* ── The bars' parts (STUDIO.md §1, §4, §5; design/studio/Studio.dc.html — the selection bars C1 / C6, the mode bars
    C8 / C9 / C10, the notice C6). Values copied from the mockup; icons from §9 only (src/studio/iconData.js, 24px).
@@ -14,16 +15,18 @@ import { T_FS, T_FW } from './type.js'
      Menu      — the dark dropdown menu (the layout menu's look, C14), portalled over everything
      NoticePill— the notice above the tool pill (C6): message, Undo, ✕ — radius 10, 36 high */
 
+/* (style-pass) the Studio names, now design/STYLE.md's values (src/theme/style.js) — `accent` the on text, `accentBg` the fill */
 export const B = {
-  island: '#1F2321', line: '#323835', inset: '#2A2F2C', separator: '#3A403C', active: '#2E4A3C',
-  strong: '#F2F4F1', text: '#E8EAE6', icon: '#C9CEC9', muted: '#9AA29C', accent: '#7BD3A4', onAccent: '#0F2A1F',
-  danger: '#FF9C86', warnBg: '#3A2E17', warnFg: '#F2C77A', errFg: '#FFB4A3',
+  island: SX.panel, line: SX.divider, inset: SX.field, separator: SX.border, active: SX.onBg,
+  strong: SX.text, text: SX.text, icon: SX.iconIdle, muted: SX.text2, accent: SX.onText, accentBg: SX.accent, onAccent: SX.panel,
+  danger: SX.errorDotText, warnBg: SX.warnDotBg, warnFg: SX.warnDotText, errFg: SX.errorDotText,
 }
-export const MONO = "'JetBrains Mono', monospace"
-export const PJS = "'Plus Jakarta Sans', system-ui, sans-serif"
+/** (style-pass) one face, Inter (STYLE.md §2); numbers take tabular figures */
+export const MONO = T_FONT
+export const PJS = T_FONT
 export const pill = {
-  display: 'flex', alignItems: 'center', gap: 2, padding: 4, background: B.island, border: `1px solid ${B.line}`, borderRadius: 12,
-  boxShadow: '0 10px 28px rgba(15,18,16,.22)', fontFamily: PJS, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, whiteSpace: 'nowrap', lineHeight: 'normal',
+  display: 'flex', alignItems: 'center', gap: 2, padding: 4, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 12,
+  boxShadow: SHADOW.float, fontFamily: PJS, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, whiteSpace: 'nowrap', lineHeight: 'normal',
 }
 /** A mode bar (C8–C10): top 76, centred as the mockup places it (translateX(-62%)), padding 5 6 5 12, gap 6. */
 export const modePill = { ...pill, position: 'fixed', left: '50%', top: 76, transform: 'translateX(-62%)', zIndex: 150, gap: 6, padding: '5px 6px 5px 12px' }
@@ -68,7 +71,7 @@ export function Seg({ aria, options }) {
 /** A 28h text button in a bar: the primary (mint), or an inset one. */
 export const barBtn = (primary = false) => ({
   height: 28, padding: '0 12px', border: 0, borderRadius: 6, fontSize: T_FS.button, fontWeight: T_FW.button, flexShrink: 0,
-  background: primary ? B.accent : B.inset, color: primary ? B.onAccent : B.text,
+  background: primary ? B.accentBg : B.inset, color: primary ? B.onAccent : B.text,
 })
 /** Its class: hover a step lighter, never darker (studio.css) — every barBtn carries one. */
 export const btnClass = (primary = false) => (primary ? 'st-primary' : 'st-ghost')
@@ -86,7 +89,7 @@ export function CloseBtn({ label = 'Close', title, onClick }) {
    near the bottom), closed by a press outside, a scroll, a resize or Esc ── */
 const MENU_W = 240
 export const menuRow = { height: 34, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 0, borderRadius: 6, background: 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, textAlign: 'left', cursor: 'pointer', fontFamily: PJS, width: '100%' }
-export const MenuLine = () => <span aria-hidden="true" style={{ height: 1, background: '#2E3431', margin: '4px 6px' }} />
+export const MenuLine = () => <span aria-hidden="true" style={{ height: 1, background: SX.divider, margin: '4px 6px' }} />
 export function Menu({ label, anchor, at, onClose, children, width = MENU_W }) {
   const ref = useRef(null)
   const [h, setH] = useState(0)
@@ -104,7 +107,7 @@ export function Menu({ label, anchor, at, onClose, children, width = MENU_W }) {
   const r = anchor ? anchor.getBoundingClientRect() : { left: at.x, right: at.x + width, top: at.y, bottom: at.y }
   const { left, top } = anchorPlace(r, width, h, { w: window.innerWidth, h: window.innerHeight })
   return createPortal(
-    <div ref={ref} role="menu" aria-label={label} data-card-dark style={{ position: 'fixed', left, top, zIndex: 500, width, padding: 6, borderRadius: 10, background: B.island, border: `1px solid ${B.line}`, boxShadow: '0 16px 40px rgba(15,18,16,.3)', display: 'flex', flexDirection: 'column', fontFamily: PJS }}>
+    <div ref={ref} role="menu" aria-label={label} data-card-dark style={{ position: 'fixed', left, top, zIndex: 500, width, padding: 6, borderRadius: 10, background: B.island, border: `${LINE_W.line}px solid ${B.line}`, boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', fontFamily: PJS }}>
       {children}
     </div>, host)
 }
@@ -118,7 +121,7 @@ export function MenuItem({ children, onClick, disabled = false, danger = false, 
       {icon !== undefined && <span aria-hidden="true" data-menu-icon={icon ? icon.name : ''} style={{ width: 24, height: 24, flexShrink: 0, display: 'flex' }}>{icon && <Icon name={icon.name} kind={icon.kind || 'tool'} />}</span>}
       {swatch && <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 2, background: swatch, flexShrink: 0 }} />}
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children}</span>
-      {keys && <span data-menu-keys style={{ fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label, color: '#7E8680', flexShrink: 0 }}>{keys}</span>}
+      {keys && <span data-menu-keys style={{ fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label, color: SX.label, flexShrink: 0 }}>{keys}</span>}
       {right}
     </button>
   )
@@ -128,7 +131,7 @@ export function MenuItem({ children, onClick, disabled = false, danger = false, 
  *  that name rows (amber warnings, red skipped). */
 export function NoticePill({ role = 'status', label, children, lines = [], onUndo = null, onClose = null, closeLabel = 'Close', closeTitle, actions = null }) {
   return (
-    <div role={role} aria-label={label} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minHeight: 36, boxSizing: 'border-box', padding: lines.length ? '6px 6px 6px 14px' : '0 6px 0 14px', background: B.island, border: `1px solid ${B.line}`, borderRadius: 10, boxShadow: '0 10px 28px rgba(15,18,16,.22)', fontFamily: PJS, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, maxWidth: 'min(760px, calc(100vw - 32px))' }}>
+    <div role={role} aria-label={label} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 2, minHeight: 36, boxSizing: 'border-box', padding: lines.length ? '6px 6px 6px 14px' : '0 6px 0 14px', background: B.island, border: `${LINE_W.line}px solid ${B.line}`, borderRadius: 10, boxShadow: SHADOW.float, fontFamily: PJS, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.text, maxWidth: 'min(760px, calc(100vw - 32px))' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 34 }}>
         <span style={{ color: B.text, whiteSpace: 'normal' }}>{children}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>

@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
+import { LINE_W } from '../../theme/style.js'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 export function SectionHeader({ title, children, defaultOpen = true, action }) {
   const [open, setOpen] = useState(defaultOpen)
   return (
-    <div style={{ borderBottom: '0.5px solid var(--border)' }}>
+    <div style={{ borderBottom: `${LINE_W.line}px solid var(--border)` }}>
       <div
         style={{
           display:'flex', alignItems:'center', justifyContent:'space-between',
@@ -24,8 +26,8 @@ export function SectionHeader({ title, children, defaultOpen = true, action }) {
           }} />
           <span style={{
             fontFamily:'var(--font-display)',
-            fontSize:'var(--fs-xs)',
-            fontWeight:600,
+            fontSize:T_FS.label,
+            fontWeight:T_FW.title,
             letterSpacing:'0.07em',
             textTransform:'uppercase',
             color:'var(--text3)',

@@ -7,6 +7,7 @@ import { zoneSized } from '../../../utils/floorClamp'
 import { pxToFtInCard as pxToFtIn } from '../../../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { fieldBox, Grid2, Seg, SelectField, SecLabel, Hint } from '../../../studio/cardParts'
 import { T_FS, T_FW } from '../../../studio/type.js'
+import { LINE_W } from '../../../theme/style.js'
 
 /* The right panel for a racking area (generate/rackingArea.js): its Racking
    settings. Changing one rebuilds the whole area with it — one undo step,
@@ -17,7 +18,7 @@ const row = { display: 'flex', alignItems: 'center', gap: 8 }
 const lbl = { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', minWidth: 64, fontFamily: 'var(--font-ui)' }
 const input = {
   width: 64, padding: '3px 6px', borderRadius: 5, fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)',
-  background: 'var(--surface3)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none',
+  background: 'var(--surface3)', border: `${LINE_W.line}px solid var(--border)`, color: 'var(--text)', outline: 'none',
 }
 const note = { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', fontFamily: 'var(--font-ui)', lineHeight: 1.4 }
 

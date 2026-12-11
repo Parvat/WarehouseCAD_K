@@ -16,6 +16,7 @@ import { Icon } from './Icon'
 import { BuildingRows } from './buildingRows'   // (dealer-fixes-a 4)
 import { openTally, useBomCards, cardOpen, selectedLineNos } from './tally'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, LINE_W } from '../theme/style.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* The BOM tab (right card, beside Properties and Elevations): the layout's bill of materials (utils/bom.js) — its
@@ -27,7 +28,7 @@ import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (dr
    again, it goes. Tally opens the drawer at the bottom of the canvas (studio/TallyDrawer.jsx); its Pop out the wide
    modal (the Summary / By row tables below). xlsx saves the By row table, CSV the Summary. */
 
-const SELECT = '#2E7D5B'
+const SELECT = SX.accent
 /** Outline the racks of BOM line `line` on the plan (or clear it when it is the one outlined). */
 export function highlightLine(line, objects) {
   const hl = useLayoutCheck.getState().highlight
@@ -50,20 +51,20 @@ export const baseName = (name) => String(name || 'warehouse-layout').replace(/\.
 const n = (v) => v.toLocaleString('en-US')
 
 /** Part | Size cells as every table shows them (ui-polish-4): the part bold #F2F4F1, the size muted #9AA29C mono 11.5. */
-export const PART_CELL = { color: C.strong, fontWeight: T_FW.value, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", textAlign: 'left', whiteSpace: 'nowrap' }
+export const PART_CELL = { color: C.strong, fontWeight: T_FW.value, fontFamily: 'var(--font-ui)', textAlign: 'left', whiteSpace: 'nowrap' }
 export const SIZE_CELL = { color: C.muted, fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label, textAlign: 'left', whiteSpace: 'nowrap' }
-const BAND = '#252A27'
+const BAND = SX.field
 
 /** A section's swatch: its colour, else a hollow square (Unassigned, a plain section). */
 export function Swatch({ color }) {
-  return <span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, flexShrink: 0, background: color || 'transparent', border: color ? 'none' : `1px solid ${C.faint}` }} />
+  return <span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, flexShrink: 0, background: color || 'transparent', border: color ? 'none' : `${LINE_W.line}px solid ${C.faint}` }} />
 }
 
 /** The Summary (the Tally's, the wide modal's): as the BOM tab — the Total first, then each section under a header band
  *  (#252A27: its swatch, name, R range), the parts in Part | Size | Qty columns, 12 px between groups. */
 export function BomTable({ bom, picked, onPick, wide = false }) {
   const objects = useSettledObjects()
-  const cell = { padding: wide ? '7px 10px' : '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, verticalAlign: 'top' }
+  const cell = { padding: wide ? '7px 10px' : '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}`, verticalAlign: 'top' }
   const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textAlign: 'left' }
   const all = bomGroups(bom), groups = [...all.filter(g => g.total), ...all.filter(g => !g.total)]
   return (
@@ -114,7 +115,7 @@ export function BomTable({ bom, picked, onPick, wide = false }) {
 export function ByRowTable({ bom }) {
   const { groups, parts } = useMemo(() => byRowTable(bom), [bom])
   const many = bom.hasSections
-  const cell = { padding: '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
+  const cell = { padding: '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
   const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontFamily: 'inherit', fontWeight: T_FW.label }
   const sum = { ...cell, color: C.strong, fontWeight: T_FW.value, background: C.inset }
   return (
@@ -124,7 +125,7 @@ export function ByRowTable({ bom }) {
           {many && (
             <tr>
               <th colSpan={2} style={head} />
-              {groups.map(g => <th key={g.id} colSpan={g.rows.length + 1} data-byrow-section={g.id} style={{ ...head, textAlign: 'center', color: C.strong, borderBottom: `1px solid ${C.separator}` }}>{g.name}</th>)}
+              {groups.map(g => <th key={g.id} colSpan={g.rows.length + 1} data-byrow-section={g.id} style={{ ...head, textAlign: 'center', color: C.strong, borderBottom: `${LINE_W.line}px solid ${C.separator}` }}>{g.name}</th>)}
               <th style={head} />
             </tr>
           )}
@@ -160,7 +161,7 @@ export function ByRowTable({ bom }) {
 export function LaneTables({ bom, wide = false }) {
   const types = bom.types || []
   if (!types.length) return null
-  const cell = { padding: wide ? '6px 8px' : '5px 6px', minWidth: 36, fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
+  const cell = { padding: wide ? '6px 8px' : '5px 6px', minWidth: 36, fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `${LINE_W.line}px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
   const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontFamily: 'inherit', fontWeight: T_FW.label }
   const sum = { ...cell, color: C.strong, fontWeight: T_FW.value, background: C.inset }
   return (
@@ -171,7 +172,7 @@ export function LaneTables({ bom, wide = false }) {
           <div key={t.id} data-lane-table={t.id} style={{ overflowX: 'auto' }}>
             <table aria-label={`${t.name} by rack`} style={{ borderCollapse: 'collapse', minWidth: '100%' }}>
               <thead>
-                <tr><th colSpan={cols.length + 3 + (t.priced ? 2 : 0)} style={{ ...head, textAlign: 'left', color: C.strong, fontSize: T_FS.button, fontWeight: T_FW.button, padding: '6px 10px', borderBottom: `1px solid ${C.separator}` }}>{t.name}<span style={{ color: C.muted, fontWeight: T_FW.value, marginLeft: 8 }}>{cols.join(', ')}{t.quote && t.quote !== 'itemized' ? ' · ' + QUOTE_WORDS[t.quote] : ''}</span></th></tr>
+                <tr><th colSpan={cols.length + 3 + (t.priced ? 2 : 0)} style={{ ...head, textAlign: 'left', color: C.strong, fontSize: T_FS.button, fontWeight: T_FW.button, padding: '6px 10px', borderBottom: `${LINE_W.line}px solid ${C.separator}` }}>{t.name}<span style={{ color: C.muted, fontWeight: T_FW.value, marginLeft: 8 }}>{cols.join(', ')}{t.quote && t.quote !== 'itemized' ? ' · ' + QUOTE_WORDS[t.quote] : ''}</span></th></tr>
                 <tr>
                   <th style={{ ...head, textAlign: 'left', padding: '5px 10px' }}>Part</th><th style={{ ...head, textAlign: 'left' }}>Size</th>
                   {cols.map(c => <th key={c} style={head} data-lane-col={c}>{c}</th>)}
@@ -230,7 +231,7 @@ function SetupCard({ t, picked, onPick }) {
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.strong, fontWeight: T_FW.title, fontSize: T_FS.title }}>{t.name}</span>
       </div>
       <div style={{ padding: '0 12px 6px' }}>
-        <span data-bom-rows data-setup-tag style={{ display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '1px 6px', borderRadius: 4, background: '#1F2321', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{t.rows.map(r => r.tag).join(', ')}{' · '}{QUOTE_WORDS[t.quote] || 'itemized'}</span>
+        <span data-bom-rows data-setup-tag style={{ display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '1px 6px', borderRadius: 4, background: SX.panel, color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{t.rows.map(r => r.tag).join(', ')}{' · '}{QUOTE_WORDS[t.quote] || 'itemized'}</span>
       </div>
       {t.priced
         ? <div style={{ display: 'flex', flexDirection: 'column', padding: '0 4px 6px' }}>
@@ -245,7 +246,7 @@ function SetupCard({ t, picked, onPick }) {
                 </button>
               )
             })}
-            <div data-section-total style={{ display: 'flex', padding: '6px 8px 2px', borderTop: `1px solid ${C.divider}`, marginTop: 2, color: C.strong, fontWeight: T_FW.button, fontSize: T_FS.button }}><span style={{ flex: 1 }}>Section total</span><span style={{ fontFamily: MONO }}>{money(t.total)}</span></div>
+            <div data-section-total style={{ display: 'flex', padding: '6px 8px 2px', borderTop: `${LINE_W.line}px solid ${C.divider}`, marginTop: 2, color: C.strong, fontWeight: T_FW.button, fontSize: T_FS.button }}><span style={{ flex: 1 }}>Section total</span><span style={{ fontFamily: MONO }}>{money(t.total)}</span></div>
           </div>
         : <PartLines g={{ id: t.id, lines: t.lines }} picked={picked} onPick={onPick} />}
     </section>
@@ -299,7 +300,7 @@ export function BomTab() {
               </section>
               {/* the rows selected on the plan: their parts (hidden with nothing selected) */}
               {sel && (
-                <section data-bom-card="selected" aria-label="Selected parts" style={{ borderRadius: 8, border: `1px solid ${SELECT}`, minWidth: 0 }}>
+                <section data-bom-card="selected" aria-label="Selected parts" style={{ borderRadius: 8, border: `${LINE_W.line}px solid ${SELECT}`, minWidth: 0 }}>
                   <div data-bom-group-head="selected" style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '10px 12px 6px' }}>
                     <span data-bom-selected-name style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: C.strong, fontWeight: T_FW.title, fontSize: T_FS.title }}>{sel.name}</span>
                     <span data-bom-rows style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap' }}>{`${sel.rows.length} line${sel.rows.length === 1 ? '' : 's'}`}</span>
@@ -311,10 +312,10 @@ export function BomTab() {
                 const open = cardOpen(cards, layout, g.id, i === 0)
                 const sw = colorOf(objects.find(o => o.id === g.id))?.c
                 return (
-                  <section key={g.id} data-bom-card={g.id} aria-label={`${g.name} parts`} style={{ borderRadius: 8, border: '1px solid #323835', overflow: 'hidden', minWidth: 0 }}>
+                  <section key={g.id} data-bom-card={g.id} aria-label={`${g.name} parts`} style={{ borderRadius: 8, border: `${LINE_W.line}px solid ${SX.divider}`, overflow: 'hidden', minWidth: 0 }}>
                     <button type="button" data-bom-group-head={g.id} aria-expanded={open} title={open ? 'Collapse' : 'Expand'}
                       onClick={() => useBomCards.getState().setOpen(layout, g.id, !open)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px 8px 12px', border: 0, background: '#252A27', color: C.strong, cursor: 'pointer', textAlign: 'left', minWidth: 0 }}>
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px 8px 12px', border: 0, background: SX.field, color: C.strong, cursor: 'pointer', textAlign: 'left', minWidth: 0 }}>
                       <Swatch color={sw} />
                       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: T_FW.button, fontSize: T_FS.button }}>{g.name}</span>
                       <span data-bom-rows style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap' }}>{range(g.rows, bom.names, bom.sec)}</span>

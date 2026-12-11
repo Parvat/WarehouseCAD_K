@@ -19,6 +19,8 @@ import { RulesTab } from './RulesTab'   // (rules A) the Rules tab
 import { newJobRules } from '../../rules/checkRules'
 import { walkwayInNow } from '../../utils/zoneCheck'
 import { runLayoutCheck, useLayoutCheck } from '../../utils/layoutCheck'
+import { SHADOW, CX, LINE_W, SPACE } from '../../theme/style.js'
+import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
 
 /* ── The project screen (PROJECT_SETUP.md) ──────────────────────────────────────────────────────────────────────────
    Two states:
@@ -37,26 +39,26 @@ import { runLayoutCheck, useLayoutCheck } from '../../utils/layoutCheck'
 
 const store = useCanvasStore
 const S = {
-  back: { position: 'fixed', inset: 0, zIndex: 200, background: 'rgb(26 29 27 / .55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
-  card: { width: 'min(860px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', background: 'var(--surface)', color: 'var(--text)', borderRadius: 4, border: '1px solid var(--border)', boxShadow: '0 18px 60px rgba(0,0,0,0.28)', fontFamily: 'var(--font-ui)' },
-  sec: { padding: '14px 18px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 },
-  h: { fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text3)' },
-  th: { fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text3)', textAlign: 'left', fontWeight: 500, padding: '0 4px 2px' },
-  in: { width: '100%', minWidth: 0, borderRadius: 2, padding: '5px 7px', background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 12, color: 'var(--text)', fontFamily: 'var(--font-mono)', outline: 'none' },
-  btn: { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 2, fontSize: 12, cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' },
-  solid: { background: 'var(--accent-solid, #0B101D)', color: 'var(--accent-fg, #fff)', border: '1px solid transparent' },
-  note: { fontSize: 11, color: 'var(--text3)', lineHeight: 1.45 },
+  back: { position: 'fixed', inset: 0, zIndex: 200, background: CX.overlay, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: 'min(860px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', background: 'var(--surface)', color: 'var(--text)', borderRadius: SPACE.popupRadius, border: `${LINE_W.line}px solid var(--border)`, boxShadow: SHADOW.float, fontFamily: 'var(--font-ui)' },
+  sec: { padding: '14px 18px', borderTop: `${LINE_W.line}px solid var(--border)`, display: 'flex', flexDirection: 'column', gap: 8 },
+  h: { fontFamily: 'var(--font-display)', ...T_HEADING },
+  th: { fontSize: T_FS.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)', textAlign: 'left', fontWeight: T_FW.label, padding: '0 4px 2px' },
+  in: { width: '100%', minWidth: 0, height: SPACE.ctrlH, borderRadius: SPACE.ctrlRadius, padding: '0 8px', background: 'var(--surface2)', border: 0, fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text)', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' },
+  btn: { display: 'inline-flex', alignItems: 'center', gap: 5, height: SPACE.ctrlH, padding: '0 12px', borderRadius: SPACE.ctrlRadius, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text)' },
+  solid: { background: "var(--accent-solid)", color: "var(--accent-fg)", borderColor: 'transparent' },
+  note: { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', lineHeight: 1.45 },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 10 },
 }
 /* THEME.md §3–5: field label 11px uppercase .05em steel above the field; input 32px, fill bg2, 1px line, radius 2,
    mono value, unit right-aligned in steel; section header: number (mono 10px blue .14em) + title (Oswald 700
    uppercase 13px) + a muted note; 24px between groups, 12px within */
 const T5 = {
-  label: { fontSize: 11, lineHeight: 1.3, textTransform: 'uppercase', letterSpacing: '.05em', color: 'var(--text3)', fontFamily: 'var(--font-ui)' },
-  box: { position: 'relative', display: 'flex', alignItems: 'center', height: 32, minWidth: 0, background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 2 },
-  input: { flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '0 8px', fontFamily: 'var(--font-mono)', fontSize: 13, fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
-  unit: { paddingRight: 8, fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap' },
-  times: { alignSelf: 'flex-end', height: 32, display: 'flex', alignItems: 'center', fontSize: 12, color: 'var(--text3)', padding: '0 2px' },
+  label: { fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: 1.3, color: 'var(--text3)', fontFamily: 'var(--font-ui)' },
+  box: { position: 'relative', display: 'flex', alignItems: 'center', height: SPACE.ctrlH, minWidth: 0, background: 'var(--surface2)', border: 0, borderRadius: SPACE.ctrlRadius },
+  input: { flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '0 8px', fontFamily: 'var(--font-mono)', fontSize: T_FS.value, fontWeight: T_FW.value, fontVariantNumeric: 'tabular-nums', color: 'var(--text)' },
+  unit: { paddingRight: 8, fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', fontFamily: 'var(--font-ui)', whiteSpace: 'nowrap' },
+  times: { alignSelf: 'flex-end', height: SPACE.ctrlH, display: 'flex', alignItems: 'center', fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text3)', padding: '0 2px' },
 }
 const ftOf = (inch) => (inch > 0 ? Math.round((inch / 12) * 100) / 100 : '')
 const inOf = (ft) => { const v = Number(ft); return Number.isFinite(v) && v > 0 ? Math.round(v * 12) : null }
@@ -71,10 +73,10 @@ const NOT_LENGTH = new Set(['Deck beam length (in)', 'Hole pitch (in)'])
 const lengthUnitOf = (aria) => (typeof aria !== 'string' || NOT_LENGTH.has(aria) ? null : /\(ft\)$/.test(aria) ? 'ft' : /\(in\)$/.test(aria) ? 'in' : null)
 function NumIn({ value, onChange, aria, step = 1, placeholder, error = null }) {
   const lenUnit = lengthUnitOf(aria), lp = useLengthField(value, onChange, { unit: lenUnit || 'ft' })
-  const errStyle = error ? { ...S.in, borderColor: 'var(--red, #C0452A)', boxShadow: '0 0 0 1px var(--red, #C0452A)' } : S.in
+  const errStyle = error ? { ...S.in, boxShadow: "inset 0 0 0 var(--sx-field-error-line) var(--sx-error)" } : S.in
   if (lenUnit) return <input aria-label={aria} aria-invalid={error ? 'true' : undefined} title={error || undefined} placeholder={placeholder} style={errStyle} {...lp} />
   // `error`: a field error — the field outlined red, the message as its title and for screen readers
-  return <input aria-label={aria} aria-invalid={error ? 'true' : undefined} title={error || undefined} type="number" min={0} step={step} value={value ?? ''} placeholder={placeholder} style={error ? { ...S.in, borderColor: 'var(--red, #C0452A)', boxShadow: '0 0 0 1px var(--red, #C0452A)' } : S.in} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
+  return <input aria-label={aria} aria-invalid={error ? 'true' : undefined} title={error || undefined} type="number" min={0} step={step} value={value ?? ''} placeholder={placeholder} style={error ? { ...S.in, boxShadow: "inset 0 0 0 var(--sx-field-error-line) var(--sx-error)" } : S.in} onChange={e => onChange(e.target.value === '' ? null : Number(e.target.value))} />
 }
 /** A labelled number field (Project settings' tables). */
 function Num({ label, ...p }) {
@@ -116,23 +118,23 @@ function Times({ label, children }) {
 function Head({ n, title, note }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-      <span style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.14em', color: 'var(--elev-dim, #1B4FD8)' }}>{n}</span>
-      <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 13, letterSpacing: '.04em', textTransform: 'uppercase', color: 'var(--text)' }}>{title}</span>
-      {note && <span style={{ fontSize: 12, color: 'var(--text3)' }}>{note}</span>}
+      <span style={{ fontFamily: 'var(--font-mono)', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.14em', color: "var(--elev-dim)" }}>{n}</span>
+      <span style={{ fontFamily: 'var(--font-display)', fontWeight: T_FW.title, fontSize: T_FS.title, color: 'var(--text)' }}>{title}</span>
+      {note && <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text3)' }}>{note}</span>}
     </div>
   )
 }
 function Seg({ value, options, onChange, aria }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'flex', height: 32, borderRadius: 2, border: '1px solid var(--border)', background: 'var(--surface2)', overflow: 'hidden' }}>
-      {options.map(([k, label]) => <button key={String(k)} type="button" aria-pressed={value === k} onClick={() => onChange(k)} style={{ flex: 1, padding: '0 10px', fontSize: 12, fontWeight: value === k ? 500 : 400, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', background: value === k ? 'var(--accent-solid, #14392B)' : 'transparent', color: value === k ? 'var(--accent-fg, #fff)' : 'var(--text2)' }}>{label}</button>)}
+    <div role="group" aria-label={aria} style={{ display: 'flex', height: 32, borderRadius: 2, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface2)', overflow: 'hidden' }}>
+      {options.map(([k, label]) => <button key={String(k)} type="button" aria-pressed={value === k} onClick={() => onChange(k)} style={{ flex: 1, padding: '0 10px', fontSize: T_FS.value, fontWeight: value === k ? 500 : 400, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)', background: value === k ? "var(--accent-solid)" : 'transparent', color: value === k ? "var(--accent-fg)" : 'var(--text2)' }}>{label}</button>)}
     </div>
   )
 }
 function ForkliftSelect({ value, onChange, mheOptions, compact = false }) {
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: compact ? 6 : 3, minWidth: 0 }}><span style={compact ? T5.label : S.th}>Forklift</span>
-      <select aria-label="Forklift" value={value || 'reach'} onChange={e => onChange(e.target.value)} style={compact ? { ...T5.box, padding: '0 6px', fontFamily: 'var(--font-ui)', fontSize: 13, color: 'var(--text)' } : S.in}>
+      <select aria-label="Forklift" value={value || 'reach'} onChange={e => onChange(e.target.value)} style={compact ? { ...T5.box, padding: '0 6px', fontFamily: 'var(--font-ui)', fontSize: T_FS.title, fontWeight: T_FW.title, color: 'var(--text)' } : S.in}>
         {Object.entries(mheOptions).map(([k, m]) => <option key={k} value={k}>{m.label || k}</option>)}
       </select>
     </label>
@@ -243,10 +245,10 @@ function StartCard() {
 
   return (
     <div style={S.back}>
-      <div role="dialog" aria-label="New project" style={{ ...S.card, width: 'min(640px, 100%)', boxShadow: '0 6px 16px rgba(26,29,27,.13)' }}>
+      <div role="dialog" aria-label="New project" style={{ ...S.card, width: 'min(640px, 100%)', boxShadow: SHADOW.float }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '20px 24px 4px' }}>
-          <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 18, letterSpacing: '.02em', textTransform: 'uppercase', color: 'var(--text)' }}>New project</span>
-          <span style={{ fontSize: 12, color: 'var(--text3)' }}>Common values are filled in.</span>
+          <span style={{ fontFamily: 'var(--font-display)', fontWeight: T_FW.title, fontSize: T_FS.title, color: 'var(--text)' }}>New project</span>
+          <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text3)' }}>Common values are filled in.</span>
           <button type="button" aria-label="Close" onClick={drawMyself} disabled={!!busy} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', display: 'flex' }}><Icon name="Close" size={16} color="currentColor" /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '16px 24px 8px', display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -288,14 +290,14 @@ function StartCard() {
               <Field label="Wall clearance" aria="Wall clearance (in)" unit="in" value={wallClearIn} onChange={v => setWall(v ?? 0)} />
             </div>
           </div>
-          <Advanced value={adv} onChange={setAdv} units={units} onUnits={setUnits} style={{ display: 'flex', flexDirection: 'column', paddingTop: 12, borderTop: '1px solid var(--border)' }}
+          <Advanced value={adv} onChange={setAdv} units={units} onUnits={setUnits} style={{ display: 'flex', flexDirection: 'column', paddingTop: 12, borderTop: `${LINE_W.line}px solid var(--border)` }}
             extra={<label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}><span style={S.th}>Columns along wall</span>
               <Seg aria="Columns along wall" value={b.columnsAlongWall} onChange={v => setBf({ columnsAlongWall: v })} options={[[true, 'Yes'], [false, 'No']]} /></label>} />
           {failed && <span role="alert" style={{ ...S.note, color: 'var(--red)' }}>Nothing fits — change the building or the pallet.</span>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 24px 20px' }}>
-          <button type="button" onClick={drawMyself} disabled={!!busy} style={{ ...S.btn, height: 40, padding: '0 16px', fontSize: 14 }}><Icon name="Edit" size={14} color="currentColor" cut="var(--surface)" /> Draw it myself</button>
-          <button type="button" disabled={!!busy} onClick={generate} style={{ ...S.btn, ...S.solid, height: 40, padding: '0 18px', fontSize: 14, fontWeight: 500, marginLeft: 'auto', cursor: busy ? 'progress' : 'pointer' }}>
+          <button type="button" onClick={drawMyself} disabled={!!busy} style={{ ...S.btn, height: 40, padding: '0 16px', fontSize: T_FS.title, fontWeight: T_FW.title }}><Icon name="Edit" size={14} color="currentColor" cut="var(--surface)" /> Draw it myself</button>
+          <button type="button" disabled={!!busy} onClick={generate} style={{ ...S.btn, ...S.solid, height: 40, padding: '0 18px', fontSize: T_FS.title, fontWeight: T_FW.title, marginLeft: 'auto', cursor: busy ? 'progress' : 'pointer' }}>
             {busy ? <><Loader2 size={14} className="animate-spin" /> Generating… {Math.round(busy.progress * 100)}%</> : <><Icon name="Generate" size={14} color="currentColor" /> Generate layout</>}
           </button>
         </div>
@@ -320,7 +322,7 @@ function ForkliftList({ base, trucks, onChange }) {
       <tbody>
         {Object.values(base).map(m => (
           <tr key={m.key} data-forklift={m.key}>
-            <td style={{ fontSize: 12 }}>{m.label}</td>
+            <td style={{ fontSize: T_FS.value, fontWeight: T_FW.value }}>{m.label}</td>
             <td><NumIn aria={`${m.label} aisle to pick (ft)`} step={0.5} value={trucks?.[m.key]?.aisleFt ?? m.aisleFt} onChange={v => set(m.key, 'aisleFt', v)} /></td>
             <td><NumIn aria={`${m.label} space to move (ft)`} step={0.5} value={trucks?.[m.key]?.travelFt ?? m.travelFt} onChange={v => set(m.key, 'travelFt', v)} /></td>
           </tr>
@@ -343,7 +345,7 @@ function BomSettings({ value: b, onChange }) {
   const set = (patch) => onChange({ ...b, ...patch })
   const setDeck = (i, patch) => set({ decks: b.decks.map((d, k) => (k === i ? { ...d, ...patch } : d)) })
   const check = (key, label) => (
-    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+    <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: T_FS.value, fontWeight: T_FW.value }}>
       <input type="checkbox" aria-label={label} checked={!!b[key]} onChange={e => set({ [key]: e.target.checked })} />{label}
     </label>
   )
@@ -432,7 +434,7 @@ function SettingsCard() {
     <div style={S.back} onMouseDown={e => { if (e.target === e.currentTarget) closeSetup() }}>
       <div role="dialog" aria-label="Project setup" style={S.card}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px' }}>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>Project settings</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Project settings</span>
           <span style={S.note}>Used by Generate, Fill racking, the elevations and the checks.</span>
           <button type="button" aria-label="Close" onClick={closeSetup} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text3)', display: 'flex' }}><Icon name="Close" size={16} color="currentColor" /></button>
         </div>
@@ -463,8 +465,8 @@ function SettingsCard() {
                 })}
               </tbody>
             </table>
-            {!pr.ceilings.some(c => c.clearHeightIn > 0) && <div style={{ ...S.note, color: 'var(--elev-clr, #A8341C)' }}>Clear height not set — elevations assume {ASSUMED_FT}'.</div>}
-            {pr.ceilings.some(sprinklerError) && <div role="alert" aria-label="Sprinkler height error" style={{ ...S.note, color: 'var(--red, #C0452A)' }}>A sprinkler height can't be above its ceiling ({pr.ceilings.filter(sprinklerError).map(c => c.name).join(', ')}). Fix it to save.</div>}
+            {!pr.ceilings.some(c => c.clearHeightIn > 0) && <div style={{ ...S.note, color: "var(--elev-clr)" }}>Clear height not set — elevations assume {ASSUMED_FT}'.</div>}
+            {pr.ceilings.some(sprinklerError) && <div role="alert" aria-label="Sprinkler height error" style={{ ...S.note, color: "var(--red)" }}>A sprinkler height can't be above its ceiling ({pr.ceilings.filter(sprinklerError).map(c => c.name).join(', ')}). Fix it to save.</div>}
             <button type="button" aria-label="Add ceiling height" onClick={addCeiling} style={{ ...S.btn, alignSelf: 'flex-start' }}><Plus size={13} /> Add</button>
           </div>
 
@@ -525,7 +527,7 @@ function SettingsCard() {
         {/* the question when racks would move */}
         {ask && (
           <div role="alertdialog" aria-label="Regenerate or keep layout" style={{ ...S.sec, background: 'var(--surface2)' }}>
-            <span style={{ fontSize: 13, fontWeight: 600 }}>This changes how racks are laid out.</span>
+            <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>This changes how racks are laid out.</span>
             <span style={S.note}>The default pallet's face or depth, the forklift or the wall clearance changed. Regenerate the racking with it (the building, zones, hand-placed racks and elevations kept), or keep the layout as it is.</span>
             <div style={{ display: 'flex', gap: 8 }}>
               {(() => { const b = generateBlocked(store.getState().objects, regenBuilding(store.getState().objects, store.getState().selectedIds)); return <button type="button" onClick={regenerate} disabled={!!b} title={b || undefined} style={{ ...S.btn, ...S.solid, ...(b ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>Regenerate racking</button> })()}
@@ -535,7 +537,7 @@ function SettingsCard() {
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: '1px solid var(--border)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 18px', borderTop: `${LINE_W.line}px solid var(--border)` }}>
           <button type="button" onClick={closeSetup} style={S.btn}>Cancel</button>
           <button type="button" disabled={!!ask || hasError} title={hasError ? 'A sprinkler height is above its ceiling' : undefined} onClick={save} style={{ ...S.btn, ...S.solid, marginLeft: 'auto', opacity: ask || hasError ? 0.5 : 1, cursor: hasError ? 'not-allowed' : 'pointer' }}>Save</button>
         </div>

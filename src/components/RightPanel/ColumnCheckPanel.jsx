@@ -5,6 +5,7 @@ import { useColumnCheck, conflictKey } from '../../generate/useColumnCheck'
 import { Icon } from '../../studio/Icon'
 import { Row, ToggleRow, Seg, Note, Hint, SecLabel, C, MONO } from '../../studio/cardParts'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { LINE_W } from '../../theme/style.js'
 
 /* ── Column check — the absorb vs remove decision ────────────────────────────
    checkColumns hands back both numbers for every conflict. The whole point of
@@ -84,7 +85,7 @@ function ConflictCard({ conflict, index }) {
   const canRemove = Array.isArray(rack?.beams) && rack.beams.length > 1
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10, borderTop: `1px solid ${C.divider}` }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10, borderTop: `${LINE_W.line}px solid ${C.divider}` }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ color: C.strong }}>{rack?.label || 'Rack'} · column <span style={{ fontFamily: MONO }}>{conflict.columnIndex + 1}</span></span>
         <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.muted }}>#{index + 1}</span>

@@ -60,7 +60,7 @@ function TypeBox({ x, y, w, h, value, aria, onDone, onCancel }) {
     <input ref={ref} aria-label={aria} value={t} onChange={e => setT(e.target.value)} className="st-field"
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onDone(t) } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); onCancel() } }}
       onBlur={onCancel}
-      style={{ position: 'absolute', left: x, top: y, width: w, height: h, zIndex: 2, padding: '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: '#1F2321', font: "600 12px 'Plus Jakarta Sans', system-ui, sans-serif", outline: 'none' }} />
+      style={{ position: 'absolute', left: x, top: y, width: w, height: h, zIndex: 2, padding: '0 4px', border: `${DIM.edit.border}px solid ${DIM.edit.color}`, borderRadius: DIM.edit.radius, background: SX.white, color: DIM.edit.textColor, fontFamily: 'var(--font-ui)', fontSize: DIM.edit.textSize, fontWeight: T_FW.value }} />
   )
 }
 
@@ -98,13 +98,13 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
   const gridSize = useCanvasStore(s => s.gridSize || 40)
   const u = useUnits()
   const [ed, setEd] = useState(null)
-  const ins = d.install, fg = '#1F2321', muted = '#767C74', rule = '1px solid #E6E4DE'
+  const ins = d.install, fg = SX.panel, muted = SX.planText, rule = `${LINE_W.line}px solid ${CX.sheetRule}`
   const levels = [...ins.rows].reverse()
   // narrow: equal columns; many levels: smaller text (never under 8 px), the reset × in the cell's corner
   const colW = (w - 20 - 34) / Math.max(1, levels.length), longest = Math.max(3, ...ins.rows.flatMap(r => r.cells.map(c => pbInch(c.value).length)))
   const tight = narrow && colW < longest * 7 + 24, fs = narrow ? Math.max(8, Math.min(12, (colW - 6) / (longest * 0.58))) : 12
   const cell = { padding: narrow ? `6px ${tight ? 2 : 4}px` : '6px 4px', textAlign: 'right', fontSize: fs, whiteSpace: 'nowrap', borderBottom: rule, ...(narrow ? { position: 'relative' } : {}) }
-  const head = { ...cell, color: muted, fontWeight: T_FW.value, ...(narrow ? { position: 'sticky', top: 0, zIndex: 1, background: '#FFFFFF' } : {}) }
+  const head = { ...cell, color: muted, fontWeight: T_FW.value, ...(narrow ? { position: 'sticky', top: 0, zIndex: 1, background: SX.white } : {}) }
   const Cell = (r, c) => {
     const on = ed && ed.k === r.k && ed.col === c.key
     return (
@@ -116,7 +116,7 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
                 if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation?.(); setEd(null) }
                 if (e.key === 'Enter') { e.preventDefault(); const v = parseLengthAs(e.target.value.replace(/[′]/g, "'").replace(/[″]/g, '"'), 'in', u); if (v != null) commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, v, gridSize); setEd(null) }
               }}
-              style={{ width: narrow ? Math.min(60, colW - 4) : 60, height: 22, padding: tight ? 0 : '0 4px', border: '1px solid #1B4FD8', borderRadius: 3, background: '#FFFFFF', color: fg, font: `${fs}px 'Plus Jakarta Sans', system-ui, sans-serif`, textAlign: 'right' }} />
+              style={{ width: narrow ? Math.min(60, colW - 4) : 60, height: 22, padding: tight ? 0 : '0 4px', border: `${DIM.edit.border}px solid ${DIM.edit.color}`, borderRadius: DIM.edit.radius, background: SX.white, color: fg, fontFamily: 'var(--font-ui)', fontSize: fs, textAlign: 'right' }} />
           : <button type="button" aria-label={`Level ${r.k + 1} ${c.label} ${pbInch(c.value)}`} onClick={() => setEd({ k: r.k, col: c.key })}
               style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 'inherit', cursor: 'text' }}>{pbInch(c.value)}</button>}
         {c.typed && !on && <button type="button" aria-label={`Reset level ${r.k + 1} ${c.label}`} title="Back to the worked height" data-install-reset
@@ -126,7 +126,7 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
     )
   }
   return (
-    <div data-pb-install={narrow ? 'narrow' : 'wide'} style={{ display: 'flex', flexDirection: 'column', gap: 6, color: fg, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '4px 10px 10px', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+    <div data-pb-install={narrow ? 'narrow' : 'wide'} style={{ display: 'flex', flexDirection: 'column', gap: 6, color: fg, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '4px 10px 10px', fontFamily: 'var(--font-ui)' }}>
       <span style={{ fontWeight: T_FW.button, fontSize: T_FS.button, color: fg }}>INSTALL HEIGHTS · top of beam from floor</span>
       {narrow ? (
         <table role="table" aria-label="Install heights" style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', tableLayout: 'fixed' }}>
@@ -173,7 +173,7 @@ export function PushbackNarrow({ obj, w, h }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div role="tablist" aria-label="Elevation view" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, background: C.inset }}>{seg('front', 'Front')}{seg('side', 'Side')}</div>
-      <div data-pb-tab-sheet style={{ borderRadius: 8, overflow: 'clip', backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
+      <div data-pb-tab-sheet style={{ borderRadius: 8, overflow: 'clip', backgroundColor: SX.white, backgroundImage: `linear-gradient(${CX.sheetGrid} 1px, transparent 1px), linear-gradient(90deg, ${CX.sheetGrid} 1px, transparent 1px)`, backgroundSize: '14px 14px' }}>
         <ElevationSvg d={d} obj={obj} />
         {view === 'side' && <InstallTable d={d} obj={obj} narrow w={w} />}
       </div>
@@ -221,7 +221,7 @@ export function PushbackElevationPanel() {
   return (
     <div role="dialog" aria-label="Push-back elevation" data-pb-elevation={o.id} data-card-dark
       style={{ position: 'fixed', left: at.left, top: at.top, width: at.w, height: at.h, zIndex: 150, background: C.island, borderRadius: 12,
-        boxShadow: '0 10px 30px rgba(0,0,0,.30)', display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+        boxShadow: SHADOW.float, display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'var(--font-ui)' }}>
       <div style={{ height: HEAD_H, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 16px', flexShrink: 0 }}>
         <span data-pb-elevation-title style={{ flex: 1, minWidth: 0, color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>
@@ -229,7 +229,7 @@ export function PushbackElevationPanel() {
         </label>
         <IconBtn name="Close" label="Close elevation" onClick={closePbElevation} />
       </div>
-      <div data-pb-elevation-sheet style={{ margin: '0 8px 8px', flex: 1, minHeight: 0, background: '#FFFFFF', borderRadius: 8, overflow: 'auto' }}>
+      <div data-pb-elevation-sheet style={{ margin: '0 8px 8px', flex: 1, minHeight: 0, background: SX.white, borderRadius: 8, overflow: 'auto' }}>
         <ElevationSvg d={d} obj={o} />
         <div style={{ maxWidth: 520 }}><InstallTable d={d} obj={o} /></div>
       </div>
@@ -278,6 +278,7 @@ import { laneSpec } from '../racks/laneEngine'
 import { rackColors } from '../render/rackFamily'
 import { BEAM_TYPES as BEAM_RACKS } from '../utils/rackTypes'
 import { T_FS, T_FW } from './type.js'
+import { C as SX, SHADOW, CX, LINE_W, DIM } from '../theme/style.js'
 /** The picked row: a style's key, 'beam' (a beam row was clicked), or null (none yet: the tab may show the first push-back). */
 export const usePbPick = create(() => ({ key: null }))
 /** The layout's rack styles that are not beam racks: [{ key, kind: 'pushback' | 'other', type, label, sub, rack }]. */
@@ -317,5 +318,5 @@ export function StyleView({ style, height }) {
   const objects = useCanvasStore(s => s.objects)
   const o = objects.find(x => x.id === style.rack.id) || style.rack
   if (style.kind === 'pushback') return <div data-style-view={style.key} style={{ marginLeft: 12, flexShrink: 0, maxHeight: height, overflowX: 'hidden', overflowY: 'auto' }}><div style={{ width: 276 }}><PushbackNarrow obj={o} w={276} h={height} /></div></div>
-  return <div data-style-view={style.key} style={{ margin: '0 12px', height: 120, borderRadius: 8, background: '#FFFFFF', color: '#767C74', fontSize: T_FS.value, fontWeight: T_FW.value, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>{style.label}: its elevation is not drawn yet.</div>
+  return <div data-style-view={style.key} style={{ margin: '0 12px', height: 120, borderRadius: 8, background: SX.white, color: SX.planText, fontSize: T_FS.value, fontWeight: T_FW.value, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>{style.label}: its elevation is not drawn yet.</div>
 }

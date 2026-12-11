@@ -1,6 +1,7 @@
 import { useCanvasStore } from '../store/useCanvasStore'
 import { C, MONO, Caption } from './cardParts'
 import { T_FS, T_FW } from './type.js'
+import { LINE_W } from '../theme/style.js'
 
 const n = (v) => (v ?? 0).toLocaleString('en-US')
 
@@ -26,7 +27,7 @@ export function BuildingRows({ list, caption }) {
           {usable && num(n(b.usable), C.accent)}
         </button>
       ))}
-      <div data-building="Total" style={{ display: 'flex', alignItems: 'baseline', paddingTop: 4, borderTop: `1px solid ${C.divider}`, fontWeight: T_FW.value, color: C.strong }}>
+      <div data-building="Total" style={{ display: 'flex', alignItems: 'baseline', paddingTop: 4, borderTop: `${LINE_W.line}px solid ${C.divider}`, fontWeight: T_FW.value, color: C.strong }}>
         <span style={{ flex: 1 }}>Total</span>
         {num(n(sum('positions')), C.strong)}
         {usable && num(n(sum('usable')), C.accent)}

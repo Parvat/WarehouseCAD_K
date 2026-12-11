@@ -104,3 +104,27 @@ export const SHADOW = { float: '0 6px 20px rgba(0,0,0,.25)', card: 'none' }
 export const ICON = { bar: 18, card: 16, stroke: 1.8, idle: C.iconIdle, on: C.iconOn }
 export const TOOLTIP = { bg: C.panel, size: 12, radius: 6, padY: 6, padX: 8, delay: 400 }
 export const CONTRAST_MIN = 4.5
+
+/* ── chrome values NOT in STYLE.md — kept as today, to confirm with PP ── */
+/** Line widths the chrome draws with: STYLE's own (the 1 px panel line §3, the 1.5 px field error §8, the 2 px focus ring §8). */
+export const LINE_W = { line: SPACE.headingLine, mid: STATE.fieldError.line, ring: STATE.focusRing }
+export const CX = {
+  overlay: 'rgb(26 29 27 / .55)',   // the modal backdrop under a dialog (Project settings, BOM setups, the Tally window, Rules)
+  accentHover: 1.1,                 // the accent button's hover: brightness — STYLE gives no lighter step of #3FA66B
+  // the elevation sheet (a drawing on white paper, not chrome): its 14 px grid, its rule lines
+  sheetGrid: '#EFEEE9', sheetRule: '#E6E4DE',
+  // the elevation drawing's inks (index.css --elev-frame / --elev-ink)
+  elevFrame: '#123A2E', elevInk: '#15181C',
+  // the old plan grid lines (index.css --grid-major / --grid-minor; the Grid switch draws the dots, these are unused fallbacks)
+  gridMajor: 'rgba(20,57,43,0.18)', gridMinor: 'rgba(20,57,43,0.08)',
+  // object defaults the panels fall back to (data, not chrome — a new door, a zone's line, a drawn shape's fill, a colour field)
+  structuralDefault: '#6366f1', zoneLineDefault: '#64748b', drawnFillDefault: '#E07B22', colorFallback: '#888888', black: '#000000',
+  // the old library panel's category colours (FloatingToolbar / WarehouseObjectPicker — the item icons' hue, header one shade deeper)
+  catItem: { green: '#22c55e', storage: '#165c45', mhe: '#f59e0b', structural: '#6366f1', safety: '#ef4444', utilities: '#3b82f6', neutral: '#8A8578', zones: '#7c3aed' },
+  catHead: { storage: '#0E4433', mhe: '#B87309', structural: '#4547C4', safety: '#C42B2B', utilities: '#4547C4', neutral: '#6B675F', zones: '#5b21b6' },
+  pinIdle: '#B4B0A4',
+  sampleStroke: 3,                  // the colour panel's stroke preview ring (a sample of a 3 px stroke)
+  objectStroke: 1.5,                // a newly placed object's stroke width (data, not chrome)
+  // the labels panel's colour list (RightPanel/LabelsPanel.jsx)
+  labelColours: ['#4a9eff', '#22c55e', '#f0b429', '#a855f7', '#ef4444', '#ec4899', '#14b8a6'],
+}

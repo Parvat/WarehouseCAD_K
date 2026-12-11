@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { SectionHeader }  from '../shared/SectionHeader'
 import { Tooltip }        from '../shared/Tooltip'
 import { T_FS, T_FW } from '../../studio/type.js'
+import { LINE_W } from '../../theme/style.js'
 
 export const ANNOT = {
   LABEL:        'annot_label',
@@ -75,7 +76,7 @@ export function AnnotationPanel() {
                   style={{
                     display:'flex', alignItems:'center', justifyContent:'center',
                     padding:'9px 0', borderRadius:6,
-                    border: active ? '1.5px solid var(--accent)' : '1px solid var(--border)',
+                    border: active ? `${LINE_W.mid}px solid var(--accent)` : `${LINE_W.line}px solid var(--border)`,
                     background: active ? 'var(--accent-solid)' : 'var(--surface2)',
                     color: active ? 'var(--accent-fg)' : 'var(--text2)',
                     opacity: active ? 1 : 0.85,

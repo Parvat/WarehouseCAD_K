@@ -14,6 +14,7 @@ import { doorClearOf } from '../utils/doorClear'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { notify } from '../utils/notice'
 import { T_FS, T_FW } from './type.js'
+import { CX } from '../theme/style.js'
 
 const len = (px, gs) => { const t = Math.round(px / gs * 12), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f}′ ${i}″` : `${f}′` }
 const feet = (t) => parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"'))
@@ -43,7 +44,7 @@ export function DoorMain({ obj }) {
     if (!d || !spec || type === d.type) return
     const g = doorRefit(useCanvasStore.getState().objects, d, { s0: spanOf(d)[0], D: spec.depthFt * gs }, gs)
     if (!g) return
-    const color = spec.color || '#6366f1'
+    const color = spec.color || CX.structuralDefault
     const typed = d.meta?.heightFt != null && d.meta.heightFt !== DOOR_HEIGHT_FT[d.type]
     commit({ ...g, type: spec.type, label: spec.label, fill: color + '22', stroke: color, snapType: spec.snapType, meta: { ...(d.meta || {}), ...(spec.meta || {}), doorWidth: d.width / gs, heightFt: typed ? d.meta.heightFt : DOOR_HEIGHT_FT[spec.type] } })
   }

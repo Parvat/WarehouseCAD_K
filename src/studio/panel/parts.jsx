@@ -3,7 +3,8 @@ import { Popover } from '../Popover'
 import { Icon } from '../Icon'
 import { usePanel, winKey, toggleWindow } from './panelStore'
 import { useUnits, parseLength, fmtLength, isDefaultUnits } from '../../utils/units'
-import { T_FS, T_FW } from '../type.js'
+import { T_FS, T_FW, T_FONT, T_HEADING } from '../type.js'
+import { C as SX, LINE_COLOURS, FILL_COLOURS, SHADOW, SPACE, LINE_W } from '../../theme/style.js'
 
 /* (panels-simple) The right panel's parts — design/full.png, checks.png, checks-open.png at 1:1 (the mockups are drawn at
    2×: a 480 px card is 240 here). One look for every card:
@@ -17,18 +18,19 @@ import { T_FS, T_FW } from '../type.js'
    selected on focus; Enter or leaving it applies, Esc puts it back; a value that does not read keeps the old one and the
    box's outline turns red; several objects with different values show Mixed and a value typed goes to all. */
 
+/* (style-pass) design/STYLE.md's values (src/theme/style.js) */
 export const P = {
-  card: '#1F2321', inset: '#2A2F2C', line: '#2E3431', border: '#3A403C', strong: '#F2F4F1', text: '#E8EAE6', muted: '#9AA29C',
-  faint: '#7E8680', on: '#3FA66B', off: '#3A403D', seg: '#2F4F3E', bad: '#FF6B57', red: '#E5484D', amber: '#E5A33B', blue: '#5B8DEF',
-  green: '#5CCB8A', accent: '#7BD3A4',
+  card: SX.panel, inset: SX.field, line: SX.divider, border: SX.border, strong: SX.text, text: SX.text, muted: SX.text2,
+  faint: SX.label, on: SX.accent, off: SX.border, seg: SX.onBg, bad: SX.error, red: SX.errorDotText, amber: SX.warnDotText, blue: SX.infoDotText,
+  green: SX.allClear, accent: SX.onText,
 }
-export const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+export const FONT = T_FONT
 export const MIXED = 'Mixed'
 
 export function Card({ children, aria, style, ...rest }) {
   return (
     <section aria-label={aria} data-panel-card={aria} {...rest}
-      style={{ width: '100%', boxSizing: 'border-box', background: P.card, borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', color: P.text, fontFamily: FONT, boxShadow: '0 4px 16px rgba(15,18,16,.18)', minWidth: 0, ...style }}>
+      style={{ width: '100%', boxSizing: 'border-box', background: P.card, borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', color: P.text, fontFamily: FONT, boxShadow: SHADOW.float, minWidth: 0, ...style }}>
       {children}
     </section>
   )
@@ -53,8 +55,9 @@ export function Field({ label, children, span = 1, title }) {
 }
 export function Sec({ title, children, aria, gap = 8 }) {
   return (
-    <div role="group" aria-label={aria || title} data-panel-sec={title} style={{ borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 12, display: 'flex', flexDirection: 'column', gap, minWidth: 0 }}>
-      {title && <span style={{ fontSize: T_FS.label, lineHeight: '14px', fontWeight: T_FW.label, letterSpacing: '0.06em', color: P.muted, textTransform: 'uppercase' }}>{title}</span>}
+    <div role="group" aria-label={aria || title} data-panel-sec={title} style={{ borderTop: `${SPACE.headingLine}px solid ${P.line}`, marginTop: SPACE.headingAbove, paddingTop: SPACE.headingBelow, display: 'flex', flexDirection: 'column', gap, minWidth: 0 }}>
+      {/* (style-pass) the section heading, STYLE.md §2 / §3: 10.5 semibold caps .06em #7E867F; 12 above, the 1 px line, 9 below */}
+      {title && <span data-section-heading className="sx-heading" style={{ ...T_HEADING, lineHeight: 'normal' }}>{title}</span>}
       {children}
     </div>
   )
@@ -62,13 +65,14 @@ export function Sec({ title, children, aria, gap = 8 }) {
 export const Text = ({ children, color = P.muted, style, ...rest }) => <span {...rest} style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: '16px', color, ...style }}>{children}</span>
 
 export const boxStyle = (bad = false, extra = null) => ({
-  height: 28, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 10px', border: 0, borderRadius: 6, background: P.inset, color: P.strong,
-  fontFamily: FONT, fontSize: T_FS.value, fontWeight: T_FW.value, outline: bad ? `1px solid ${P.bad}` : 'none', outlineOffset: -1, display: 'flex', alignItems: 'center', ...extra,
+  height: SPACE.ctrlH, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 10px', border: 0, borderRadius: SPACE.ctrlRadius, background: P.inset, color: P.strong,
+  fontFamily: FONT, fontSize: T_FS.value, fontWeight: T_FW.value, ...(bad ? { boxShadow: `inset 0 0 0 ${LINE_W.mid}px ${P.bad}` } : null), display: 'flex', alignItems: 'center', ...extra,
 })
 
 /** A text box that commits on Enter / blur, Esc cancels, all selected on focus; `read(text)` → { v } or { bad } (the
  *  value; a bad one keeps the old and turns the outline red). `shown` is the value's text; `mixed`: the values differ. */
-export function Box({ shown, mixed = false, read = (t) => ({ v: t }), onCommit, aria, placeholder, disabled, width, style, align }) {
+/* (style-pass, STYLE.md §8) a value that does not read: the 1.5 px red outline, the old value kept, `msg` in 11 px #FF8A8A under it */
+export function Box({ shown, mixed = false, read = (t) => ({ v: t }), onCommit, aria, placeholder, disabled, width, style, align, msg = 'Not a value this field takes' }) {
   const [text, setTextState] = useState(null)
   const [bad, setBad] = useState(false)
   const ref = useRef(null)
@@ -89,7 +93,7 @@ export function Box({ shown, mixed = false, read = (t) => ({ v: t }), onCommit, 
     setBad(false)
     onCommit(r.v)
   }
-  return (
+  return (<>
     <input ref={ref} type="text" aria-label={aria} aria-invalid={bad || undefined} data-bad={bad ? 'true' : undefined} className="st-field" disabled={disabled}
       value={t} placeholder={mixed ? MIXED : placeholder}
       onFocus={e => e.target.select()}
@@ -101,7 +105,8 @@ export function Box({ shown, mixed = false, read = (t) => ({ v: t }), onCommit, 
         else if (e.key === 'Escape') { setText(null); setBad(false); requestAnimationFrame(() => ref.current?.blur()) }
       }}
       style={boxStyle(bad, { width, textAlign: align, ...style })} />
-  )
+    {bad && <span role="alert" className="sx-field-msg" data-field-msg>{msg}</span>}
+  </>)
 }
 
 /** Inches → "8′-0″" (feet and inches; Metric: mm). `inch`: a part's size in inches under 10 ft — "42″", "9″". */
@@ -128,13 +133,13 @@ export function LenBox({ value, onCommit, aria, inch = false, min = 0.01, placeh
   useUnits()
   const mixed = value === MIXED
   return <Box aria={aria} mixed={mixed} shown={mixed ? '' : fmtIn(value, inch)} placeholder={placeholder} disabled={disabled}
-    read={(t) => readIn(t, { inch, min })} onCommit={onCommit} />
+    read={(t) => readIn(t, { inch, min })} onCommit={onCommit} msg={inch ? 'Type inches, e.g. 42' : "Type a length, e.g. 8'6\""} />
 }
 /** A whole-number box (Bays, Lanes, Count …): `value` or MIXED. */
 export function IntBox({ value, onCommit, aria, min = 1, max = 100000, disabled }) {
   const mixed = value === MIXED
   return <Box aria={aria} mixed={mixed} shown={mixed ? '' : String(value ?? '')} disabled={disabled}
-    read={(t) => { const v = Number(String(t).trim()); return Number.isFinite(v) && Math.round(v) === v && v >= min && v <= max ? { v } : { bad: true } }} onCommit={onCommit} />
+    read={(t) => { const v = Number(String(t).trim()); return Number.isFinite(v) && Math.round(v) === v && v >= min && v <= max ? { v } : { bad: true } }} onCommit={onCommit} msg={`A whole number, ${min} or more`} />
 }
 /** A words box (Name, Text …). */
 export function WordBox({ value, onCommit, aria, placeholder, disabled, allowEmpty = true }) {
@@ -151,7 +156,8 @@ export function Select({ value, onChange, aria, children, disabled }) {
     <span style={{ position: 'relative', display: 'flex', width: '100%', minWidth: 0 }}>
       <select aria-label={aria} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} className="st-field st-select"
         style={boxStyle(false, { appearance: 'none', paddingRight: 24, cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })}>{children}</select>
-      <span aria-hidden style={{ position: 'absolute', right: 9, top: 10, width: 0, height: 0, borderLeft: '4px solid transparent', borderRight: '4px solid transparent', borderTop: `5px solid ${P.muted}`, pointerEvents: 'none' }} />
+      {/* (style-pass) the icon set's Chevron (STYLE.md §8: one icon set) — was a CSS triangle */}
+      <span aria-hidden style={{ position: 'absolute', right: 8, top: 9, display: 'flex', pointerEvents: 'none' }}><Icon name="Chevron" size={12} color={P.muted} /></span>
     </span>
   )
 }
@@ -161,7 +167,7 @@ export function Switch({ on, onClick, aria, disabled }) {
   return (
     <button type="button" role="switch" aria-checked={!!on} aria-label={aria} disabled={disabled} onClick={onClick}
       style={{ width: 30, height: 17, borderRadius: 9, border: 0, padding: 0, flexShrink: 0, position: 'relative', cursor: 'pointer', background: on ? P.on : P.off }}>
-      <span style={{ position: 'absolute', top: 2, ...(on ? { right: 2 } : { left: 2 }), width: 13, height: 13, borderRadius: 7, background: on ? '#FFFFFF' : '#9AA29C' }} />
+      <span style={{ position: 'absolute', top: 2, ...(on ? { right: 2 } : { left: 2 }), width: 13, height: 13, borderRadius: 7, background: on ? SX.white : SX.text2 }} />
     </button>
   )
 }
@@ -190,24 +196,22 @@ export function Seg({ options, value, onChange, aria, disabled }) {
 }
 /* (round2) `win`: the button of a window over the plan (BOM, Elevations, Elevation, Details — panelState.js): a click opens
    it, the same button again closes it, and it shows pressed (the bars' active fill and mint text) while that window is open */
-const PRESSED = { border: '1px solid #2E4A3C', background: '#2E4A3C', color: '#7BD3A4' }
+const PRESSED = { border: `${LINE_W.line}px solid ${SX.onBg}`, background: SX.onBg, color: SX.onText }
 export function Btn({ children, style, kind = 'line', win, ...rest }) {
   const on = usePanel(s => (win ? winKey(s.win) === winKey(win) : false))
-  const k = kind === 'fill' ? { border: 0, background: P.inset } : { border: `1px solid ${P.border}`, background: 'transparent' }
+  const k = kind === 'fill' ? { border: 0, background: P.inset } : { border: `${LINE_W.line}px solid ${P.border}`, background: 'transparent' }
   const w = win ? { 'aria-pressed': on, 'data-win-btn': winKey(win), onClick: () => toggleWindow(win) } : null
   return <button type="button" className="st-hov" {...rest} {...w}
     style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
 }
 
 /* ── one shared list of colours (Line, Fill, Colour) ── */
-export const COLOURS = [
-  { name: 'Black', c: '#1F2321' }, { name: 'Grey', c: '#7E8680' }, { name: 'Navy', c: '#2B3A67' }, { name: 'Blue', c: '#2F80ED' },
-  { name: 'Ice blue', c: '#CFE6F5' }, { name: 'Teal', c: '#1F8A8A' }, { name: 'Green', c: '#2E9E5B' }, { name: 'Orange', c: '#E07B22' },
-  { name: 'Red', c: '#D64545' }, { name: 'Purple', c: '#7B4FD6' },
-]
+/* (style-pass) STYLE.md §1: the line colour list (10); a fill field (None offered) the fill colour list (10) */
+export const COLOURS = LINE_COLOURS.map(({ name, hex }) => ({ name, c: hex }))
+export const FILL_LIST = FILL_COLOURS.map(c => ({ name: c, c }))
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
 /** A colour's name: the list's, else its hex. */
-export const colourName = (c) => (c ? COLOURS.find(x => same(x.c, c))?.name || String(c).toUpperCase() : 'None')
+export const colourName = (c) => (c ? COLOURS.find(x => same(x.c, c))?.name || String(c).toUpperCase() : 'None')   // a fill's hex is its name
 /** A colour field: its swatch and name in the box; a click opens the list attached to it (studio/Popover.jsx). `none`:
  *  None is offered (a fill). `value` MIXED: Mixed. */
 export function ColourField({ value, onPick, aria, none = false, disabled }) {
@@ -219,16 +223,16 @@ export function ColourField({ value, onPick, aria, none = false, disabled }) {
     <>
       <button ref={setEl} type="button" aria-label={aria} aria-haspopup="listbox" aria-expanded={open} disabled={disabled} onClick={() => setOpen(o => !o)}
         style={boxStyle(false, { gap: 8, cursor: 'pointer', textAlign: 'left' })}>
-        {!mixed && <span aria-hidden style={{ width: 13, height: 13, borderRadius: 3, flexShrink: 0, boxSizing: 'border-box', background: value || 'transparent', border: value ? 'none' : `1px solid ${P.muted}` }} />}
+        {!mixed && <span aria-hidden style={{ width: 13, height: 13, borderRadius: 3, flexShrink: 0, boxSizing: 'border-box', background: value || 'transparent', border: value ? 'none' : `${LINE_W.line}px solid ${P.muted}` }} />}
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mixed ? MIXED : colourName(value)}</span>
       </button>
       {open && el && (
         <Popover anchor={el} onClose={close} role="listbox" label={`${aria} colours`}
-          style={{ padding: 4, background: P.card, border: `1px solid ${P.border}`, borderRadius: 8, boxShadow: '0 10px 28px rgba(15,18,16,.28)', width: Math.max(140, el.getBoundingClientRect().width) }}>
-          {[...(none ? [{ name: 'None', c: null }] : []), ...COLOURS].map(o => (
+          style={{ padding: 4, background: P.card, border: `${LINE_W.line}px solid ${P.border}`, borderRadius: 8, boxShadow: SHADOW.float, width: Math.max(140, el.getBoundingClientRect().width) }}>
+          {[...(none ? [{ name: 'None', c: null }, ...FILL_LIST] : COLOURS)].map(o => (
             <button key={o.name} type="button" role="option" aria-selected={same(o.c, value) || (!o.c && !value)} data-colour={o.c || 'none'} onClick={() => { onPick(o.c); close() }}
               className="st-hov" style={{ width: '100%', height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', border: 0, borderRadius: 4, background: 'transparent', color: P.text, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', textAlign: 'left' }}>
-              <span aria-hidden style={{ width: 13, height: 13, borderRadius: 3, boxSizing: 'border-box', background: o.c || 'transparent', border: o.c ? 'none' : `1px solid ${P.muted}` }} />{o.name}
+              <span aria-hidden style={{ width: 13, height: 13, borderRadius: 3, boxSizing: 'border-box', background: o.c || 'transparent', border: o.c ? 'none' : `${LINE_W.line}px solid ${P.muted}` }} />{o.name}
             </button>
           ))}
         </Popover>

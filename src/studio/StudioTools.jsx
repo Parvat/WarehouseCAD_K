@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { fitRef } from './viewPrefs'
-import { T_FS, T_FW } from './type.js'
+import { T_FS, T_FW, T_HEADING } from './type.js'
 import { RailActions } from './RailActions'
+import { C as SX, SHADOW, LINE_W } from '../theme/style.js'
 
 /* The Studio's left rail, its library flyout and the bottom tool pill (STUDIO.md §1; values from
    design/studio/Studio.dc.html, screen C1). The library's own logic — what each section holds, how an item is placed,
@@ -17,7 +18,7 @@ export const RAIL_ICON = {
 }
 
 const railBtn = (on, color = 'transparent') => ({
-  width: 36, height: 36, border: 0, borderRadius: 6, background: on ? '#2E4A3C' : color,
+  width: 36, height: 36, border: 0, borderRadius: 6, background: on ? SX.onBg : color,
   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
 })
 
@@ -32,12 +33,12 @@ export function StudioRail({ sections, open, onOpen, onSettings }) {
           <Icon name={RAIL_ICON[sec.id]} kind="rail" />
         </button>
       ))}
-      <span style={{ width: 24, height: 1, background: '#3A403C', margin: '4px 0' }} />
+      <span style={{ width: 24, height: 1, background: SX.border, margin: '4px 0' }} />
       <button type="button" aria-label="Project settings" title="Project settings" onClick={onSettings} style={railBtn(false)}>
         <Icon name="Settings" />
       </button>
       {/* (zones-fix) Generate / Regenerate and Export: the bar's foot, under a divider (was the left-actions island) */}
-      <span style={{ width: 24, height: 1, background: '#3A403C', margin: '4px 0' }} />
+      <span style={{ width: 24, height: 1, background: SX.border, margin: '4px 0' }} />
       <RailActions />
     </div>
   )
@@ -59,7 +60,7 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
   return (
     <div ref={ref} className="st-island" role="menu" aria-label={`${section.label} library`} data-island="flyout"
       style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
-      <span style={{ padding: '6px 8px 6px', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase' }}>{section.label}</span>
+      <span style={{ padding: '6px 8px 6px', ...T_HEADING }}>{section.label}</span>
       {items.map(it => {
         const onKeep = keepAll && (!keeps || keeps(it)) ? keepAll : null   // (dealer-fixes-a, round 2) `keeps`: the items a double-click keeps on
         return (
@@ -70,7 +71,7 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
             onPick(it); clearTimeout(closing.current); closing.current = setTimeout(onClose, 350)
           }}
           onDoubleClick={onKeep ? () => { clearTimeout(closing.current); onKeep(it); onClose() } : undefined}
-          style={{ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6', textAlign: 'left' }}>
+          style={{ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: SX.text, textAlign: 'left' }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
         </button>
         )
@@ -97,17 +98,17 @@ export function SectionsFlyout({ section, rect, pen, zones, onZone, onClose }) {
     document.addEventListener('mousedown', down); window.addEventListener('keydown', key, true)
     return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true) }
   }, [onClose, rect, pen])
-  const row = (on) => ({ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: on ? '#7BD3A4' : '#E8EAE6', textAlign: 'left' })
+  const row = (on) => ({ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: on ? SX.onBg : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: on ? SX.onText : SX.text, textAlign: 'left' })
   const label = (t) => <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
   return (
     <div ref={ref} className="st-island" role="menu" aria-label={section.label} data-island="flyout" data-sections-list
       style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
-      <span style={{ padding: '6px 8px 6px', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase' }}>{section.label}</span>
+      <span style={{ padding: '6px 8px 6px', ...T_HEADING }}>{section.label}</span>
       <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <button type="button" role="menuitem" aria-label="Section" title="Section — drag a box (R)" aria-pressed={!!rect.on}
           onClick={() => { rect.onClick(); onClose() }} style={{ ...row(rect.on), flex: 1, minWidth: 0 }}>
           <Icon name="Custom area" kind="object" size={18} active={!!rect.on} />{label('Section')}
-          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, color: '#7E8680' }}>R</span>
+          <span style={{ fontFamily: 'var(--font-ui)', fontSize: T_FS.label, fontWeight: T_FW.label, color: SX.label }}>R</span>
         </button>
         <button type="button" role="menuitem" aria-label="Custom shape" title="Section, custom shape — click points, double-click to close (P)" aria-pressed={!!pen.on}
           onClick={() => { pen.onClick(); onClose() }} style={{ ...row(pen.on), width: 36, padding: 0, justifyContent: 'center' }}>
@@ -127,15 +128,15 @@ export function SectionsFlyout({ section, rect, pen, zones, onZone, onClose }) {
 /* the tool pill's button: 36×36, radius 8; active = the active fill and the active icon */
 const pillBtn = (on, wide) => ({
   height: 36, ...(wide ? { padding: '0 6px', gap: 2 } : { width: 36 }), border: 0, borderRadius: 8,
-  background: on ? '#2E4A3C' : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
+  background: on ? SX.onBg : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center',
 })
-const Sep = () => <span style={{ width: 1, height: 22, background: '#3A403C', margin: '0 4px', flexShrink: 0 }} />
+const Sep = () => <span style={{ width: 1, height: 22, background: SX.border, margin: '0 4px', flexShrink: 0 }} />
 
 /* the hover hint above a tool: name and, where one exists, its key */
 function Hint({ label, keyName }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 13, background: '#2E7D5B', color: '#FFFFFF', fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: '0 6px 16px rgba(15,18,16,.2)', pointerEvents: 'none' }}>
-      {label}{keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, opacity: .75 }}>{keyName}</span>}
+    <span role="tooltip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 13, background: SX.accent, color: SX.white, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: SHADOW.float, pointerEvents: 'none' }}>
+      {label}{keyName && <span style={{ fontFamily: 'var(--font-ui)', fontSize: T_FS.label, fontWeight: T_FW.label, opacity: .75 }}>{keyName}</span>}
     </span>
   )
 }
@@ -155,13 +156,13 @@ function PillMenu({ label, rows, onClose }) {
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key) }
   }, [onClose])
   return (
-    <div ref={ref} role="menu" aria-label={label} style={{ position: 'absolute', left: 0, bottom: 'calc(100% + 12px)', minWidth: 180, display: 'flex', flexDirection: 'column', padding: 6, background: '#1F2321', border: '1px solid #323835', borderRadius: 10, boxShadow: '0 8px 24px rgba(15,18,16,.18)' }}>
+    <div ref={ref} role="menu" aria-label={label} style={{ position: 'absolute', left: 0, bottom: 'calc(100% + 12px)', minWidth: 180, display: 'flex', flexDirection: 'column', padding: 6, background: SX.panel, border: `${LINE_W.line}px solid ${SX.divider}`, borderRadius: 10, boxShadow: SHADOW.float }}>
       {rows.map(r => (
         <button key={r.id} type="button" role="menuitem" aria-label={r.label} title={r.title || r.label} disabled={r.disabled} aria-pressed={!!r.on}
           onClick={() => { r.onClick(); onClose() }}
-          style={{ height: 36, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: r.on ? '#2E4A3C' : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: r.on ? '#7BD3A4' : '#E8EAE6', textAlign: 'left' }}>
+          style={{ height: 36, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: r.on ? SX.onBg : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: r.on ? SX.onText : SX.text, textAlign: 'left' }}>
           {r.icon}<span style={{ flex: 1 }}>{r.label}</span>
-          {r.keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, color: '#7E8680' }}>{r.keyName}</span>}
+          {r.keyName && <span style={{ fontFamily: 'var(--font-ui)', fontSize: T_FS.label, fontWeight: T_FW.label, color: SX.label }}>{r.keyName}</span>}
         </button>
       ))}
     </div>
@@ -199,7 +200,7 @@ export function StudioToolPill({ groups, lineTools, penOptions }) {
         <button type="button" aria-label="Line tools" aria-haspopup="menu" aria-expanded={menu === 'lines'} aria-pressed={lineOn}
           onClick={() => setMenu(m => (m === 'lines' ? null : 'lines'))} style={pillBtn(lineOn, true)}>
           <Icon name={(lineTools.find(t => t.on) || lineTools[0]).icon} kind={(lineTools.find(t => t.on) || lineTools[0]).kind || 'tool'} active={lineOn} />
-          <Icon name="Chevron" size={12} color="#9AA29C" />
+          <Icon name="Chevron" size={12} color={SX.text2} />
         </button>
         {hover === 'lines' && !menu && <Hint label="Line tools" />}
         {menu === 'lines' && <PillMenu label="Line tools" onClose={() => setMenu(null)}

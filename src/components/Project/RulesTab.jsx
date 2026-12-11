@@ -13,18 +13,20 @@ import { useCanvasStore } from '../../store/useCanvasStore'
 import { useUnits, parseLength, editLength } from '../../utils/units'
 import { RULES, LEVELS, LEVEL_WORD, BUILT_IN_SETS, useRuleSets, effectiveRules, isBuiltIn, saveSet, deleteSet, setDefaultSet, defaultSetId, uniqueSetName, setFromEffective, cleanCustom, newRuleId, DRAW_FREELY_ID, STANDARD_ID } from '../../rules/checkRules'
 import { CUSTOM_TYPES, customName, customUsed } from '../../rules/customRules'
+import { LINE_W } from '../../theme/style.js'
+import { T_FS, T_FW, T_HEADING } from '../../studio/type.js'
 
 const S = {
-  sec: { padding: '14px 18px', borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 },
-  h: { fontFamily: 'var(--font-display)', fontSize: 11, fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text3)' },
-  th: { fontSize: 10, fontFamily: 'var(--font-mono)', color: 'var(--text3)', textAlign: 'left', fontWeight: 500, padding: '0 4px 2px' },
-  in: { width: '100%', minWidth: 0, borderRadius: 2, padding: '5px 7px', background: 'var(--surface2)', border: '1px solid var(--border)', fontSize: 12, color: 'var(--text)', fontFamily: 'var(--font-mono)', outline: 'none' },
-  btn: { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 2, fontSize: 12, cursor: 'pointer', border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text)' },
-  note: { fontSize: 11, color: 'var(--text3)', lineHeight: 1.45 },
-  err: { fontSize: 11, color: 'var(--red, #C0452A)', lineHeight: 1.35 },
+  sec: { padding: '14px 18px', borderTop: `${LINE_W.line}px solid var(--border)`, display: 'flex', flexDirection: 'column', gap: 8 },
+  h: { fontFamily: 'var(--font-display)', ...T_HEADING },
+  th: { fontSize: T_FS.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)', textAlign: 'left', fontWeight: T_FW.label, padding: '0 4px 2px' },
+  in: { width: '100%', minWidth: 0, borderRadius: 2, padding: '5px 7px', background: 'var(--surface2)', border: `${LINE_W.line}px solid var(--border)`, fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text)', fontFamily: 'var(--font-mono)', outline: 'none' },
+  btn: { display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 2, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text)' },
+  note: { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', lineHeight: 1.45 },
+  err: { fontSize: T_FS.label, fontWeight: T_FW.label, color: "var(--red)", lineHeight: 1.35 },
 }
-const errIn = { ...S.in, borderColor: 'var(--red, #C0452A)', boxShadow: '0 0 0 1px var(--red, #C0452A)' }
-const LEVEL_COLOR = { error: 'var(--red, #C0452A)', warning: 'var(--amber, #B87309)', off: 'var(--text3)' }
+const errIn = { ...S.in, boxShadow: "inset 0 0 0 var(--sx-field-error-line) var(--sx-error)" }
+const LEVEL_COLOR = { error: "var(--red)", warning: "var(--amber)", off: 'var(--text3)' }
 
 /** Enter moves to the next field of the tab (Rule 9); `last`: Enter there runs it instead. */
 function enterMovesOn(e) {
@@ -75,9 +77,9 @@ function LengthIn({ valueIn, onChange, aria, placeholder, allowEmpty = true }) {
 
 function LevelSeg({ value, onChange, aria }) {
   return (
-    <div role="group" aria-label={aria} style={{ display: 'flex', height: 28, borderRadius: 2, border: '1px solid var(--border)', background: 'var(--surface2)', overflow: 'hidden' }}>
-      {LEVELS.map(k => <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} style={{ flex: 1, padding: '0 8px', fontSize: 12, fontWeight: value === k ? 500 : 400, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)',
-        background: value === k ? (k === 'off' ? 'var(--accent-solid, #14392B)' : LEVEL_COLOR[k]) : 'transparent', color: value === k ? 'var(--accent-fg, #fff)' : 'var(--text2)' }}>{LEVEL_WORD[k]}</button>)}
+    <div role="group" aria-label={aria} style={{ display: 'flex', height: 28, borderRadius: 2, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface2)', overflow: 'hidden' }}>
+      {LEVELS.map(k => <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} style={{ flex: 1, padding: '0 8px', fontSize: T_FS.value, fontWeight: value === k ? 500 : 400, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-ui)',
+        background: value === k ? (k === 'off' ? "var(--accent-solid)" : LEVEL_COLOR[k]) : 'transparent', color: value === k ? "var(--accent-fg)" : 'var(--text2)' }}>{LEVEL_WORD[k]}</button>)}
     </div>
   )
 }
@@ -137,7 +139,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
     return (
       <tr key={r.key} data-rule={r.key}>
         <td style={{ verticalAlign: 'top', padding: '4px 4px' }}>
-          <div style={{ fontSize: 12 }}>{r.name}</div>
+          <div style={{ fontSize: T_FS.value, fontWeight: T_FW.value }}>{r.name}</div>
           <div style={S.note}>{r.desc}</div>
         </td>
         <td style={{ verticalAlign: 'top', width: 150 }}>
@@ -166,7 +168,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
     return (
       <tr key={c.id} data-custom-rule={c.id}>
         <td style={{ verticalAlign: 'top', padding: '4px 4px' }}>
-          <div style={{ fontSize: 12 }}>{customName(c)}</div>
+          <div style={{ fontSize: T_FS.value, fontWeight: T_FW.value }}>{customName(c)}</div>
           <div style={S.note}>Minimum distance — {used ? 'checked' : <span data-not-used>Not used yet</span>}</div>
         </td>
         <td style={{ verticalAlign: 'top', width: 150 }}><LengthIn key={key + ':' + c.valueIn} aria={`${customName(c)} value`} valueIn={c.valueIn} allowEmpty={false} onChange={v => setC({ valueIn: v })} /></td>
@@ -196,7 +198,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
             <button type="button" onClick={() => setNaming({ mode: 'rename', text: eff.setName })} style={S.btn}>Rename</button>
             <button type="button" onClick={remove} style={S.btn}>Delete</button>
           </>}
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, marginLeft: 'auto' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: T_FS.value, fontWeight: T_FW.value, marginLeft: 'auto' }}>
             <input type="checkbox" aria-label="Default for new projects" checked={defId === active} onChange={e => setDefaultSet(e.target.checked ? active : DRAW_FREELY_ID)} />Default for new projects
           </label>
         </div>
@@ -210,7 +212,7 @@ export function RulesTab({ checkRules, onChange, truck, pr = null, walkwayIn = 4
           </div>
         )}
         <span style={S.note}>{eff.readOnly ? `${eff.setName} is read-only: a change here is this project's own (marked, with a reset). Duplicate to make a set of your own.` : `A change here is this project's own until Save to set writes it into ${eff.setName}.`}</span>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: T_FS.value, fontWeight: T_FW.value }}>
           <input type="checkbox" aria-label="Automatic adjustments" checked={eff.auto} onChange={e => set({ overrides: { ...ov, __auto: e.target.checked } })} />
           Automatic adjustments — snap to the aisle width, refuse a placement on a rack, settle a drop, widen a flue over a column, keep door clear spaces in Fill
           <Changed on={eff.autoChanged} label="Automatic adjustments" onReset={() => reset('__auto')} />
@@ -257,8 +259,8 @@ function AddRule({ onAdd }) {
     </>
   )
   return (
-    <div role="group" aria-label="New rule" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--border)', borderRadius: 2, background: 'var(--surface2)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
+    <div role="group" aria-label="New rule" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: `${LINE_W.line}px solid var(--border)`, borderRadius: 2, background: 'var(--surface2)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: T_FS.value, fontWeight: T_FW.value }}>
         Minimum distance from {typeSel('from')} to {typeSel('to')}
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexWrap: 'wrap' }}>
@@ -268,7 +270,7 @@ function AddRule({ onAdd }) {
         </select>
         <input aria-label="New rule name" placeholder="Name (optional)" value={d.name} data-enter="run" style={{ ...S.in, width: 200, fontFamily: 'var(--font-ui)' }}
           onChange={e => setD({ ...d, name: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); setTimeout(add, 0) } }} />
-        <button type="button" onClick={add} style={{ ...S.btn, background: 'var(--accent-solid, #0B101D)', color: 'var(--accent-fg, #fff)', border: '1px solid transparent' }}>Add</button>
+        <button type="button" onClick={add} style={{ ...S.btn, background: "var(--accent-solid)", color: "var(--accent-fg)", border: '1px solid transparent' }}>Add</button>
         <button type="button" onClick={() => { setOpen(false); setErr(null) }} style={{ ...S.btn, color: 'var(--text3)' }}>Cancel</button>
       </div>
       {err && <span role="alert" data-rule-error style={S.err}>{err}</span>}

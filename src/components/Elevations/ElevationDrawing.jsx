@@ -5,6 +5,8 @@ import { C } from '../../studio/cardParts'
 import { textOwnsKey } from '../../utils/typing'
 import { elevationLayout, ftInDash, parseFtIn, sheetScale, CARD_FONT_PX } from '../../utils/elevationDrawing'
 import { useElevEditor, setPane, moveBeam, addLevelAt, addTopLevel, removeLevel, setUpright, setDimension, paneFontPx } from '../../utils/elevEditor'
+import { C as SX, CX, LINE_W, DIM } from '../../theme/style.js'
+import { T_FS, T_FW, T_FONT } from '../../studio/type.js'
 
 /* ── The elevation drawing, interactive — the Elevations tab (ElevationsTab.jsx) ─────────────────────────────────────
    Drag a beam up or down (snapping to the type's hole pitch, its elevation live); drag it off the ends of the bay, or
@@ -57,14 +59,14 @@ export function ElevationDrawing(props) {
     }
     window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true)
   }, [full, side, onView])
-  const hdrBtn = (on) => ({ padding: '3px 10px', fontSize: 11, borderRadius: 2, border: 'none', cursor: 'pointer', background: on ? 'var(--accent-solid, #0B101D)' : 'transparent', color: on ? 'var(--accent-fg, #fff)' : 'var(--text2)' })
+  const hdrBtn = (on) => ({ padding: '3px 10px', fontSize: T_FS.label, fontWeight: T_FW.label, borderRadius: 2, border: 'none', cursor: 'pointer', background: on ? "var(--accent-solid)" : 'transparent', color: on ? "var(--accent-fg)" : 'var(--text2)' })
   return <>
     <DrawingCore {...props} onFull={() => setFull(true)} />
     {full && host && createPortal(
       <div role="dialog" aria-label="Elevation full screen" data-elev-full data-pane="open" style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--surface)', display: 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{props.title || props.t?.name}</span>
-          <span style={{ fontSize: 11, color: 'var(--text3)' }}>{sheetEdit ? 'Drag a beam to move it. Click a blue value to type it. Esc cancels.' : 'Esc closes'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', borderBottom: `${LINE_W.line}px solid var(--border)` }}>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: 'var(--text)' }}>{props.title || props.t?.name}</span>
+          <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)' }}>{sheetEdit ? 'Drag a beam to move it. Click a blue value to type it. Esc cancels.' : 'Esc closes'}</span>
           {/* edit on the sheet here too (C21): the pencil; while editing, ✕ Cancel and Save — the card's own actions */}
           <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
             {/* edit on the sheet is the front view's: in Depth the pencil is disabled (STUDIO.md §5: 45%, not-allowed) */}
@@ -77,7 +79,7 @@ export function ElevationDrawing(props) {
             {onView && <div role="group" aria-label="Elevation view" title="Front or Depth (D)" style={{ display: 'flex', height: 28, boxSizing: 'border-box', padding: 2, gap: 2, borderRadius: 6, background: C.inset }}>
               {[['front', 'Front'], ['side', 'Depth']].map(([v, label]) => {
                 const on = (props.view === 'side' ? 'side' : 'front') === v
-                return <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)} style={{ height: 24, padding: '0 12px', border: 0, borderRadius: 4, background: on ? C.separator : 'transparent', color: on ? C.strong : C.muted, fontSize: 12, fontWeight: on ? 500 : 400, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", cursor: 'pointer' }}>{label}</button>
+                return <button key={v} type="button" aria-pressed={on} onClick={() => onView(v)} style={{ height: 24, padding: '0 12px', border: 0, borderRadius: 4, background: on ? C.separator : 'transparent', color: on ? C.strong : C.muted, fontSize: T_FS.value, fontWeight: on ? 500 : 400, fontFamily: 'var(--font-ui)', cursor: 'pointer' }}>{label}</button>
               })}
             </div>}
             <button type="button" aria-label="Close full screen" onClick={() => setFull(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text2)', display: 'flex', marginLeft: 6 }}><Icon name="Close" color="currentColor" /></button>
@@ -93,7 +95,7 @@ export function ElevationDrawing(props) {
 /** Whether the elevation's full screen is open — the card's own Esc (C21, C3) leaves it to full screen then. */
 export const elevFullOpen = () => typeof document !== 'undefined' && !!document.querySelector?.('[data-elev-full]')
 /* the elevation sheet (STUDIO.md §2): white, the #EFEEE9 grid every 14px — the card's, and full screen's */
-const SHEET_BG = { backgroundColor: '#FFFFFF', backgroundImage: 'linear-gradient(#EFEEE9 1px, transparent 1px), linear-gradient(90deg, #EFEEE9 1px, transparent 1px)', backgroundSize: '14px 14px' }
+const SHEET_BG = { backgroundColor: SX.white, backgroundImage: `linear-gradient(${CX.sheetGrid} 1px, transparent 1px), linear-gradient(90deg, ${CX.sheetGrid} 1px, transparent 1px)`, backgroundSize: '14px 14px' }
 
 /* the drawing itself is transparent: it sits on its sheet — the card's (ElevationsTab.jsx) or full screen's (SHEET_BG),
    white with the 14px grid; its labels keep a white halo */
@@ -272,15 +274,15 @@ function DrawingCore({ t, entry, building, sel, sprClr, onCommit, view = 'both',
       </svg>
       {/* Fit, and full screen */}
       {controls && <div style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 4, zIndex: 2 }}>
-        <button type="button" onClick={fit} title="Fit (double-click empty space)" style={{ padding: '3px 9px', fontSize: 11, borderRadius: 5, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer' }}>Fit</button>
-        {onFull && <button type="button" aria-label="Full screen" onClick={onFull} title="Full screen (Esc closes)" style={{ padding: '3px 6px', borderRadius: 5, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', display: 'flex' }}><Icon name="Full screen" color="currentColor" /></button>}
+        <button type="button" onClick={fit} title="Fit (double-click empty space)" style={{ padding: '3px 9px', fontSize: T_FS.label, fontWeight: T_FW.label, borderRadius: 5, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer' }}>Fit</button>
+        {onFull && <button type="button" aria-label="Full screen" onClick={onFull} title="Full screen (Esc closes)" style={{ padding: '3px 6px', borderRadius: 5, border: `${LINE_W.line}px solid var(--border)`, background: 'var(--surface)', color: 'var(--text2)', cursor: 'pointer', display: 'flex' }}><Icon name="Full screen" color="currentColor" /></button>}
       </div>}
       {editing && (
         <input autoFocus onFocus={e => e.target.select()} aria-label="Dimension" value={editing.text} onChange={e => setEditing({ ...editing, text: e.target.value })}
           onBlur={commitTyping} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') commitTyping(); if (e.key === 'Escape') setEditing(null) }}
           style={sheetEdit
-            ? { position: 'absolute', left: Math.max(2, Math.min(editing.x - 3.5 * kIn, (box.w || 999) - 50 * kIn)), top: Math.max(2, editing.y - 8 * kIn), width: 46 * kIn, height: 16 * kIn, boxSizing: 'border-box', fontSize: 10 * kIn, fontWeight: 600, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", color: '#1B4FD8', background: '#FFFFFF', padding: `0 ${4 * kIn}px`, border: '1.2px solid #1B4FD8', borderRadius: 2, outline: 'none', zIndex: 3 }
-            : { position: 'absolute', left: Math.max(4, editing.x - 34), top: Math.max(4, editing.y - 11), width: 68, fontSize: 12, fontFamily: 'var(--font-mono)', padding: '2px 4px', border: '1px solid var(--accent, #2F7BD8)', borderRadius: 3, zIndex: 3 }} />
+            ? { position: 'absolute', left: Math.max(2, Math.min(editing.x - 3.5 * kIn, (box.w || 999) - 50 * kIn)), top: Math.max(2, editing.y - 8 * kIn), width: 46 * kIn, height: 16 * kIn, boxSizing: 'border-box', fontSize: 10 * kIn, fontWeight: T_FW.value, fontFamily: T_FONT, color: SX.editText, background: SX.white, padding: `0 ${4 * kIn}px`, border: `${DIM.edit.border}px solid ${DIM.edit.color}`, borderRadius: DIM.edit.radius, outline: 'none', zIndex: 3 }
+            : { position: 'absolute', left: Math.max(4, editing.x - 34), top: Math.max(4, editing.y - 11), width: 68, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: 'var(--font-mono)', padding: '2px 4px', border: `${LINE_W.line}px solid var(--accent)`, borderRadius: 3, zIndex: 3 }} />
       )}
     </div>
   )

@@ -16,6 +16,7 @@ import {
   changeIssues, rackIssues, issuesText,
 } from '../../../utils/bayBeam'
 import { T_FS, T_FW } from '../../../studio/type.js'
+import { C as SX, LINE_W } from '../../../theme/style.js'
 
 // ── Compute rack geometry from beams array ────────────────────────────────────
 export function rackTotalInches(obj) {
@@ -165,7 +166,7 @@ export function BeamSelect({ value, onPick, warnFor = () => null, aria = 'Beam l
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
       <SelectField aria={aria} value={custom ? 'custom' : preset ? String(value) : value != null ? 'other' : ''}
-        style={warn ? { boxShadow: `inset 0 0 0 1px ${C.danger}` } : undefined}
+        style={warn ? { boxShadow: `inset 0 0 0 ${LINE_W.mid}px ${SX.error}` } : undefined}
         onChange={e => { const v = e.target.value; if (v === 'custom') { setCustom(true); return } setCustom(false); if (v !== 'other' && v !== '') onPick(Number(v)) }}>
         {!preset && value != null && <option value="other">{fmtFtIn(value)} ({value}")</option>}
         {value == null && <option value="">—</option>}
@@ -176,11 +177,11 @@ export function BeamSelect({ value, onPick, warnFor = () => null, aria = 'Beam l
         <div style={{ display: 'flex', gap: 8 }}>
           <input autoFocus type="text" value={text} placeholder={'inches or feet — 102, 8\'6"'} aria-label={`Custom ${aria.toLowerCase()}`} className="st-field"
             onChange={e => { setText(e.target.value); setBad(false) }} onKeyDown={e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') setCustom(false) }}
-            style={{ ...fieldBox(), ...(bad ? { boxShadow: `inset 0 0 0 1px ${C.danger}` } : null) }} />
+            style={{ ...fieldBox(), ...(bad ? { boxShadow: `inset 0 0 0 ${LINE_W.mid}px ${SX.error}` } : null) }} />
           <Btn kind="inset" onClick={apply} aria-label={`Apply custom ${aria.toLowerCase()}`} style={{ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }}>Set</Btn>
         </div>
       )}
-      {bad && <Hint style={{ color: C.danger }}>12" to 360", e.g. 102, 8'6", 9'</Hint>}
+      {bad && <span role="alert" className="sx-field-msg">12" to 360", e.g. 102, 8'6", 9'</span>}
       {warn && <Hint style={{ color: LEVEL.error.fg }}>{warn}</Hint>}
     </div>
   )

@@ -66,6 +66,7 @@ import { useCrossAislePick } from '../../utils/crossAisleTool'
 import { useTunnelPick } from '../../utils/tunnel'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { T_FS, T_FW } from '../type.js'
+import { C as SX, SHADOW, CX, LINE_W } from '../../theme/style.js'
 
 const S = () => useCanvasStore.getState()
 const same = (list, f) => { const v = list.map(f); return v.every(x => x === v[0]) ? v[0] : MIXED }
@@ -422,12 +423,12 @@ function FlipAsk({ name, onFlip, onCancel }) {
   const btn = { height: 32, padding: '0 14px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT, fontSize: T_FS.button, fontWeight: T_FW.button }
   return createPortal(
     <div data-flip-ask onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }} style={{ position: 'fixed', inset: 0, zIndex: 220, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <div role="alertdialog" aria-modal="true" aria-label="Flip rack direction?" style={{ width: 380, maxWidth: '100%', background: P.card, color: P.text, borderRadius: 10, padding: 16, fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 8px 30px rgba(0,0,0,.35)' }}>
+      <div role="alertdialog" aria-modal="true" aria-label="Flip rack direction?" style={{ width: 380, maxWidth: '100%', background: P.card, color: P.text, borderRadius: 10, padding: 16, fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 10, boxShadow: SHADOW.float }}>
         <div style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Flip rack direction in {name}?</div>
         <div style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, lineHeight: 1.45 }}>This regenerates its racks; manual changes in this building will be replaced.</div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onCancel} style={{ ...btn, border: `1px solid ${P.border}`, background: "transparent", color: P.text }}>Cancel</button>
-          <button type="button" autoFocus onClick={onFlip} style={{ ...btn, border: 0, background: P.on, color: "#FFFFFF" }}>Flip</button>
+          <button type="button" onClick={onCancel} style={{ ...btn, border: `${LINE_W.line}px solid ${P.border}`, background: "transparent", color: P.text }}>Cancel</button>
+          <button type="button" autoFocus onClick={onFlip} style={{ ...btn, border: 0, background: P.on, color: SX.white }}>Flip</button>
         </div>
       </div>
     </div>, root)
@@ -476,7 +477,7 @@ function WallStyles({ value, onChange }) {
         return (
           <button key={o.id} type="button" aria-pressed={on} aria-label={o.label} title={`${o.label} wall`} onClick={() => onChange(o.id)}
             style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '7px 2px 5px', border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer' }}>
-            <WallPic style={o.id} color={on ? '#D8DCD9' : P.muted} />
+            <WallPic style={o.id} color={on ? SX.text : P.muted} />
             <span>{o.label}</span>
           </button>
         )
@@ -664,7 +665,7 @@ function DoorCard({ obj }) {
     if (!d || !spec || type === d.type) return
     const g = doorRefit(S().objects, d, { s0: spanOf(d)[0], D: spec.depthFt * gs }, gs)
     if (!g) return
-    const color = spec.color || '#6366f1', typed = d.meta?.heightFt != null && d.meta.heightFt !== DOOR_HEIGHT_FT[d.type]
+    const color = spec.color || CX.structuralDefault, typed = d.meta?.heightFt != null && d.meta.heightFt !== DOOR_HEIGHT_FT[d.type]
     commit({ ...g, type: spec.type, label: spec.label, fill: color + '22', stroke: color, snapType: spec.snapType, meta: { ...(d.meta || {}), ...(spec.meta || {}), doorWidth: d.width / gs, heightFt: typed ? d.meta.heightFt : DOOR_HEIGHT_FT[spec.type] } })
   }
   const setWidth = (inches) => { const d = cur(); if (!d) return; const W = (inches / 12) * gs; if (Math.abs(W - d.width) < 0.01) return; const g = doorRefit(S().objects, d, { s0: spanOf(d)[0], W }, gs); if (g) commit({ ...g, meta: { ...(d.meta || {}), doorWidth: inches / 12 } }) }
@@ -713,7 +714,7 @@ function ZoneCard({ obj }) {
       <Look>
         <Grid>
           <Field label="Fill"><ColourField aria="Zone fill" none value={obj.fill && !/^#[0-9a-f]{6}22$/i.test(obj.fill) ? obj.fill : null} onPick={c => set({ fill: c || undefined })} /></Field>
-          <Field label="Line"><ColourField aria="Zone line" value={obj.stroke || '#64748b'} onPick={c => set({ stroke: c })} /></Field>
+          <Field label="Line"><ColourField aria="Zone line" value={obj.stroke || CX.zoneLineDefault} onPick={c => set({ stroke: c })} /></Field>
           <LabelSize objs={[obj]} type="names" />
           <LayerField objs={[obj]} />
         </Grid>
@@ -762,7 +763,7 @@ function TextCard({ obj }) {
       <Field label="Text" span={2}><WordBox aria="Text" value={obj.text || ''} allowEmpty={false} onCommit={t => t !== obj.text && set({ text: t })} /></Field>
       {/* (panels-simple REG fallout) Rule 8: the real text height in inches, the app's own dropdown 6 8 9 … 72 (Rule 9: attached) */}
       <Field label="Size"><CardSize aria="Text size" inches={inches} onCommit={v => { if (v > 0) set({ textIn: v, fontSize: (v / 12) * gs }) }} /></Field>
-      <Field label="Colour"><ColourField aria="Text colour" value={obj.fill || '#1F2321'} onPick={c => set({ fill: c || '#1F2321' })} /></Field>
+      <Field label="Colour"><ColourField aria="Text colour" value={obj.fill || SX.panel} onPick={c => set({ fill: c || SX.panel })} /></Field>
       <Field label="Style" span={2}><Seg aria="Style" value={obj.bold ? 'bold' : 'normal'} onChange={v => set({ bold: v === 'bold' })} options={[{ value: 'normal', label: 'Normal' }, { value: 'bold', label: 'Bold' }]} /></Field>
       {/* (round2 8) Italic — it was only in the floating bar, which keeps no text options now */}
       <Field label="Slant" span={2}><Seg aria="Slant" value={obj.italic ? 'italic' : 'upright'} onChange={v => (v === 'italic') !== !!obj.italic && set({ italic: v === 'italic' })}
@@ -773,7 +774,7 @@ function TextCard({ obj }) {
         options={[{ value: 'left', label: 'Left', aria: 'Align left' }, { value: 'center', label: 'Centre', aria: 'Align center' }, { value: 'right', label: 'Right', aria: 'Align right' }]} /></Field>
       <Field label="Box" span={2}><Seg aria="Box" value={obj.boxed ? 'on' : 'off'} onChange={v => (v === 'on') !== !!obj.boxed && set({ boxed: v === 'on' })}
         options={[{ value: 'off', label: 'None', aria: 'No box' }, { value: 'on', label: 'Box', aria: 'Box' }]} /></Field>
-      {obj.boxed && <Field label="Box border"><ColourField aria="Box border" value={obj.boxStroke || obj.fill || '#1F2321'} onPick={c => set({ boxStroke: c || null })} /></Field>}
+      {obj.boxed && <Field label="Box border"><ColourField aria="Box border" value={obj.boxStroke || obj.fill || SX.panel} onPick={c => set({ boxStroke: c || null })} /></Field>}
       {obj.boxed && <Field label="Box fill"><ColourField aria="Box fill" none value={obj.boxFill || null} onPick={c => set({ boxFill: c || null })} /></Field>}
       <Field label={`Rotation ${obj.rotation || 0}°`} span={2}><Btn aria-label="Rotate text 90°" title="Rotate 90°" onClick={() => rotateTexts(useCanvasStore, [obj.id])} style={{ width: '100%' }}>Rotate 90°</Btn></Field>
     </Grid>

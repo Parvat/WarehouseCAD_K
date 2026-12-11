@@ -18,6 +18,7 @@ import { Toggle } from '../cardParts'
 import { useShallow } from 'zustand/react/shallow'
 import { SectionsList } from '../sectionCards'
 import { T_FS, T_FW } from '../type.js'
+import { C as SX, LINE_W } from '../../theme/style.js'
 
 /* (panels-simple) The Summary card — always shown, at the top of the right panel (design/checks.png, checks-open.png;
    full.png's titles): what the card counts (Layout / Building 1 / R2–R3 / Bay 29 / Selection) and its grey subtitle; the
@@ -31,9 +32,9 @@ import { T_FS, T_FW } from '../type.js'
    bar (ChecksPopup, below; StudioFrame.jsx) — the dots ride on that button. BOM and Elevations share one row. */
 
 const LV = {
-  error: { bg: '#4A231B', fg: '#FF8A75', word: 'error' },
-  warning: { bg: '#4A3A17', fg: '#F2B84B', word: 'warning' },
-  note: { bg: '#1E2E4A', fg: '#8FB0FF', word: 'note' },
+  error: { bg: SX.errorDotBg, fg: SX.errorDotText, word: 'error' },
+  warning: { bg: SX.warnDotBg, fg: SX.warnDotText, word: 'warning' },
+  note: { bg: SX.infoDotBg, fg: SX.infoDotText, word: 'note' },
 }
 const n = (v) => (v ?? 0).toLocaleString('en-US')
 const plural = (k, w) => `${n(k)} ${w}${k === 1 ? '' : 's'}`
@@ -95,7 +96,7 @@ export function SummaryCard() {
             style={{ alignSelf: 'flex-start', fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, marginTop: 2, padding: '0 4px', marginLeft: -4, border: 0, borderRadius: 4, background: 'transparent', fontFamily: FONT, textAlign: 'left', cursor: 'pointer' }}>{sc.line}</button>
         : <span data-summary-line style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, marginTop: 2 }}>{sc.line}</span>}
       {(sc.buildings || sc.totals) && (
-        <div data-summary-buildings style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 10 }}>
+        <div data-summary-buildings style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: `${LINE_W.line}px solid ${P.line}`, marginTop: 12, paddingTop: 10 }}>
           {(sc.buildings || []).map(b => (
             <div key={b.name} data-summary-building={b.name} style={{ display: 'flex', fontSize: T_FS.value, fontWeight: T_FW.value }}><span style={{ color: P.text }}>{b.name}</span><span style={{ marginLeft: 'auto', color: P.strong, fontWeight: T_FW.value }}>{n(b.n)}</span></div>
           ))}
@@ -104,7 +105,7 @@ export function SummaryCard() {
       )}
       {/* (panels-simple fallout) nothing selected, sections drawn: each section's rows and positions, then Unassigned — a
           row hovered lights its section, a click selects it (the Sections list the old Layout summary held) */}
-      {sc.kind === 'layout' && <SectionsList style={{ margin: '12px -12px 0', padding: '10px 12px 0', borderBottom: 'none', borderTop: `1px solid ${P.line}` }} />}
+      {sc.kind === 'layout' && <SectionsList style={{ margin: '12px -12px 0', padding: '10px 12px 0', borderBottom: 'none', borderTop: `${LINE_W.line}px solid ${P.line}` }} />}
       {/* (round2) no CHECKS row here — Check in the bottom-right bar is the only place for checks (StudioFrame.jsx); BOM and
           Elevations on one row, two equal buttons; each pressed while its window is open, again closes it (parts.jsx Btn win) */}
       <div data-summary-windows style={{ marginTop: 12, display: 'flex', gap: 8 }}>
@@ -211,5 +212,5 @@ function ProblemList({ name }) {
 }
 const MiniBtn = ({ children, strong, ...rest }) => (
   <button type="button" className="st-hov" {...rest}
-    style={{ height: 22, padding: '0 8px', border: 0, borderRadius: 5, background: strong ? P.accent : '#343A37', color: strong ? '#0F2A1F' : P.text, fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</button>
+    style={{ height: 22, padding: '0 8px', border: 0, borderRadius: 5, background: strong ? P.on : SX.fieldHover, color: strong ? SX.panel : P.text, fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</button>
 )

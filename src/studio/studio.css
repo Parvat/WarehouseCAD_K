@@ -1,32 +1,64 @@
 /* Trace Studio — the frame (STUDIO.md; values copied from design/studio/Studio.dc.html).
-   The canvas fills the window; everything else floats on it as dark islands. */
+   The canvas fills the window; everything else floats on it as dark islands.
+   (style-pass) Every value comes from design/STYLE.md through the --sx-* tokens below — the CSS twins of
+   src/theme/style.js (REG-style-tokens-chrome checks that they match and that nothing in the chrome names a colour, size,
+   weight or line width of its own). */
 
 :root, [data-theme] {
-  --st-ground:#F4F3EF; --st-ground-dot:#D9D6CC;
-  --st-island:#1F2321; --st-island-line:#323835; --st-inset:#2A2F2C; --st-divider:#2E3431; --st-separator:#3A403C;
-  --st-active:#2E4A3C;
-  --st-text-strong:#F2F4F1; --st-text:#E8EAE6; --st-icon:#C9CEC9; --st-muted:#9AA29C; --st-faint:#7E8680;
-  --st-accent:#7BD3A4; --st-on-accent:#0F2A1F; --st-select:#2E7D5B; --st-danger-icon:#FF9C86;
-  --st-error-bg:#4A231B; --st-error-fg:#FFB4A3; --st-warn-bg:#3A2E17; --st-warn-fg:#F2C77A; --st-note-bg:#1E2E4A; --st-note-fg:#A9C4FF;
-  --st-shadow-island:0 8px 24px rgba(15,18,16,.18);
-  --st-shadow-pill:0 10px 28px rgba(15,18,16,.22);
-  /* (round2 fonts) the chrome's one type scale — the same as src/studio/type.js T_FS / T_FW */
-  --st-fs-title:13px; --st-fw-title:600; --st-fs-label:11px; --st-fw-label:400; --st-fs-value:12.5px; --st-fw-value:400;
-  --st-fs-button:12.5px; --st-fw-button:500; --st-fs-big:24px; --st-fw-big:600;
+  /* §1 colours */
+  --sx-panel:#1F2321; --sx-field:#2A2F2C; --sx-field-hover:#323835; --sx-border:#3A403D; --sx-divider:#323835;
+  --sx-text:#E8EAE6; --sx-text2:#A9B0AA; --sx-label:#8A928C; --sx-heading:#7E867F;
+  --sx-on-bg:#2F4F3E; --sx-on-text:#BDF2CF; --sx-accent:#3FA66B; --sx-all-clear:#7FD49B;
+  --sx-canvas:#F2F1EC; --sx-canvas-dot:#D8D6CF; --sx-plan-text:#55605A; --sx-select:#3A6EA5; --sx-rack:#2B3A67; --sx-beam:#E07B2A;
+  --sx-error:#D64545; --sx-error-dot-bg:#4A2326; --sx-error-dot-text:#FF8A8A;
+  --sx-warn:#C98A12; --sx-warn-dot-bg:#4A3A1C; --sx-warn-dot-text:#F2B84B;
+  --sx-info-dot-bg:#1F2F4A; --sx-info-dot-text:#8DB4FF;
+  --sx-icon-idle:#C9CFCA; --sx-icon-on:#BDF2CF; --sx-white:#FFFFFF;
+  /* §2 type */
+  --sx-font:'Inter', system-ui, sans-serif;
+  --sx-fs-title:13px; --sx-fw-title:600; --sx-fs-label:11px; --sx-fw-label:400; --sx-fs-value:12.5px; --sx-fw-value:400;
+  --sx-fs-button:12.5px; --sx-fw-button:500; --sx-fs-heading:10.5px; --sx-fw-heading:600; --sx-ls-heading:.06em;
+  --sx-fs-big:24px; --sx-fw-big:600;
+  /* §3 spacing and shapes */
+  --sx-panel-w:240px; --sx-card-pad:12px; --sx-card-gap:8px; --sx-card-radius:12px; --sx-ctrl-h:30px; --sx-ctrl-radius:7px;
+  --sx-grid-gap:8px; --sx-bar-h:40px; --sx-bar-radius:10px; --sx-bar-btn:30px; --sx-popup-radius:12px; --sx-popup-pad:10px;
+  --sx-line:1px; --sx-heading-above:12px; --sx-heading-below:9px;
+  /* §8 states, motion, finish */
+  --sx-focus-ring:2px; --sx-focus-offset:2px; --sx-disabled:.4; --sx-field-error-line:1.5px;
+  --sx-open:150ms; --sx-hover:100ms; --sx-slide:4px; --sx-ease:ease-out;
+  --sx-shadow-float:0 6px 20px rgba(0,0,0,.25); --sx-shadow-card:none;
+  --sx-icon-bar:18px; --sx-icon-card:16px;
+  --sx-tip-fs:12px; --sx-tip-radius:6px; --sx-tip-pad-y:6px; --sx-tip-pad-x:8px;
+  /* chrome values NOT in STYLE.md, kept as today (style.js CX) */
+  --sxk-overlay:rgb(26 29 27 / .55); --sxk-elev-frame:#123A2E; --sxk-elev-ink:#15181C;
+  --sxk-grid-major:rgba(20,57,43,0.18); --sxk-grid-minor:rgba(20,57,43,0.08); --sxk-accent-hover:1.1;
+
+  /* the Studio names (STUDIO.md) — now the STYLE values above */
+  --st-ground:var(--sx-canvas); --st-ground-dot:var(--sx-canvas-dot);
+  --st-island:var(--sx-panel); --st-island-line:var(--sx-divider); --st-inset:var(--sx-field); --st-divider:var(--sx-divider);
+  --st-separator:var(--sx-border); --st-active:var(--sx-on-bg);
+  --st-text-strong:var(--sx-text); --st-text:var(--sx-text); --st-icon:var(--sx-icon-idle); --st-muted:var(--sx-text2); --st-faint:var(--sx-label);
+  --st-accent:var(--sx-on-text); --st-on-accent:var(--sx-panel); --st-select:var(--sx-select); --st-danger-icon:var(--sx-error-dot-text);
+  --st-error-bg:var(--sx-error-dot-bg); --st-error-fg:var(--sx-error-dot-text); --st-warn-bg:var(--sx-warn-dot-bg); --st-warn-fg:var(--sx-warn-dot-text);
+  --st-note-bg:var(--sx-info-dot-bg); --st-note-fg:var(--sx-info-dot-text);
+  --st-shadow-island:var(--sx-shadow-float); --st-shadow-pill:var(--sx-shadow-float);
+  --st-fs-title:var(--sx-fs-title); --st-fw-title:var(--sx-fw-title); --st-fs-label:var(--sx-fs-label); --st-fw-label:var(--sx-fw-label);
+  --st-fs-value:var(--sx-fs-value); --st-fw-value:var(--sx-fw-value); --st-fs-button:var(--sx-fs-button); --st-fw-button:var(--sx-fw-button);
+  --st-fs-big:var(--sx-fs-big); --st-fw-big:var(--sx-fw-big);
 }
 
 /* Scrollbars — everywhere, set once (STUDIO.md §5) */
-* { scrollbar-width:thin; scrollbar-color:#3A403C transparent; }
+* { scrollbar-width:thin; scrollbar-color:var(--sx-border) transparent; }
 ::-webkit-scrollbar { width:8px; height:8px; }
 ::-webkit-scrollbar-track { background:transparent; }
-::-webkit-scrollbar-thumb { background:#3A403C; border-radius:4px; border:2px solid #1F2321; }
-::-webkit-scrollbar-thumb:hover { background:#4A514D; }
+::-webkit-scrollbar-thumb { background:var(--sx-border); border-radius:4px; border:2px solid transparent; background-clip:padding-box; }
+::-webkit-scrollbar-thumb:hover { background:var(--sx-label); }
 
-/* an island: the top bars, the rail, the right card, the flyout, the bottom bars */
+/* an island: the top bars, the rail, the right card, the flyout, the bottom bars (§3 floating bars: radius 10; §8 shadow) */
 .st-island {
   position:fixed; z-index:150; display:flex; align-items:center;
-  background:#1F2321; border:1px solid #323835; border-radius:10px; box-shadow:0 8px 24px rgba(15,18,16,.18);
-  font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:var(--st-fs-value); font-weight:var(--st-fw-value); line-height:normal; color:#E8EAE6;
+  background:var(--sx-panel); border:var(--sx-line) solid var(--sx-divider); border-radius:var(--sx-bar-radius); box-shadow:var(--sx-shadow-float);
+  font-family:var(--sx-font); font-size:var(--sx-fs-value); font-weight:var(--sx-fw-value); line-height:normal; color:var(--sx-text);
 }
 /* the Tally drawer's Focus (studio/TallyDrawer.jsx): the rail, its flyout, the tool pill, the top islands and the right
    card hidden — the drawer, the bottom islands and the plan stay */
@@ -35,43 +67,77 @@
 /* the tool pill (and later the selection and mode bars) */
 .st-pill {
   position:fixed; z-index:150; display:flex; align-items:center;
-  background:#1F2321; border:1px solid #323835; border-radius:12px; box-shadow:0 10px 28px rgba(15,18,16,.22);
-  font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:var(--st-fs-value); font-weight:var(--st-fw-value); line-height:normal; color:#E8EAE6;
+  background:var(--sx-panel); border:var(--sx-line) solid var(--sx-divider); border-radius:var(--sx-bar-radius); box-shadow:var(--sx-shadow-float);
+  font-family:var(--sx-font); font-size:var(--sx-fs-value); font-weight:var(--sx-fw-value); line-height:normal; color:var(--sx-text);
 }
 .st-island button, .st-pill button { font-family:inherit; cursor:pointer; }
-.st-island button:disabled, .st-pill button:disabled { cursor:not-allowed; opacity:.45; }
-/* hover (Studio): an island button turns the inset fill; an active one (pressed tool, toggle, open section) #355A47.
-   Not the mint primary, not the selected tab, not the card's content or the pen options (they keep their own until
-   their restyle). !important: the buttons' fills are inline. */
-.st-island button:not(:disabled):not(.st-primary):not(.st-ghost):not([aria-selected="true"]):not([aria-pressed="true"]):not([data-card-body] *):not([data-card-dark] *):hover,
-.st-pill button:not(:disabled):not(.st-primary):not(.st-ghost):not([aria-pressed="true"]):not([data-pen-options] *):hover { background:#2A2F2C !important; }
-/* the bars' text buttons (barParts.jsx barBtn / btnClass): hover is always a step LIGHTER, never darker — the mint
-   primary (Apply, Continue) #8FDDB3, an inset ghost (Skip, Cancel, Undo, a chip) #353B37; disabled 45%, still read */
-button.st-primary:not(:disabled):hover { background:#8FDDB3 !important; color:#0F2A1F !important; }
-button.st-ghost:not(:disabled):hover { background:#353B37 !important; }
-button.st-primary:disabled, button.st-ghost:disabled { opacity:.45; cursor:not-allowed; }
-.st-island button[aria-pressed="true"]:not(:disabled):not([data-card-body] *):not([data-card-dark] *):hover,
-.st-pill button[aria-pressed="true"]:not(:disabled):not([data-pen-options] *):hover { background:#355A47 !important; }
-.st-sep-v { width:1px; height:18px; background:#3A403C; flex-shrink:0; }
+.st-sep-v { width:var(--sx-line); height:18px; background:var(--sx-border); flex-shrink:0; }
 
-/* the right card's fields (src/studio/cardParts.jsx): inset, no border; being edited = a 1px select border
-   (STUDIO.md §5). The global select / focus rules in index.css are for the old light panels. */
-.st-field:focus, .st-field:focus-visible { outline:none !important; box-shadow:inset 0 0 0 1px #2E7D5B; }
-select.st-field { background:#2A2F2C !important; color:#F2F4F1 !important; border:0 !important; }
-select.st-field option { background:#1F2321; color:#E8EAE6; }
+/* ── §8 States (style-pass). The chrome: the islands, the pills, the selection and mode bars, the cards, the popups, the
+   windows, the menus, the dialogs. !important where a control's fill is inline. ── */
+:is(.st-island, .st-pill, [data-island], [data-selection-bar], [data-panel-card], [data-popover], [data-panel-window],
+  [role="dialog"], [role="menu"], [data-card-dark]) :is(button, select, input, textarea, [role="option"], [role="menuitem"], .st-hov) {
+  transition: background-color var(--sx-hover) var(--sx-ease), color var(--sx-hover) var(--sx-ease),
+    border-color var(--sx-hover) var(--sx-ease), opacity var(--sx-hover) var(--sx-ease);
+}
+/* Hover: an icon button (no fill of its own) takes the field fill; a field or a filled button one step lighter
+   (#2A2F2C → #323835). Not a pressed / on control, the accent buttons, a switch, a swatch. */
+.st-island button:not(:disabled):not(.st-primary):not(.st-ghost):not([aria-selected="true"]):not([aria-pressed="true"]):not([role="switch"]):not([data-swatch]):not([data-card-body] *):not([data-card-dark] *):hover,
+.st-pill button:not(:disabled):not(.st-primary):not(.st-ghost):not([aria-pressed="true"]):not([role="switch"]):not([data-swatch]):not([data-pen-options] *):hover { background:var(--sx-field) !important; }
+button.st-ghost:not(:disabled):not([aria-pressed="true"]):hover { background:var(--sx-field-hover) !important; }
+/* the accent (Export, Apply, Continue): STYLE gives no lighter step of the accent — it brightens (chrome values not in
+   STYLE.md, src/theme/style.js) */
+button.st-primary:not(:disabled):hover { filter:brightness(1.1); }
+[data-card-dark] .st-hov:hover:not(:disabled):not([data-on]):not([aria-pressed="true"]) { background:var(--sx-field-hover) !important; }
+:is([data-card-dark], [data-panel-card], [data-selection-bar]) :is(input, select, textarea):not(:disabled):not(:focus):hover { background-color:var(--sx-field-hover) !important; }
+/* Pressed / on: #2F4F3E, #BDF2CF (§8) — a toggle that is on, and any button while it is held */
+:is(.st-island, .st-pill, [data-selection-bar]) button[aria-pressed="true"]:not(:disabled):not([data-card-body] *):not([data-pen-options] *):hover { background:var(--sx-on-bg) !important; }
+:is(.st-island, .st-pill, [data-island], [data-selection-bar], [data-panel-card], [data-popover], [data-panel-window], [role="dialog"], [role="menu"])
+  button:not(:disabled):not(.st-primary):not([role="switch"]):not([data-swatch]):active { background:var(--sx-on-bg) !important; color:var(--sx-on-text) !important; }
+/* Disabled: 40 %, no hover, the default cursor; its tooltip says why (the button's title) */
+:is(.st-island, .st-pill, [data-island], [data-selection-bar], [data-panel-card], [data-popover], [data-panel-window], [role="dialog"], [role="menu"], [data-card-dark])
+  :is(button, select, input, textarea):disabled { opacity:var(--sx-disabled) !important; cursor:default !important; }
+button.st-primary:disabled, button.st-ghost:disabled { opacity:var(--sx-disabled) !important; cursor:default !important; }
+
+/* the right card's fields (src/studio/cardParts.jsx): inset, no border; focus is the one ring (below) */
+select.st-field { background:var(--sx-field) !important; color:var(--sx-text) !important; border:0 !important; }
+select.st-field option { background:var(--sx-panel); color:var(--sx-text); }
 input.st-field::-webkit-outer-spin-button, input.st-field::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
 input.st-field[type=number] { -moz-appearance:textfield; appearance:textfield; }
-input.st-field::placeholder { color:#7E8680; }
+input.st-field::placeholder, [data-card-dark] input::placeholder { color:var(--sx-label); }
+/* Error in a field (§8): 1.5 px red outline, the old value kept, a short message under it (studio/FieldError.jsx) */
+[aria-invalid="true"]:is(input, select, textarea), [data-field-error] { box-shadow:inset 0 0 0 var(--sx-field-error-line) var(--sx-error) !important; }
+.sx-field-msg { display:block; margin-top:4px; font-size:var(--sx-fs-label); font-weight:var(--sx-fw-label); line-height:normal; color:var(--sx-error-dot-text); }
 
-/* hover in the right card (STUDIO.md §5): list rows, the More row, Check items, secondary / inset / danger and icon
-   buttons turn the inset fill. Not a picked row (data-on) or a pressed button; toggles, swatches, the segmented
-   control's active segment and the mint primary never carry .st-hov. !important: their fills are inline. */
-[data-card-dark] .st-hov:hover:not(:disabled):not([data-on]):not([aria-pressed="true"]) { background:#2A2F2C !important; }
-/* a locked object's controls (cardParts.jsx LockedFields): disabled, at 45 % */
-fieldset[data-locked] :is(input, select, textarea, button) { opacity:.45; cursor:not-allowed; }
+/* a locked object's controls (cardParts.jsx LockedFields): disabled, at 40 % */
+fieldset[data-locked] :is(input, select, textarea, button) { opacity:var(--sx-disabled); cursor:default; }
+
+/* Focus (keyboard and fields): the one 2 px ring, 2 px off the control — never removed (§8) */
+:focus-visible, .st-field:focus, .st-field:focus-visible { outline:var(--sx-focus-ring) solid var(--sx-select) !important; outline-offset:var(--sx-focus-offset) !important; }
+
+/* the section heading (§2, §3): 10.5 semibold caps .06em, 12 above, a 1 px line, 9 below */
+.sx-heading { display:block; font-size:var(--sx-fs-heading); font-weight:var(--sx-fw-heading); letter-spacing:var(--sx-ls-heading);
+  text-transform:uppercase; line-height:normal; color:var(--sx-heading); }
+
+/* the shared tooltip (studio/Tooltip.jsx; §8): dark, 12 px, radius 6, padding 6×8, after 400 ms */
+.sx-tip { position:fixed; z-index:10000; pointer-events:none; max-width:280px; padding:var(--sx-tip-pad-y) var(--sx-tip-pad-x);
+  background:var(--sx-panel); color:var(--sx-text); border:var(--sx-line) solid var(--sx-border); border-radius:var(--sx-tip-radius);
+  box-shadow:var(--sx-shadow-float); font-family:var(--sx-font); font-size:var(--sx-tip-fs); font-weight:var(--sx-fw-value); line-height:normal;
+  white-space:normal; animation:sx-fade var(--sx-open) var(--sx-ease) both; }
+
+/* Loading over 300 ms (§8): a thin bar running in place */
+.sx-progress { position:relative; height:2px; overflow:hidden; border-radius:1px; background:var(--sx-field); }
+.sx-progress::after { content:''; position:absolute; inset:0 auto 0 0; width:40%; background:var(--sx-accent); animation:sx-run 1s linear infinite; }
+@keyframes sx-run { from { transform:translateX(-100%) } to { transform:translateX(250%) } }
+
+/* Motion (§8): popups, windows, menus and cards open with a 150 ms ease-out fade and a 4 px slide; nothing bounces */
+@keyframes sx-open { from { opacity:0; translate:0 var(--sx-slide) } to { opacity:1; translate:0 0 } }
+@keyframes sx-fade { from { opacity:0 } to { opacity:1 } }
+:is([data-popover], [data-panel-window], [role="menu"], [data-panel-card], [data-size-list], [data-selection-bar]),
+[data-theme] > [role="dialog"], [data-theme] div[role="dialog"][aria-modal="true"] { animation:sx-open var(--sx-open) var(--sx-ease) both; }
 
 /* the Add door bar's Row fields sliding in (door-row round, design/doorbar.png) */
-@keyframes st-slide-in { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+@keyframes st-slide-in { from { opacity: 0; transform: translateX(calc(-1 * var(--sx-slide))) } to { opacity: 1; transform: none } }
 
 /* (gen-lock) Cursors, set once for the whole app (CLAUDE.md Rule 9): every text and number field, textarea and editable
    label shows the I-beam; every button and clickable chip the pointer. :where() keeps these at the lowest weight, so a
@@ -83,12 +149,16 @@ fieldset[data-locked] :is(input, select, textarea, button) { opacity:.45; cursor
 :where(button, [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"],
   [role="menuitemcheckbox"], [role="switch"], [role="checkbox"], [role="radio"], select, summary, a[href], label[for],
   input[type="checkbox"], input[type="radio"], input[type="color"], input[type="range"], .st-hov, [data-pin]):not(:disabled):not([aria-disabled="true"]) { cursor:pointer; }
-:where(button, select, input, textarea):disabled { cursor:not-allowed; }
-fieldset[data-locked] :is(input, select, textarea, button) { cursor:not-allowed !important; }
+:where(button, select, input, textarea):disabled { cursor:default; }
+fieldset[data-locked] :is(input, select, textarea, button) { cursor:default !important; }
 
 /* (gen-lock) the busy lock's card (studio/BusyLock.jsx) fades in after a moment: a quick job never flashes it */
-@keyframes st-busy-in { from { opacity: 0 } to { opacity: 1 } }
-.st-busy-card { animation: st-busy-in .12s ease 250ms both; }
+.st-busy-card { animation: sx-fade var(--sx-open) var(--sx-ease) 300ms both; }
 /* a field's box (cardParts.jsx fieldBox: a narrow input, its unit after it) is the field: the I-beam over all of it, and a
    press on it puts the caret in (utils/fieldFocus.js) */
 :where(span, div, label):has(> :is(input:not([type]), input[type="text"], input[type="number"], input[type="search"], textarea):not(:disabled):not([readonly])):not(fieldset[data-locked] *) { cursor:text; }
+
+/* reduced motion: nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; }
+}
