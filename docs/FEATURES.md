@@ -98,8 +98,17 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | Check opens in place in the Summary card: hover or click zooms and flashes (selection kept), double-click selects with Back to, a dot filters | 1 | Done |
 | BOM, Elevation and Details as windows over the plan, the selection kept | 1 | Done |
 | Block this bay (an X, off usable, BOM unchanged) | 1 | Removed (round2, PP) — a saved blocked bay opens as a normal bay |
-| Building Clear height and Sprinklers | 1 | Partial — stored and shown; the clear-height rule still reads the project ceiling |
-| Door number (unique per building, saved) | 1 | Done |
+| Building Clear height and Sprinklers | 1 | Done (round2) — the clear-height rule reads the building's, else the project's; sprinklers stored only |
+| Door number (unique per building, saved) | 1 | Done — shown in the door badge on the plan and the PDF (round2) |
+| round2: Undo/Redo in the bottom-left bar; Generate and Export above it; Fit in the tool pill; no top-right bar; bottom-right bar 240 wide (View, Text, Layers, Check, ?) | 1 | Done |
+| round2: bar popups open left of the right panel (or straight up when there is room); Checks only in the bar (Rules, Only selected) | 1 | Done |
+| round2: window buttons pressed while open; same button, Esc or a click outside closes | 1 | Done |
+| round2: rack Levels shows "5 · Main" and applies; Elevation beside it; no bar for a bay; deleting an elevation in use asks | 1 | Done |
+| round2: one type scale in the chrome (13/600, 11/400, 12.5/400, 12.5/500, 24/600 — src/studio/type.js) | 1 | Done |
+| round2: row numbers turned along the row, one line; first / last / every 5th when they would touch; PDF prints all | 1 | Done |
+| round2: building card — flip arrow, WALL (Solid / Hollow / Hatch / Line, thickness, colour) on the plan and the PDF | 1 | Done |
+| round2: zones — one plain Zone in the Sections tool, name and two sizes on the plan, typed in place, bar of colours + delete; no kinds | 1 | Done |
+| round2: double-click any plan label to type it in place (canvas2/planEdit.js); no text or dimension options in the floating bar | 1 | Done |
 | Panel fields with no data yet: rack Line / Fill / Pallet slots / Label size, beam-rack BOM setup, lane arrows, building outside sizes and name on plan, grid lines and letters, aisle width on plan, door clear area and number on plan, zone pattern / name on plan / area, dimension text size and colour | 1 | Todo — questions for PP (panels-simple) |
 | Not reachable after panels-simple (the old tabs had them): Text Font, Underline, Strikethrough, Line height, Letter spacing; the summary's lost-by-reason breakdown, positions per 1,000 sq ft, frames and rack-line counts, one line per elevation; building size, clear height and sprinklers with nothing selected | 1 | Todo — questions for PP (panels-simple) |
 

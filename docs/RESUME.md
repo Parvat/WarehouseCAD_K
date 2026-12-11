@@ -2,6 +2,16 @@
 
 Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 
+**round2 (2026-12-11, PP away; branch from master 29d41b3; design/round2-final.png):** the chrome moved (Undo/Redo
+bottom-left, Generate/Export above it, Fit in the tool pill, no top-right bar, bottom-right bar 240 wide with View · Text ·
+Layers · Check · ? icons); bar popups left of the right panel or straight up (StudioFrame.jsx BarPopup); Checks only in the
+bar's popup; window buttons pressed and toggle; the rack Levels list "5 · Main" with Elevation beside it; Block this bay
+removed (stripped on load); no bar for a bay; one chrome type scale (src/studio/type.js); row numbers turned along the row,
+thinned to first/last/every 5th only where they would touch; building card flip arrow and WALL style/thickness/colour;
+zones: one plain Zone in the Sections tool, no kinds (old ones load plain), name + two sizes typed in place; double-click
+edits any plan label (canvas2/planEdit.js); door Number on the plan; clear height per building; deleting an elevation in
+use asks. Tests: REG-round2-*, REG-round2z-*, REG-r2-(bars|popups|checks|windows|details|row-*|edit-*|door-number).
+
 **panels-simple (2026-12-10, PP away; branch from master ab64821):** the right panel replaced per design/full.png,
 checks.png, checks-open.png (1:1, 240 wide, src/studio/panel/): no tabs, no More; the Summary card always (title, the big
 usable number and its grey line, one line per building when nothing is selected, CHECKS dots for what is selected or All
