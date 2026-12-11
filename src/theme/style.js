@@ -110,9 +110,9 @@ export const CONTRAST_MIN = 4.5
    canvas2/, render/, export/ (and the elevation drawing). Each is today's value, unchanged, named by where it is used;
    REG-style-tokens-plan fails on any literal left in those folders. STYLE.md values are never repeated here: they are C, DIM,
    PLAN … above. */
-/** A colour at an alpha: `planTint(C.select, 0.25)` → rgba(…). */
 /** A computed colour (shades, tints) written as hex — [r, g, b] 0–255; `upper`: capitals. (The plan folders write no '#'.) */
 export const rgbHex = (c, upper = false) => { const h = '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''); return upper ? h.toUpperCase() : h }
+/** A colour at an alpha: `planTint(C.select, 0.25)` → rgba(…). */
 export const planTint = (hex, a) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`
 export const PLAN_KEPT = {
   none: 'rgba(0,0,0,0)',            // an invisible box kept for its place (a value's box, a hit area)
