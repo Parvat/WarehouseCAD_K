@@ -232,7 +232,7 @@ describe('SG-6 / SG-7 / SG-8', () => {
     const f = read('studio/StudioFrame.jsx')
     // (panels-simple — PP) the right panel is 240 wide for every selection, no drag edge (design/full.png); the stored width is not read
     expect(f).toMatch(/export const PANEL_W = 240/)
-    expect(f).toMatch(/right: 16, top: 76, width: PANEL_W, maxHeight,/)
+    expect(f).toMatch(/right: 16, top: PANEL_TOP, width: PANEL_W, maxHeight,/)   // (round2: top 16 — was 76)
     expect(/aria-label="Resize right panel"|width: cardW/.test(f)).toBe(false)
   })
   it('SG-pallet-text: a pallet size reads depth × width once (48×40) — never the name and its size again', () => {

@@ -12,8 +12,10 @@ import { doFix } from '../../utils/checkWords'
 import { slideOffColumn } from '../../utils/slideOffColumn'
 import { useRowGroup } from '../../utils/rowGroupTool'
 import { RulesSwitch } from '../RulesSwitch'
-import { usePanel, openList, closeList, flashIssue, selectIssue, goBack, openWindow, clearFlash } from './panelState'
+import { usePanel, openList, flashIssue, selectIssue, goBack, clearFlash } from './panelState'
 import { Card, P, FONT, Btn } from './parts'
+import { Toggle } from '../cardParts'
+import { useShallow } from 'zustand/react/shallow'
 import { SectionsList } from '../sectionCards'
 
 /* (panels-simple) The Summary card — always shown, at the top of the right panel (design/checks.png, checks-open.png;
@@ -23,7 +25,9 @@ import { SectionsList } from '../sectionCards'
    All clear in green), Open; BOM, full width. Open unfolds the problem list right here (no tab, no panel swap; the
    Properties card stays below; the selection is not touched): a line hovered or clicked zooms the plan to it and flashes
    it 1.5 s; double-clicked, it selects what to fix and "Back to <name>" comes at the top. Close or Esc folds it and puts
-   the view back. A dot opens the list of its colour. */
+   the view back. A dot opens the list of its colour.
+   (round2) The CHECKS row left the card: the list opens in the Checks popup over the plan from Check in the bottom-right
+   bar (ChecksPopup, below; StudioFrame.jsx) — the dots ride on that button. BOM and Elevations share one row. */
 
 const LV = {
   error: { bg: '#4A231B', fg: '#FF8A75', word: 'error' },
@@ -66,12 +70,7 @@ export function SummaryCard() {
   const { D } = useSummaryBase()
   const st = useSettledStore((s => ({ objects: s.objects, selectedIds: s.selectedIds, activeBaySelection: s.activeBaySelection, elevations: s.elevations, gridSize: s.gridSize, groups: s.groups })))
   const sc = useMemo(() => panelScope(st, D), [st, D])
-  const live = useLiveProblems()
-  const mine = useMemo(() => scopeProblems(live, sc), [live, sc])
-  const clear = !mine.errors.length && !mine.warnings.length && !mine.notes.length
-  const list = usePanel(s => s.open)
   const back = usePanel(s => s.back)
-  const open = (filter = null) => openList(useCanvasStore, { filter, scope: sc })
   const lostOn = useLayoutCheck(s => s.highlight?.kind === 'lost')
   const lostIds = sc.figures?.lost > 0 && sc.figures.lostRacks?.length ? sc.figures.lostRacks : null
   return (
@@ -105,33 +104,41 @@ export function SummaryCard() {
       {/* (panels-simple fallout) nothing selected, sections drawn: each section's rows and positions, then Unassigned — a
           row hovered lights its section, a click selects it (the Sections list the old Layout summary held) */}
       {sc.kind === 'layout' && <SectionsList style={{ margin: '12px -12px 0', padding: '10px 12px 0', borderBottom: 'none', borderTop: `1px solid ${P.line}` }} />}
-      <div style={{ borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span style={{ fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', color: P.muted }}>CHECKS</span>
-          {list && (
-            <button type="button" aria-label="Close layout check" data-check-close onClick={() => closeList(useCanvasStore)}
-              style={{ marginLeft: 'auto', border: 0, background: 'transparent', padding: 0, color: P.strong, fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
-              Close <span aria-hidden style={{ width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: `6px solid ${P.strong}` }} />
-            </button>
-          )}
-        </div>
-        {list ? <ProblemList name={sc.title} /> : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 28 }}>
-            {clear
-              ? <span data-all-clear style={{ display: 'flex', alignItems: 'center', gap: 6, color: P.green, fontSize: 13, fontWeight: 600 }}><span aria-hidden>✓</span>All clear</span>
-              : <Dots p={mine} onDot={open} />}
-            <Btn kind="fill" aria-label="Open layout check" data-check-open onClick={() => open(null)} style={{ marginLeft: 'auto', width: 56, padding: 0 }}>Open</Btn>
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-          <Btn aria-label="BOM" data-summary-bom onClick={() => openWindow('bom')} style={{ flex: 1, height: 30 }}>BOM</Btn>
-          {/* the Elevations window with or without a selection (the saved elevations: New, Full edit, Delete, Apply; the rack
-              styles) — a rack card's Elevation is the only other way, and a layout of cantilevers, shelving or a mezzanine
-              has none */}
-          <Btn aria-label="Elevations" data-summary-elevations onClick={() => openWindow('elevation')} style={{ flex: 1, height: 30 }}>Elevations</Btn>
-        </div>
+      {/* (round2) no CHECKS row here — Check in the bottom-right bar is the only place for checks (StudioFrame.jsx); BOM and
+          Elevations on one row, two equal buttons; each pressed while its window is open, again closes it (parts.jsx Btn win) */}
+      <div data-summary-windows style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+        <Btn aria-label="BOM" data-summary-bom win="bom" style={{ flex: 1, height: 30 }}>BOM</Btn>
+        {/* the Elevations window with or without a selection (the saved elevations: New, Full edit, Delete, Apply; the rack
+            styles) — a rack card's Elevation is the only other way, and a layout of cantilevers, shelving or a mezzanine
+            has none */}
+        <Btn aria-label="Elevations" data-summary-elevations win="elevation" style={{ flex: 1, height: 30 }}>Elevations</Btn>
       </div>
     </Card>
+  )
+}
+
+/** (round2) The Checks popup (design/round2-final.png, frame 2) — opened by Check in the bottom-right bar (StudioFrame.jsx):
+ *  "Checks", "Rules: <set> ▾" at its right, the Only selected switch (off: the whole layout; on: what is selected as the
+ *  switch is turned on — the list keeps it while a problem double-clicked changes the selection), then the list. */
+export function ChecksPopup() {
+  const { D } = useSummaryBase()
+  const st = useSettledStore((s => ({ objects: s.objects, selectedIds: s.selectedIds, activeBaySelection: s.activeBaySelection, elevations: s.elevations, gridSize: s.gridSize, groups: s.groups })))
+  const sc = useMemo(() => panelScope(st, D), [st, D])
+  const { all, filter } = usePanel(useShallow(s => ({ all: s.all, filter: s.filter })))
+  const only = !all
+  const setOnly = (on) => openList(useCanvasStore, on ? { filter, scope: sc } : { filter, all: true })
+  return (
+    <div data-checks-popup style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, fontFamily: FONT, color: P.text }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 24 }}>
+        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: P.strong }}>Checks</span>
+        <RulesSwitch />
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', minHeight: 24 }}>
+        <span style={{ flex: 1, fontSize: 13, color: P.muted }}>Only selected</span>
+        <Toggle on={only} onClick={() => setOnly(!only)} label="Only selected" />
+      </div>
+      <ProblemList name={sc.title} />
+    </div>
   )
 }
 
@@ -158,7 +165,6 @@ function ProblemList({ name }) {
   const show = (it) => { setPicked(issueKey(it)); flashIssue(useCanvasStore, it) }
   return (
     <div aria-label="Layout check" data-check-list style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', minHeight: 22 }}><RulesSwitch /></div>
       <div data-check-scroll style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 6 * 48, overflowY: 'auto', margin: '0 -4px', padding: '0 4px', minWidth: 0 }}>
         {!items.length && <span data-all-clear style={{ color: P.green, fontSize: 13, fontWeight: 600, padding: '4px 0' }}>✓ All clear</span>}
         {items.map(({ it, level, reminder, marked }, i) => {

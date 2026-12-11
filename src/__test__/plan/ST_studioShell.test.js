@@ -12,11 +12,14 @@ describe('ST — the frame', () => {
   it('ST-islands: top-left, top-right, rail, flyout, right card, tool pill, bottom-left, bottom-right at the mockup\'s places and sizes', () => {
     const f = read('studio/StudioFrame.jsx'), t = read('studio/StudioTools.jsx'), css = read('studio/studio.css')
     expect(f).toMatch(/data-island="top-left" style=\{\{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' \}\}/)
-    expect(f).toMatch(/data-island="top-right" style=\{\{ right: 16, top: 16, height: 44, gap: 4, padding: '0 6px' \}\}/)
-    expect(f).toMatch(/right: 16, top: 76, width: PANEL_W, maxHeight,/)   // (panels-simple: 240 wide — was: the 300 card)
-    expect(f).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer)
+    // (round2) the top-right bar is gone: Generate and Export at the left bar's foot, just above the bottom-left bar
+    expect(/data-island="top-right"/.test(f)).toBe(false)
+    expect(f).toMatch(/data-island="left-actions" style=\{\{ left: 16, bottom: 'calc\(68px \+ var\(--tally-lift, 0px\)\)', flexDirection: 'column'/)
+    expect(f).toMatch(/export const PANEL_TOP = 16/)   // (round2: the panel from the top — was: top 76)
+    expect(f).toMatch(/right: 16, top: PANEL_TOP, width: PANEL_W, maxHeight,/)   // (panels-simple: 240 wide — was: the 300 card)
+    expect(f).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{PANEL_TOP \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 84px\)'/)   // (ui-polish-4: 12px above the bottom-right island on the open Tally drawer; round2: from the top, 8px above the bar — was: 76 and 152px)
     expect(f).toMatch(/data-island="bottom-left" style=\{\{ left: 16, bottom: 'calc\(20px \+ var\(--tally-lift, 0px\)\)', height: 40, gap: 2, padding: '0 4px' \}\}/)   // (tally round: above the open Tally drawer — was: bottom: 20)
-    expect(f).toMatch(/data-island="bottom-right" style=\{\{ right: 16, bottom: 'calc\(20px \+ var\(--tally-island-lift, 0px\)\)', height: 40, gap: 2, padding: '0 4px' \}\}/)
+    expect(f).toMatch(/data-island="bottom-right" style=\{\{ right: 16, bottom: 'calc\(20px \+ var\(--tally-island-lift, 0px\)\)', width: PANEL_W, height: 40, gap: 2, padding: '0 4px', justifyContent: 'space-between' \}\}/)   // (round2: exactly the panel's width)
     expect(t).toMatch(/data-island="rail" style=\{\{ left: 16, top: 76, width: 48, flexDirection: 'column', gap: 4, padding: '6px 0' \}\}/)
     expect(t).toMatch(/style=\{\{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6/)
     expect(t).toMatch(/style=\{\{ left: '50%', bottom: 'calc\(20px \+ var\(--tally-lift, 0px\)\)', transform: 'translateX\(-50%\)', gap: 2, padding: 5 \}\}/)   // (tally round — was: bottom: 20)

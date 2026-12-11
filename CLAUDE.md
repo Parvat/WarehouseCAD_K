@@ -43,11 +43,14 @@ This file holds the rules; `CODEBASE.md` holds the map.
    size 2′, zone and section names 2′, clearances 9″. Each layout runs ONCE at those real sizes so nothing overlaps; a value
    that does not fit its segment sits just outside it at a fixed drawing offset (a short leader in drawing units), the same
    at every zoom. **Text size**: a plain number, like a word processor's font size — the text height in INCHES (18 =
-   1′-6″), the app's own dropdown of 6 8 9 10 12 14 18 24 36 48 72 (click to pick, Esc closes), any number typed. The **Text** panel (the bottom-right island:
-   View · Text · Layers · Fit · ?) sets each type's size, with Reset (it replaced Label size and PDF label size); an
+   1′-6″), the app's own dropdown of 6 8 9 10 12 14 18 24 36 48 72 (click to pick, Esc closes), any number typed. The **Text** panel (the bottom-right bar:
+   View · Text · Layers · Check · ?, icons — round2) sets each type's size, with Reset (it replaced Label size and PDF label size); an
    object's card has its own Text size field (an aisle, a building, a column grid, a zone, a door's badge — `labelSizeIn`,
-   inches, saved and undoable). The View, Text and Layers panels open upward and to the left of the right Properties
-   card, never over it — their right edge 8 px before its left edge. Row numbers keep only the back-to-back pair label R2–R3 (one object), no ranges.
+   inches, saved and undoable). **Bar popups (round2):** the View, Text, Layers and Check
+   popups of the bottom-right bar open with their bottom edge 8 px above the bottom bars — straight up, right edges aligned
+   with the bar, when the space between the right panel's bottom and the bar holds them (a short panel, nothing selected);
+   otherwise to the LEFT of the right panel, their right edge 8 px before its left edge — never over the right panel or the
+   centre tool bar (`StudioFrame.jsx` BarPopup). The same icon again, Esc or a click outside closes each. Row numbers keep only the back-to-back pair label R2–R3 (one object), no ranges.
    The door chain shows on every wall with doors. The PDF uses the same real sizes at the print scale.
    `canvas2/minText.js` no longer changes any drawing — it only measures (`_mtPx`, `_mtRect`) for the tests. Objects are
    always drawn at true size; UI only (selection handles, the rotate handle, cursors) stays screen-size.
@@ -66,8 +69,8 @@ This file holds the rules; `CODEBASE.md` holds the map.
    - **Dropdowns and popovers** (lists, colours, menus) open attached to their own field: directly below it, left-aligned
      with it, or directly above it when there is no room below — never elsewhere on screen — floating over the canvas so
      no card or bar clips them (`studio/Popover.jsx`). REG-dropdown-attached checks that every one touches its field.
-     The one exception: the View, Text and Layers island panels keep their own position (Rule 8 — upward and to the left
-     of the right Properties card, never over it).
+     The one exception: the View, Text, Layers and Check popups of the bottom-right bar keep their own position (Rule 8 —
+     straight up over the bar when the space above it is empty, else to the left of the right panel, never over it).
    - **Cursors:** every text and number field, textarea and editable label shows the I-beam — over the field and over all
      of its box (a narrow input in a wide field box, the Generate card's 240′: a press anywhere on the box puts the caret
      in, `utils/fieldFocus.js`); every button, select and clickable chip shows the pointer. Set once for the whole app in

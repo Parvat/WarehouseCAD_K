@@ -735,7 +735,7 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     // (panels-simple) no tabs: Elevations opens as a window over the plan (studio/panel/PanelWindow.jsx); the panel 240 wide
     expect(/role="tablist"/.test(card)).toBe(false)
     expect(src('studio/panel/PanelWindow.jsx')).toMatch(/<ElevationsTab \/>/)
-    expect(card).toMatch(/right: 16, top: 76, width: PANEL_W, maxHeight,/)
+    expect(card).toMatch(/right: 16, top: PANEL_TOP, width: PANEL_W, maxHeight,/)   // (round2: top 16 — was 76)
     expect(rp).toMatch(/<ElevationsTab \/>/)
     expect([RP.panelWidth({ tab: 'elevations', elevW: 520 }), RP.panelWidth({ tab: 'properties', elevW: 520 })]).toEqual([520, 272])
     RP.setRightPanel({ tab: 'elevations', elevW: 555 })

@@ -166,7 +166,7 @@ function LevelsField({ sameAsRow = false }) {
   )
 }
 const rowType = (r, s, T) => { const v = r.elevSides?.[s] ?? r.elevType ?? '*'; return v === '*' ? T.defaultId : v }
-const ElevationBtn = () => <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation onClick={() => openWindow('elevation')} style={{ width: '100%' }}>Elevation</Btn>
+const ElevationBtn = () => <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation win="elevation" style={{ width: '100%' }}>Elevation</Btn>
 
 /* ── a rack row / back-to-back (or several rows) ── */
 function BeamField({ newBeam, setNewBeam }) {
@@ -353,10 +353,10 @@ function LaneCardNew({ obj }) {
         {/* every lane rack: the Details window (its full card — a push-back's depth chain, Max deep, heights, Setup, and its
             Elevation button for the front and side views); was: a push-back's opened the elevation, leaving its chain and
             heights with no click path */}
-        <Btn aria-label="Details" title={pb ? 'Every setting of this push-back — its Elevation opens the front and side views' : 'Every setting of this rack'} onClick={() => openWindow({ kind: 'details', id: obj.id })} style={{ flex: 1 }}>Details</Btn>
+        <Btn aria-label="Details" title={pb ? 'Every setting of this push-back — its Elevation opens the front and side views' : 'Every setting of this rack'} win={{ kind: 'details', id: obj.id }} style={{ flex: 1 }}>Details</Btn>
         {/* the Elevations window (its elevation, the saved elevations, the rack styles), as a beam rack's Elevation — without
             it a layout of lane racks only had no way to it */}
-        <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation onClick={() => openWindow('elevation')} style={{ flex: 1 }}>Elevation</Btn>
+        <Btn aria-label="Elevation" title="The elevations, as a window over the plan" data-open-elevation win="elevation" style={{ flex: 1 }}>Elevation</Btn>
       </div>
       <Look><Grid><LayerField objs={[obj]} /></Grid></Look>
       <Show><RowNumberToggle /></Show>

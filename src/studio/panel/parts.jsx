@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Popover } from '../Popover'
 import { Icon } from '../Icon'
+import { usePanel, winKey, toggleWindow } from './panelStore'
 import { useUnits, parseLength, fmtLength, isDefaultUnits } from '../../utils/units'
 
 /* (panels-simple) The right panel's parts — design/full.png, checks.png, checks-open.png at 1:1 (the mockups are drawn at
@@ -186,10 +187,15 @@ export function Seg({ options, value, onChange, aria, disabled }) {
     </div>
   )
 }
-export function Btn({ children, style, kind = 'line', ...rest }) {
+/* (round2) `win`: the button of a window over the plan (BOM, Elevations, Elevation, Details — panelState.js): a click opens
+   it, the same button again closes it, and it shows pressed (the bars' active fill and mint text) while that window is open */
+const PRESSED = { border: '1px solid #2E4A3C', background: '#2E4A3C', color: '#7BD3A4' }
+export function Btn({ children, style, kind = 'line', win, ...rest }) {
+  const on = usePanel(s => (win ? winKey(s.win) === winKey(win) : false))
   const k = kind === 'fill' ? { border: 0, background: P.inset } : { border: `1px solid ${P.border}`, background: 'transparent' }
-  return <button type="button" className="st-hov" {...rest}
-    style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: 13, fontWeight: 600, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style }}>{children}</button>
+  const w = win ? { 'aria-pressed': on, 'data-win-btn': winKey(win), onClick: () => toggleWindow(win) } : null
+  return <button type="button" className="st-hov" {...rest} {...w}
+    style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: 13, fontWeight: 600, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
 }
 
 /* ── one shared list of colours (Line, Fill, Colour) ── */

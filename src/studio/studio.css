@@ -28,7 +28,7 @@
 /* the Tally drawer's Focus (studio/TallyDrawer.jsx): the rail, its flyout, the tool pill, the top islands and the right
    card hidden — the drawer, the bottom islands and the plan stay */
 [data-tally-focus="1"] [data-island="rail"], [data-tally-focus="1"] [data-island="flyout"], [data-tally-focus="1"] [data-island="tool-pill"],
-[data-tally-focus="1"] [data-island="top-left"], [data-tally-focus="1"] [data-island="top-right"], [data-tally-focus="1"] [data-island="right-card"] { display:none !important; }
+[data-tally-focus="1"] [data-island="top-left"], [data-tally-focus="1"] [data-island="left-actions"], [data-tally-focus="1"] [data-island="right-card"] { display:none !important; }
 /* the tool pill (and later the selection and mode bars) */
 .st-pill {
   position:fixed; z-index:150; display:flex; align-items:center;

@@ -190,8 +190,8 @@ describe('SB — the Generate card\'s note, footer and Start over', () => {
     const frame = read('studio/StudioFrame.jsx'), card = read('components/Generate/GeneratePanel.jsx')
     expect(frame).toMatch(/if \(card === 'generate'\) return \([\s\S]*?<div data-card-dark style=\{\{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' \}\}>/)
     expect(frame).toMatch(/<GeneratePanel embedded onClose=\{\(\) => useViewPrefs\.getState\(\)\.setCard\('tabs'\)\} \/>/)
-    expect(frame).toMatch(/right: 16, top: 76, width: CARD_W, maxHeight, flexDirection: 'column'/)   // (panels-simple: Generate keeps its 300; the panel is 240)
-    expect(frame).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{76 \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 152px\)'/)   // (ui-polish-4: ends 12px above the bottom-right island, 12px above the open Tally drawer)
+    expect(frame).toMatch(/right: 16, top: PANEL_TOP, width: CARD_W, maxHeight, flexDirection: 'column'/)   // (round2: top 16 — was 76)   // (panels-simple: Generate keeps its 300; the panel is 240)
+    expect(frame).toMatch(/const maxHeight = tallyH \? `calc\(100vh - \$\{PANEL_TOP \+ TALLY_BOTTOM \+ tallyH \+ TALLY_ISLAND_GAP \+ ISLAND_H \+ TALLY_CARD_GAP\}px\)` : 'calc\(100vh - 84px\)'/)   // (ui-polish-4: 12px above the bottom-right island on the open Tally drawer; round2: from the top, 8px above the bar — was: 76 and 152px)
     expect(/height: full \?/.test(frame)).toBe(false)                                                 // every state as tall as its content
     expect(card).toMatch(/<Icon name="Generate" active \/>/)
     expect(card).toMatch(/aria-label="Close" onClick=\{\(\) => onClose\?\.\(\)\}/)

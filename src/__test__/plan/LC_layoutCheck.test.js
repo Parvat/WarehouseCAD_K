@@ -426,9 +426,9 @@ describe('LC — one rule each', () => {
     expect(cc).toMatch(/export function rowAisleLevel\([^)]*\) \{\s*if \(gapPx <= AISLE_MIN_FT \* gridSize\) return 3\s*return aisleLevel\(gapPx, profile, gridSize\)/)
     for (const f of ['rowAisleGaps', 'rowAisleLevel', 'rackReachable', 'runColumnCheck', 'rackIssues', 'oversizedBayIndices']) expect(lc).toMatch(new RegExp(f + '\\('))
     expect(lc).not.toMatch(/aisleFt \* gridSize\) *[<>]|travelFt \?\? 8\) \* gridSize *[<>]/)   // no width compared by hand
-    // (panels-simple) Check layout opens the Summary card's problem list (studio/panel), which runs the same check
+    // (panels-simple) Check layout opens the problem list (studio/panel), which runs the same check — (round2) in the Checks popup
     expect(src('src/studio/StudioFrame.jsx')).toMatch(/<SummaryCard \/>/)
-    expect(src('src/studio/StudioFrame.jsx')).toMatch(/openList\(useCanvasStore, \{ all: true, filter \}\)/)
+    expect(src('src/studio/StudioFrame.jsx')).toMatch(/\{ all: true, filter \}\)/)
     expect(src('src/studio/panel/panelState.js')).toMatch(/runLayoutCheck\(store\)/)
   })
 })

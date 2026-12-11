@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { TextSizePanel } from './textSizeCard'
 import { POP_GAP } from './Popover'
 import { useCanvasStore } from '../store/useCanvasStore'
@@ -17,7 +17,7 @@ import { TallyHost } from './TallyDrawer'
 import { SetupsEditorHost } from './SetupsEditor'   // (bom-setups)
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from './tally'
 import { Icon } from './Icon'
-import { SummaryCard, Dots, useLiveProblems } from './panel/SummaryCard'
+import { SummaryCard, Dots, useLiveProblems, ChecksPopup } from './panel/SummaryCard'
 import { PropsCard } from './panel/PropsCard'
 import { PanelWindow } from './panel/PanelWindow'
 import { openList, usePanel, closeList } from './panel/panelState'
@@ -28,12 +28,13 @@ import { useHelp, toggleHelp, closeHelp, HelpBody } from './HelpCard'
 import { useClearanceView, setShowClearances } from '../canvas2/clearanceView'
 import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
-/* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1): the canvas fills the
-   window and these islands float on it — top-left (logo, project name ▾, Auto-saved), top-right (undo, redo,
-   Generate / Regenerate, Check with its count chip, Export), the right card (300 wide, top 76, as tall as its content
-   down to 76px above the bottom, then it scrolls inside; Properties / Elevations, or Generate), bottom-left (Hub,
-   zoom) and bottom-right (Aisles, Checks, Elevations, Fit). The rail, its flyout and the tool pill are the library's
-   (components/LeftPanel/FloatingToolbar.jsx, studio mode). */
+/* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1; round2: design/round2-final.png):
+   the canvas fills the window and these islands float on it — top-left (logo, project name ▾, Auto-saved), the left
+   bar's foot (Generate / Regenerate, Export — round2: was the top-right bar, gone), the right panel (240 wide, from the
+   top down to just above the bottom-right bar, then it scrolls inside; Summary and Properties, or Generate), bottom-left
+   (Hub, zoom, then Undo and Redo) and bottom-right (exactly the panel's width, its right edge on the panel's: View, Text,
+   Layers as icons, Check with its dots, ?). The rail, its flyout and the tool pill (with Fit after Sections) are the
+   library's (components/LeftPanel/FloatingToolbar.jsx, studio mode). */
 
 const RACK = /^rack_/
 
@@ -82,34 +83,21 @@ function CheckDots({ onDot }) {
   return <span data-check-dots style={{ display: 'flex', alignItems: 'center', gap: 4, paddingRight: 4 }}><Dots p={all} onDot={onDot} /></span>
 }
 
-function TopRight() {
-  const { undo, redo, exportAsPDF, hasRacks } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo, exportAsPDF: s.exportAsPDF, hasRacks: s.objects.some(o => RACK.test(o.type || '')) })))
+/* (round2 — move only) Generate / Regenerate and Export: the foot of the left bar — the rail's column, just above the
+   bottom-left bar (was the top-right bar, removed). Their own icon, text, colour and size, as they were. */
+function LeftActions() {
+  const { exportAsPDF, hasRacks } = useCanvasStore(useShallow(s => ({ exportAsPDF: s.exportAsPDF, hasRacks: s.objects.some(o => RACK.test(o.type || '')) })))
   // 2 or more sections in the building: Generate is off — each section is filled with Fill racking (STUDIO.md §7a Sections)
   const blocked = useCanvasStore(s => generateBlocked(s.objects, regenBuilding(s.objects, s.selectedIds)))
-  const T = useCanvasStore(s => s.elevations)
-  const result = shownCheck(useLayoutCheck(s => s.result), T)
   const card = useViewPrefs(s => s.card)
   /* STUDIO.md §7: "Generate" on an empty plan, "Regenerate" when racks exist */
   const genLabel = hasRacks ? 'Regenerate' : 'Generate'
-  /* (panels-simple) Check opens the Summary card's problem list for the whole layout; again: folds it */
-  const listAll = usePanel(s => s.open && s.all)
-  const check = (filter = null) => { useViewPrefs.getState().setCard('tabs'); if (listAll && filter == null) closeList(useCanvasStore); else openList(useCanvasStore, { all: true, filter }) }
   return (
-    <div className="st-island" data-island="top-right" style={{ right: 16, top: 16, height: 44, gap: 4, padding: '0 6px' }}>
-      <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
-      <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo} style={ghost({ width: 32, height: 32 })}><Icon name="Redo" /></button>
-      <span style={{ width: 1, height: 18, background: '#3A403C', margin: '0 4px' }} />
+    <div className="st-island" data-island="left-actions" style={{ left: 16, bottom: 'calc(68px + var(--tally-lift, 0px))', flexDirection: 'column', alignItems: 'stretch', gap: 4, padding: 6 }}>
       <button type="button" aria-label={genLabel} aria-pressed={card === 'generate'} disabled={!!blocked} title={blocked || undefined} onClick={() => useViewPrefs.getState().setCard(card === 'generate' ? 'tabs' : 'generate')}
         style={ghost({ height: 32, padding: '0 10px', fontSize: 13, color: '#E8EAE6', gap: 6 })}>
         <Icon name="Generate" active />{genLabel}
       </button>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-        <button type="button" aria-label={checkLabel(result)} aria-pressed={listAll} title="List every problem in the layout — nothing is changed" onClick={() => check()}
-          style={ghost({ height: 32, padding: '0 6px 0 10px', fontSize: 13, color: '#E8EAE6', gap: 8 })}>
-          Check
-        </button>
-        <CheckDots onDot={(f) => check(f)} />
-      </div>
       <ExportCheckDialog onExport={exportAsPDF} />
       <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
         style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: 13, fontWeight: 600 }}>Export</button>
@@ -117,17 +105,18 @@ function TopRight() {
   )
 }
 
-/* (panels-simple) The right panel: 240 wide, top 76 — the Summary card always, the Properties card under it while something is
+/* (panels-simple) The right panel: 240 wide — the Summary card always, the Properties card under it while something is
    selected (studio/panel — design/full.png, checks.png); no tabs (BOM and Elevation open as a window over the plan:
-   studio/panel/PanelWindow.jsx). Generate replaces both while it is open. As tall as its cards, down to 76 px above the
-   bottom (or the Tally drawer), then it scrolls inside. */
+   studio/panel/PanelWindow.jsx). Generate replaces both while it is open. (round2) From the top (16) down to just above
+   the bottom-right bar (8 px over it; the Tally drawer open: 12 px over the bar standing on it), then it scrolls inside. */
 export const PANEL_W = 240
+export const PANEL_TOP = 16
 function RightCard() {
   const card = useViewPrefs(s => s.card)
   const tallyH = useShownTallyH()
-  const maxHeight = tallyH ? `calc(100vh - ${76 + TALLY_BOTTOM + tallyH + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP}px)` : 'calc(100vh - 152px)'
+  const maxHeight = tallyH ? `calc(100vh - ${PANEL_TOP + TALLY_BOTTOM + tallyH + TALLY_ISLAND_GAP + ISLAND_H + TALLY_CARD_GAP}px)` : 'calc(100vh - 84px)'
   if (card === 'generate') return (
-    <div className="st-island" aria-label="Right panel" data-island="right-card" style={{ right: 16, top: 76, width: CARD_W, maxHeight, flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden' }}>
+    <div className="st-island" aria-label="Right panel" data-island="right-card" style={{ right: 16, top: PANEL_TOP, width: CARD_W, maxHeight, flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden' }}>
       <div data-card-dark style={{ flex: '0 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {/* C4: its X and Cancel go back to the panel */}
         <GeneratePanel embedded onClose={() => useViewPrefs.getState().setCard('tabs')} />
@@ -136,7 +125,7 @@ function RightCard() {
   )
   return (
     <div aria-label="Right panel" data-island="right-card" data-card-dark className="st-panel-col"
-      style={{ position: 'absolute', right: 16, top: 76, width: PANEL_W, maxHeight, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', overflowX: 'hidden', pointerEvents: 'auto' }}>
+      style={{ position: 'absolute', right: 16, top: PANEL_TOP, width: PANEL_W, maxHeight, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', overflowX: 'hidden', pointerEvents: 'auto' }}>
       <SummaryCard />
       <PropsCard />
     </div>
@@ -146,6 +135,7 @@ function RightCard() {
 
 function BottomLeft({ onHub }) {
   const zoom = useCanvasStore(s => s.zoom)
+  const { undo, redo } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo })))
   return (
     <div className="st-island" data-island="bottom-left" style={{ left: 16, bottom: 'calc(20px + var(--tally-lift, 0px))', height: 40, gap: 2, padding: '0 4px' }}>
       <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: 13, color: '#C9CEC9' })}>Hub</button>
@@ -153,6 +143,10 @@ function BottomLeft({ onHub }) {
       <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: 16 })}>−</button>
       <span aria-label="Zoom" style={{ width: 44, textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#E8EAE6' }}>{Math.round(zoom * 100)}%</span>
       <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: 16 })}>+</button>
+      {/* (round2 — move only) Undo and Redo, after the zoom with a thin divider (were in the top-right bar) */}
+      <span style={{ width: 1, height: 18, background: '#3A403C', margin: '0 4px' }} />
+      <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
+      <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onClick={redo} style={ghost({ width: 32, height: 32 })}><Icon name="Redo" /></button>
     </div>
   )
 }
@@ -170,23 +164,54 @@ function useCloses(open, close, wrap) {
     return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true) }
   }, [open]) // eslint-disable-line
 }
-/* the cards above the bottom-right island: dark island style, radius 10, right-aligned with it */
+/* the cards above the bottom-right island: dark island style, radius 10, right-aligned with it (the shortcut sheet) */
 const overIsland = (extra) => ({ right: 16, bottom: 'calc(68px + var(--tally-island-lift, 0px))', flexDirection: 'column', alignItems: 'stretch', borderRadius: 10, ...extra })
-/* (labels-cad) the View, Text and Layers panels open upward and to the LEFT of the right Properties card, never over it:
-   their right edge 8px before the card's left edge (the card as drawn now; hidden — the Tally's Focus — the island's edge) */
-const CARD_GAP = 8
-function besideCard(extra) {
-  const card = typeof document !== 'undefined' ? document.querySelector('[data-island="right-card"]') : null
-  const r = card && card.getClientRects().length ? card.getBoundingClientRect() : null
-  const right = r && r.width > 0 ? Math.max(16, window.innerWidth - r.left + CARD_GAP) : 16
-  return overIsland({ ...extra, right })
+/* (round2 — design/round2-final.png frames 1–3; was labels-cad's "always to the left") The View, Text, Layers and Check
+   popups: their bottom edge 8 px above the bottom bars; straight UP over the bottom-right bar, right edges aligned, when
+   the space between the right panel's bottom and the bar is empty enough to hold them (a short panel, nothing selected);
+   otherwise to the LEFT of the right panel, their right edge 8 px before its left edge — never over the panel or the
+   centre tool bar. Placed from the panel and the bar as drawn now, and again as they change (a selection grows the panel). */
+const BAR_GAP = 8
+export function barPopupPlace(bar, card, h, vw) {
+  const shown = card && card.width > 0 && card.height > 0
+  const up = !shown || bar.top - BAR_GAP - h >= card.bottom + BAR_GAP
+  const right = Math.round(up ? Math.max(16, vw - bar.right) : Math.max(16, vw - card.left + BAR_GAP))
+  return { up, right }
+}
+function BarPopup({ label, width, children, style }) {
+  const ref = useRef(null)
+  const [at, setAt] = useState(null)
+  useLayoutEffect(() => {
+    let raf = 0
+    const place = () => {
+      const el = ref.current, bar = document.querySelector('[data-island="bottom-right"]')
+      if (el && bar) {
+        const card = document.querySelector('[data-island="right-card"]')
+        const c = card && card.getClientRects().length ? card.getBoundingClientRect() : null
+        const p = barPopupPlace(bar.getBoundingClientRect(), c, el.offsetHeight, window.innerWidth)
+        setAt(a => (a && a.up === p.up && a.right === p.right ? a : p))
+      }
+      raf = requestAnimationFrame(place)
+    }
+    place()
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return (
+    <div ref={ref} className="st-island" role="dialog" aria-label={label} data-card-dark data-bar-popup={at ? (at.up ? 'up' : 'left') : undefined}
+      style={overIsland({ right: at ? at.right : 16, width, padding: 8, gap: 2, maxHeight: 'calc(100vh - 84px - var(--tally-island-lift, 0px))', overflowY: 'auto', visibility: at ? 'visible' : 'hidden', ...style })}>
+      {children}
+    </div>
+  )
 }
 
-/* The bottom-right island (STUDIO.md §1): View · Text · Layers · Fit · ?. Text opens the Text panel — one text size per
-   label type, with Reset (studio/textSizeCard.jsx; labels-cad — was in the View card). View opens a card above it with the display switches —
-   Aisle labels, Column clearances (col-card round), Checks, Elevation colours, Section names, Row numbers (each remembered as before); Layers opens its own
-   card, each layer's show toggle and padlock. A click outside or Esc closes either. While the Tally drawer is
-   open it stands 12px above the drawer's top edge (--tally-island-lift: TallyDrawer.jsx), its cards with it. */
+/* The bottom-right bar (round2 — design/round2-final.png frame 1): exactly the right panel's width, its right edge on the
+   panel's — View · Text · Layers as icons (the name on hover), Check (its check mark and the whole layout's dots), ?.
+   (Fit moved to the tool pill, after Sections.) Text opens the Text panel — one text size per label type, with Reset
+   (studio/textSizeCard.jsx); View the display switches — Automatic and Your dimensions, Flue dimensions, Column
+   clearances, Checks, Elevation colours, Section names, Row numbers (each remembered as before); Layers each layer's show
+   toggle and padlock; Check the Checks popup (panel/SummaryCard.jsx ChecksPopup — the only place for checks). The same
+   icon again, a click outside or Esc closes each (BarPopup places them). While the Tally drawer is open the bar stands 12px
+   above the drawer's top edge (--tally-island-lift: TallyDrawer.jsx), its popups with it. */
 function BottomRight() {
   const showAisles = useCanvasStore(s => s.showAisles ?? true)
   const toggleAisles = useCanvasStore(s => s.toggleAisles)
@@ -198,24 +223,36 @@ function BottomRight() {
   const [view, setView] = useState(false), [layers, setLayers] = useState(false), [text, setText] = useState(false)
   const numbering = useCanvasStore(s => lineNumbering(s.elevations))
   const help = useHelp(s => s.open)
-  const viewWrap = useRef(null), layersWrap = useRef(null), helpWrap = useRef(null), textWrap = useRef(null)
+  /* Check: the Checks popup (the whole layout's list; a dot, the list of its colour); again, or a click outside, or Esc
+     folds it (closeList: the view goes back to where it was) */
+  const T = useCanvasStore(s => s.elevations)
+  const result = shownCheck(useLayoutCheck(s => s.result), T)
+  const checks = usePanel(s => s.open)
+  const check = (filter = null) => {
+    const p = usePanel.getState()
+    if (p.open && (filter == null || filter === p.filter)) { closeList(useCanvasStore); return }
+    openList(useCanvasStore, p.open && !p.all ? { filter, scope: p.scope } : { all: true, filter })
+  }
+  const viewWrap = useRef(null), layersWrap = useRef(null), helpWrap = useRef(null), textWrap = useRef(null), checkWrap = useRef(null)
   useCloses(view, () => setView(false), viewWrap)
   useCloses(text, () => setText(false), textWrap)
   useCloses(layers, () => setLayers(false), layersWrap)
+  useCloses(checks, () => closeList(useCanvasStore), checkWrap)
   useCloses(help, closeHelp, helpWrap)
   const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', color: on ? '#7BD3A4' : '#C9CEC9', fontSize: 12 })
+  const ico = (on) => ({ ...tog(on), width: 28, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 })
   const sw = (label, on, onClick, title) => (
     <div key={label} title={title} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 30, padding: '0 6px', fontSize: 12, color: '#E8EAE6' }}>
       <span>{label}</span><Toggle on={on} onClick={onClick} label={label} />
     </div>
   )
   return (
-    <div className="st-island" data-island="bottom-right" style={{ right: 16, bottom: 'calc(20px + var(--tally-island-lift, 0px))', height: 40, gap: 2, padding: '0 4px' }}>
-      {/* View: the display switches, in a small card above (STUDIO.md §1) */}
+    <div className="st-island" data-island="bottom-right" style={{ right: 16, bottom: 'calc(20px + var(--tally-island-lift, 0px))', width: PANEL_W, height: 40, gap: 2, padding: '0 4px', justifyContent: 'space-between' }}>
+      {/* View: the display switches (STUDIO.md §1) */}
       <span ref={viewWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={tog(view)}>View</button>
+        <button type="button" aria-label="View" title="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={ico(view)}><Icon name="View" kind="extra" active={view} /></button>
         {view && (
-          <div className="st-island" role="dialog" aria-label="View card" data-card-dark style={besideCard({ width: 232, padding: 8, gap: 2, maxHeight: 'calc(100vh - 160px)', overflowY: 'auto' })}>
+          <BarPopup label="View card" width={232}>
             {/* (dimensions C) every automatic dimension — aisles, walls to rows, flues, cross-aisles (was: Aisle labels) */}
             {sw('Automatic dimensions', showAisles, toggleAisles, 'The gaps between rows, from the walls, the flues and the cross-aisles')}
             {sw('Your dimensions', userDims, () => setUserDims(!userDims), 'The dimensions placed with the Dimension tool')}
@@ -245,31 +282,31 @@ function BottomRight() {
                 ))}
               </span>
             </div>
-          </div>
+          </BarPopup>
         )}
       </span>
-      {/* Text: the label types' text sizes, in its own panel above (CLAUDE.md Rule 8 — the CAD text model; studio/textSizeCard.jsx) */}
+      {/* Text: the label types' text sizes (CLAUDE.md Rule 8 — the CAD text model; studio/textSizeCard.jsx) */}
       <span ref={textWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="Text" aria-haspopup="dialog" aria-expanded={text} aria-pressed={text} onClick={() => setText(o => !o)} style={tog(text)}>Text</button>
-        {text && (
-          <div className="st-island" role="dialog" aria-label="Text card" data-card-dark style={besideCard({ width: 248, padding: 8, gap: 2, maxHeight: 'calc(100vh - 160px)', overflowY: 'auto' })}>
-            <TextSizePanel />
-          </div>
-        )}
+        <button type="button" aria-label="Text" title="Text" aria-haspopup="dialog" aria-expanded={text} aria-pressed={text} onClick={() => setText(o => !o)} style={ico(text)}><Icon name="Text" kind="object" active={text} /></button>
+        {text && <BarPopup label="Text card" width={248}><TextSizePanel /></BarPopup>}
       </span>
-      {/* Layers: each layer's show toggle and padlock, in its own card above (STUDIO.md §1) */}
+      {/* Layers: each layer's show toggle and padlock (STUDIO.md §1) */}
       <span ref={layersWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="Layers" aria-haspopup="dialog" aria-expanded={layers} aria-pressed={layers} onClick={() => setLayers(o => !o)} style={tog(layers)}>Layers</button>
-        {layers && (
-          <div className="st-island" role="dialog" aria-label="Layers card" data-card-dark style={besideCard({ width: 232, padding: 8 })}>
-            <LayerBody />
-          </div>
-        )}
+        <button type="button" aria-label="Layers" title="Layers" aria-haspopup="dialog" aria-expanded={layers} aria-pressed={layers} onClick={() => setLayers(o => !o)} style={ico(layers)}><Icon name="Layers" kind="extra" active={layers} /></button>
+        {layers && <BarPopup label="Layers card" width={232} style={{ gap: 0 }}><LayerBody /></BarPopup>}
       </span>
-      <button type="button" aria-label="Fit" title="Fit to content" onClick={() => fitRef.current?.()} style={ghost({ width: 30, height: 30 })}><Icon name="Full screen" /></button>
+      {/* Check: its check mark and the whole layout's dots (a dot opens the list of its colour) — one pressed pill */}
+      <span ref={checkWrap} style={{ display: 'flex' }}>
+        <span data-check-btn style={{ display: 'flex', alignItems: 'center', height: 30, borderRadius: 6, background: checks ? '#2E4A3C' : 'transparent' }}>
+          <button type="button" aria-label={checkLabel(result)} title="Check — every problem in the layout; nothing is changed" aria-haspopup="dialog" aria-expanded={checks} aria-pressed={checks} onClick={() => check()}
+            style={{ ...ico(false), background: 'transparent' }}><Icon name="Check" active={checks} /></button>
+          <CheckDots onDot={(f) => check(f)} />
+        </span>
+        {checks && <BarPopup label="Checks" width={280} style={{ padding: 12 }}><ChecksPopup /></BarPopup>}
+      </span>
       {/* ?: every mouse and key action (studio/HelpCard.jsx); the ? key the same */}
       <span ref={helpWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="Shortcuts" title="Shortcuts (?)" aria-haspopup="dialog" aria-expanded={help} aria-pressed={help} onClick={toggleHelp} style={tog(help)}>?</button>
+        <button type="button" aria-label="Shortcuts" title="Shortcuts (?)" aria-haspopup="dialog" aria-expanded={help} aria-pressed={help} onClick={toggleHelp} style={ico(help)}>?</button>
         {help && (
           <div className="st-island" data-card-dark style={overIsland({ width: 420, maxHeight: 'calc(100vh - 160px)', overflow: 'hidden' })}>
             <HelpBody />
@@ -284,7 +321,7 @@ export function StudioFrame({ onHub }) {
   return (
     <>
       <TopLeft onHub={onHub} />
-      <TopRight />
+      <LeftActions />
       <RightCard />
       <PanelWindow />
       <BottomLeft onHub={onHub} />

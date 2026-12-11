@@ -10,8 +10,12 @@ import { usePbElev, closePbElevation } from '../PushbackElevation'
 
 /* (panels-simple) BOM and Elevation open as a window over the plan, to the left of the right panel (its right edge 8 px
    before the panel's left edge, its top at the panel's), never over the panel; ✕ or Esc closes it. Neither opening nor
-   closing it touches the selection or the view (no panel button may lose the selection). */
-const PANEL_RIGHT = 16 + 240 + 8
+   closing it touches the selection or the view (no panel button may lose the selection).
+   (round2) Its button (BOM, Elevations, Elevation, Details — panel/parts.jsx Btn win) shows pressed while it is open, and
+   closes it again; a press outside the window closes it too — not one in what the window opened over the plan (a list,
+   a popover, a dialog, the Tally drawer) nor on a window button (that button decides). Top at the panel's (16). */
+const PANEL_RIGHT = 16 + 240 + 8, WIN_TOP = 16
+const KEEP = '[data-panel-window], [data-win-btn], [data-popover], [data-size-list], [role=dialog], [role=menu], [role=listbox], [data-tally-drawer], [data-pb-elevation]'
 const TITLE = { bom: 'BOM', elevation: 'Elevations', details: 'Details' }
 export function PanelWindow() {
   const raw = usePanel(s => s.win)
@@ -34,15 +38,17 @@ export function PanelWindow() {
       if ([...document.querySelectorAll('[role=dialog]')].some(d => !d.closest('[data-panel-window]'))) return
       e.stopImmediatePropagation(); closeWindow()
     }
-    window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
+    // a press outside it closes it (round2)
+    const down = (e) => { if (!e.target?.closest?.(KEEP)) closeWindow() }
+    window.addEventListener('keydown', key, true); document.addEventListener('mousedown', down, true)
+    return () => { window.removeEventListener('keydown', key, true); document.removeEventListener('mousedown', down, true) }
   }, [win])
   if (!win || (win === 'details' && !detailObj)) return null
   const wide = win === 'elevation'
   return (
     <div className="st-island" role="dialog" aria-label={`${TITLE[win]} window`} data-panel-window={win} data-card-dark
-      style={{ right: PANEL_RIGHT, top: 76, width: wide ? 'min(720px, calc(100vw - 360px))' : 'min(460px, calc(100vw - 360px))', height: wide ? 'calc(100vh - 152px)' : undefined,
-        maxHeight: 'calc(100vh - 152px)', flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden', borderRadius: 12, zIndex: 150 }}>
+      style={{ right: PANEL_RIGHT, top: WIN_TOP, width: wide ? 'min(720px, calc(100vw - 360px))' : 'min(460px, calc(100vw - 360px))', height: wide ? `calc(100vh - ${WIN_TOP + 76}px)` : undefined,
+        maxHeight: `calc(100vh - ${WIN_TOP + 76}px)`, flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden', borderRadius: 12, zIndex: 150 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px 6px 14px', flexShrink: 0 }}>
         <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: P.strong, fontFamily: FONT }}>{TITLE[win]}</span>
         <button type="button" aria-label={`Close ${TITLE[win]}`} title="Close (Esc)" onClick={closeWindow} className="st-hov"
