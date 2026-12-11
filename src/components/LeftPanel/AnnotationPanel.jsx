@@ -3,6 +3,7 @@ import { useCanvasStore } from '../../store/useCanvasStore'
 import { useShallow } from 'zustand/react/shallow'
 import { SectionHeader }  from '../shared/SectionHeader'
 import { Tooltip }        from '../shared/Tooltip'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 export const ANNOT = {
   LABEL:        'annot_label',
@@ -97,7 +98,7 @@ export function AnnotationPanel() {
             style={{
               width:'100%', marginTop:4, padding:'4px 0',
               background:'transparent', border:'none',
-              color:'var(--text3)', fontSize:10,
+              color:'var(--text3)', fontSize: T_FS.label, fontWeight: T_FW.label,
               fontFamily:'var(--font-mono)', cursor:'pointer',
               letterSpacing:'0.05em',
             }}

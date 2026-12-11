@@ -7,11 +7,12 @@ import { SECTION_RECT_TOOL, SECTION_PEN_TOOL, cancelSection, useSectionRename, u
 import { nameColor, LABEL, polygonOf } from '../utils/sectionAreas'
 import { useShownNames } from './sectionNameShown'
 import { useLiveObjects, useView } from './live'
+import { T_FS, T_FW } from '../studio/type.js'
 import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
 
 /* The Section tool's mode bar (STUDIO.md §7a Sections; the mode bars' look): "Section", Rectangle · Custom shape, the
    hint, ✕ (Esc too) back to Pan. */
-const word = { color: B.muted, fontSize: 12 }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 export const SECTION_HINT = { [SECTION_RECT_TOOL]: 'Drag to draw a section', [SECTION_PEN_TOOL]: 'Pen: click points, double-click to close' }
 
 export function SectionBar() {
@@ -21,7 +22,7 @@ export function SectionBar() {
   const pick = (t) => { cancelSection(); useCanvasStore.getState().setActiveTool(t) }
   return (
     <div role="toolbar" aria-label="Section" data-mode-bar="section" className="st-pill" style={modePill}>
-      <span style={{ fontWeight: 600, color: B.strong }}>Section</span>
+      <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Section</span>
       <Sep />
       <Seg aria="Section shape" options={[
         { value: SECTION_RECT_TOOL, label: 'Rectangle', aria: 'Rectangle', title: 'Rectangle — drag a box', on: tool === SECTION_RECT_TOOL, onClick: () => pick(SECTION_RECT_TOOL) },

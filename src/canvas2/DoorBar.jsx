@@ -20,15 +20,16 @@ import { TOOLS } from '../constants'
 import { useDoorTool, doorTypes, doorSpec, setDoorType, setDoorWidth, clearDoorHover, liveGap, placeTypedDoor } from '../utils/doorTool'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { SELECT_BLUE, selectTint } from '../theme/tokens'
+import { T_FS, T_FW } from '../studio/type.js'
 import { parseLengthAs, barLength, useUnits } from '../utils/units'   // (units-2)
 
 /* Add door's mode bar (STUDIO.md §7; the mode bars' look, C9 / C10; design/doorbar.png): top 76 — "Add door", the door
    types in the library today (a segmented control), the width (the type's; typed here for the next door), the Row toggle —
    on, Gap (ft) and Count slide in beside it (nothing else opens; utils/doorRowTool.js) — Done, ✕ (Esc too) back to Select.
    The hint is one line just below the bar, in the drawings' words colour on the ground (not in the bar). */
-const word = { color: B.muted, fontSize: 12 }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 const HINT = '#767C74'                                         // the drawings' words (STUDIO.md) — readable on the ground
-const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
+const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 export function DoorBar() {
   const typeId = useDoorTool(s => s.typeId)
@@ -47,7 +48,7 @@ export function DoorBar() {
   const U = useUnits()   // (round 8, item 3) lengths in the project's format (3′ 6″), no "ft" word
   return (
     <div role="toolbar" aria-label="Add door" data-mode-bar="door" className="st-pill" style={modePill}>
-      <span style={{ fontWeight: 600, color: B.strong }}>Add door</span>
+      <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Add door</span>
       <Sep />
       <Seg aria="Door type" options={types.map(t => ({ value: t.id, label: t.short, aria: t.label, title: `${t.label} — ${t.widthFt}′ wide`, on: t.id === typeId, onClick: () => setDoorType(t.id) }))} />
       <span style={word}>Width</span>
@@ -70,7 +71,7 @@ export function DoorBar() {
       <Sep />
       <button type="button" aria-label="Done" title="Done (Esc)" onClick={close} className={btnClass(true)} style={barBtn(true)}>Done</button>
       <CloseBtn label="Close Add door" title="Done (Esc)" onClick={close} />
-      <div data-mode-hint aria-live="polite" style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, textAlign: 'center', fontSize: 12, color: HINT, pointerEvents: 'none' }}>
+      <div data-mode-hint aria-live="polite" style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, textAlign: 'center', fontSize: T_FS.value, fontWeight: T_FW.value, color: HINT, pointerEvents: 'none' }}>
         {!row ? 'Hover a wall · click to place · type a gap + Enter · Esc ends'
           : rowCount > 0 ? `Count ${rowCount}: the ${rowCount} doors follow the mouse along any wall · click to drop · or drag an area to fill it (Count empty = as many as fit)`
           : 'Count empty: drag along a wall to fill it with as many doors as fit · Esc ends'}

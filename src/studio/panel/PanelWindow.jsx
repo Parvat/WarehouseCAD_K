@@ -7,6 +7,7 @@ import { Icon } from '../Icon'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { LaneCard } from '../LaneCard'
 import { usePbElev, closePbElevation } from '../PushbackElevation'
+import { T_FS, T_FW } from '../type.js'
 
 /* (panels-simple) BOM and Elevation open as a window over the plan, to the left of the right panel (its right edge 8 px
    before the panel's left edge, its top at the panel's), never over the panel; ✕ or Esc closes it. Neither opening nor
@@ -50,7 +51,7 @@ export function PanelWindow() {
       style={{ right: PANEL_RIGHT, top: WIN_TOP, width: wide ? 'min(720px, calc(100vw - 360px))' : 'min(460px, calc(100vw - 360px))', height: wide ? `calc(100vh - ${WIN_TOP + 76}px)` : undefined,
         maxHeight: `calc(100vh - ${WIN_TOP + 76}px)`, flexDirection: 'column', alignItems: 'stretch', overflow: 'hidden', borderRadius: 12, zIndex: 150 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px 6px 14px', flexShrink: 0 }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: P.strong, fontFamily: FONT }}>{TITLE[win]}</span>
+        <span style={{ flex: 1, fontSize: T_FS.title, fontWeight: T_FW.title, color: P.strong, fontFamily: FONT }}>{TITLE[win]}</span>
         <button type="button" aria-label={`Close ${TITLE[win]}`} title="Close (Esc)" onClick={closeWindow} className="st-hov"
           style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <Icon name="Close" size={16} color={P.muted} />

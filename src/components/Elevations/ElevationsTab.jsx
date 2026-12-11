@@ -17,6 +17,7 @@ import { projectOf, ceilingFor, palletFor, openSetup, previewName, advancedOf, A
 import { bayLedger } from '../../utils/bayLedger'
 import { ElevationDrawing, elevFullOpen } from './ElevationDrawing'
 import { useShownTallyH, TALLY_BOTTOM, TALLY_ISLAND_GAP, ISLAND_H, TALLY_CARD_GAP } from '../../studio/tally'
+import { T_FS, T_FW } from '../../studio/type.js'
 import { PushbackSheet, StyleRows, StyleView, rackStyles, usePbPick } from '../../studio/PushbackElevation'   // (pb-round2 2; pb-round3 5)
 
 /* ── The Elevations tab (STUDIO.md §5, §7; design/studio/Studio.dc.html panels "elev" C2 and "edit" C3) ─────────────
@@ -50,9 +51,9 @@ const SHEET_MIN = 120
 const SHEET_EDITING = 560        // C21: the sheet grown while its elevation is edited on it (at 900 tall)
 const ROW_MIN = 110               // under it: the row (48), the hint and the paddings
 const ASSUMED_FT = Math.round(ASSUMED_CLEAR_IN / 12)
-const caption = { color: C.muted, fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase' }
+const caption = { color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase' }
 const link = { background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'inherit', textDecoration: 'underline', fontSize: 'inherit', fontFamily: 'inherit' }
-const inset28 = (on) => ({ height: 28, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, border: 0, borderRadius: 6, background: on ? C.active : C.inset, color: on ? C.accent : C.text, fontSize: 12, cursor: 'pointer', flexShrink: 0 })
+const inset28 = (on) => ({ height: 28, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, border: 0, borderRadius: 6, background: on ? C.active : C.inset, color: on ? C.accent : C.text, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', flexShrink: 0 })
 /* the mockup's plain glyphs (a chevron, an arrow, a plus — STUDIO.md §9 draws no box icon for these) */
 const Arrow = () => <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 /* Back: §9's Chevron, turned to point back */
@@ -91,7 +92,7 @@ function SheetButtons({ view, onFull }) {
  *  root at the top z-index and placed from the row's screen rect — over the drawing and everything else, never
  *  clipped; below the row, flipped above it near the bottom of the window. The layout menu's look (C14). */
 const MENU_W = 240, MENU_H = 250
-const menuRow = { height: 34, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 0, borderRadius: 6, background: 'transparent', fontSize: 13, color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', width: '100%' }
+const menuRow = { height: 34, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px', border: 0, borderRadius: 6, background: 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', width: '100%' }
 const menuLine = <span style={{ height: 1, background: C.divider, margin: '4px 6px' }} />
 function RowMenu({ t, T, anchor, onClose, onDelete }) {
   const ref = useRef(null)
@@ -201,7 +202,7 @@ function BeamElevationsTab() {
               sheetEdit={onSheet} holePitchIn={holePitchIn} onValue={(id, v) => sheetValue(store, id, v)}
               onEdit={!e && active ? () => startSheet(store, active.id) : null} onSave={() => saveTyped(store)} onCancel={cancelEdit}
               onView={(v) => useElevTab.setState({ view: v })} />
-          : <div style={{ padding: 12, color: '#767C74', fontSize: 12 }}>No elevation yet — New below.</div>}
+          : <div style={{ padding: 12, color: '#767C74', fontSize: T_FS.value, fontWeight: T_FW.value }}>No elevation yet — New below.</div>}
       </div>}
 
       {/* the grab handle: drag the sheet's share (30–80%), double-click back to the mockup's height */}
@@ -229,7 +230,7 @@ function FixButton({ rows, to, label }) {
   if (!rows.length || !(to > 0)) return null
   return (
     <button type="button" aria-label={label} title={`${rows.length} row${rows.length === 1 ? '' : 's'} — one undo step`} onClick={() => deepenRows(store, rows.map(r => r.id), to)}
-      style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: '#F2C77A', color: '#3A2E17', fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}>
+      style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: '#F2C77A', color: '#3A2E17', fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', flexShrink: 0, fontFamily: 'inherit' }}>
       Set to {to}″
     </button>
   )
@@ -274,11 +275,11 @@ function List({ T, active, counts, made, rowsSelected, view, onFull, styles = []
               <span aria-hidden style={{ width: 10, height: 10, flexShrink: 0, borderRadius: 2, background: tint(t.color) }} />
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
                 <span aria-label="Elevation name" title={name} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.strong }}>{title}</span>
-                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.muted, fontSize: 12 }}>
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>
                   {ceil?.name ? `${ceil.name} · ` : ''}{face !== faceDefault ? `${face}″ beam · ` : ''}<span style={{ fontFamily: MONO }}>{counts.get(t.id) || 0}</span> bays
                 </span>
               </span>
-              {t.id === T.defaultId && <span aria-label="default" style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: C.island, color: C.accent, fontSize: 10, fontWeight: 600, letterSpacing: '.06em', flexShrink: 0 }}>DEFAULT</span>}
+              {t.id === T.defaultId && <span aria-label="default" style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: C.island, color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', flexShrink: 0 }}>DEFAULT</span>}
               {/* the pencil (24×24): edit this elevation on the sheet (C21) */}
               <button type="button" className="st-hov" aria-label={`Edit ${name} on the sheet`} title="Edit on sheet" onClick={(ev) => { ev.stopPropagation(); startSheet(store, t.id) }}
                 style={{ width: 24, height: 24, flexShrink: 0, padding: 0, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Edit" /></button>
@@ -292,7 +293,7 @@ function List({ T, active, counts, made, rowsSelected, view, onFull, styles = []
         <StyleRows styles={styles} pickedKey={pickedKey} />
       </div>
       {ask && (
-        <div role="alertdialog" aria-label="Delete elevation?" data-elev-delete-ask={ask.id} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 8, background: '#3A2E17', color: '#F2C77A', fontSize: 12, lineHeight: 1.45, flexShrink: 0 }}>
+        <div role="alertdialog" aria-label="Delete elevation?" data-elev-delete-ask={ask.id} style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 8, background: '#3A2E17', color: '#F2C77A', fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, flexShrink: 0 }}>
           <span>Delete <strong>{ask.name}</strong>? {ask.n} rack{ask.n === 1 ? ' uses' : 's use'} it — {ask.n === 1 ? 'it takes' : 'they take'} <strong>{ask.to}</strong>{ask.id === T.defaultId ? ' (the new default)' : ' (the default)'}.</span>
           <span style={{ display: 'flex', gap: 8 }}>
             <Btn kind="danger" onClick={() => { const id = ask.id; setAsk(null); deleteElevation(store, id) }} style={{ flex: 1 }}>Delete</Btn>
@@ -333,14 +334,14 @@ function SheetRow({ e, T, bays }) {
         <span aria-hidden style={{ width: 10, height: 10, flexShrink: 0, borderRadius: 2, background: tint(e.draft.color || t?.color) }} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span title={name} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.strong }}>{title}</span>
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.accent, fontSize: 12 }}>Editing · <span style={{ fontFamily: MONO }}>{bays}</span> bays</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.accent, fontSize: T_FS.value, fontWeight: T_FW.value }}>Editing · <span style={{ fontFamily: MONO }}>{bays}</span> bays</span>
         </span>
         <button type="button" className="st-hov" aria-label="Cancel" title="Cancel (Esc)" onClick={cancelEdit} style={{ width: 24, height: 24, flexShrink: 0, padding: 0, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
           <Icon name="Close" />
         </button>
-        <button type="button" onClick={() => saveTyped(store)} style={{ height: 24, padding: '0 10px', flexShrink: 0, border: 0, borderRadius: 6, background: C.accent, color: C.onAccent, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Save</button>
+        <button type="button" onClick={() => saveTyped(store)} style={{ height: 24, padding: '0 10px', flexShrink: 0, border: 0, borderRadius: 6, background: C.accent, color: C.onAccent, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', fontFamily: 'inherit' }}>Save</button>
       </div>
-      <div style={{ padding: '0 4px', color: C.muted, fontSize: 11, lineHeight: '16px' }}>Drag a beam to move it. Click a blue value to type it. Esc cancels.</div>
+      <div style={{ padding: '0 4px', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '16px' }}>Drag a beam to move it. Click a blue value to type it. Esc cancels.</div>
     </div>
   )
 }
@@ -348,7 +349,7 @@ function SheetRow({ e, T, bays }) {
 /* the editor's small fields (C3 boxes): 11px label over a 26h mono field */
 const small = { ...fieldBox(), height: 26, padding: '0 8px' }
 function SmallField({ label, children }) {
-  return <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}><span style={{ color: C.muted, fontSize: 11 }}>{label}</span>{children}</label>
+  return <label style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}><span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{label}</span>{children}</label>
 }
 /** A typed value (C3): shown formatted (30′-0″, 60″, 2,500), all of it selected on focus; Enter or leaving commits a
  *  value that parses, anything else goes back. `kind`: 'ftin' (feet-inches), 'in' (inches), 'lb' (thousands). */
@@ -409,7 +410,7 @@ function Editor({ e, T, dT, objects, selectedIds, activeBaySelection, bays, buil
       <div ref={formRef} role="group" aria-label="Elevation settings" style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', padding: '4px 12px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <button type="button" className="st-hov" aria-label="Back" title="Back to the list (Esc)" onClick={cancelEdit} style={{ width: 26, height: 26, border: 0, borderRadius: 6, background: 'transparent', color: C.icon, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', padding: 0 }}><Back /></button>
-          <span style={{ fontWeight: 600, color: C.strong, whiteSpace: 'nowrap' }}>{e.id ? <>Edit elevation <span style={{ color: C.muted, fontWeight: 400 }}>· <span style={{ fontFamily: MONO }}>{bays}</span> bays</span></> : 'New elevation'}</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, whiteSpace: 'nowrap' }}>{e.id ? <>Edit elevation <span style={{ color: C.muted, fontWeight: T_FW.value }}>· <span style={{ fontFamily: MONO }}>{bays}</span> bays</span></> : 'New elevation'}</span>
           <SheetButtons view={view} onFull={onFull} />
         </div>
         <InlineField label="Name">
@@ -445,9 +446,9 @@ function Editor({ e, T, dT, objects, selectedIds, activeBaySelection, bays, buil
             <SmallField label="Beam size"><Typed aria="Beam size (in)" value={beamFace(d)} onCommit={v => editDraft(store, { beamFaceIn: v })} /></SmallField>
             <SmallField label="Beam length"><Typed readOnly aria="Beam length (in)" value={beamLength} /></SmallField>
           </div>
-          <span style={{ color: C.muted, fontSize: 11 }}>From the rows. Change in rack Properties.</span>
+          <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>From the rows. Change in rack Properties.</span>
           {depthNote && (
-            <div role="note" aria-label="Pallet depth" title={depthNote} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 6, background: '#3A2E17', color: '#F2C77A', fontSize: 12, lineHeight: 1.45 }}>
+            <div role="note" aria-label="Pallet depth" title={depthNote} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderRadius: 6, background: '#3A2E17', color: '#F2C77A', fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>
               <span style={{ flex: 1 }}>{pallet.depthIn}″ pallet needs about {need}″ frames. Rows are {short.map(x => `${x}″`).join(', ')}.</span>
               <FixButton rows={rows.filter(r => (r.depthIn ?? 42) < need - 1e-6)} to={frameDepthFor(pallet.depthIn, frameDepths)} label="Set the rows in the pallet note" />
             </div>

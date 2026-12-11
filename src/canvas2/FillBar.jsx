@@ -7,10 +7,11 @@ import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../stud
 import { useViewPrefs } from '../studio/viewPrefs'
 import { useLengthField } from '../studio/lengthField'   // (units-2)
 import { isDefaultUnits, fmtLength, unitsNow, parseLengthAs, useUnits, barLength } from '../utils/units'
+import { T_FS, T_FW } from '../studio/type.js'
 
 /* the bar's 26h inset value (C10's Aisle) and its fields (Beam, Max run) */
-const valueBox = { height: 26, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
-const word = { color: B.muted, fontSize: 12 }
+const valueBox = { height: 26, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 /** 10.5 → 10′ 6″ (C10's Aisle) */
 const ftInPrime = (ft) => { if (!isDefaultUnits()) return fmtLength(ft * 12, 'card', 'space'); const t = Math.round(ft * 12), f = Math.floor(t / 12), i = t - f * 12; return `${f}′ ${i}″` }   // (units-2) the project's units
 /** "11", "10.5", "10' 6", "10′ 6″", "10 6" → feet; null when it isn't a length */
@@ -75,7 +76,7 @@ export function FillOptionsBar() {
   const cardW = useViewPrefs(v => v.cardW)
   return (
     <div role="toolbar" aria-label="Fill racking options" data-mode-bar="fill" className="st-pill" style={{ ...modePill, maxWidth: `min(calc((50vw - ${cardW + 24}px) / 0.38), calc((50vw - 72px) / 0.62))`, ...(under ? { flexWrap: 'wrap', rowGap: 4 } : {}) }}>
-      <span style={{ fontWeight: 600, color: B.strong }}>Fill racking</span>
+      <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Fill racking</span>
       <Sep />
       <Seg aria="Row direction" options={[
         { value: 'horizontal', label: 'Rows ↔', aria: 'Rows across', on: s.orientation === 'horizontal', onClick: () => s.setSetting('orientation', 'horizontal') },
@@ -95,7 +96,7 @@ export function FillOptionsBar() {
       {plan
         ? <span aria-label="Fill estimate" style={word}><span style={{ fontFamily: MONO, color: B.text }}>{plan.rows}</span> row{plan.rows === 1 ? '' : 's'} · <span style={{ fontFamily: MONO, color: B.accent }}>{plan.positions.toLocaleString('en-US')}</span> pos</span>
         : <span style={{ ...word, flex: '0 100 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title="Drag a box · Esc cancels">Drag a box · Esc cancels</span>}
-      {under && <span role="status" aria-label="Aisle warning" data-fill-warning style={{ color: B.warnFg, fontSize: 12, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{ftInPrime(typed)} is below {eq.label} minimum {ftInPrime(eq.minAisleFt)}. Needs its own section.</span>}
+      {under && <span role="status" aria-label="Aisle warning" data-fill-warning style={{ color: B.warnFg, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 8 }}>{ftInPrime(typed)} is below {eq.label} minimum {ftInPrime(eq.minAisleFt)}. Needs its own section.</span>}
       <Sep />
       <button type="button" aria-label="Done" title="Done (Esc)" onClick={close} className={btnClass(true)} style={barBtn(true)}>Done</button>
       <CloseBtn label="Close Fill racking" title="Done (Esc)" onClick={close} />

@@ -17,6 +17,7 @@ import { Card, P, FONT, Btn } from './parts'
 import { Toggle } from '../cardParts'
 import { useShallow } from 'zustand/react/shallow'
 import { SectionsList } from '../sectionCards'
+import { T_FS, T_FW } from '../type.js'
 
 /* (panels-simple) The Summary card — always shown, at the top of the right panel (design/checks.png, checks-open.png;
    full.png's titles): what the card counts (Layout / Building 1 / R2–R3 / Bay 29 / Selection) and its grey subtitle; the
@@ -42,7 +43,7 @@ function Dot({ level, count, onClick }) {
   const c = LV[level]
   return (
     <button type="button" aria-label={`${plural(count, c.word)} — show them`} data-check-dot={level} title={plural(count, c.word)} onClick={onClick}
-      style={{ width: 22, height: 22, borderRadius: 11, border: 0, padding: 0, background: c.bg, color: c.fg, fontSize: 12, fontWeight: 600, fontFamily: FONT, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>{count}</button>
+      style={{ width: 22, height: 22, borderRadius: 11, border: 0, padding: 0, background: c.bg, color: c.fg, fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: FONT, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>{count}</button>
   )
 }
 /** The dots of the problems `p` ({ errors, warnings, notes }), a click on one opening the list of its colour. */
@@ -77,28 +78,28 @@ export function SummaryCard() {
     <Card aria="Summary" data-summary-kind={sc.kind}>
       {back && (
         <button type="button" data-panel-back onClick={() => goBack(useCanvasStore)} className="st-hov"
-          style={{ alignSelf: 'flex-start', margin: '-4px 0 8px -4px', height: 22, padding: '0 4px', border: 0, borderRadius: 4, background: 'transparent', color: P.accent, fontSize: 12, fontFamily: FONT, cursor: 'pointer' }}>← Back to {back.name}</button>
+          style={{ alignSelf: 'flex-start', margin: '-4px 0 8px -4px', height: 22, padding: '0 4px', border: 0, borderRadius: 4, background: 'transparent', color: P.accent, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer' }}>← Back to {back.name}</button>
       )}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
-        <span data-summary-title style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: P.strong, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.title}</span>
-        {sc.sub && <span data-summary-sub style={{ fontSize: 13, color: P.muted, whiteSpace: 'nowrap' }}>{sc.sub}</span>}
+        <span data-summary-title style={{ flex: 1, minWidth: 0, fontSize: T_FS.title, fontWeight: T_FW.title, color: P.strong, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{sc.title}</span>
+        {sc.sub && <span data-summary-sub style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, whiteSpace: 'nowrap' }}>{sc.sub}</span>}
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6 }}>
-        <span data-summary-big style={{ fontSize: 28, lineHeight: '32px', fontWeight: 700, color: P.strong, letterSpacing: '-0.01em' }}>{n(sc.big)}</span>
-        <span style={{ fontSize: 13, color: P.muted }}>positions</span>
+        <span data-summary-big style={{ fontSize: T_FS.big, lineHeight: '32px', fontWeight: T_FW.big, color: P.strong, letterSpacing: '-0.01em' }}>{n(sc.big)}</span>
+        <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted }}>positions</span>
       </div>
       {/* (panels-simple fallout) positions lost: the line lights the racks that lose them on the plan; again, it clears
           (the old summary's Lost figure — summaryCards.jsx showLostRacks) */}
       {lostIds
         ? <button type="button" className="st-hov" data-summary-line aria-label={lostOn ? 'Hide lost racks' : 'Show lost racks'} title={lostOn ? 'Hide lost racks' : 'Show lost racks'} onClick={() => showLostRacks(lostIds, st.objects)}
-            style={{ alignSelf: 'flex-start', fontSize: 13, color: P.muted, marginTop: 2, padding: '0 4px', marginLeft: -4, border: 0, borderRadius: 4, background: 'transparent', fontFamily: FONT, textAlign: 'left', cursor: 'pointer' }}>{sc.line}</button>
-        : <span data-summary-line style={{ fontSize: 13, color: P.muted, marginTop: 2 }}>{sc.line}</span>}
+            style={{ alignSelf: 'flex-start', fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, marginTop: 2, padding: '0 4px', marginLeft: -4, border: 0, borderRadius: 4, background: 'transparent', fontFamily: FONT, textAlign: 'left', cursor: 'pointer' }}>{sc.line}</button>
+        : <span data-summary-line style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, marginTop: 2 }}>{sc.line}</span>}
       {(sc.buildings || sc.totals) && (
         <div data-summary-buildings style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 10 }}>
           {(sc.buildings || []).map(b => (
-            <div key={b.name} data-summary-building={b.name} style={{ display: 'flex', fontSize: 13 }}><span style={{ color: P.text }}>{b.name}</span><span style={{ marginLeft: 'auto', color: P.strong, fontWeight: 600 }}>{n(b.n)}</span></div>
+            <div key={b.name} data-summary-building={b.name} style={{ display: 'flex', fontSize: T_FS.value, fontWeight: T_FW.value }}><span style={{ color: P.text }}>{b.name}</span><span style={{ marginLeft: 'auto', color: P.strong, fontWeight: T_FW.value }}>{n(b.n)}</span></div>
           ))}
-          {sc.totals && <div data-summary-totals style={{ display: 'flex', fontSize: 13, marginTop: sc.buildings ? 6 : 0 }}><span style={{ color: P.muted }}>{sc.totals.label}</span><span style={{ marginLeft: 'auto', color: P.strong }}>{sc.totals.value}</span></div>}
+          {sc.totals && <div data-summary-totals style={{ display: 'flex', fontSize: T_FS.value, fontWeight: T_FW.value, marginTop: sc.buildings ? 6 : 0 }}><span style={{ color: P.muted }}>{sc.totals.label}</span><span style={{ marginLeft: 'auto', color: P.strong }}>{sc.totals.value}</span></div>}
         </div>
       )}
       {/* (panels-simple fallout) nothing selected, sections drawn: each section's rows and positions, then Unassigned — a
@@ -130,11 +131,11 @@ export function ChecksPopup() {
   return (
     <div data-checks-popup style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0, fontFamily: FONT, color: P.text }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 24 }}>
-        <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: P.strong }}>Checks</span>
+        <span style={{ flex: 1, fontSize: T_FS.title, fontWeight: T_FW.title, color: P.strong }}>Checks</span>
         <RulesSwitch />
       </div>
       <div style={{ display: 'flex', alignItems: 'center', minHeight: 24 }}>
-        <span style={{ flex: 1, fontSize: 13, color: P.muted }}>Only selected</span>
+        <span style={{ flex: 1, fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted }}>Only selected</span>
         <Toggle on={only} onClick={() => setOnly(!only)} label="Only selected" />
       </div>
       <ProblemList name={sc.title} />
@@ -166,7 +167,7 @@ function ProblemList({ name }) {
   return (
     <div aria-label="Layout check" data-check-list style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <div data-check-scroll style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 6 * 48, overflowY: 'auto', margin: '0 -4px', padding: '0 4px', minWidth: 0 }}>
-        {!items.length && <span data-all-clear style={{ color: P.green, fontSize: 13, fontWeight: 600, padding: '4px 0' }}>✓ All clear</span>}
+        {!items.length && <span data-all-clear style={{ color: P.green, fontSize: T_FS.title, fontWeight: T_FW.title, padding: '4px 0' }}>✓ All clear</span>}
         {items.map(({ it, level, reminder, marked }, i) => {
           const [title, rest] = split(it.text)
           // (panels-simple fallout) the fix in words ("Fix: move D1 3′ 10″ left.") is kept under the problem — was lost
@@ -182,13 +183,13 @@ function ProblemList({ name }) {
                 onClick={() => (reminder ? openSetup('settings') : show(it))}
                 onDoubleClick={() => { if (!reminder) selectIssue(useCanvasStore, it, name) }}
                 style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 9, padding: '6px 8px', border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', cursor: 'pointer', color: P.text, fontFamily: FONT, minWidth: 0 }}>
-                <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: LV[level]?.bg, color: LV[level]?.fg, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{level === 'note' ? 'i' : '!'}</span>
+                <span aria-hidden style={{ width: 18, height: 18, borderRadius: 9, flexShrink: 0, background: LV[level]?.bg, color: LV[level]?.fg, fontSize: T_FS.label, fontWeight: T_FW.label, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: 1 }}>{level === 'note' ? 'i' : '!'}</span>
                 <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <span style={{ fontSize: 13, lineHeight: '18px', color: P.strong }}>{title}{marked && <span style={{ fontSize: 11, color: P.muted, marginLeft: 6 }}>Marked as OK</span>}</span>
+                  <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: '18px', color: P.strong }}>{title}{marked && <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: P.muted, marginLeft: 6 }}>Marked as OK</span>}</span>
                   {/* what to do about it (its "Fix: …" — the Fix button does it when it is one move; otherwise these words are the
                       only place it is said), under its title; not twice when it is also the where line */}
-                  {rest && rest !== where && <span data-check-fix-text data-check-detail style={{ fontSize: 12, lineHeight: '16px', color: on ? P.text : P.muted }}>{rest}</span>}
-                  {where && <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{where}</span>}
+                  {rest && rest !== where && <span data-check-fix-text data-check-detail style={{ fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '15px', color: on ? P.text : P.muted }}>{rest}</span>}
+                  {where && <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '15px', color: P.muted }}>{where}</span>}
                 </span>
               </button>
               {on && !reminder && (
@@ -210,5 +211,5 @@ function ProblemList({ name }) {
 }
 const MiniBtn = ({ children, strong, ...rest }) => (
   <button type="button" className="st-hov" {...rest}
-    style={{ height: 22, padding: '0 8px', border: 0, borderRadius: 5, background: strong ? P.accent : '#343A37', color: strong ? '#0F2A1F' : P.text, fontSize: 11, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</button>
+    style={{ height: 22, padding: '0 8px', border: 0, borderRadius: 5, background: strong ? P.accent : '#343A37', color: strong ? '#0F2A1F' : P.text, fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</button>
 )

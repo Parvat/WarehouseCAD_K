@@ -30,6 +30,7 @@ import { laneLevels } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { laneTag } from './LaneCard'
 import { useUnits, parseLengthAs, showLengthAs, isDefaultUnits } from '../utils/units'
+import { T_FS, T_FW } from './type.js'
 
 /** The editor's open state: { open, id (the setup shown), type }. */
 export const useSetupsEditor = create(() => ({ open: false, id: null, type: null }))
@@ -86,7 +87,7 @@ function sampleOf(type, gs) {
 }
 
 const dot = (type) => <span aria-hidden style={{ width: 8, height: 8, borderRadius: 4, flexShrink: 0, background: rackColors(type)?.icon || C.muted }} />
-const small = { height: 28, padding: '0 10px', fontSize: 12 }
+const small = { height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }
 const ERR = '#FF9C86'
 
 /** Always mounted (StudioFrame): the editor while it is open. */
@@ -233,30 +234,30 @@ function SetupsEditor() {
   const ro = draft.std
   const typeLocked = !draft.isNew && (ro || used.length > 0)
   const cols = '1.25fr 1.35fr 54px 1.5fr 74px 28px'
-  const head = { color: C.muted, fontSize: 11, fontWeight: 500 }
+  const head = { color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }
 
   return (
     <div data-setups-modal style={{ position: 'fixed', inset: 0, zIndex: 220, background: 'rgb(15 18 16 / .55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}
       onMouseDown={e => { if (e.target === e.currentTarget) close() }}>
       <div ref={panel} role="dialog" aria-label="BOM setups" aria-modal="true" data-card-dark onKeyDown={onKeyDown}
-        style={{ width: 'min(900px, 100%)', height: 'min(640px, calc(100vh - 48px))', display: 'flex', flexDirection: 'column', background: C.island, border: '1px solid #323835', borderRadius: 12, boxShadow: '0 18px 60px rgba(0,0,0,.35)', color: C.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: 13 }}>
+        style={{ width: 'min(900px, 100%)', height: 'min(640px, calc(100vh - 48px))', display: 'flex', flexDirection: 'column', background: C.island, border: '1px solid #323835', borderRadius: 12, boxShadow: '0 18px 60px rgba(0,0,0,.35)', color: C.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `1px solid ${C.divider}` }}>
-          <span style={{ fontSize: 15, fontWeight: 600, color: C.strong, flex: 1 }}>BOM setups</span>
-          <span style={{ color: C.muted, fontSize: 12 }}>What each rack type turns into on your quote</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, flex: 1 }}>BOM setups</span>
+          <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>What each rack type turns into on your quote</span>
           <button type="button" aria-label="Close" onClick={close} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
           {/* ── My setups ── */}
           <div data-setup-list style={{ width: 236, flexShrink: 0, borderRight: `1px solid ${C.divider}`, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
             <div style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span style={{ color: C.muted, fontSize: 12 }}>My setups</span>
+              <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>My setups</span>
               <input type="search" aria-label="Search setups" placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="st-field" style={words} />
               <Btn kind="ghost" style={small} onClick={newSetup}>+ New setup</Btn>
             </div>
             <div style={{ overflowY: 'auto', flex: 1, padding: '0 6px 10px', display: 'flex', flexDirection: 'column' }}>
               {[...mainGroups, ...(otherShown ? otherGroups : [])].map((g) => (
                 <div key={g.t} role="group" data-setup-group={g.t} data-other={!inLayout.has(g.t) || undefined} aria-label={TYPE_NAMES[g.t] + ' setups'} style={{ marginBottom: 8, flexShrink: 0, order: inLayout.has(g.t) ? 0 : 2 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', color: C.muted, fontSize: 11, textTransform: 'uppercase' }}>{dot(g.t)}{TYPE_NAMES[g.t]}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase' }}>{dot(g.t)}{TYPE_NAMES[g.t]}</div>
                   {g.list.map(s => {
                     const on = !draft.isNew && s.id === draft.id, def = defaultOf(g.t, st).id === s.id
                     return (
@@ -265,9 +266,9 @@ function SetupsEditor() {
                           ? <input type="checkbox" aria-label={`Pick ${s.name} for export`} checked={picked.has(s.id)} onChange={e => setPicked(p => { const n = new Set(p); if (e.target.checked) n.add(s.id); else n.delete(s.id); return n })} />
                           : <span style={{ width: 13 }} />}
                         <button type="button" data-setup-item={s.id} aria-current={on ? 'true' : undefined} className="st-hov" onClick={() => { if (!on) guard(() => show(s)) }}
-                          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, height: 28, border: 0, background: 'transparent', color: on ? C.strong : C.text, fontSize: 13, textAlign: 'left', cursor: 'pointer', padding: 0 }}>
+                          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, height: 28, border: 0, background: 'transparent', color: on ? C.strong : C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer', padding: 0 }}>
                           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
-                          {def && <span data-default-tag style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: '#2E4A3C', color: C.accent, fontSize: 10.5, fontWeight: 600 }}>Default</span>}
+                          {def && <span data-default-tag style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: '#2E4A3C', color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label }}>Default</span>}
                         </button>
                       </div>
                     )
@@ -276,12 +277,12 @@ function SetupsEditor() {
               ))}
               {otherGroups.length > 0 && inLayout.size > 0 && (
                 <button type="button" aria-expanded={otherShown} data-other-types className="st-hov" onClick={() => setOtherOpen(v => !v)}
-                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', border: 0, borderTop: `1px solid ${C.divider}`, background: 'transparent', color: C.muted, fontSize: 11, textTransform: 'uppercase', textAlign: 'left', cursor: 'pointer', order: 1, flexShrink: 0, margin: '4px 0' }}>
+                  style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, height: 30, padding: '0 8px', border: 0, borderTop: `1px solid ${C.divider}`, background: 'transparent', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase', textAlign: 'left', cursor: 'pointer', order: 1, flexShrink: 0, margin: '4px 0' }}>
                   <span style={{ flex: 1 }}>Other types</span>
                   <span style={{ display: 'flex', transform: otherShown ? 'rotate(180deg)' : 'none' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
                 </button>
               )}
-              {!groups.length && <span style={{ color: C.muted, fontSize: 12, padding: 8 }}>No setup matches.</span>}
+              {!groups.length && <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, padding: 8 }}>No setup matches.</span>}
             </div>
           </div>
           {/* ── the setup ── */}
@@ -289,19 +290,19 @@ function SetupsEditor() {
             {ro && <Note level="note" data-setup-readonly>Standard is the app's own and can't be changed. Duplicate it to make your own.</Note>}
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: 10 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                <span style={{ color: C.muted, fontSize: 12 }}>Name</span>
-                <input type="text" data-setup-field="name" aria-label="Setup name" disabled={ro} value={draft.name} onChange={e => set({ name: e.target.value })} {...field('name', { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: 13 })} />
-                {err('name') && <span role="alert" style={{ color: ERR, fontSize: 11 }}>{err('name')}</span>}
+                <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Name</span>
+                <input type="text" data-setup-field="name" aria-label="Setup name" disabled={ro} value={draft.name} onChange={e => set({ name: e.target.value })} {...field('name', { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value })} />
+                {err('name') && <span role="alert" style={{ color: ERR, fontSize: T_FS.label, fontWeight: T_FW.label }}>{err('name')}</span>}
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                <span style={{ color: C.muted, fontSize: 12 }}>Rack type</span>
+                <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Rack type</span>
                 <select aria-label="Rack type" disabled={typeLocked} value={draft.type} className="st-field st-select" style={{ ...words, cursor: 'pointer' }}
                   onChange={e => set({ type: e.target.value, lines: toDraft(STANDARD[e.target.value], u).lines })}>
                   {SETUP_TYPES.map(t => <option key={t} value={t}>{TYPE_NAMES[t]}</option>)}
                 </select>
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                <span style={{ color: C.muted, fontSize: 12 }}>Quote as</span>
+                <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Quote as</span>
                 <select aria-label="Quote as" disabled={ro} value={draft.quote} className="st-field st-select" style={{ ...words, cursor: 'pointer' }} onChange={e => set({ quote: e.target.value })}>
                   {QUOTES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
@@ -310,11 +311,11 @@ function SetupsEditor() {
             {draft.quote !== 'itemized'
               ? <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ color: C.muted, fontSize: 12, width: 170 }}>{draft.quote === 'position' ? `Price per ${positionWord(draft.type).replace(/s$/, '').replace(/^sq ft$/, 'sq ft')}` : 'Price for the system'}</span>
+                    <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, width: 170 }}>{draft.quote === 'position' ? `Price per ${positionWord(draft.type).replace(/s$/, '').replace(/^sq ft$/, 'sq ft')}` : 'Price for the system'}</span>
                     <input type="text" inputMode="decimal" aria-label={draft.quote === 'position' ? 'Price per position' : 'Lump sum price'} disabled={ro} value={draft.priceT} onChange={e => set({ priceT: e.target.value })} {...field('price', { width: 120 })} />
-                    {err('price') && <span role="alert" style={{ color: ERR, fontSize: 11 }}>{err('price')}</span>}
+                    {err('price') && <span role="alert" style={{ color: ERR, fontSize: T_FS.label, fontWeight: T_FW.label }}>{err('price')}</span>}
                   </label>
-                  <span style={{ color: C.muted, fontSize: 12 }}>{draft.quote === 'position' ? `One line: ${TYPE_NAMES[draft.type]} system · N ${positionWord(draft.type)} × the price. The part lines below are kept but not used.` : `One line: ${TYPE_NAMES[draft.type]} system × 1 × the price, per rack. The part lines below are kept but not used.`}</span>
+                  <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{draft.quote === 'position' ? `One line: ${TYPE_NAMES[draft.type]} system · N ${positionWord(draft.type)} × the price. The part lines below are kept but not used.` : `One line: ${TYPE_NAMES[draft.type]} system × 1 × the price, per rack. The part lines below are kept but not used.`}</span>
                 </div>
               : null}
             {/* the lines */}
@@ -328,7 +329,7 @@ function SetupsEditor() {
                   <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 6, alignItems: 'start' }}>
                     <input type="text" aria-label={`Line ${i + 1} part`} disabled={ro} value={l.part} placeholder="Part name" onChange={e => setLine(i, { part: e.target.value })} className="st-field" style={words} />
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-                      <select aria-label={`Line ${i + 1} size`} disabled={ro} value={l.sizeSel} className="st-field st-select" style={{ ...words, fontSize: 12, cursor: 'pointer' }} onChange={e => setLine(i, { sizeSel: e.target.value })}>
+                      <select aria-label={`Line ${i + 1} size`} disabled={ro} value={l.sizeSel} className="st-field st-select" style={{ ...words, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }} onChange={e => setLine(i, { sizeSel: e.target.value })}>
                         {Object.entries(MEASURES[draft.type]).map(([k, w]) => <option key={k} value={k}>{w}</option>)}
                         <option value="none">None</option>
                         <option value="custom">Custom text</option>
@@ -338,17 +339,17 @@ function SetupsEditor() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                       <input type="text" inputMode="decimal" aria-label={`Line ${i + 1} count`} disabled={ro} value={l.numT} onChange={e => setLine(i, { numT: e.target.value })} {...field(`${i}:num`)} />
                     </div>
-                    <select aria-label={`Line ${i + 1} per`} disabled={ro} value={l.per} className="st-field st-select" style={{ ...words, fontSize: 12, cursor: 'pointer' }} onChange={e => setLine(i, { per: e.target.value })}>
+                    <select aria-label={`Line ${i + 1} per`} disabled={ro} value={l.per} className="st-field st-select" style={{ ...words, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }} onChange={e => setLine(i, { per: e.target.value })}>
                       {!COUNTS[draft.type].includes(l.per) && <option value={l.per}>{COUNT_WORDS[l.per] || l.per}</option>}
                       {COUNTS[draft.type].map(k => <option key={k} value={k}>{COUNT_WORDS[k]}</option>)}
                     </select>
                     <input type="text" inputMode="decimal" aria-label={`Line ${i + 1} price each`} disabled={ro} value={l.priceT} placeholder="—" onChange={e => setLine(i, { priceT: e.target.value })} {...field(`${i}:price`)} />
                     <button type="button" aria-label={`Remove line ${i + 1}`} disabled={ro} className="st-hov" onClick={() => setDraft(d => ({ ...d, lines: d.lines.filter((_, k) => k !== i) }))}
-                      style={{ width: 28, height: 30, border: 0, borderRadius: 6, background: 'transparent', color: C.muted, fontSize: 15, cursor: 'pointer' }}>×</button>
+                      style={{ width: 28, height: 30, border: 0, borderRadius: 6, background: 'transparent', color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>×</button>
                   </div>
-                  {(err(`${i}:num`) || err(`${i}:price`)) && <span role="alert" data-line-error={i} style={{ color: ERR, fontSize: 11 }}>{[err(`${i}:num`) && `Count: ${err(`${i}:num`)}`, err(`${i}:price`) && `Price: ${err(`${i}:price`)}`].filter(Boolean).join(' · ')}</span>}
+                  {(err(`${i}:num`) || err(`${i}:price`)) && <span role="alert" data-line-error={i} style={{ color: ERR, fontSize: T_FS.label, fontWeight: T_FW.label }}>{[err(`${i}:num`) && `Count: ${err(`${i}:num`)}`, err(`${i}:price`) && `Price: ${err(`${i}:price`)}`].filter(Boolean).join(' · ')}</span>}
                   {l.bands.map((b, j) => (
-                    <div key={b.key} data-setup-band={`${i}:${j}`} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 16, color: C.muted, fontSize: 12 }}>
+                    <div key={b.key} data-setup-band={`${i}:${j}`} style={{ display: 'flex', alignItems: 'center', gap: 6, paddingLeft: 16, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>
                       <span>over</span>
                       <input type="text" aria-label={`Line ${i + 1} band ${j + 1} over height`} disabled={ro} value={b.overT} onChange={e => setBand(i, j, { overT: e.target.value })} {...field(`${i}:${j}:over`, { width: 90 })} />
                       {isDefaultUnits(u) && <span>ft</span>}
@@ -357,12 +358,12 @@ function SetupsEditor() {
                       <span>instead</span>
                       <button type="button" aria-label={`Remove band ${j + 1} of line ${i + 1}`} disabled={ro} className="st-hov" onClick={() => setLine(i, { bands: l.bands.filter((_, m) => m !== j) })}
                         style={{ width: 24, height: 26, border: 0, borderRadius: 6, background: 'transparent', color: C.muted, cursor: 'pointer' }}>×</button>
-                      {(err(`${i}:${j}:over`) || err(`${i}:${j}:num`)) && <span role="alert" style={{ color: ERR, fontSize: 11 }}>{err(`${i}:${j}:over`) || err(`${i}:${j}:num`)}</span>}
+                      {(err(`${i}:${j}:over`) || err(`${i}:${j}:num`)) && <span role="alert" style={{ color: ERR, fontSize: T_FS.label, fontWeight: T_FW.label }}>{err(`${i}:${j}:over`) || err(`${i}:${j}:num`)}</span>}
                     </div>
                   ))}
                 </div>
               ))}
-              {!draft.lines.length && <span style={{ color: C.muted, fontSize: 12 }}>No lines — racks on this setup are listed under "not in this BOM".</span>}
+              {!draft.lines.length && <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>No lines — racks on this setup are listed under "not in this BOM".</span>}
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 <Btn kind="ghost" style={small} disabled={ro} onClick={addLine}>+ Add line</Btn>
                 <Btn kind="ghost" style={small} disabled={ro || selLine < 0 || !draft.lines[selLine]} onClick={addBand} title="A height band on the selected line">+ Height band</Btn>
@@ -371,18 +372,18 @@ function SetupsEditor() {
             </div>
             {/* the Preview */}
             <div data-setup-preview style={{ borderRadius: 8, background: C.inset, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <span style={{ color: C.muted, fontSize: 12 }}>Preview · <span data-preview-rack>{pv.label}</span></span>
+              <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Preview · <span data-preview-rack>{pv.label}</span></span>
               {pv.rows.map((r, k) => (
-                <div key={k} data-preview-line={r.part} style={{ display: 'grid', gridTemplateColumns: pv.priced ? '1.3fr 1.3fr 60px 80px 90px' : '1.3fr 1.3fr 60px', gap: 8, fontSize: 12 }}>
-                  <span style={{ color: C.strong, fontWeight: 600 }}>{r.part || '—'}</span>
-                  <span style={{ color: C.muted, fontFamily: MONO, fontSize: 11.5 }}>{r.size || '—'}</span>
+                <div key={k} data-preview-line={r.part} style={{ display: 'grid', gridTemplateColumns: pv.priced ? '1.3fr 1.3fr 60px 80px 90px' : '1.3fr 1.3fr 60px', gap: 8, fontSize: T_FS.value, fontWeight: T_FW.value }}>
+                  <span style={{ color: C.strong, fontWeight: T_FW.value }}>{r.part || '—'}</span>
+                  <span style={{ color: C.muted, fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label }}>{r.size || '—'}</span>
                   <span data-preview-qty style={{ fontFamily: MONO, textAlign: 'right', color: C.strong }}>{r.qty.toLocaleString('en-US')}</span>
                   {pv.priced && <span style={{ fontFamily: MONO, textAlign: 'right', color: C.muted }}>{money(r.price)}</span>}
                   {pv.priced && <span style={{ fontFamily: MONO, textAlign: 'right', color: C.strong }}>{r.price != null ? money(r.qty * r.price) : ''}</span>}
                 </div>
               ))}
-              {!pv.rows.length && <span style={{ color: C.muted, fontSize: 12 }}>Nothing for this rack.</span>}
-              {pv.priced && <div data-preview-total style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, fontFamily: MONO, color: C.strong, fontWeight: 600, borderTop: `1px solid ${C.divider}`, paddingTop: 4 }}><span>Total</span><span>{money(pv.total)}</span></div>}
+              {!pv.rows.length && <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Nothing for this rack.</span>}
+              {pv.priced && <div data-preview-total style={{ display: 'flex', justifyContent: 'flex-end', gap: 12, fontFamily: MONO, color: C.strong, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, paddingTop: 4 }}><span>Total</span><span>{money(pv.total)}</span></div>}
             </div>
             {msg && <Note level={msg.level} role="status" data-setup-msg>{msg.text}</Note>}
           </div>
@@ -402,7 +403,7 @@ function SetupsEditor() {
               <input ref={fileIn} type="file" accept=".json,application/json" aria-label="Import setups file" tabIndex={-1} style={{ display: 'none' }} onChange={e => { importIt(e.target.files?.[0]); e.target.value = '' }} />
               {!ro && !draft.isNew && <Btn kind="danger" style={small} onClick={del}>Delete</Btn>}
               <span style={{ flex: 1 }} />
-              {used.length > 0 && <span data-setup-used style={{ color: C.muted, fontSize: 11 }}>{`Used by ${used.map(tagOf).join(', ')}`}</span>}
+              {used.length > 0 && <span data-setup-used style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{`Used by ${used.map(tagOf).join(', ')}`}</span>}
               <Btn kind="ghost" style={small} onClick={close}>Cancel</Btn>
               <Btn kind="primary" style={small} disabled={ro || !dirty} onClick={save}>Save</Btn>
             </div>}

@@ -10,12 +10,13 @@ import { useColumnRepeat, repeatPlan } from '../utils/columnRepeat'
 import { layoutColumns } from '../generate/usableCapacity'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { parseLengthAs, barLength, useUnits } from '../utils/units'
+import { T_FS, T_FW } from '../studio/type.js'
 
 /* The Column tool (dealer-fixes-a, round 3, item 2; utils/columnTool.js): its mode bar — "Add column", Single | Row; Row: Spacing
    and Count or Fill to wall — the hint below it, and the guides a column shows while it follows the mouse or is dragged. */
-const word = { color: B.muted, fontSize: 12 }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 const HINT = '#767C74'
-const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
+const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 export function ColumnBar() {
   const on = usePlacement(s => !!s.active?.columnTool)
@@ -38,7 +39,7 @@ export function ColumnBar() {
     : `${a.row?.n || 1} column${(a.row?.n || 1) === 1 ? '' : 's'} · move the mouse along the row's direction · click to place them all · Esc cancels`
   return (
     <div role="toolbar" aria-label="Add column" data-mode-bar="column" className="st-pill" style={modePill}>
-      <span style={{ fontWeight: 600, color: B.strong }}>Add column</span>
+      <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Add column</span>
       <Sep />
       <Seg aria="Column mode" options={[
         { value: 'single', label: 'Single', on: !row, title: 'One column', onClick: () => set({ mode: 'single' }, true) },
@@ -60,7 +61,7 @@ export function ColumnBar() {
       <Sep />
       <button type="button" aria-label="Done" title="Done (Esc)" onClick={done} className={btnClass(true)} style={barBtn(true)}>Done</button>
       <CloseBtn label="Close Add column" title="Cancel (Esc)" onClick={done} />
-      <div data-mode-hint aria-live="polite" style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, textAlign: 'center', fontSize: 12, color: HINT, pointerEvents: 'none' }}>{hint}</div>
+      <div data-mode-hint aria-live="polite" style={{ position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 6, textAlign: 'center', fontSize: T_FS.value, fontWeight: T_FW.value, color: HINT, pointerEvents: 'none' }}>{hint}</div>
     </div>
   )
 }

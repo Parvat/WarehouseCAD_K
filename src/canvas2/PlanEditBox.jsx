@@ -6,6 +6,7 @@ import { usePlanEdit, closePlanEdit } from './planEdit'
 import { useView } from './live'
 import { parseLength, useUnits } from '../utils/units'
 import { DIM_BLUE, DIM_RED } from '../render/labelOps'
+import { T_FS, T_FW } from '../studio/type.js'
 
 const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 
@@ -47,7 +48,7 @@ export function PlanEditBox() {
         onMouseDown={e => e.stopPropagation()} onBlur={() => closePlanEdit()}
         style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '1px solid ' + (err ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
           background: '#FFFFFF', color: '#1B1F1C', textAlign: 'center', fontFamily: FONT, fontSize: px }} />
-      {err && <div role="alert" data-plan-edit-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: 12, whiteSpace: 'nowrap', width: 'max-content' }}>{err}</div>}
+      {err && <div role="alert" data-plan-edit-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', width: 'max-content' }}>{err}</div>}
     </div>
   )
 }

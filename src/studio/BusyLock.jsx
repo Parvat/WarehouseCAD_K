@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useBusy, cancelBusy } from '../utils/busyJob'
 import { C, MONO, Btn } from './cardParts'
+import { T_FS, T_FW } from './type.js'
 
 /* ── (gen-lock) The lock while a long job runs (utils/busyJob.js: Generate, Regenerate, Fill section) ────────────────
    A clear layer over the whole window takes every pointer (no select, drag, draw, pan or zoom) and every key but Esc,
@@ -34,15 +35,15 @@ export function BusyLock() {
       <div role="dialog" aria-label={job.label} className="st-busy-card"
         style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: 300, padding: '14px 16px', borderRadius: 12, background: C.island, color: C.text, boxShadow: '0 8px 24px rgba(0,0,0,.28)', display: 'flex', flexDirection: 'column', gap: 10, cursor: 'default' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span style={{ flex: 1, fontWeight: 600, color: C.strong }}>{job.label}…</span>
-          <span style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>{pct}%</span>
+          <span style={{ flex: 1, fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>{job.label}…</span>
+          <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.muted }}>{pct}%</span>
         </div>
         <div role="progressbar" aria-label="Progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
           style={{ height: 6, borderRadius: 3, background: C.inset, overflow: 'hidden' }}>
           <div style={{ width: `${pct}%`, height: '100%', background: C.accent, transition: 'width .15s linear' }} />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ flex: 1, color: C.muted, fontSize: 12 }}>Nothing changes until it finishes. Esc cancels.</span>
+          <span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Nothing changes until it finishes. Esc cancels.</span>
           <Btn kind="ghost" onClick={cancelBusy} style={{ height: 30 }}>Cancel</Btn>
         </div>
       </div>

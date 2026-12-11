@@ -12,6 +12,7 @@ import { BomTable, ByRowTable, LaneTables, highlightLine, downloadCsv, downloadX
 import { useSetups } from '../racks/setupStore'   // (bom-setups)
 import { setTallyFocus, setTallied, clearTallied, checkedNos } from './tally'
 import { useTally, closeTally, popOutTally, closeTallyModal, TALLY_LEFT, TALLY_RIGHT, TALLY_BOTTOM, TALLY_ISLAND_GAP, selectedLineNos, useShownTallyH } from './tally'
+import { T_FS, T_FW } from './type.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* The Tally (STUDIO.md §1, §7a BOM): the BOM tab's Tally opens a drawer docked at the bottom of the canvas — full width,
@@ -43,11 +44,11 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
     if (size !== fix.size || top !== fix.top) setFix({ size, top })
   })
   const lit = (no) => hover === no || cols.includes(no) || (section && section.nos.includes(no))
-  const cell = { padding: '5px 6px', minWidth: 36, fontSize: 12, borderTop: `1px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
-  const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: 11, fontFamily: 'inherit', fontWeight: 500, position: 'sticky', top: 0, background: C.island, zIndex: 1 }
+  const cell = { padding: '5px 6px', minWidth: 36, fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}`, fontFamily: MONO, color: C.text, textAlign: 'right', whiteSpace: 'nowrap' }
+  const head = { ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontFamily: 'inherit', fontWeight: T_FW.label, position: 'sticky', top: 0, background: C.island, zIndex: 1 }
   const stick = (left, edge) => ({ position: 'sticky', left, zIndex: 2, background: C.island, minWidth: 0, padding: '5px 10px', ...(edge ? { borderRight: `1px solid ${C.divider}` } : null) })
-  const grand = { ...cell, padding: '5px 10px', color: C.accent, fontWeight: 600, background: C.active }
-  const sum = (on) => ({ ...cell, padding: '5px 8px', color: C.strong, fontWeight: 600, background: on ? HL_BG : C.inset, cursor: 'pointer' })
+  const grand = { ...cell, padding: '5px 10px', color: C.accent, fontWeight: T_FW.value, background: C.active }
+  const sum = (on) => ({ ...cell, padding: '5px 8px', color: C.strong, fontWeight: T_FW.value, background: on ? HL_BG : C.inset, cursor: 'pointer' })
   const rowCell = (no, extra) => (lit(no) ? { ...extra, background: HL_BG, color: C.strong } : extra)
   const pickSection = (g) => setSection(section?.id === g.id ? null : { id: g.id, nos: g.rows })
   const groupLabel = (g) => (many ? g.name : 'Total').toUpperCase() + ' · ' + rowsText(g.rows, bom.names, bom.sec)
@@ -58,7 +59,7 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
           <tr ref={headRef}>
             <th colSpan={2} style={{ ...head, ...stick(0, true), zIndex: 3 }} />
             {groups.map(g => <th key={g.id} colSpan={g.rows.length + (many ? 1 : 0)} data-tally-section={g.id}
-              style={{ ...head, textAlign: 'left', color: C.muted, fontSize: 10.5, letterSpacing: '.06em', fontWeight: 600, borderBottom: `1px solid ${C.separator}` }}>{groupLabel(g)}</th>)}
+              style={{ ...head, textAlign: 'left', color: C.muted, fontSize: T_FS.label, letterSpacing: '.06em', fontWeight: T_FW.label, borderBottom: `1px solid ${C.separator}` }}>{groupLabel(g)}</th>)}
             <th style={head} />
           </tr>
           <tr>
@@ -72,7 +73,7 @@ function TallyTable({ bom, scrollRef, lineOf, checked }) {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                     <button type="button" role="checkbox" aria-checked={checked.has(no)} aria-label={`Tallied R${no}`} title={checked.has(no) ? 'Tallied — click to uncheck' : 'Mark this line tallied'}
                       onClick={(e) => { e.stopPropagation(); const l = lineOf(no); if (l) setTallied(useCanvasStore, l, !checked.has(no)) }}
-                      style={{ width: 13, height: 13, padding: 0, border: `1px solid ${checked.has(no) ? TICK : C.faint}`, borderRadius: 3, background: checked.has(no) ? TICK : 'transparent', color: '#FFFFFF', fontSize: 9, lineHeight: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      style={{ width: 13, height: 13, padding: 0, border: `1px solid ${checked.has(no) ? TICK : C.faint}`, borderRadius: 3, background: checked.has(no) ? TICK : 'transparent', color: '#FFFFFF', fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '11px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                       {checked.has(no) ? '✓' : ''}
                     </button>
                     {bom.names?.[no] || 'R' + no}
@@ -133,7 +134,7 @@ function Drawer({ bom, flags, xlsx }) {
     const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); cancelAnimationFrame(raf); useTally.getState().setHeight(last) }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   }
-  const small = { height: 28, padding: '0 10px', fontSize: 12 }
+  const small = { height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }
   const { objects, gs, T } = useSettledStore((s => ({ objects: s.objects, gs: s.gridSize || 40, T: s.elevations })))
   const lines = useMemo(() => rackLinesNow(objects, gs), [objects, gs])
   const checked = useMemo(() => checkedNos(objects, lines, T), [objects, lines, T])
@@ -146,12 +147,12 @@ function Drawer({ bom, flags, xlsx }) {
       <div role="separator" aria-orientation="horizontal" aria-label="Resize tally" title="Drag to resize" onPointerDown={startEdge}
         style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 6, cursor: 'row-resize', zIndex: 5, touchAction: 'none' }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 10px 16px', borderBottom: `1px solid ${C.divider}`, flexShrink: 0, minWidth: 0 }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: C.strong }}>Tally</span>
+        <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>Tally</span>
         <div style={{ width: 160, flexShrink: 0 }}>
           <Seg aria="Tally view" value={view} onChange={useTally.getState().setView} options={[{ value: 'summary', label: 'Summary' }, { value: 'rows', label: 'By row' }]} />
         </div>
-        <span style={{ flex: 1, minWidth: 0, color: C.muted, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Hover a column or click a rack to match them</span>
-        <span data-tally-count style={{ color: done ? TICK : C.muted, fontSize: 12, whiteSpace: 'nowrap', fontFamily: MONO }}>{done} / {total} checked</span>
+        <span style={{ flex: 1, minWidth: 0, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Hover a column or click a rack to match them</span>
+        <span data-tally-count style={{ color: done ? TICK : C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', fontFamily: MONO }}>{done} / {total} checked</span>
         <Btn kind="inset" style={small} onClick={() => clearTallied(useCanvasStore)} disabled={!done}>Clear checks</Btn>
         <Btn kind="inset" style={{ ...small, ...(focus ? { background: C.active, color: C.accent } : null) }} aria-pressed={focus} title={focus ? 'Restore (Esc)' : 'Hide the rest of the chrome'} onClick={() => setTallyFocus(!focus)}>Focus</Btn>
         <Btn kind="inset" style={small} onClick={popOutTally}>Pop out</Btn>
@@ -182,12 +183,12 @@ function Modal({ bom, flags, xlsx, csv }) {
       onMouseDown={e => { if (e.target === e.currentTarget) closeTallyModal() }}>
       <div role="dialog" aria-label="Bill of materials" data-card-dark style={{ width: view === 'rows' ? 'min(1400px, 100%)' : 'min(960px, 100%)', maxHeight: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column', background: '#1F2321', border: '1px solid #323835', borderRadius: 12, boxShadow: '0 18px 60px rgba(0,0,0,.35)', color: C.text, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: `1px solid ${C.divider}` }}>
-          <span style={{ fontSize: 15, fontWeight: 600, color: C.strong, flex: 1 }}>Bill of materials</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong, flex: 1 }}>Bill of materials</span>
           <div style={{ width: 180 }}>
             <Seg aria="BOM view" value={view} onChange={setView} options={[{ value: 'summary', label: 'Summary' }, { value: 'rows', label: 'By row' }]} />
           </div>
-          <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: 12 }} onClick={xlsx}>Download xlsx</Btn>
-          <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: 12 }} onClick={csv}>Download CSV</Btn>
+          <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }} onClick={xlsx}>Download xlsx</Btn>
+          <Btn kind="inset" style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }} onClick={csv}>Download CSV</Btn>
           <button type="button" aria-label="Close" onClick={closeTallyModal} style={{ width: 28, height: 28, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="Close" /></button>
         </div>
         <div style={{ overflowY: 'auto', padding: '12px 20px 20px', display: 'flex', flexDirection: 'column', gap: 12 }}>

@@ -13,6 +13,7 @@ import { useViewPrefs } from '../../studio/viewPrefs'
 import { textOwnsKey } from '../../utils/typing'
 import { useGenFields, startOverLayout } from '../../utils/genFields'
 import { useRules } from '../../rules/useRules'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* The layout menu (Studio, STUDIO.md §1: the project name ▾ in the top-left island opens it). It holds everything the
    old top bar's "Settings and more" menu held — File, Edit, View, Standards, Appearance — so no action is lost while
@@ -31,7 +32,7 @@ const C = {
 function MenuLabel({ children }) {
   return (
     <div style={{
-      fontFamily:'var(--font-display)', fontSize:10, fontWeight:600,
+      fontFamily:'var(--font-display)', fontSize: T_FS.label, fontWeight: T_FW.label,
       letterSpacing:'0.10em', textTransform:'uppercase', color:C.muted,
       padding:'0 4px', marginBottom:8,
     }}>{children}</div>
@@ -58,13 +59,13 @@ function MenuItem({ children, onClick, hint }) {
         display:'flex', alignItems:'center', gap:10, width:'100%',
         padding:'7px 8px', borderRadius:7, border:'none', background:'transparent',
         cursor:'pointer', textAlign:'left',
-        fontFamily:'inherit', fontSize:12.5, fontWeight:500, color:C.text,
+        fontFamily:'inherit', fontSize: T_FS.button, fontWeight: T_FW.button, color:C.text,
         transition:'background 0.12s',
       }}
       onMouseEnter={e => e.currentTarget.style.background = 'var(--surface2)'}
       onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
       <span style={{ flex:1 }}>{children}</span>
-      {hint && <span style={{ fontSize:10.5, color:C.muted, fontFamily:'var(--font-mono)' }}>{hint}</span>}
+      {hint && <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color:C.muted, fontFamily:'var(--font-mono)' }}>{hint}</span>}
     </button>
   )
 }
@@ -76,7 +77,7 @@ function MenuRow({ label, children }) {
       display:'flex', alignItems:'center', justifyContent:'space-between',
       gap:10, padding:'6px 8px', minHeight:32,
     }}>
-      <span style={{ fontSize:12.5, fontWeight:500, color:C.text }}>{label}</span>
+      <span style={{ fontSize: T_FS.button, fontWeight: T_FW.button, color:C.text }}>{label}</span>
       <div style={{ display:'flex', alignItems:'center', gap:4, flexShrink:0 }}>{children}</div>
     </div>
   )
@@ -93,7 +94,7 @@ function Seg({ active, onClick, title, children, wide }) {
         borderRadius:6, cursor:'pointer', border:'none',
         background: active ? C.accentBg : 'transparent',
         color: active ? C.activeTxt : C.muted,
-        fontSize:10.5, fontWeight:600, fontFamily:'var(--font-mono)',
+        fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)',
         transition:'background 0.12s, color 0.12s',
       }}
       onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--surface2)' }}
@@ -191,11 +192,11 @@ export function LayoutMenu({ onClose, onRules, onHub, style }) {
         {!confirmStart
           ? <MenuItem onClick={() => setConfirmStart(true)}>Start over with a new building…</MenuItem>
           : (
-            <div role="group" aria-label="Start over with a new building" style={{ padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12, lineHeight: 1.45, color: C.text }}>
+            <div role="group" aria-label="Start over with a new building" style={{ padding: '7px 8px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: C.text }}>
               <span>Everything in this layout goes. A new {gen.widthFt}′ × {gen.lengthFt}′ building is drawn and generated (the Generate card's size).</span>
               <span style={{ display: 'flex', gap: 6 }}>
                 <button type="button" role="menuitem" onClick={() => setConfirmStart(false)} style={{ flex: 1, height: 28, borderRadius: 6, border: '1px solid var(--border)', background: 'transparent', color: 'inherit', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
-                <button type="button" role="menuitem" onClick={startOver} style={{ flex: 1, height: 28, borderRadius: 6, border: 0, background: 'var(--red, #C0452A)', color: '#fff', cursor: 'pointer', fontWeight: 600, fontFamily: 'inherit' }}>Start over</button>
+                <button type="button" role="menuitem" onClick={startOver} style={{ flex: 1, height: 28, borderRadius: 6, border: 0, background: 'var(--red, #C0452A)', color: '#fff', cursor: 'pointer', fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: 'inherit' }}>Start over</button>
               </span>
             </div>
           )}
@@ -234,7 +235,7 @@ export function LayoutMenu({ onClose, onRules, onHub, style }) {
           <select value={unit} onChange={e => setUnit(e.target.value)}
             style={{
               background:'var(--surface2)', border:'none', borderRadius:7,
-              fontSize:11, color:C.text, fontFamily:'var(--font-mono)',
+              fontSize: T_FS.label, fontWeight: T_FW.label, color:C.text, fontFamily:'var(--font-mono)',
               padding:'6px 8px', cursor:'pointer', outline:'none',
             }}>
             {Object.values(UNITS).map(u => <option key={u}>{u}</option>)}

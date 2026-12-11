@@ -19,6 +19,7 @@ import { Swatch, onDark } from './Swatch'
 import { Popover } from './Popover'
 import { SizeInput } from './textSizeCard'
 import { duplicateSelection, deleteSelection } from './selectionActions'
+import { T_FS, T_FW } from './type.js'
 import { MoreMenu } from './SelectionBar'   // (stacking) ⋯ More: Send to back, Bring to front …
 
 const store = useCanvasStore
@@ -209,8 +210,8 @@ export function DrawnBar({ objs }) {
   const ends = noText && objs.every(hasEnds), corners = noText && objs.every(hasCorners)
   return (
     <>
-      <span aria-label="Selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: 12, fontWeight: 600, color: B.strong }}>
-        {objs.length > 1 && kinds.length > 1 ? <><span style={{ fontFamily: MONO }}>{objs.length}</span> <span style={{ fontWeight: 400, color: B.muted }}>selected</span></> : kinds[0]}
+      <span aria-label="Selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: T_FS.button, fontWeight: T_FW.button, color: B.strong }}>
+        {objs.length > 1 && kinds.length > 1 ? <><span style={{ fontFamily: MONO }}>{objs.length}</span> <span style={{ fontWeight: T_FW.value, color: B.muted }}>selected</span></> : kinds[0]}
       </span>
       <Sep />
       {/* (drag-perf-bar) the order: stroke and fill colour side by side, stroke width · solid · dashed, fill none · tinted ·

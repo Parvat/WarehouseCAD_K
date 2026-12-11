@@ -5,6 +5,7 @@ import { Icon } from '../../studio/Icon'
 import { useRules } from '../../rules/useRules'
 import { resolveRules, setAt, unsetAt, explainValue } from '../../rules/resolve'
 import { DEFAULT_PROFILE_ID, LANE_TYPES, MHE_LABELS } from '../../rules/defaults'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* ── The rules form ──────────────────────────────────────────────────────────
    Opens the defaults, edits, saves, applies.
@@ -18,14 +19,14 @@ import { DEFAULT_PROFILE_ID, LANE_TYPES, MHE_LABELS } from '../../rules/defaults
 const R = 2
 
 const S = {
-  label: { fontSize: 10, color: 'var(--text3)', fontWeight: 600, letterSpacing: '.02em' },
-  mono:  { fontFamily: 'var(--font-mono)', fontSize: 11 },
+  label: { fontSize: T_FS.label, color: 'var(--text3)', fontWeight: T_FW.label, letterSpacing: '.02em' },
+  mono:  { fontFamily: 'var(--font-mono)', fontSize: T_FS.label, fontWeight: T_FW.label },
 }
 
 const input = {
   padding: '5px 7px', background: 'var(--surface2)',
   border: '1px solid var(--border)', borderRadius: R,
-  color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: 11,
+  color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: T_FS.label, fontWeight: T_FW.label,
   outline: 'none', minWidth: 0,
 }
 
@@ -35,7 +36,7 @@ function Section({ title, children }) {
   return (
     <div style={{ marginBottom: 18 }}>
       <div style={{
-        fontFamily: 'var(--font-display)', fontSize: 10, fontWeight: 600,
+        fontFamily: 'var(--font-display)', fontSize: T_FS.label, fontWeight: T_FW.label,
         letterSpacing: '.10em', textTransform: 'uppercase', color: 'var(--text3)',
         paddingBottom: 7, marginBottom: 10, borderBottom: '0.5px solid var(--border)',
       }}>{title}</div>
@@ -53,14 +54,14 @@ function Origin({ sourceId, sourceName, isOwn, onRevert }) {
         style={{
           display: 'inline-flex', alignItems: 'center', gap: 3,
           background: 'none', border: 'none', cursor: 'pointer', padding: 0,
-          fontSize: 9, fontFamily: 'var(--font-mono)', color: 'var(--accent)',
+          fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--accent)',
         }}>
         <RotateCcw size={9} /> this profile
       </button>
     )
   }
   return (
-    <span style={{ fontSize: 9, fontFamily: 'var(--font-mono)', color: 'var(--text4, var(--text3))' }}>
+    <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--text4, var(--text3))' }}>
       from {sourceName || sourceId}
     </span>
   )
@@ -70,7 +71,7 @@ function Row({ label, origin, children }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <div style={{ width: 116, flexShrink: 0 }}>
-        <div style={{ fontSize: 11.5, color: 'var(--text)' }}>{label}</div>
+        <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text)' }}>{label}</div>
         {origin}
       </div>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -194,7 +195,7 @@ export function RulesPanel({ onClose }) {
       {locked && (
         <span title="Code/safety value — not a preference"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 3,
-            fontSize: 9, fontFamily: 'var(--font-mono)', color: 'var(--text3)' }}>
+            fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)' }}>
           <Icon name="Lock" size={9} color="currentColor" cut="var(--surface)" /> locked
         </span>
       )}
@@ -259,7 +260,7 @@ export function RulesPanel({ onClose }) {
         {/* ── Header ── */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           padding: '11px 14px', borderBottom: '1px solid var(--border)' }}>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>Rules profiles</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Rules profiles</span>
           <button onClick={onClose} aria-label="Close"
             style={{ background: 'none', border: 'none', cursor: 'pointer',
               color: 'var(--text3)', display: 'flex', padding: 0 }}>
@@ -332,7 +333,7 @@ export function RulesPanel({ onClose }) {
             {Object.keys(resolved.mhe || {}).map(key => (
               <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <div style={{ width: 116, flexShrink: 0 }}>
-                  <div style={{ fontSize: 11.5, color: 'var(--text)' }}>
+                  <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text)' }}>
                     {resolved.mhe[key]?.label || MHE_LABELS[key] || key}
                   </div>
                   {originFor(`mhe.${key}.aisleFt`)}
@@ -354,7 +355,7 @@ export function RulesPanel({ onClose }) {
               return (
                 <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{ width: 116, flexShrink: 0 }}>
-                    <div style={{ fontSize: 11.5, color: 'var(--text)', textTransform: 'capitalize' }}>
+                    <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text)', textTransform: 'capitalize' }}>
                       {t.replace(/([A-Z])/g, ' $1')}
                     </div>
                     {originFor(`${t}.depth`)}
@@ -396,7 +397,7 @@ export function RulesPanel({ onClose }) {
               maxHeight: 110, overflowY: 'auto' }}>
               {result.errors.map((e, i) => (
                 <div key={`e${i}`} style={{ display: 'flex', gap: 6, alignItems: 'flex-start',
-                  ...S.mono, fontSize: 10, color: 'var(--red)' }}>
+                  ...S.mono, fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--red)' }}>
                   {e.kind === 'locked' ? <Icon name="Lock" size={10} color="currentColor" cut="var(--surface)" style={{ marginTop: 1, flexShrink: 0 }} />
                                        : <AlertTriangle size={10} style={{ marginTop: 1, flexShrink: 0 }} />}
                   <span>{e.message}</span>
@@ -404,7 +405,7 @@ export function RulesPanel({ onClose }) {
               ))}
               {result.warnings.map((w, i) => (
                 <div key={`w${i}`} style={{ display: 'flex', gap: 6, alignItems: 'flex-start',
-                  ...S.mono, fontSize: 10, color: 'var(--text3)' }}>
+                  ...S.mono, fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)' }}>
                   <AlertTriangle size={10} style={{ marginTop: 1, flexShrink: 0 }} />
                   <span>{w.message}</span>
                 </div>
@@ -413,7 +414,7 @@ export function RulesPanel({ onClose }) {
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ ...S.mono, fontSize: 10, flex: 1,
+            <span style={{ ...S.mono, fontSize: T_FS.label, fontWeight: T_FW.label, flex: 1,
               color: saveMsg ? (saveMsg.ok ? 'var(--green)' : 'var(--red)') : 'var(--text3)' }}>
               {saveMsg ? saveMsg.text
                 : result.ok ? 'Ready to save.'
@@ -424,7 +425,7 @@ export function RulesPanel({ onClose }) {
               style={{
                 padding: '6px 14px', borderRadius: R, border: 'none',
                 background: 'var(--accent-solid)', color: 'var(--accent-fg)',
-                fontFamily: 'inherit', fontSize: 12, fontWeight: 600,
+                fontFamily: 'inherit', fontSize: T_FS.button, fontWeight: T_FW.button,
                 cursor: result.ok ? 'pointer' : 'not-allowed',
                 opacity: result.ok ? 1 : 0.5,
               }}>

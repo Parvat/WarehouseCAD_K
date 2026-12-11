@@ -15,6 +15,7 @@ import {
   BEAM_PRESETS_IN, parseBeamIn, wallClearAlong, planBayBeamChange,
   changeIssues, rackIssues, issuesText,
 } from '../../../utils/bayBeam'
+import { T_FS, T_FW } from '../../../studio/type.js'
 
 // ── Compute rack geometry from beams array ────────────────────────────────────
 export function rackTotalInches(obj) {
@@ -176,7 +177,7 @@ export function BeamSelect({ value, onPick, warnFor = () => null, aria = 'Beam l
           <input autoFocus type="text" value={text} placeholder={'inches or feet — 102, 8\'6"'} aria-label={`Custom ${aria.toLowerCase()}`} className="st-field"
             onChange={e => { setText(e.target.value); setBad(false) }} onKeyDown={e => { if (e.key === 'Enter') apply(); if (e.key === 'Escape') setCustom(false) }}
             style={{ ...fieldBox(), ...(bad ? { boxShadow: `inset 0 0 0 1px ${C.danger}` } : null) }} />
-          <Btn kind="inset" onClick={apply} aria-label={`Apply custom ${aria.toLowerCase()}`} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>Set</Btn>
+          <Btn kind="inset" onClick={apply} aria-label={`Apply custom ${aria.toLowerCase()}`} style={{ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }}>Set</Btn>
         </div>
       )}
       {bad && <Hint style={{ color: C.danger }}>12" to 360", e.g. 102, 8'6", 9'</Hint>}
@@ -245,7 +246,7 @@ export function RackRowExtras({ obj, newBeam: sharedBeam, setNewBeam: setSharedB
   /* a summary row: <span>label</span><span>value</span> — muted label, value in mono */
   const row = (k, v, color) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-      <span style={{ color: C.muted, fontSize: 12 }}>{k}</span><span style={{ fontFamily: MONO, fontSize: 12, color: color || C.strong }}>{v}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{k}</span><span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: color || C.strong }}>{v}</span>
     </div>
   )
 
@@ -277,7 +278,7 @@ export function RackRowExtras({ obj, newBeam: sharedBeam, setNewBeam: setSharedB
           const pal = positionsPerBeam(beamIn, obj.palletWIn || 40)
           return (
             <div key={i} role="listitem" className="st-hov" data-on={isActive || undefined} onClick={() => updateObject(obj.id, { activeBayIdx: activeBay === i ? null : i, activeBaySide: null })}   // from the list: the whole bay, both sides
-              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px', borderRadius: 6, cursor: 'pointer', fontSize: 12, fontFamily: MONO,
+              style={{ display: 'flex', alignItems: 'center', gap: 8, height: 26, padding: '0 8px', borderRadius: 6, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: MONO,
                 background: isActive ? C.active : 'transparent', color: isActive ? C.accent : C.strong }}>
               <span style={{ minWidth: 22, color: isActive ? C.accent : C.muted }}>B{i + 1}</span>
               <span style={{ flex: 1 }}>{fmtIn(beamIn)}</span>
@@ -311,8 +312,8 @@ export function RackRowExtras({ obj, newBeam: sharedBeam, setNewBeam: setSharedB
         </Field>
       )}
       {/* the pallet size, depth × width once (48×40): the project's default (Project setup) — Generate and Fill stamp it on the racks */}
-      <Row label={<span style={{ color: C.muted, fontSize: 12 }}>Pallet</span>}>
-        <span aria-label="Pallet size" style={{ fontFamily: MONO, fontSize: 12, color: C.strong }}>{obj.palletDIn || 48}×{obj.palletWIn || 40}</span>
+      <Row label={<span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Pallet</span>}>
+        <span aria-label="Pallet size" style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.strong }}>{obj.palletDIn || 48}×{obj.palletWIn || 40}</span>
       </Row>
     </>
   )

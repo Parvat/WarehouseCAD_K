@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { withAnchoredPosition } from '../../../utils/bayAnchor'
 import { getObjectBounds } from '../../../utils/canvas'
 import { C, MONO, Grid2, Seg, Btn, Totals, SecLabel, Field, NumInput } from '../../../studio/cardParts'
+import { T_FS, T_FW } from '../../../studio/type.js'
 
 // ── Cantilever Properties Panel ───────────────────────────────────────────────
 const CANT_ARM_LENGTHS = [36, 48, 52, 60, 72]
@@ -95,7 +96,7 @@ export function CantileverPanel({ obj }) {
                 style={{
                   display: 'flex', alignItems: 'center', gap: 8, minWidth: 0,
                   height: 30, padding: '0 10px', borderRadius: 6, cursor: 'pointer',
-                  background: isActive ? C.active : C.inset, fontFamily: MONO, fontSize: 12,
+                  background: isActive ? C.active : C.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value,
                 }}>
                 <span style={{ color: isActive ? C.accent : C.muted, minWidth: 22 }}>T{i+1}</span>
                 <span style={{ flex: 1, minWidth: 0, color: isActive ? C.accent : C.strong }}>{fmtIn(armIn)} arm</span>

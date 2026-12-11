@@ -3,6 +3,7 @@ import { Popover } from '../Popover'
 import { Icon } from '../Icon'
 import { usePanel, winKey, toggleWindow } from './panelStore'
 import { useUnits, parseLength, fmtLength, isDefaultUnits } from '../../utils/units'
+import { T_FS, T_FW } from '../type.js'
 
 /* (panels-simple) The right panel's parts — design/full.png, checks.png, checks-open.png at 1:1 (the mockups are drawn at
    2×: a 480 px card is 240 here). One look for every card:
@@ -35,7 +36,7 @@ export function Card({ children, aria, style, ...rest }) {
 export function Head({ title, right, aria }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 20, marginBottom: 10 }}>
-      <span data-card-title aria-label={aria} style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: P.strong, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+      <span data-card-title aria-label={aria} style={{ flex: 1, minWidth: 0, fontSize: T_FS.title, fontWeight: T_FW.title, color: P.strong, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
       {right}
     </div>
   )
@@ -45,7 +46,7 @@ export function Field({ label, children, span = 1, title }) {
   return (
     // a press on the caption focuses the field's box; with no box (a switch of buttons) it presses nothing — never the first button
     <label title={title} onClick={e => { if (!e.currentTarget.querySelector('input, select, textarea') && !e.target.closest('button')) e.preventDefault() }} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0, gridColumn: span === 2 ? '1 / -1' : undefined }}>
-      <span style={{ fontSize: 12, lineHeight: '16px', color: P.muted }}>{label}</span>
+      <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '16px', color: P.muted }}>{label}</span>
       {children}
     </label>
   )
@@ -53,16 +54,16 @@ export function Field({ label, children, span = 1, title }) {
 export function Sec({ title, children, aria, gap = 8 }) {
   return (
     <div role="group" aria-label={aria || title} data-panel-sec={title} style={{ borderTop: `1px solid ${P.line}`, marginTop: 12, paddingTop: 12, display: 'flex', flexDirection: 'column', gap, minWidth: 0 }}>
-      {title && <span style={{ fontSize: 12, lineHeight: '14px', fontWeight: 600, letterSpacing: '0.06em', color: P.muted, textTransform: 'uppercase' }}>{title}</span>}
+      {title && <span style={{ fontSize: T_FS.label, lineHeight: '14px', fontWeight: T_FW.label, letterSpacing: '0.06em', color: P.muted, textTransform: 'uppercase' }}>{title}</span>}
       {children}
     </div>
   )
 }
-export const Text = ({ children, color = P.muted, style, ...rest }) => <span {...rest} style={{ fontSize: 12, lineHeight: '16px', color, ...style }}>{children}</span>
+export const Text = ({ children, color = P.muted, style, ...rest }) => <span {...rest} style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: '16px', color, ...style }}>{children}</span>
 
 export const boxStyle = (bad = false, extra = null) => ({
   height: 28, width: '100%', minWidth: 0, boxSizing: 'border-box', padding: '0 10px', border: 0, borderRadius: 6, background: P.inset, color: P.strong,
-  fontFamily: FONT, fontSize: 14, outline: bad ? `1px solid ${P.bad}` : 'none', outlineOffset: -1, display: 'flex', alignItems: 'center', ...extra,
+  fontFamily: FONT, fontSize: T_FS.value, fontWeight: T_FW.value, outline: bad ? `1px solid ${P.bad}` : 'none', outlineOffset: -1, display: 'flex', alignItems: 'center', ...extra,
 })
 
 /** A text box that commits on Enter / blur, Esc cancels, all selected on focus; `read(text)` → { v } or { bad } (the
@@ -167,7 +168,7 @@ export function Switch({ on, onClick, aria, disabled }) {
 export function ToggleRow({ label, on, onClick, aria, title, disabled }) {
   return (
     <div title={title} style={{ display: 'flex', alignItems: 'center', gap: 8, height: 23, minWidth: 0 }}>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: P.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: T_FS.value, fontWeight: T_FW.value, color: P.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       <Switch on={on} onClick={onClick} aria={aria || label} disabled={disabled} />
     </div>
   )
@@ -181,7 +182,7 @@ export function Seg({ options, value, onChange, aria, disabled }) {
         return (
           // (its own name: inside a Field's <label> the first button would otherwise be named by the label's caption)
           <button key={String(o.value)} type="button" aria-pressed={on} aria-label={o.aria ?? (typeof o.label === 'string' ? o.label : undefined)} disabled={disabled || o.disabled} title={o.title} onClick={() => onChange(o.value)}
-            style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: 13, fontFamily: FONT, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{o.label}</button>
+            style={{ flex: 1, minWidth: 0, border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>{o.label}</button>
         )
       })}
     </div>
@@ -195,7 +196,7 @@ export function Btn({ children, style, kind = 'line', win, ...rest }) {
   const k = kind === 'fill' ? { border: 0, background: P.inset } : { border: `1px solid ${P.border}`, background: 'transparent' }
   const w = win ? { 'aria-pressed': on, 'data-win-btn': winKey(win), onClick: () => toggleWindow(win) } : null
   return <button type="button" className="st-hov" {...rest} {...w}
-    style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: 13, fontWeight: 600, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
+    style={{ height: 28, padding: '0 10px', borderRadius: 6, fontSize: T_FS.button, fontWeight: T_FW.button, fontFamily: FONT, color: P.strong, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', minWidth: 0, ...k, ...style, ...(on ? PRESSED : null) }}>{children}</button>
 }
 
 /* ── one shared list of colours (Line, Fill, Colour) ── */
@@ -226,7 +227,7 @@ export function ColourField({ value, onPick, aria, none = false, disabled }) {
           style={{ padding: 4, background: P.card, border: `1px solid ${P.border}`, borderRadius: 8, boxShadow: '0 10px 28px rgba(15,18,16,.28)', width: Math.max(140, el.getBoundingClientRect().width) }}>
           {[...(none ? [{ name: 'None', c: null }] : []), ...COLOURS].map(o => (
             <button key={o.name} type="button" role="option" aria-selected={same(o.c, value) || (!o.c && !value)} data-colour={o.c || 'none'} onClick={() => { onPick(o.c); close() }}
-              className="st-hov" style={{ width: '100%', height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', border: 0, borderRadius: 4, background: 'transparent', color: P.text, fontSize: 13, fontFamily: FONT, cursor: 'pointer', textAlign: 'left' }}>
+              className="st-hov" style={{ width: '100%', height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', border: 0, borderRadius: 4, background: 'transparent', color: P.text, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer', textAlign: 'left' }}>
               <span aria-hidden style={{ width: 13, height: 13, borderRadius: 3, boxSizing: 'border-box', background: o.c || 'transparent', border: o.c ? 'none' : `1px solid ${P.muted}` }} />{o.name}
             </button>
           ))}

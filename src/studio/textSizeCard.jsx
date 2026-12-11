@@ -14,6 +14,7 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { TEXT_TYPES, TEXT_TYPE_KEYS, MIN_TEXT_IN, MAX_TEXT_IN, useTextSizes, textInches } from '../utils/textSizes'
 import { serializeScene, autoSave } from '../utils/saveLoad'
 import { Sec, Field, fieldBox, Btn } from './cardParts'
+import { T_FS, T_FW } from './type.js'
 
 /** The sizes the dropdown offers (inches of text height). */
 export const SIZE_OPTIONS = [6, 8, 9, 10, 12, 14, 18, 24, 36, 48, 72]
@@ -115,7 +116,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (open) { setOpen(false); return } setText(show); setBad(false); e.currentTarget.blur() }
         }} />
       <button type="button" tabIndex={-1} aria-label={aria + ' sizes'} onMouseDown={e => e.preventDefault()} onClick={() => (open ? setOpen(false) : openList())}
-        style={{ position: 'absolute', right: 2, top: 0, bottom: 0, width: 20, padding: 0, border: 0, background: 'transparent', color: '#9AA29C', fontSize: 9, cursor: 'pointer' }}>▾</button>
+        style={{ position: 'absolute', right: 2, top: 0, bottom: 0, width: 20, padding: 0, border: 0, background: 'transparent', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, cursor: 'pointer' }}>▾</button>
       {open && pos && popHost() && createPortal(
         <div role="listbox" id={listId} aria-label={aria + ' sizes'} data-size-list data-card-dark
           style={{ position: 'fixed', left: pos.left, top: pos.top, width: Math.max(pos.width, 64), zIndex: 400, padding: 4, display: 'flex', flexDirection: 'column',
@@ -124,7 +125,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
             const cur = v === inches, lit = i === hi
             return (
               <div key={v} role="option" aria-selected={cur} data-size={v} onMouseDown={e => e.preventDefault()} onClick={() => pick(v)} onMouseEnter={() => setHi(i)}
-                style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: 12,
+                style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value,
                   fontFamily: "'JetBrains Mono', monospace", color: cur ? '#7BD3A4' : '#E8EAE6', background: cur ? '#2E4A3C' : lit ? '#2A2F2C' : 'transparent' }}>
                 {format(v)}
               </div>
@@ -133,7 +134,7 @@ export function SizeInput({ inches, placeholder, aria, onCommit, options = SIZE_
           {custom && (
             <div role="option" aria-selected={!options.includes(inches)} data-size="custom" onMouseDown={e => e.preventDefault()}
               onClick={() => { setOpen(false); setText(''); setBad(false); setTimeout(() => input.current?.focus(), 0) }}
-              style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: 12, color: !options.includes(inches) ? '#7BD3A4' : '#E8EAE6' }}>
+              style={{ height: ROW, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 5, cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, color: !options.includes(inches) ? '#7BD3A4' : '#E8EAE6' }}>
               Custom
             </div>
           )}
@@ -149,13 +150,13 @@ export function TextSizePanel() {
   const setSize = useTextSizes(s => s.setSize), resetAll = useTextSizes(s => s.resetAll)
   return (
     <div role="group" aria-label="Text size" data-text-size-panel style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 6px 2px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 28, fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#9AA29C' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 28, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#9AA29C' }}>
         <span>Text size</span>
         <button type="button" aria-label="Reset text sizes" disabled={!Object.keys(sizes).length} onClick={() => { resetAll(); save() }}
-          style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontSize: 12, textTransform: 'none', letterSpacing: 0, color: Object.keys(sizes).length ? '#7BD3A4' : '#4A514D' }}>Reset</button>
+          style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, textTransform: 'none', letterSpacing: 0, color: Object.keys(sizes).length ? '#7BD3A4' : '#4A514D' }}>Reset</button>
       </div>
       {TEXT_TYPE_KEYS.map(k => (
-        <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px', alignItems: 'center', gap: 8, minHeight: 30, fontSize: 12, color: '#E8EAE6' }}>
+        <div key={k} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 76px', alignItems: 'center', gap: 8, minHeight: 30, fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>
           <span style={{ minWidth: 0 }}>{TEXT_TYPES[k].name}</span>
           <SizeInput inches={sizes[k] || TEXT_TYPES[k].inches} aria={TEXT_TYPES[k].name + ' text size'} placeholder={sizeText(TEXT_TYPES[k].inches)}
             onCommit={(v) => { setSize(k, v == null ? null : v); save() }} />
@@ -183,7 +184,7 @@ export function TextSizeField({ objs, type, bare = false }) {
           <SizeInput inches={own > 0 ? own : null} aria="Text size" placeholder={own === undefined ? 'Mixed' : sizeText(def)}
             onCommit={(v) => setLabelSizeIn(useCanvasStore, list.map(o => o.id), v)} />
           <Btn kind="ghost" aria-label="Reset text size" disabled={!(own > 0) && own !== undefined} onClick={() => setLabelSizeIn(useCanvasStore, list.map(o => o.id), null)}
-            style={{ height: 28, padding: '0 10px', fontSize: 12 }}>Reset</Btn>
+            style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }}>Reset</Btn>
         </div>
       </Field>
     </Wrap>

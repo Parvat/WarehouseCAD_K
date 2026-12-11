@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { fitRef } from './viewPrefs'
+import { T_FS, T_FW } from './type.js'
 
 /* The Studio's left rail, its library flyout and the bottom tool pill (STUDIO.md §1; values from
    design/studio/Studio.dc.html, screen C1). The library's own logic — what each section holds, how an item is placed,
@@ -52,7 +53,7 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
   return (
     <div ref={ref} className="st-island" role="menu" aria-label={`${section.label} library`} data-island="flyout"
       style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
-      <span style={{ padding: '6px 8px 6px', color: '#9AA29C', fontSize: 11, letterSpacing: '.06em', textTransform: 'uppercase' }}>{section.label}</span>
+      <span style={{ padding: '6px 8px 6px', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase' }}>{section.label}</span>
       {items.map(it => {
         const onKeep = keepAll && (!keeps || keeps(it)) ? keepAll : null   // (dealer-fixes-a, round 2) `keeps`: the items a double-click keeps on
         return (
@@ -63,7 +64,7 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
             onPick(it); clearTimeout(closing.current); closing.current = setTimeout(onClose, 350)
           }}
           onDoubleClick={onKeep ? () => { clearTimeout(closing.current); onKeep(it); onClose() } : undefined}
-          style={{ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', fontSize: 13, color: '#E8EAE6', textAlign: 'left' }}>
+          style={{ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6', textAlign: 'left' }}>
           <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.label}</span>
         </button>
         )
@@ -82,8 +83,8 @@ const Sep = () => <span style={{ width: 1, height: 22, background: '#3A403C', ma
 /* the hover hint above a tool: name and, where one exists, its key */
 function Hint({ label, keyName }) {
   return (
-    <span role="tooltip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 13, background: '#2E7D5B', color: '#FFFFFF', fontSize: 12, whiteSpace: 'nowrap', boxShadow: '0 6px 16px rgba(15,18,16,.2)', pointerEvents: 'none' }}>
-      {label}{keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, opacity: .75 }}>{keyName}</span>}
+    <span role="tooltip" style={{ position: 'absolute', left: '50%', bottom: 'calc(100% + 10px)', transform: 'translateX(-50%)', height: 26, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 13, background: '#2E7D5B', color: '#FFFFFF', fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', boxShadow: '0 6px 16px rgba(15,18,16,.2)', pointerEvents: 'none' }}>
+      {label}{keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, opacity: .75 }}>{keyName}</span>}
     </span>
   )
 }
@@ -107,9 +108,9 @@ function PillMenu({ label, rows, onClose }) {
       {rows.map(r => (
         <button key={r.id} type="button" role="menuitem" aria-label={r.label} title={r.title || r.label} disabled={r.disabled} aria-pressed={!!r.on}
           onClick={() => { r.onClick(); onClose() }}
-          style={{ height: 36, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: r.on ? '#2E4A3C' : 'transparent', fontSize: 13, color: r.on ? '#7BD3A4' : '#E8EAE6', textAlign: 'left' }}>
+          style={{ height: 36, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: r.on ? '#2E4A3C' : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: r.on ? '#7BD3A4' : '#E8EAE6', textAlign: 'left' }}>
           {r.icon}<span style={{ flex: 1 }}>{r.label}</span>
-          {r.keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: '#7E8680' }}>{r.keyName}</span>}
+          {r.keyName && <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, color: '#7E8680' }}>{r.keyName}</span>}
         </button>
       ))}
     </div>

@@ -217,7 +217,7 @@ describe('SBR — the mode bars and the notices', () => {
     // the notice's look (C6): 36 high, radius 10, Undo 26h in the accent
     const P = read('studio/barParts.jsx')
     expect(P).toMatch(/minHeight: 36, boxSizing: 'border-box'[\s\S]*?borderRadius: 10/)
-    expect(P).toMatch(/height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: B\.inset, color: B\.accent, fontSize: 12, fontWeight: 600 \}\}>Undo/)
+    expect(P).toMatch(/height: 26, padding: '0 10px', border: 0, borderRadius: 6, background: B\.inset, color: B\.accent, fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Undo/)
     // the old bars are gone
     expect(read('canvas2/Canvas2.jsx')).not.toMatch(/AreaPrompt/)
   })

@@ -174,7 +174,7 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
     const html = renderToStaticMarkup(createElement(SB.MoreItems, { obj: store.getState().objects[0], close: () => {} }))
     const rows = [...html.matchAll(/data-menu-icon="([^"]*)"[\s\S]*?<span style="flex:1[^"]*">([^<]+)<\/span>(?:<span data-menu-keys[^>]*>([^<]+)<\/span>)?/g)].map(m => [m[2], m[1], m[3] || ''])
     expect(rows).toEqual([['Lock', 'Lock', 'Ctrl+L'], ['Send to back', '', ''], ['Back', '', ''], ['Forward', '', ''], ['Bring to front', '', ''], ['Copy', '', 'Ctrl+C'], ['Cut', '', 'Ctrl+X']])
-    expect(html).toMatch(/data-menu-keys="true" style="font-family:[^"]*?JetBrains Mono[^"]*?font-size:11px;color:#7E8680/)
+    expect(html).toMatch(/data-menu-keys="true" style="font-family:[^"]*?JetBrains Mono[^"]*?font-size:11px;font-weight:400;color:#7E8680/)
     expect(html).toMatch(/data-menu-icon="Lock" style="width:24px;height:24px/)
     const src = read('studio/SelectionBar.jsx')
     expect(src).toMatch(/<MenuItem icon=\{null\} keys="Ctrl\+V"[^>]*>Paste<\/MenuItem>/)
@@ -10683,7 +10683,7 @@ describe('REG — the hand check by real clicks', () => {
       })
       expect(look.w).toBeLessThanOrEqual(170); expect(look.w).toBeGreaterThanOrEqual(130)
       expect(look.gapRight).toBeLessThanOrEqual(24)
-      expect([look.fits, look.rowH, look.glyph, look.fs]).toEqual([true, [28], '20×16', '13px'])
+      expect([look.fits, look.rowH, look.glyph, look.fs]).toEqual([true, [28], '20×16', '12.5px'])   // (round2 fonts — was 13px)
       expect(look.colours).toEqual(['#8FA0D8', '#8FA0D8', '#8FA0D8', '#5BC193', '#5BC193', '#E3A456', '#E3A456', '#E3A456', '#B79BE0', '#B79BE0', '#A9AFAA'])
       // (r8-carton-flow) Carton flow is built now (was a disabled row, Coming soon): enabled, its own tooltip
       const soon = menu.getByRole('menuitem', { name: 'Carton flow' })
@@ -12946,7 +12946,7 @@ describe('REG — the hand check by real clicks', () => {
       await cell.locator('button').first().click(); await L.page.waitForTimeout(150)
       await L.page.keyboard.press('Control+a'); await L.page.keyboard.type("11' 5"); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(300)
       expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), (await lnHist()) - h, (await lnObj('lane-1')).installIn]).toEqual(['true', '138″', 1, { '2:D': 138 }])   // (the mockup: plain inches)
-      expect(await cell.evaluate(el => getComputedStyle(el).fontWeight)).toBe('700')
+      expect(await cell.evaluate(el => getComputedStyle(el).fontWeight)).toBe('500')   // (round2 fonts — was 700: a typed value is 12.5 medium, the one other weight the type scale has)
       // the PDF: the installer sheet, both views and the table (the typed cell bold)
       const pop = L.page.waitForEvent('popup', { timeout: 15000 })
       await L.page.getByRole('switch', { name: 'Print elevations in the PDF' }).click(); await L.page.waitForTimeout(200)
@@ -13250,7 +13250,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.setViewportSize(vp); await L.page.waitForTimeout(400)
       const cell = tbl.locator('[data-install-cell="2:I"]'), was = await cell.locator('button').first().innerText(), h = await lnHist()
       await cell.locator('button').first().click(); await L.page.keyboard.press('Control+a'); await L.page.keyboard.type('150'); await L.page.keyboard.press('Enter'); await L.page.waitForTimeout(300)
-      expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), await cell.evaluate(e => getComputedStyle(e).fontWeight), (await lnHist()) - h]).toEqual(['true', '150″', '700', 1])
+      expect([await cell.getAttribute('data-typed'), await cell.locator('button').first().innerText(), await cell.evaluate(e => getComputedStyle(e).fontWeight), (await lnHist()) - h]).toEqual(['true', '150″', '500', 1])
       expect(await fits()).toEqual([true, true])
       await cell.locator('[data-install-reset]').click(); await L.page.waitForTimeout(300)
       expect([await cell.getAttribute('data-typed'), await cell.innerText()]).toEqual([null, was])
@@ -15885,8 +15885,8 @@ describe('REG — the hand check by real clicks', () => {
       const la = L.page.locator('[data-island="left-actions"]'), lab = await r2Box(la), blb = await r2Box(bl), rail = await r2Box(L.page.locator('[data-island="rail"]'))
       expect([Math.round(lab.x), Math.round(blb.y - (lab.y + lab.height)), lab.y >= rail.y + rail.height]).toEqual([16, 8, true])
       const gen = la.getByRole('button', { name: 'Regenerate' }), exp = la.getByRole('button', { name: 'Export' })
-      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.color, !!b.querySelector('svg'), b.textContent] })).toEqual(['32px', '13px', 'rgb(232, 234, 230)', true, 'Regenerate'])
-      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color] })).toEqual(['32px', '13px', '600', 'rgb(123, 211, 164)', 'rgb(15, 42, 31)'])
+      expect(await gen.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.color, !!b.querySelector('svg'), b.textContent] })).toEqual(['32px', '12.5px', 'rgb(232, 234, 230)', true, 'Regenerate'])
+      expect(await exp.evaluate(b => { const c = getComputedStyle(b); return [c.height, c.fontSize, c.fontWeight, c.backgroundColor, c.color] })).toEqual(['32px', '12.5px', '500', 'rgb(123, 211, 164)', 'rgb(15, 42, 31)'])
       await gen.click(); await L.page.waitForTimeout(300)
       expect([await gen.getAttribute('aria-pressed'), await L.page.locator('div[aria-label="Generate"]').count()]).toEqual(['true', 1])
       await gen.click(); await L.page.waitForTimeout(300)
@@ -16032,6 +16032,89 @@ describe('REG — the hand check by real clicks', () => {
       await det.click(); await L.page.waitForTimeout(400)
       await r2Empty()
       expect(await w.count()).toBe(0)
+    }, T)
+    /* ── round2 fonts (item 4): one type scale in the chrome — studio/type.js T_FS / T_FW, studio.css --st-fs-* ── */
+    /** Every text-bearing element now visible in the chrome — the islands (bars, rail, flyout, tool pill, right panel), the
+     *  selection bar, the popups and windows (dialogs), the lists and menus: an element with its own words, or an input, select,
+     *  textarea or a button with words. → { n: how many, bad: those whose computed size / weight is not one of the scale's pairs }.
+     *  Not scanned: drawings (svg, the canvas) — CAD text (CLAUDE.md Rule 8). */
+    const r2FontScan = () => L.page.evaluate(() => {
+      const OK = new Set(['13/600', '11/400', '12.5/400', '12.5/500', '24/600'])
+      const roots = [...document.querySelectorAll('[data-island], [data-selection-bar], [role="dialog"], [data-popover], [role="menu"], .st-island, .st-pill')]
+      const seen = new Set(), bad = []
+      let n = 0
+      for (const root of roots) for (const el of [root, ...root.querySelectorAll('*')]) {
+        if (seen.has(el)) continue
+        seen.add(el)
+        if (el.closest('svg, canvas, .konvajs-content')) continue
+        const tag = el.tagName, ctl = /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tag)
+        if (!ctl && ![...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) continue
+        if (tag === 'INPUT' && /^(checkbox|radio|range|color|hidden)$/.test(el.type)) continue
+        if (tag === 'BUTTON' && !el.textContent.trim()) continue                     // an icon button: no words to size
+        const r = el.getBoundingClientRect(), c = getComputedStyle(el)
+        if (r.width < 1 || r.height < 1 || c.visibility === 'hidden' || c.display === 'none' || +c.opacity === 0) continue
+        n++
+        const k = `${parseFloat(c.fontSize)}/${c.fontWeight}`
+        if (!OK.has(k)) bad.push(`${k} ${tag} "${(el.value || el.textContent || '').trim().slice(0, 30)}"`)
+      }
+      return { n, bad }
+    })
+
+    onceIt('REG-round2-fonts (click): one type scale in the chrome — titles 13/600, labels 11/400, values and inputs 12.5/400, buttons 12.5/500, the big number 24/600, nothing else: nothing selected, a rack, the building, the View / Text / Layers / Check popups, BOM, Elevations, the Generate card, a push-back\'s Details window', async () => {
+      await open()
+      const scanned = []
+      const check = async (state, min = 5) => {
+        const s = await r2FontScan()
+        scanned.push([state, s.n])
+        expect([state, s.n >= min, s.bad]).toEqual([state, true, []])
+      }
+      const popups = async (state) => {
+        for (const [n, name] of [['View', 'View card'], ['Text', 'Text card'], ['Layers', 'Layers card'], [null, 'Checks']]) {
+          await (n ? r2Bar().getByRole('button', { name: n, exact: true }) : r2Check()).click(); await L.page.waitForTimeout(300)
+          expect(await L.page.getByRole('dialog', { name }).count()).toBe(1)
+          await check(`${state} · ${name}`)
+          await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+        }
+      }
+      await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(200)
+      await check('nothing selected')
+      // the big number: 24 semibold; a card's title 13 semibold
+      expect(await pnSum().locator('[data-summary-big]').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(['24px', '600'])
+      expect(await pnSum().locator('[data-summary-title]').evaluate(el => [getComputedStyle(el).fontSize, getComputedStyle(el).fontWeight])).toEqual(['13px', '600'])
+      // the bottom bars: 12.5
+      expect(await L.page.locator('[data-island="bottom-left"]').evaluate(el => getComputedStyle(el).fontSize)).toBe('12.5px')
+      await popups('nothing selected')
+      for (const win of ['BOM', 'Elevations']) {
+        await pnSum().getByRole('button', { name: win, exact: true }).click(); await L.page.waitForTimeout(500)
+        expect(await L.page.getByRole('dialog', { name: `${win} window` }).count()).toBe(1)
+        await check(`${win} window`)
+        await L.page.keyboard.press('Escape'); await L.page.waitForTimeout(250)
+      }
+      const gen = L.page.locator('[data-island="left-actions"]').getByRole('button', { name: /^(Re)?[Gg]enerate$/ })
+      await gen.click(); await L.page.waitForTimeout(400)
+      expect(await L.page.locator('div[aria-label="Generate"]').count()).toBe(1)
+      await check('Generate card')
+      await gen.click(); await L.page.waitForTimeout(300)
+      // a rack: its Properties card, its selection bar
+      await pnPair(); await L.page.waitForTimeout(250)
+      expect(await pnProps().count()).toBe(1)
+      await check('a rack selected', 15)
+      await popups('a rack selected')
+      // the building
+      await L.page.keyboard.press('Escape')
+      const fp = await fpOf()
+      await L.click({ x: fp.x + fp.width / 2, y: fp.y }); await L.page.waitForTimeout(300)
+      expect(await L.selected()).toEqual([fp.type])
+      await check('the building selected', 10)
+      // a push-back's Details window
+      await lnOpen('lane-push')
+      const pb = await L.S('const o = S.getState().objects.find(x => x.type === "rack_pushback"); return { x: o.x, y: o.y, width: o.width, height: o.height }')
+      await lnView(pb); await lnSelect(pb)
+      await check('a push-back selected', 10)
+      await pnProps().getByRole('button', { name: 'Details', exact: true }).click(); await L.page.waitForTimeout(500)
+      expect(await lnDetWin().count()).toBe(1)
+      await check('Details window', 20)
+      expect(scanned.length).toBe(16)
     }, T)
   })
 })

@@ -9,6 +9,7 @@ import { toggleLock } from '../../../utils/layers'
 import { gridBuilding, gridParams, gridResult, sizeGrid, onWalls, unevenAxis, setWallLines, respaceAxis } from '../../../utils/columnGrid'
 import { expandColumnGrid } from '../../../generate/columnCheck'
 import { ftIn } from '../../../utils/bom'
+import { T_FS, T_FW } from '../../../studio/type.js'
 
 // ── Column Grid card (col-grid round; STUDIO.md §7a Columns) ──────────────────────────────────────────────────────
 // As the colgrid mockup draws it: the head (Column grid, what it is), then SPACING (X, Y — Varies once a line has been
@@ -41,7 +42,7 @@ function GridField({ aria, label, show, parse, min, onLive, onDone, onCancel }) 
   const ok = (t) => { const v = parse(t); return v != null && v >= min ? v : null }
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ color: C.muted, fontSize: 12 }}>{label}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
       <input type="text" aria-label={aria} value={text} className="st-field" style={fieldBox(true)}
         onFocus={e => { setEditing(true); e.target.select() }}
         onChange={e => { setText(e.target.value); const v = ok(e.target.value); if (v != null) onLive(v) }}
@@ -59,10 +60,10 @@ export function ColumnGridHead() {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span data-column-title style={{ flex: 1, color: C.strong, fontSize: 15, fontWeight: 600 }}>Column grid</span>
+        <span data-column-title style={{ flex: 1, color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title }}>Column grid</span>
         <IconBtn name="Lock" label={colsLocked ? 'Unlock' : 'Lock'} title={tip} active={colsLocked} onClick={() => toggleLock(useCanvasStore)} />
       </div>
-      <span style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>Fixed structure. Resizing the building adds or removes columns, never re-spaces them.</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>Fixed structure. Resizing the building adds or removes columns, never re-spaces them.</span>
     </>
   )
 }
@@ -112,8 +113,8 @@ export function ColumnGridPanel({ obj, locked = false }) {
   const pair = (a, b) => <LockedFields locked={locked}><Grid2>{a}{b}</Grid2></LockedFields>
   const row = (label, value, data) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-      <span style={{ color: C.icon, fontSize: 12 }}>{label}</span>
-      <span {...{ [data]: '' }} style={{ color: C.strong, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap', textAlign: 'right', marginLeft: 'auto' }}>{value}</span>
+      <span style={{ color: C.icon, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
+      <span {...{ [data]: '' }} style={{ color: C.strong, fontSize: T_FS.button, fontWeight: T_FW.button, whiteSpace: 'nowrap', textAlign: 'right', marginLeft: 'auto' }}>{value}</span>
     </div>
   )
   return (
@@ -122,13 +123,13 @@ export function ColumnGridPanel({ obj, locked = false }) {
       <Sec gap={8}>
         <LockedFields locked={locked}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ flex: 1, color: C.text, fontSize: 13 }}>Columns on the walls</span>
+            <span style={{ flex: 1, color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>Columns on the walls</span>
             <div style={{ width: 88 }}>
               <Seg aria="Columns on the walls" value={walls} onChange={setWalls} options={[{ value: true, label: 'Yes' }, { value: false, label: 'No' }]} />
             </div>
           </div>
         </LockedFields>
-        <span data-walls-note style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>{walls ? 'Wall columns sit fully inside, face against the wall.' : 'No columns on the walls.'}</span>
+        <span data-walls-note style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>{walls ? 'Wall columns sit fully inside, face against the wall.' : 'No columns on the walls.'}</span>
       </Sec>
       <Sec label={<Caption>Column</Caption>}>{pair(inch('wIn', 'Width', 'Column width'), inch('dIn', 'Depth', 'Column depth'))}</Sec>
       <Sec data-column-result gap={6} label={<Caption>Result</Caption>}>
@@ -139,18 +140,18 @@ export function ColumnGridPanel({ obj, locked = false }) {
         {res.lastY != null && row('Last bay Y', words(res.lastY), 'data-column-last-y')}
         {removed > 0 && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ flex: 1, color: C.icon, fontSize: 12 }}>Deleted columns</span>
-            <span data-column-removed style={{ color: C.strong, fontSize: 12, fontWeight: 600 }}>{removed}</span>
+            <span style={{ flex: 1, color: C.icon, fontSize: T_FS.value, fontWeight: T_FW.value }}>Deleted columns</span>
+            <span data-column-removed style={{ color: C.strong, fontSize: T_FS.button, fontWeight: T_FW.button }}>{removed}</span>
             <LockedFields locked={locked}><button type="button" className="st-hov" aria-label="Restore deleted columns" title="Put the deleted columns back"
               onClick={() => useCanvasStore.getState().commitObjectUpdate(obj.id, { removedCols: [] })}
-              style={{ height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: C.accent, fontSize: 11, cursor: 'pointer' }}>Restore</button></LockedFields>
+              style={{ height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: C.accent, fontSize: T_FS.label, fontWeight: T_FW.label, cursor: 'pointer' }}>Restore</button></LockedFields>
           </div>
         )}
         {res.none && <Note level="warning" role="alert" data-column-warning>No column inside the building at this spacing — check the values.</Note>}
       </Sec>
       {/* (dealer-fixes-a 3) a column picked: Delete takes only it; the whole grid goes from here */}
       <Sec gap={8}>
-        {picked > 0 && <span data-columns-picked style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>{picked === 1 ? '1 column selected' : `${picked} columns selected`} · the Delete key deletes only {picked === 1 ? 'it' : 'them'}.</span>}
+        {picked > 0 && <span data-columns-picked style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>{picked === 1 ? '1 column selected' : `${picked} columns selected`} · the Delete key deletes only {picked === 1 ? 'it' : 'them'}.</span>}
         <LockedFields locked={locked}><Btn kind="danger" aria-label="Delete column grid" onClick={deleteGrid} style={{ width: '100%' }}>Delete column grid</Btn></LockedFields>
       </Sec>
     </>

@@ -26,6 +26,7 @@ import { lineNumbering, setLineNumbering } from '../utils/lineNames'
 import { LayerBody } from '../components/RightPanel/LayerPanel'
 import { useHelp, toggleHelp, closeHelp, HelpBody } from './HelpCard'
 import { useClearanceView, setShowClearances } from '../canvas2/clearanceView'
+import { T_FS, T_FW } from './type.js'
 import { PushbackElevationPanel } from './PushbackElevation'   // (pb-round 5)
 
 /* The Studio frame (STUDIO.md §1; every value from design/studio/Studio.dc.html, screen C1; round2: design/round2-final.png):
@@ -58,13 +59,13 @@ function TopLeft({ onHub }) {
     <div ref={wrap}>
       <div className="st-island" data-island="top-left" style={{ left: 16, top: 16, height: 44, gap: 10, padding: '0 12px 0 14px' }}>
         <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0l6 6-6 6-6-6z" fill="#7BD3A4" /></svg>
-        <span style={{ fontWeight: 600, fontSize: 14 }}>Trace</span>
+        <span style={{ fontWeight: T_FW.title, fontSize: T_FS.title }}>Trace</span>
         <span style={{ width: 1, height: 18, background: '#3A403C' }} />
         <button ref={menuBtn} type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Layout menu" onClick={() => setMenu(m => !m)}
-          style={ghost({ height: 30, gap: 6, padding: '0 8px', fontSize: 13, color: '#E8EAE6' })}>
+          style={ghost({ height: 30, gap: 6, padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' })}>
           {name || 'Untitled layout'}<Icon name="Chevron" size={12} color="#9AA29C" />
         </button>
-        <span style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: '#2A2F2C', color: '#9AA29C', fontSize: 12 }}>Auto-saved</span>
+        <span style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: '#2A2F2C', color: '#9AA29C', fontSize: T_FS.value, fontWeight: T_FW.value }}>Auto-saved</span>
       </div>
       {/* (d1-bar, Rule 9) attached to its button: directly below it, left-aligned with it */}
       {menu && <LayoutMenu style={menuAt(menuBtn.current)} onClose={() => setMenu(false)} onRules={() => setRules(true)} onHub={onHub} />}
@@ -95,12 +96,12 @@ function LeftActions() {
   return (
     <div className="st-island" data-island="left-actions" style={{ left: 16, bottom: 'calc(68px + var(--tally-lift, 0px))', flexDirection: 'column', alignItems: 'stretch', gap: 4, padding: 6 }}>
       <button type="button" aria-label={genLabel} aria-pressed={card === 'generate'} disabled={!!blocked} title={blocked || undefined} onClick={() => useViewPrefs.getState().setCard(card === 'generate' ? 'tabs' : 'generate')}
-        style={ghost({ height: 32, padding: '0 10px', fontSize: 13, color: '#E8EAE6', gap: 6 })}>
+        style={ghost({ height: 32, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6', gap: 6 })}>
         <Icon name="Generate" active />{genLabel}
       </button>
       <ExportCheckDialog onExport={exportAsPDF} />
       <button type="button" className="st-primary" title="Export PDF" onClick={() => exportWithCheck(useCanvasStore, exportAsPDF)}
-        style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: 13, fontWeight: 600 }}>Export</button>
+        style={{ height: 32, padding: '0 14px', border: 0, borderRadius: 6, background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS.button, fontWeight: T_FW.button }}>Export</button>
     </div>
   )
 }
@@ -138,11 +139,11 @@ function BottomLeft({ onHub }) {
   const { undo, redo } = useCanvasStore(useShallow(s => ({ undo: s.undo, redo: s.redo })))
   return (
     <div className="st-island" data-island="bottom-left" style={{ left: 16, bottom: 'calc(20px + var(--tally-lift, 0px))', height: 40, gap: 2, padding: '0 4px' }}>
-      <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: 13, color: '#C9CEC9' })}>Hub</button>
+      <button type="button" title="Back to hub" onClick={onHub} style={ghost({ height: 30, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#C9CEC9' })}>Hub</button>
       <span style={{ width: 1, height: 18, background: '#3A403C' }} />
-      <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: 16 })}>−</button>
-      <span aria-label="Zoom" style={{ width: 44, textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#E8EAE6' }}>{Math.round(zoom * 100)}%</span>
-      <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: 16 })}>+</button>
+      <button type="button" aria-label="Zoom out" onClick={() => doZoom(0.85)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })}>−</button>
+      <span aria-label="Zoom" style={{ width: 44, textAlign: 'center', fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>{Math.round(zoom * 100)}%</span>
+      <button type="button" aria-label="Zoom in" onClick={() => doZoom(1.18)} style={ghost({ width: 30, height: 30, color: '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })}>+</button>
       {/* (round2 — move only) Undo and Redo, after the zoom with a thin divider (were in the top-right bar) */}
       <span style={{ width: 1, height: 18, background: '#3A403C', margin: '0 4px' }} />
       <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onClick={undo} style={ghost({ width: 32, height: 32 })}><Icon name="Undo" /></button>
@@ -240,10 +241,10 @@ function BottomRight() {
   // (the Summary card's "Back to …" — the double-clicked problem's way back — is part of the list: it keeps it open)
   useCloses(checks, () => closeList(useCanvasStore), checkWrap, ', [data-panel-back]')
   useCloses(help, closeHelp, helpWrap)
-  const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', color: on ? '#7BD3A4' : '#C9CEC9', fontSize: 12 })
+  const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', color: on ? '#7BD3A4' : '#C9CEC9', fontSize: T_FS.value, fontWeight: T_FW.value })
   const ico = (on) => ({ ...tog(on), width: 28, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 })
   const sw = (label, on, onClick, title) => (
-    <div key={label} title={title} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 30, padding: '0 6px', fontSize: 12, color: '#E8EAE6' }}>
+    <div key={label} title={title} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, height: 30, padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#E8EAE6' }}>
       <span>{label}</span><Toggle on={on} onClick={onClick} label={label} />
     </div>
   )
@@ -266,7 +267,7 @@ function BottomRight() {
             {/* the rack lines' numbering (utils/lineNames.js), saved with the layout — greyed while Row numbers is off
                 (legend round: moved here from the BOM tab) */}
             <div data-view-numbering aria-disabled={!rowLabels} title={rowLabels ? 'Continuous: R1 … across the layout · Per section: each section from R1' : 'Turn Row numbers on to choose'}
-              style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', height: 30, padding: '0 6px 0 30px', fontSize: 12, whiteSpace: 'nowrap', opacity: rowLabels ? 1 : 0.4, pointerEvents: rowLabels ? 'auto' : 'none' }}>
+              style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'flex-start', height: 30, padding: '0 6px 0 30px', fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', opacity: rowLabels ? 1 : 0.4, pointerEvents: rowLabels ? 'auto' : 'none' }}>
               {/* a sub-row of Row numbers (legend polish): a tree branch — 1px, the dividers' grey — drops from under its label and
                   turns right into this row (1.5px, a little lighter than the text, its corner rounded); the choices 8px after its end,
                   at the row labels' size, the one in force in the green accent, a dot between */}
@@ -278,7 +279,7 @@ function BottomRight() {
                   <span key={v} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     {i > 0 && <span aria-hidden style={{ width: 3, height: 3, borderRadius: 2, background: '#4A514D' }} />}
                     <button type="button" aria-label={label} aria-pressed={numbering === v} disabled={!rowLabels} onClick={() => setLineNumbering(useCanvasStore, v)}
-                      style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 400, color: numbering === v ? '#7BD3A4' : '#9AA29C' }}>{label}</button>
+                      style={{ padding: 0, border: 0, background: 'transparent', cursor: 'pointer', whiteSpace: 'nowrap', fontSize: T_FS.value, fontWeight: T_FW.value, color: numbering === v ? '#7BD3A4' : '#9AA29C' }}>{label}</button>
                   </span>
                 ))}
               </span>

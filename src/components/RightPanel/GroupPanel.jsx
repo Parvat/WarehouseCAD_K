@@ -4,6 +4,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { nanoid } from 'nanoid'
 import { pasteAt } from '../../utils/pasteAt'
 import { C, SecLabel, Btn, IconBtn, Hint } from '../../studio/cardParts'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* Arrange (Copy / Paste / Cut, Group / Ungroup, the active groups' members) — a body for the card's "More" fold. */
 const off = disabled => (disabled ? { opacity: 0.45, cursor: 'not-allowed' } : null)
@@ -59,7 +60,7 @@ export function GroupBody() {
                   height: 30, padding: '0 2px 0 10px', borderRadius: 6,
                   background: isSelected ? C.active : C.inset,
                 }}>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: isSelected ? C.text : C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: T_FS.value, fontWeight: T_FW.value, color: isSelected ? C.text : C.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {label}
                   </span>
                   <IconBtn name="Close" label="Remove from group" onClick={() => removeFromGroup(id)} />

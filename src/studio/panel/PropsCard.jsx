@@ -62,6 +62,7 @@ import { PropertiesPanel } from '../../components/RightPanel/PropertiesPanel'
 import { useCrossAislePick } from '../../utils/crossAisleTool'
 import { useTunnelPick } from '../../utils/tunnel'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
+import { T_FS, T_FW } from '../type.js'
 
 const S = () => useCanvasStore.getState()
 const same = (list, f) => { const v = list.map(f); return v.every(x => x === v[0]) ? v[0] : MIXED }
@@ -420,7 +421,7 @@ function BuildingTitle({ obj }) {
         <button type="button" aria-label="Flip racks" data-racks-run={run} disabled={!canFlip || busy}
           title={canFlip ? `Racks run ${run} — click to flip them ${run === 'vertical' ? 'horizontal' : 'vertical'}` : `Racks run ${run} (no generated racks to flip)`}
           onClick={async () => { if (busy) return; setBusy(true); try { await flipRacks(obj, { rules, mheOptions }) } finally { setBusy(false) } }}
-          className="st-hov" style={{ flexShrink: 0, height: 20, minWidth: 18, padding: '0 2px', border: 0, borderRadius: 4, background: 'transparent', color: P.blue, fontSize: 15, fontWeight: 600, lineHeight: 1, cursor: canFlip ? 'pointer' : 'default', opacity: canFlip ? 1 : 0.5, fontFamily: FONT }}>
+          className="st-hov" style={{ flexShrink: 0, height: 20, minWidth: 18, padding: '0 2px', border: 0, borderRadius: 4, background: 'transparent', color: P.blue, fontSize: T_FS.title, fontWeight: T_FW.title, lineHeight: 1, cursor: canFlip ? 'pointer' : 'default', opacity: canFlip ? 1 : 0.5, fontFamily: FONT }}>
           {run === 'vertical' ? '⇅' : '⇄'}
         </button>
       )}
@@ -446,7 +447,7 @@ function WallStyles({ value, onChange }) {
         const on = value === o.id
         return (
           <button key={o.id} type="button" aria-pressed={on} aria-label={o.label} title={`${o.label} wall`} onClick={() => onChange(o.id)}
-            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '7px 2px 5px', border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: 12.5, fontFamily: FONT, cursor: 'pointer' }}>
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '7px 2px 5px', border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: FONT, cursor: 'pointer' }}>
             <WallPic style={o.id} color={on ? '#D8DCD9' : P.muted} />
             <span>{o.label}</span>
           </button>
@@ -517,7 +518,7 @@ function GridCard({ obj }) {
         <Field label="Count" title="Across × down — keeps the spacing; lines added or taken away at the end">
           <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
             <IntBox aria="Column lines across" value={res.nx} min={1} max={200} onCommit={count('x')} />
-            <span style={{ color: P.muted, fontSize: 13 }}>×</span>
+            <span style={{ color: P.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>×</span>
             <IntBox aria="Column lines down" value={res.ny} min={1} max={200} onCommit={count('y')} />
           </div>
         </Field>
@@ -530,7 +531,7 @@ function GridCard({ obj }) {
       {/* the columns deleted on their own: their count and Restore (the only way back for them — was the old card's) */}
       {removed > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
-          <Text style={{ flex: 1 }}>Deleted columns <span data-column-removed style={{ color: P.strong, fontWeight: 600 }}>{removed}</span></Text>
+          <Text style={{ flex: 1 }}>Deleted columns <span data-column-removed style={{ color: P.strong, fontWeight: T_FW.value }}>{removed}</span></Text>
           <Btn aria-label="Restore deleted columns" title="Put the deleted columns back" onClick={() => S().commitObjectUpdate(obj.id, { removedCols: [] })}>Restore</Btn>
         </div>
       )}
@@ -739,7 +740,7 @@ function MixedCard({ sel }) {
       <div role="list" aria-label="Kinds" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {[...groups].map(([k, list]) => (
           <button key={k} type="button" role="listitem" data-kind={k} className="st-hov" title="Keep only these" onClick={() => selectRows(useCanvasStore, list.map(o => o.id))}
-            style={{ display: 'flex', alignItems: 'center', height: 28, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', color: P.text, fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>
+            style={{ display: 'flex', alignItems: 'center', height: 28, padding: '0 8px', border: 0, borderRadius: 6, background: 'transparent', color: P.text, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', textAlign: 'left' }}>
             <span style={{ flex: 1 }}>{KIND_NAMES[k] || String(k).replace(/^(struct|ops|util|safety|mhe)_/, '').replace(/_/g, ' ')}</span>
             <span style={{ color: P.muted }}>{list.length}</span>
           </button>

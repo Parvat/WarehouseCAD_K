@@ -17,6 +17,7 @@ import { buildingOutline } from '../utils/floorGeom'
 import { layerForType } from '../utils/layers'
 import { ftIn } from '../utils/bom'
 import { feetOf, inchesOf } from '../components/RightPanel/panels/ColumnGridPanel'
+import { T_FS, T_FW } from './type.js'
 
 /** The dialog's state: the building it places into (null: closed), and the grid object's look from the library item. */
 export const usePlaceGrid = create(() => ({ fpId: null, look: null }))
@@ -33,7 +34,7 @@ function LenField({ label, aria, value, onChange, parse, show, min = 0 }) {
   useEffect(() => { if (!editing) setText(show(value)) }, [value, editing, show])
   return (
     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ color: C.muted, fontSize: 12 }}>{label}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
       <input type="text" aria-label={aria} value={text} className="st-field" style={fieldBox(true)}
         onFocus={e => { setEditing(true); e.target.select() }}
         onChange={e => { setText(e.target.value); const v = parse(e.target.value); if (v != null && v >= min) onChange(v) }}
@@ -89,8 +90,8 @@ export function PlaceColumnGrid() {
       onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && g.cols.length) place() }}
       style={{ position: 'absolute', zIndex: 200, left: '50%', top: 80, transform: 'translateX(-50%)', width: 300, borderRadius: 14, background: C.island, color: C.text, boxShadow: '0 12px 32px rgba(0,0,0,.28)', overflow: 'hidden', display: 'flex', flexDirection: 'column', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
       <div style={{ padding: '16px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `1px solid ${C.divider}` }}>
-        <span style={{ color: C.strong, fontSize: 15, fontWeight: 600 }}>Place column grid</span>
-        <span style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>Enter the building's grid. You can change it later in Properties.</span>
+        <span style={{ color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title }}>Place column grid</span>
+        <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>Enter the building's grid. You can change it later in Properties.</span>
       </div>
       <Sec label={<Caption>Spacing (centre to centre)</Caption>}>
         <Grid2>
@@ -100,12 +101,12 @@ export function PlaceColumnGrid() {
       </Sec>
       <Sec gap={8}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ flex: 1, color: C.text, fontSize: 13 }}>Columns on the walls</span>
+          <span style={{ flex: 1, color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>Columns on the walls</span>
           <div style={{ width: 88 }}>
             <Seg aria="Columns on the walls" value={p.walls} onChange={set('walls')} options={[{ value: true, label: 'Yes' }, { value: false, label: 'No' }]} />
           </div>
         </div>
-        <span data-walls-note style={{ color: C.muted, fontSize: 12, lineHeight: 1.45 }}>{p.walls ? 'Wall columns sit fully inside, face against the wall.' : 'Centred: equal end bays, no columns on the walls.'}</span>
+        <span data-walls-note style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45 }}>{p.walls ? 'Wall columns sit fully inside, face against the wall.' : 'Centred: equal end bays, no columns on the walls.'}</span>
       </Sec>
       <Sec label={<Caption>Column size</Caption>}>
         <Grid2>
@@ -118,8 +119,8 @@ export function PlaceColumnGrid() {
           <polygon points={poly.map(q => `${q.x},${q.y}`).join(' ')} fill="#FFFFFF" />
           {g.cols.map((c, i) => <rect key={i} data-preview-column="" x={c.x + c.w / 2 - 2 / k} y={c.y + c.h / 2 - 2 / k} width={4 / k} height={4 / k} fill={COLUMN} />)}
         </svg>
-        <span data-place-count style={{ color: C.icon, fontSize: 13 }}>{count}</span>
-        {!g.cols.length && <span role="alert" style={{ color: C.muted, fontSize: 12 }}>No column inside the building — check the values.</span>}
+        <span data-place-count style={{ color: C.icon, fontSize: T_FS.value, fontWeight: T_FW.value }}>{count}</span>
+        {!g.cols.length && <span role="alert" style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>No column inside the building — check the values.</span>}
       </div>
       <div style={{ padding: 12, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Btn kind="inset" onClick={closePlaceGrid} style={{ height: 30, color: C.icon }}>Cancel</Btn>

@@ -5,6 +5,7 @@ import { useCanvasStore } from '../../store/useCanvasStore'
 import { useLayoutCheck, goToIssue, exportAnyway, showIssues, remindersLabel } from '../../utils/layoutCheck'
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 import { openSetup } from '../../utils/project'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* "Check layout" (utils/layoutCheck.js): the last check's problems, grouped
    ERRORS / WARNINGS. Clicking one selects its object(s) and zooms to the spot. REMINDERS (something the project
@@ -13,10 +14,10 @@ import { openSetup } from '../../utils/project'
 
 const head = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 13px 6px' }
 const title = { fontFamily: 'var(--font-display)', fontSize: 'var(--fs-xs)', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text3)' }
-const group = (color) => ({ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 13px 4px', fontSize: 11, fontWeight: 600, color, letterSpacing: '0.04em' })
+const group = (color) => ({ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 13px 4px', fontSize: T_FS.label, fontWeight: T_FW.label, color, letterSpacing: '0.04em' })
 const itemBtn = {
   display: 'block', width: '100%', textAlign: 'left', padding: '6px 13px 6px 31px', border: 'none', background: 'transparent',
-  cursor: 'pointer', fontSize: 12, lineHeight: 1.35, color: 'var(--text)', fontFamily: 'var(--font-ui)',
+  cursor: 'pointer', fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.35, color: 'var(--text)', fontFamily: 'var(--font-ui)',
 }
 
 function Group({ label, items, color, Icon }) {
@@ -51,7 +52,7 @@ export function LayoutCheckPanel() {
           <X size={14} strokeWidth={1.5} absoluteStrokeWidth />
         </button>
       </div>
-      {none && <div style={{ padding: '4px 13px 6px', fontSize: 12, color: 'var(--text2)' }}>{remindersLabel(result) || 'No issues found.'}</div>}
+      {none && <div style={{ padding: '4px 13px 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: 'var(--text2)' }}>{remindersLabel(result) || 'No issues found.'}</div>}
       <Group label="Errors" items={result.errors} color="var(--red, #C0392B)" Icon={OctagonAlert} />
       <Group label="Warnings" items={result.warnings} color="var(--amber, #B87309)" Icon={TriangleAlert} />
       {!!result.reminders?.length && (
@@ -74,7 +75,7 @@ export function LayoutCheckPanel() {
 /* PDF export with errors: asked, never blocked. */
 /* THEME.md overlay: dimmed backdrop, white box, 1px line, radius 2; X, Esc and a click outside close it (nothing
    exported, the result stays for the top bar's count). */
-const dlgBtn = { height: 36, padding: '0 14px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: 14, fontWeight: 500 }
+const dlgBtn = { height: 36, padding: '0 14px', borderRadius: 2, cursor: 'pointer', fontFamily: 'var(--font-ui)', fontSize: T_FS.button, fontWeight: T_FW.button }
 export function ExportCheckDialog({ onExport }) {
   const ask = useLayoutCheck(s => s.askExport)
   const close = () => useLayoutCheck.setState({ askExport: null })
@@ -93,13 +94,13 @@ export function ExportCheckDialog({ onExport }) {
       <div role="alertdialog" aria-modal="true" aria-label="Export anyway?" aria-labelledby="export-ask-title"
         style={{ width: 400, maxWidth: '100%', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 2, fontFamily: 'var(--font-ui)', color: 'var(--ink)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', borderBottom: '1px solid var(--line)' }}>
-          <span id="export-ask-title" style={{ fontSize: 15, fontWeight: 600 }}>Export with errors</span>
+          <span id="export-ask-title" style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Export with errors</span>
           <button type="button" aria-label="Close" title="Close (Esc)" onClick={close}
             style={{ width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', borderRadius: 2, background: 'transparent', color: 'var(--steel)', cursor: 'pointer' }}>
             <Icon name="Close" size={16} color="currentColor" />
           </button>
         </div>
-        <div style={{ padding: '16px', fontSize: 14, lineHeight: 1.5 }}>{n} error{n === 1 ? '' : 's'} found. Export anyway?</div>
+        <div style={{ padding: '16px', fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.5 }}>{n} error{n === 1 ? '' : 's'} found. Export anyway?</div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', padding: '0 16px 16px' }}>
           <button type="button" onClick={showIssues}
             style={{ ...dlgBtn, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)' }}>

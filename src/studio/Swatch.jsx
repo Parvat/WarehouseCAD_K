@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react'
 import { B } from './barParts'
 import { Popover } from './Popover'
 import { DRAW_COLORS } from '../utils/drawTool'
+import { T_FS, T_FW } from './type.js'
 
 const HATCH = 'repeating-linear-gradient(45deg, #5A615C 0 2px, transparent 2px 5px)'
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
@@ -35,7 +36,7 @@ export function ColourPop({ anchor, label, value, onPick, none = false, onClose 
         {none && cell(null, !value, 'None')}
         {DRAW_COLORS.map(c => cell(c, same(value, c), c))}
       </div>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: B.muted, cursor: 'pointer' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: T_FS.label, fontWeight: T_FW.label, color: B.muted, cursor: 'pointer' }}>
         <input type="color" aria-label={label + ' (any colour)'} value={/^#[0-9a-f]{6}$/i.test(value || '') ? value : '#1F2321'} onChange={e => onPick(e.target.value)}
           style={{ width: 22, height: 22, padding: 0, border: 0, background: 'transparent', cursor: 'pointer' }} />
         Any colour

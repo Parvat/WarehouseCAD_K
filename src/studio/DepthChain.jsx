@@ -19,6 +19,7 @@ import { Inches } from './LaneCard'
 import { useUnits, showLengthAs } from '../utils/units'
 import { chainRuleError, chainIssues, chainSpans, chainEdit, chainTotal, isUpright, PART_WORDS, CHAIN_DEFAULTS } from '../racks/depthChain'
 import { usePbDefaults, savePbDefaults, markHintSeen } from '../racks/pbDefaults'
+import { T_FS, T_FW } from './type.js'
 
 const r2 = (v) => Math.round(v * 100) / 100
 const BLUE = '#8AB4FF'
@@ -47,8 +48,8 @@ function Chip({ sp, i, onOpen, onDrop, fmt }) {
         background: auto ? '#4A3A20' : C.separator, color: auto ? '#F2C77A' : C.strong,
         outline: over ? `1px solid ${BLUE}` : 'none',
       }}>
-      <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{PART_WORDS[sp.t]}{sp.t === 'mono' ? '' : ' ' + fmt(sp.in)}</span>
-      <span style={{ fontSize: 11, color: auto ? '#C9A35A' : C.muted }}>{auto ? 'auto' : sp.letters || ' '}</span>
+      <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap' }}>{PART_WORDS[sp.t]}{sp.t === 'mono' ? '' : ' ' + fmt(sp.in)}</span>
+      <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: auto ? '#C9A35A' : C.muted }}>{auto ? 'auto' : sp.letters || ' '}</span>
     </button>
   )
 }
@@ -80,7 +81,7 @@ function ChipBox({ anchor, parts, i, onApply, onClose, frameIn }) {
 
 /** A row under the chips: its words on the left, its value on the right. */
 const Line = ({ label, children, ok, aria }) => (
-  <div data-chain-line={aria} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+  <div data-chain-line={aria} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: T_FS.value, fontWeight: T_FW.value }}>
     <span style={{ color: C.text }}>{label}</span>
     <span style={{ color: C.strong, display: 'flex', alignItems: 'center', gap: 6, textAlign: 'right' }}>{children}{ok != null && <span aria-label={ok ? 'adds up' : 'does not add up'} style={{ color: ok ? C.strong : '#F2C77A' }}>{ok ? '✓' : '!'}</span>}</span>
   </div>
@@ -113,7 +114,7 @@ export function DepthChainSec({ obj, s, set }) {
   const add = (t) => apply(chainEdit.add(parts, t, { frameIn: s.frameDIn, spacerIn: s.maxSpacerIn }))
   const addBtn = (t, label) => (
     <button type="button" className="st-hov" aria-label={`Add ${label.toLowerCase()}`} data-chain-add={t} onClick={() => add(t)}
-      style={{ height: 28, padding: '0 8px', border: `1px dashed ${C.faint}`, borderRadius: 7, background: 'transparent', color: BLUE, fontSize: 12, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ {label}</button>
+      style={{ height: 28, padding: '0 8px', border: `1px dashed ${C.faint}`, borderRadius: 7, background: 'transparent', color: BLUE, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', whiteSpace: 'nowrap' }}>+ {label}</button>
   )
   return (
     <Sec aria-label="Depth layout" gap={10} data-depth-chain>
@@ -131,13 +132,13 @@ export function DepthChainSec({ obj, s, set }) {
       {draft && (
         <Note level="error" data-chain-rule role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span>{draft.error} Not applied.</span>
-          <span><Btn kind="ghost" aria-label="Discard the chain" onClick={() => setDraft(null)} style={{ height: 26, fontSize: 12, padding: '0 10px' }}>Discard</Btn></span>
+          <span><Btn kind="ghost" aria-label="Discard the chain" onClick={() => setDraft(null)} style={{ height: 26, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '0 10px' }}>Discard</Btn></span>
         </Note>
       )}
       <Line label="Total depth" aria="total" ok={okTotal}>{`${fmt(total)} ${okTotal ? '=' : '≠'} ${s.deep} × ${fmt(s.palletDIn)} pallets`}</Line>
       <Line label="Longest spacer" aria="spacer" ok={longest ? okSpacer : null}>{longest ? `${fmt(longest)} · max ${fmt(s.maxSpacerIn)}` : 'none'}</Line>
       <Line label="Beams at" aria="beams-words">{allOn ? `every upright line (${lines[0]}–${lines[lines.length - 1]})` : lines.filter(l => !s.beamsOff.includes(l)).join(', ') || 'no line'}</Line>
-      <div data-chain-line="beams" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, marginTop: -4 }}>
+      <div data-chain-line="beams" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: T_FS.value, fontWeight: T_FW.value, marginTop: -4 }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {lines.map(l => {
             const on = !s.beamsOff.includes(l)
@@ -145,7 +146,7 @@ export function DepthChainSec({ obj, s, set }) {
               <button key={l} type="button" className="st-hov" aria-label={`Beams at ${l}`} aria-pressed={on} data-beam-line={l}
                 title={on ? `Line ${l} carries a beam at every level — click to take them off` : `No beams at line ${l} — click to put them back`}
                 onClick={() => set({ beamsOff: on ? [...s.beamsOff, l] : s.beamsOff.filter(x => x !== l) })}
-                style={{ height: 22, minWidth: 30, padding: '0 5px', border: 0, borderRadius: 5, background: on ? C.active : 'transparent', color: on ? C.strong : C.faint, fontSize: 12, cursor: 'pointer', textDecoration: on ? 'none' : 'line-through' }}>{l}{on ? ' ✓' : ''}</button>
+                style={{ height: 22, minWidth: 30, padding: '0 5px', border: 0, borderRadius: 5, background: on ? C.active : 'transparent', color: on ? C.strong : C.faint, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', textDecoration: on ? 'none' : 'line-through' }}>{l}{on ? ' ✓' : ''}</button>
             )
           })}
         </span>
@@ -154,7 +155,7 @@ export function DepthChainSec({ obj, s, set }) {
       {issues.map(it => (
         <Note key={it.code} level="warning" data-chain-issue={it.code} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span>{`${it.text} Fix: ${it.fix}.`}</span>
-          {it.code === 'target' && <span><Btn kind="ghost" aria-label="Rebuild chain" data-chain-rebuild onClick={() => set({ rebuildChain: true })} style={{ height: 26, fontSize: 12, padding: '0 10px', color: '#F2C77A' }}>Rebuild chain</Btn></span>}
+          {it.code === 'target' && <span><Btn kind="ghost" aria-label="Rebuild chain" data-chain-rebuild onClick={() => set({ rebuildChain: true })} style={{ height: 26, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '0 10px', color: '#F2C77A' }}>Rebuild chain</Btn></span>}
         </Note>
       ))}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'end', gap: 10 }}>
@@ -164,7 +165,7 @@ export function DepthChainSec({ obj, s, set }) {
         <Field label="Max deep" title="The most pallets deep a push-back may be (2 to 20)"><NumInput aria="Max deep" value={s.maxDeep} min={2} step={1} onCommit={v => { if (v >= 2) set({ maxDeep: v }) }} /></Field>
       </div>
       <button type="button" data-chain-default aria-label="Use as default for new push-backs" onClick={() => { savePbDefaults({ frameIn: s.frameDIn, maxSpacerIn: s.maxSpacerIn, maxDeep: s.maxDeep, pattern: s.chain }); setSaved(true) }}
-        style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', color: BLUE, fontSize: 13, cursor: 'pointer' }}>
+        style={{ alignSelf: 'flex-start', padding: 0, border: 0, background: 'transparent', color: BLUE, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>
         {saved ? 'Saved — new push-backs use this chain' : 'Use as default for new push-backs'}</button>
       {showHint && <span data-chain-hint style={{ display: "contents" }}><Hint>{`Using ${r2(s.frameDIn)} in frames and ${r2(s.maxSpacerIn)} in max spacer. Change and click Use as default.`}</Hint></span>}
       <Hint>Click a chip to change its depth or delete it. Drag to reorder.</Hint>

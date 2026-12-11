@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { PALETTE_COLORS } from '../../constants'
 import { Icon } from '../../studio/Icon'
 import { C, MONO, SecLabel, Hint, Seg, Row, Toggle, fieldBox } from '../../studio/cardParts'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* Fill & stroke — a body for the card's "More" fold. */
 export function ColorBody() {
@@ -132,11 +133,11 @@ export function ColorBody() {
           }}>
           {chip}
           <span style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:1 }}>
-            <span style={{ fontSize:13, color:C.text }}>
+            <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color:C.text }}>
               {noFill ? 'Stroke only' : 'Fill & stroke'}
             </span>
             <span style={{
-              fontSize:12, fontFamily:MONO, color:C.muted,
+              fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily:MONO, color:C.muted,
               overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
             }}>
               {noFill ? (strokeColor || '').toUpperCase() : `${(fillColor || '').toUpperCase()} · ${opacity}%`}
@@ -156,7 +157,7 @@ export function ColorBody() {
             background:C.island, border:`1px solid ${C.separator}`,
             borderRadius:8, boxShadow:'0 8px 24px rgba(15,18,16,.18)',
             padding:12, display:'flex', flexDirection:'column', gap:10,
-            color:C.text, fontFamily:"'Plus Jakarta Sans', system-ui, sans-serif", fontSize:13,
+            color:C.text, fontFamily:"'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value,
           }}>
 
             {/* Which channel am I editing */}
@@ -200,11 +201,11 @@ export function ColorBody() {
 
             {/* Opacity */}
             <div style={{ display:'flex', alignItems:'center', gap:10, minWidth:0 }}>
-              <span style={{ fontSize:12, color:C.muted, width:52, flexShrink:0 }}>Opacity</span>
+              <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color:C.muted, width:52, flexShrink:0 }}>Opacity</span>
               <input type="range" min="0" max="100" value={opacity}
                 onChange={e => setOpacity(Number(e.target.value))}
                 style={{ flex:1, minWidth:0, accentColor:C.accent, height:4 }} />
-              <span style={{ fontSize:12, fontFamily:MONO, color:C.strong, width:36, textAlign:'right' }}>{opacity}%</span>
+              <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily:MONO, color:C.strong, width:36, textAlign:'right' }}>{opacity}%</span>
             </div>
 
             <div style={{ height:1, background:C.divider, margin:'4px 0' }} />
@@ -212,8 +213,8 @@ export function ColorBody() {
             {/* Transparent fill */}
             <Row label={
               <span style={{ display:'flex', flexDirection:'column', gap:1 }}>
-                <span style={{ fontSize:13, color:C.text }}>Transparent fill</span>
-                <span style={{ fontSize:12, color:C.muted }}>Stroke only</span>
+                <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color:C.text }}>Transparent fill</span>
+                <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color:C.muted }}>Stroke only</span>
               </span>
             }>
               <Toggle on={noFill} onClick={() => toggleNoFill(!noFill)} label="Transparent fill" />

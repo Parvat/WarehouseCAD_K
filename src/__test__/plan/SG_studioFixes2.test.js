@@ -155,7 +155,7 @@ describe.each(['horizontal', 'vertical'])('SG-3 — the sheet\'s draft and save,
   it('SG-sheet-row: the row shows the elevation, "Editing · N bays" in mint, ✕ Cancel and a 24h Save, the hint under it; Esc cancels — and never also clears the plan\'s selection', () => {
     const row = between(read('components/Elevations/ElevationsTab.jsx'), 'function SheetRow(', '/* the editor\'s small fields')
     expect(row).toMatch(/height: 48, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 10px', borderRadius: 8, background: C\.active/)
-    expect(row).toMatch(/color: C\.accent, fontSize: 12 \}\}>Editing · <span style=\{\{ fontFamily: MONO \}\}>\{bays\}<\/span> bays/)
+    expect(row).toMatch(/color: C\.accent, fontSize: T_FS\.value, fontWeight: T_FW\.value \}\}>Editing · <span style=\{\{ fontFamily: MONO \}\}>\{bays\}<\/span> bays/)
     expect(row).toMatch(/aria-label="Cancel" title="Cancel \(Esc\)" onClick=\{cancelEdit\}/)
     expect(row).toMatch(/onClick=\{\(\) => saveTyped\(store\)\} style=\{\{ height: 24, padding: '0 10px'/)
     expect(row).toMatch(/Drag a beam to move it\. Click a blue value to type it\. Esc cancels\./)
@@ -180,7 +180,7 @@ describe('SG-4 / SG-5 — Full edit and C3', () => {
     expect([ed().id, !!ed().sheet]).toEqual([id, false])
     const tab = read('components/Elevations/ElevationsTab.jsx')
     expect(between(tab, 'function RowMenu(', 'export function ElevationsTab(')).toMatch(/\{item\('Full edit', \(\) => startFull\(store, t\.id\)\)\}\s+<label/)
-    expect(tab).toMatch(/\{e\.id \? <>Edit elevation <span style=\{\{ color: C\.muted, fontWeight: 400 \}\}>· <span style=\{\{ fontFamily: MONO \}\}>\{bays\}<\/span> bays<\/span><\/> : 'New elevation'\}/)
+    expect(tab).toMatch(/\{e\.id \? <>Edit elevation <span style=\{\{ color: C\.muted, fontWeight: T_FW\.value \}\}>· <span style=\{\{ fontFamily: MONO \}\}>\{bays\}<\/span> bays<\/span><\/> : 'New elevation'\}/)
   })
   it('SG-typed: C3\'s ceiling and pallet are typed — the project\'s entry with those values when there is one, else Save adds one (the ceiling named by its height, its sprinklers at it; the pallet depth×width) — one undo step', () => {
     T_.startNew(store)

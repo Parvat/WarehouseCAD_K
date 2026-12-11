@@ -1,6 +1,7 @@
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { setLayer } from '../../utils/layers'
 import { C, SecLabel, Toggle, IconBtn } from '../../studio/cardParts'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* The eight standard layers (utils/layers.js), each with a visibility switch and a padlock.
    Hidden: not drawn, not pickable, not in the PDF. Locked: drawn and printed,
@@ -19,7 +20,7 @@ export function LayerBody() {
             <div key={layer.id} data-layer={layer.id} className="st-hov"
               style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 30, minWidth: 0, padding: '0 2px 0 8px', borderRadius: 6 }}>
               <span style={{
-                flex: 1, minWidth: 0, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                flex: 1, minWidth: 0, fontSize: T_FS.value, fontWeight: T_FW.value, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                 color: hidden ? C.faint : C.text,
               }}>
                 {layer.name}

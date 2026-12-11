@@ -49,7 +49,7 @@ function DrawnStyleFields({ obj }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {/* (d1-polish) 1 2 3 4 6 8 px as line pictures (the bar's dropdown) */}
           <WidthPick value={obj.strokeWidth || 2} onPick={(w) => set({ strokeWidth: w })} />
-          <span style={{ fontSize: 12, color: C.muted, fontFamily: MONO }}>{obj.strokeWidth || 2} px</span>
+          <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: C.muted, fontFamily: MONO }}>{obj.strokeWidth || 2} px</span>
         </div>
       </Field>
       <Field label="Line">
@@ -154,8 +154,8 @@ function DrawnSizeFields({ obj, gridSize }) {
       {/* (d1-bar) no W and H: a polyline is edited by its points and sides, never scaled as a box */}
       {m && obj.closed && (
         <Grid2>
-          <Field label="Area"><span data-poly-area style={{ fontFamily: MONO, color: C.strong, fontSize: 12 }}>{m.area == null ? '—' : sqft(m.area)}</span></Field>
-          <Field label="Perimeter"><span data-poly-perimeter style={{ fontFamily: MONO, color: C.strong, fontSize: 12 }}>{pxToFtIn(m.perimeter, gridSize)}</span></Field>
+          <Field label="Area"><span data-poly-area style={{ fontFamily: MONO, color: C.strong, fontSize: T_FS.value, fontWeight: T_FW.value }}>{m.area == null ? '—' : sqft(m.area)}</span></Field>
+          <Field label="Perimeter"><span data-poly-perimeter style={{ fontFamily: MONO, color: C.strong, fontSize: T_FS.value, fontWeight: T_FW.value }}>{pxToFtIn(m.perimeter, gridSize)}</span></Field>
         </Grid2>
       )}
       {m && obj.closed && m.crossing && <Note>Its sides cross — no area.</Note>}
@@ -207,6 +207,7 @@ import { BuildingStorage, BuildingSummary } from '../../studio/summaryCards'
 import { LayoutSummary, SectionSummary, LineSummary, BaySummary, SelectionSummary, SummaryFold } from '../../studio/summaryCards'
 import { useRowGroup, groupRowsNow } from '../../utils/rowGroupTool'
 import { sizeUpdate, setBuildingSize } from '../../utils/buildingSize'
+import { T_FS, T_FW } from '../../studio/type.js'
 import { SetupField } from '../../studio/SetupField'   // (bom-setups) a shelving run's BOM setup
 import { Head, Sec, Grid2, Field, InlineField, TextInput, NumInput, SelectField, StaticField, Row, ToggleRow, Seg, Btn,
   IconBtn, Note, Hint, SecLabel, Fold, C, MONO, LockedFields } from '../../studio/cardParts'
@@ -341,7 +342,7 @@ function ObjectActions({ obj }) {
 function ObjectActionsBody({ obj }) {
   const locked = useLocked(obj)
   const { deleteSelected, bringForward, sendBackward, bringToFront, sendToBack } = useCanvasStore(useShallow(s => ({ deleteSelected: s.deleteSelected, bringForward: s.bringForward, sendBackward: s.sendBackward, bringToFront: s.bringToFront, sendToBack: s.sendToBack })))
-  const small = { height: 28, padding: '0 8px', fontSize: 12 }
+  const small = { height: 28, padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value }
   const column = useColumnPick(s => s.pick?.gridId === obj.id)
   return (
     <>
@@ -699,8 +700,8 @@ function BuildingFields({ obj, up, commit, gridSize, updateObject }) {
       </Field>
       <input type="range" min={0.25} max={2} step={0.25} value={wallT} aria-label="Wall thickness slider" onChange={e => setWall(Number(e.target.value))} style={{ accentColor: C.accent, width: '100%' }} />
       <ToggleRow label="Show clear interior dim" on={!!obj.showWallLabel} onClick={() => up('showWallLabel', !(obj.showWallLabel ?? false))} />
-      <Row label={<span style={{ color: C.muted, fontSize: 12 }}>Area</span>}>
-        <span style={{ fontFamily: MONO, fontSize: 12, color: C.strong }}>{Math.round(wFt * hFt).toLocaleString()} sq ft <span style={{ color: C.faint }}>({(wFt * hFt / 43560).toFixed(3)} ac)</span></span>
+      <Row label={<span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Area</span>}>
+        <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.strong }}>{Math.round(wFt * hFt).toLocaleString()} sq ft <span style={{ color: C.faint }}>({(wFt * hFt / 43560).toFixed(3)} ac)</span></span>
       </Row>
     </>
   )
@@ -733,7 +734,7 @@ function ShelvingFields({ obj, gridSize }) {
   // (lane-fixes 5) the units a zone or a rack covers (a red X each) come off usable
   const objects = useCanvasStore(s => s.objects), { profile } = useColumnCheck()   // the plan's truck: its face X marks too
   const use = shelvingUsable(objects, obj, gridSize, profile)
-  const tag = (v, list) => (isStandard(v, list) ? null : <span data-custom-size style={{ fontSize: 11, color: C.faint, marginLeft: 6 }}>Custom</span>)
+  const tag = (v, list) => (isStandard(v, list) ? null : <span data-custom-size style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: C.faint, marginLeft: 6 }}>Custom</span>)
   return (
     <div data-shelving-fields style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <Grid2>
@@ -751,7 +752,7 @@ function ShelvingFields({ obj, gridSize }) {
         <Field label="Height (in)"><Inches value={heightIn} aria="Height (in)" options={SHELF_HEIGHT_IN} onCommit={v => { if (v > 0) set({ heightIn: v }) }} /></Field>
       </Grid2>
       <ToggleRow label="Back-to-back" aria="Back-to-back" on={backToBack} onClick={() => set(backToBackChange(obj, !backToBack, gridSize))} />
-      <div data-shelving-usable={use.usable} style={{ fontSize: 12, color: use.lost ? C.text : C.muted }}>
+      <div data-shelving-usable={use.usable} style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: use.lost ? C.text : C.muted }}>
         {`${use.usable} of ${use.units} unit${use.units === 1 ? '' : 's'} usable`}{use.lost ? ` · ${use.lost} lost` : ''}
       </div>
       {/* (bom-setups) its BOM setup */}
@@ -784,7 +785,7 @@ function TextFields({ obj, up, commit }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontFamily: MONO, color: C.strong, minWidth: 34 }}>{(obj.rotation || 0)}°</span>
           <button type="button" aria-label="Rotate text 90°" title="Rotate 90°" onClick={() => rotateTexts(useCanvasStore, [obj.id])}
-            style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, fontSize: 12, cursor: 'pointer', background: C.inset || 'rgba(255,255,255,0.06)', color: C.strong }}>Rotate 90°</button>
+            style={{ height: 26, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: C.inset || 'rgba(255,255,255,0.06)', color: C.strong }}>Rotate 90°</button>
         </div>
       </Field>
       <Field label="Align">

@@ -50,6 +50,7 @@ import { useColumnMove } from '../utils/columnMove'
 import { Icon, hasIcon } from './Icon'
 import { copySelection, addBayTo, removeBayFrom, rotateQuarter, duplicateSelection, deleteSelection, cutSelection, pasteHere, groupSelectedRows, pickLibraryItem } from './selectionActions'
 import { dimReach } from '../render/buildingDims'
+import { T_FS, T_FW } from './type.js'
 
 /* ── The selection bar (STUDIO.md §1, §6; design/studio/Studio.dc.html C1 and C6) ──────────────────────────────────
    A dark pill (radius 12) floating just above the selection — never over it: below it when there is no room above
@@ -310,7 +311,7 @@ function RowsCount({ ids }) {
   const ledger = useBayLedger(objects, gridSize)
   const f = useMemo(() => rowsFigure(objects, ids, gridSize, ledger, elevations), [objects, ids.join('|'), gridSize, ledger, elevations])   // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <span aria-label="Rows selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: 12, color: B.muted }}>
+    <span aria-label="Rows selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>
       <span style={{ fontFamily: MONO, color: B.text }}>{f.rows}</span> rows · <span style={{ fontFamily: MONO, color: B.text }}>{f.positions.toLocaleString('en-US')}</span> positions
     </span>
   )
@@ -348,7 +349,7 @@ function MixedBar({ objs }) {
   const st = store.getState(), layers = useCanvasStore(s => s.layers), locked = objs.every(o => isLockedIn(layers, o))
   return (
     <>
-      <span aria-label="Items selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: 12, color: B.muted }}>
+      <span aria-label="Items selected" data-bar-count style={{ padding: '0 8px 0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>
         <span style={{ fontFamily: MONO, color: B.text }}>{objs.length}</span> selected
       </span>
       <Sep />
@@ -410,11 +411,11 @@ function ZoneCovers({ obj }) {
   const geo = zoneGeo(obj)
   useLayoutEffect(() => { if (kept && kept !== geo) useZoneKeep.setState({ [obj.id]: undefined }) }, [kept, geo, obj.id])
   if (!names.length || kept === geo) return null
-  const btn = { height: 28, padding: '0 10px', border: 0, borderRadius: 7, fontSize: 12, flexShrink: 0, cursor: 'pointer' }
+  const btn = { height: 28, padding: '0 10px', border: 0, borderRadius: 7, fontSize: T_FS.value, fontWeight: T_FW.value, flexShrink: 0, cursor: 'pointer' }
   return (
     <>
       <Sep />
-      <span data-zone-covers style={{ padding: '0 6px', fontSize: 12, color: '#F2B8B0', whiteSpace: 'nowrap' }}>Covers {names.join(', ')}</span>
+      <span data-zone-covers style={{ padding: '0 6px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#F2B8B0', whiteSpace: 'nowrap' }}>Covers {names.join(', ')}</span>
       <button type="button" style={{ ...btn, background: '#C0392B', color: '#FFFFFF' }} onClick={() => removeZoneRacks(store, obj.id)}>Remove racks</button>
       <button type="button" style={{ ...btn, background: 'transparent', color: B.text }} onClick={() => useZoneKeep.setState({ [obj.id]: zoneGeo(obj) })}>Keep</button>
     </>
@@ -444,7 +445,7 @@ function ZoneBar({ obj }) {
 }
 
 /** A text toggle in a bar (Show clearances): pressed = active fill + accent. */
-const toggleBtn = (on) => ({ height: 32, padding: '0 10px', border: 0, borderRadius: 8, fontSize: 12, background: on ? B.active : 'transparent', color: on ? B.accent : B.text, flexShrink: 0 })
+const toggleBtn = (on) => ({ height: 32, padding: '0 10px', border: 0, borderRadius: 8, fontSize: T_FS.value, fontWeight: T_FW.value, background: on ? B.active : 'transparent', color: on ? B.accent : B.text, flexShrink: 0 })
 
 /** The bar's one faint hint line per state (STUDIO.md §6): rows, bays; none else (the Row group's is in its mode bar; a
  *  column has no bar — col-grid round). */
@@ -473,24 +474,24 @@ function ColumnBar() {
       const v = parseLength(spText) ?? parseFeet(spText); setSpText(null); if (v != null && v > 0) useColumnRepeat.setState({ spacingFt: v }) }
     const commitN = () => { const v = Math.floor(Number(String(nText ?? '').trim())); setNText(null); if (v >= 1 && v <= 200) useColumnRepeat.setState({ count: v }) }
     const keys = (commit, reset) => (e) => { e.stopPropagation(); if (e.key === 'Enter') { commit(); applyRepeat(store) } if (e.key === 'Escape') { reset(null); closeRepeat() } }
-    const box = { height: 28, width: 56, padding: '0 8px', borderRadius: 6, background: B.active, fontFamily: MONO, fontSize: 12, color: B.accent, border: 0, boxSizing: 'border-box', textAlign: 'center' }
+    const box = { height: 28, width: 56, padding: '0 8px', borderRadius: 6, background: B.active, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.accent, border: 0, boxSizing: 'border-box', textAlign: 'center' }
     return (
       <>
-        <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Repeat</span>
+        <span style={{ padding: '0 6px 0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>Repeat</span>
         <Seg aria="Repeat direction" options={Object.entries(DIRS).map(([k, d]) => ({ value: k, label: d.label, aria: d.name, title: d.name, on: rep.dir === k, onClick: () => useColumnRepeat.setState({ dir: k, spacingFt: null }) }))} />
-        <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Spacing</span>
+        <span style={{ padding: '0 4px 0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>Spacing</span>
         <input aria-label="Repeat spacing (ft)" className="st-field" style={{ ...box, width: 76 }} value={spText ?? ft(sp)} onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(commitSp, setSpText)} />
-        <span style={{ padding: '0 4px 0 8px', fontSize: 12, color: B.muted }}>Count</span>
+        <span style={{ padding: '0 4px 0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>Count</span>
         <input aria-label="Repeat count" className="st-field" style={{ ...box, width: 44 }} value={nText ?? String(rep.count)} onChange={e => setNText(e.target.value)} onBlur={commitN} onKeyDown={keys(commitN, setNText)} />
         <Sep />
-        <button type="button" aria-label="Done" title="Place the copies (Enter)" onClick={() => applyRepeat(store)} style={{ height: 32, padding: '0 12px', border: 0, borderRadius: 8, fontSize: 12, background: B.active, color: B.accent }}>Done</button>
+        <button type="button" aria-label="Done" title="Place the copies (Enter)" onClick={() => applyRepeat(store)} style={{ height: 32, padding: '0 12px', border: 0, borderRadius: 8, fontSize: T_FS.value, fontWeight: T_FW.value, background: B.active, color: B.accent }}>Done</button>
         <IconBtn name="Close" label="Cancel repeat" title="Cancel (Esc)" onClick={closeRepeat} />
       </>
     )
   }
   return (
     <>
-      <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Select</span>
+      <span style={{ padding: '0 6px 0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>Select</span>
       <Seg aria="Select columns" options={[
         { value: 'column', label: 'Column', title: 'This column', on: level === 'column', onClick: () => selectLevel(store, 'column') },
         { value: 'row', label: 'Row ↔', aria: 'Row', title: 'Every column in this row', on: level === 'row', onClick: () => selectLevel(store, 'row') },
@@ -500,7 +501,7 @@ function ColumnBar() {
       <Sep />
       {level !== 'grid' && <button type="button" aria-label="Repeat" title="Repeat — copies down, up, left or right" onClick={openRepeat} style={toggleBtn(false)}>Repeat</button>}
       {level !== 'column' && <>
-      <span style={{ padding: '0 6px 0 8px', fontSize: 12, color: B.muted }}>Move</span>
+      <span style={{ padding: '0 6px 0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: B.muted }}>Move</span>
       <Seg aria="Move column lines" options={[
         { value: 'line', label: 'This line', title: 'A column, a line or a bay length moves only that line: every other line stays', on: mode === 'line', onClick: () => setMode('line') },
         { value: 'after', label: 'All after', title: 'It moves that line and every line past it, keeping their spacing', on: mode === 'after', onClick: () => setMode('after') },
@@ -537,11 +538,11 @@ function BuildingBar({ obj }) {
   const clear = projectOf(T)?.rules?.wallClearIn
   return (
     <>
-      <span style={{ color: B.muted, fontSize: 12, padding: '0 6px 0 4px' }}>Thickness</span>
+      <span style={{ color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '0 6px 0 4px' }}>Thickness</span>
       <div role="group" aria-label="Wall thickness" style={{ display: 'flex', padding: 2, borderRadius: 6, background: B.inset }}>
         {[0.25, 0.5, 0.75, 1].map(v => (
           <button key={v} type="button" aria-pressed={wallT === v} onClick={() => setWall(v)} disabled={locked} title={locked ? 'Locked' : undefined}
-            style={{ height: 28, padding: '0 8px', border: 0, borderRadius: 6, fontFamily: MONO, fontSize: 12, background: wallT === v ? B.active : 'transparent', color: wallT === v ? B.accent : B.muted, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>{v * 12}″</button>
+            style={{ height: 28, padding: '0 8px', border: 0, borderRadius: 6, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, background: wallT === v ? B.active : 'transparent', color: wallT === v ? B.accent : B.muted, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }}>{v * 12}″</button>
         ))}
       </div>
       <Sep />
@@ -621,7 +622,7 @@ export function SelectionBar() {
         ? <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>{bar}</div>
             {/* the state's one faint hint line (11px, muted) */}
-            <div data-bar-hint style={{ fontSize: 11, color: B.muted, padding: '1px 8px 2px' }}>{hint}</div>
+            <div data-bar-hint style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: B.muted, padding: '1px 8px 2px' }}>{hint}</div>
           </>
         : bar}
     </div>

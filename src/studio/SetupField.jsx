@@ -9,6 +9,7 @@ import { useSetups, setupsOfType, setupFor, defaultOf } from '../racks/setupStor
 import { SETUP_TYPE_SET, QUOTE_WORDS } from '../racks/setups'
 import { openSetupsEditor } from './SetupsEditor'
 import { textOwnsKey } from '../utils/typing'
+import { T_FS, T_FW } from './type.js'
 
 export function SetupField({ obj }) {
   const st = useSetups()
@@ -37,7 +38,7 @@ export function SetupField({ obj }) {
         }}
         style={{ ...fieldBox(true), justifyContent: 'space-between', cursor: 'pointer', gap: 8 }}>
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{cur?.name || 'Standard'}{cur?.quote && cur.quote !== 'itemized' ? ` · ${QUOTE_WORDS[cur.quote]}` : ''}</span>
-        <span aria-hidden style={{ color: C.muted, fontSize: 9 }}>▾</span>
+        <span aria-hidden style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>▾</span>
       </button>
       {open && (
         <Popover anchor={btn.current} onClose={() => setOpen(false)} role="listbox" label="Setups" width={btn.current?.offsetWidth}
@@ -45,12 +46,12 @@ export function SetupField({ obj }) {
           {items.map((it, i) => it.edit
             ? <div key="edit" style={{ borderTop: `1px solid ${C.divider}`, marginTop: 4, paddingTop: 4 }}>
                 <div role="option" aria-selected={hi === i} data-setup-edit onMouseEnter={() => setHi(i)} onClick={() => pick(it)}
-                  style={{ height: 28, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: C.text, fontSize: 13 }}>Edit setups…</div>
+                  style={{ height: 28, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>Edit setups…</div>
               </div>
             : <div key={it.s.id} role="option" aria-selected={it.s.id === cur?.id} data-setup-option={it.s.id} onMouseEnter={() => setHi(i)} onClick={() => pick(it)}
-                style={{ height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: it.s.id === cur?.id ? C.accent : C.text, fontSize: 13 }}>
+                style={{ height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: it.s.id === cur?.id ? C.accent : C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.s.name}</span>
-                {it.s.id === def.id && <span style={{ color: C.muted, fontSize: 11 }}>Default</span>}
+                {it.s.id === def.id && <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>Default</span>}
               </div>)}
         </Popover>
       )}

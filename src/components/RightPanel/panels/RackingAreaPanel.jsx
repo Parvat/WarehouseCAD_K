@@ -6,6 +6,7 @@ import { MHE_PROFILES } from '../../../generate/columnCheck'
 import { zoneSized } from '../../../utils/floorClamp'
 import { pxToFtInCard as pxToFtIn } from '../../../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { fieldBox, Grid2, Seg, SelectField, SecLabel, Hint } from '../../../studio/cardParts'
+import { T_FS, T_FW } from '../../../studio/type.js'
 
 /* The right panel for a racking area (generate/rackingArea.js): its Racking
    settings. Changing one rebuilds the whole area with it — one undo step,
@@ -13,12 +14,12 @@ import { fieldBox, Grid2, Seg, SelectField, SecLabel, Hint } from '../../../stud
    And for a zone: its name. */
 
 const row = { display: 'flex', alignItems: 'center', gap: 8 }
-const lbl = { fontSize: 11, color: 'var(--text3)', minWidth: 64, fontFamily: 'var(--font-ui)' }
+const lbl = { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', minWidth: 64, fontFamily: 'var(--font-ui)' }
 const input = {
-  width: 64, padding: '3px 6px', borderRadius: 5, fontSize: 11, fontFamily: 'var(--font-mono)',
+  width: 64, padding: '3px 6px', borderRadius: 5, fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)',
   background: 'var(--surface3)', border: '1px solid var(--border)', color: 'var(--text)', outline: 'none',
 }
-const note = { fontSize: 11, color: 'var(--text3)', fontFamily: 'var(--font-ui)', lineHeight: 1.4 }
+const note = { fontSize: T_FS.label, fontWeight: T_FW.label, color: 'var(--text3)', fontFamily: 'var(--font-ui)', lineHeight: 1.4 }
 
 /* a caption over a control group (a div, not a <label>: a label would forward its clicks to the first button) */
 const Labeled = ({ label, children }) => (

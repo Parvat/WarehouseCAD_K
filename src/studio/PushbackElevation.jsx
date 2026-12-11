@@ -104,11 +104,11 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
   const colW = (w - 20 - 34) / Math.max(1, levels.length), longest = Math.max(3, ...ins.rows.flatMap(r => r.cells.map(c => pbInch(c.value).length)))
   const tight = narrow && colW < longest * 7 + 24, fs = narrow ? Math.max(8, Math.min(12, (colW - 6) / (longest * 0.58))) : 12
   const cell = { padding: narrow ? `6px ${tight ? 2 : 4}px` : '6px 4px', textAlign: 'right', fontSize: fs, whiteSpace: 'nowrap', borderBottom: rule, ...(narrow ? { position: 'relative' } : {}) }
-  const head = { ...cell, color: muted, fontWeight: 400, ...(narrow ? { position: 'sticky', top: 0, zIndex: 1, background: '#FFFFFF' } : {}) }
+  const head = { ...cell, color: muted, fontWeight: T_FW.value, ...(narrow ? { position: 'sticky', top: 0, zIndex: 1, background: '#FFFFFF' } : {}) }
   const Cell = (r, c) => {
     const on = ed && ed.k === r.k && ed.col === c.key
     return (
-      <td key={r.k + ':' + c.key} data-install-cell={`${r.k}:${c.key}`} data-typed={c.typed || undefined} style={{ ...cell, fontWeight: c.typed ? 700 : 400 }}>
+      <td key={r.k + ':' + c.key} data-install-cell={`${r.k}:${c.key}`} data-typed={c.typed || undefined} style={{ ...cell, fontWeight: c.typed ? T_FW.button : T_FW.value }}>
         {on
           ? <input autoFocus aria-label={`Level ${r.k + 1} ${c.key} install height`} defaultValue={pbInch(c.value)} className="st-field"
               onFocus={e => e.target.select()} onBlur={() => setEd(null)}
@@ -121,20 +121,20 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
               style={{ border: 0, padding: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 'inherit', cursor: 'text' }}>{pbInch(c.value)}</button>}
         {c.typed && !on && <button type="button" aria-label={`Reset level ${r.k + 1} ${c.label}`} title="Back to the worked height" data-install-reset
           onClick={() => commitEdit(obj, { kind: 'cell', k: r.k, col: c.key }, null, gridSize)}
-          style={{ ...(tight ? { position: 'absolute', right: 0, top: -2 } : { marginLeft: 3 }), width: 14, height: 14, padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: muted, cursor: 'pointer', fontSize: 11, lineHeight: '14px' }}>×</button>}
+          style={{ ...(tight ? { position: 'absolute', right: 0, top: -2 } : { marginLeft: 3 }), width: 14, height: 14, padding: 0, border: 0, borderRadius: 3, background: 'transparent', color: muted, cursor: 'pointer', fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: '14px' }}>×</button>}
       </td>
     )
   }
   return (
-    <div data-pb-install={narrow ? 'narrow' : 'wide'} style={{ display: 'flex', flexDirection: 'column', gap: 6, color: fg, fontSize: 12, padding: '4px 10px 10px', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
-      <span style={{ fontWeight: 700, fontSize: 12, color: fg }}>INSTALL HEIGHTS · top of beam from floor</span>
+    <div data-pb-install={narrow ? 'narrow' : 'wide'} style={{ display: 'flex', flexDirection: 'column', gap: 6, color: fg, fontSize: T_FS.value, fontWeight: T_FW.value, padding: '4px 10px 10px', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
+      <span style={{ fontWeight: T_FW.button, fontSize: T_FS.button, color: fg }}>INSTALL HEIGHTS · top of beam from floor</span>
       {narrow ? (
         <table role="table" aria-label="Install heights" style={{ borderCollapse: 'separate', borderSpacing: 0, width: '100%', tableLayout: 'fixed' }}>
-          <thead><tr><th style={{ ...head, textAlign: 'left', width: 34, fontSize: 12 }}>Line</th>{levels.map(r => <th key={r.k} style={head}>{`L${r.k + 1}`}</th>)}</tr></thead>
+          <thead><tr><th style={{ ...head, textAlign: 'left', width: 34, fontSize: T_FS.value, fontWeight: T_FW.value }}>Line</th>{levels.map(r => <th key={r.k} style={head}>{`L${r.k + 1}`}</th>)}</tr></thead>
           <tbody>
             {ins.cols.map((c, n) => (
               <tr key={c.key} data-install-line={c.key}>
-                <td style={{ ...cell, textAlign: 'left', fontSize: 12 }}>{c.label}</td>
+                <td style={{ ...cell, textAlign: 'left', fontSize: T_FS.value, fontWeight: T_FW.value }}>{c.label}</td>
                 {levels.map(r => Cell(r, { ...r.cells[n], label: c.label }))}
               </tr>
             ))}
@@ -153,8 +153,8 @@ export function InstallTable({ d, obj, narrow = false, w = 276 }) {
           </tbody>
         </table>
       )}
-      <span data-install-legend style={{ color: muted, fontSize: 11 }}>{`A = front post. Each ${narrow ? 'row' : 'column'} is one upright line; the installer hangs that level's beam in that hole. Any cell can be typed over.`}</span>
-      <span data-install-note style={{ color: muted, fontSize: 11 }}>{pbInstallNote(ins)}</span>
+      <span data-install-legend style={{ color: muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{`A = front post. Each ${narrow ? 'row' : 'column'} is one upright line; the installer hangs that level's beam in that hole. Any cell can be typed over.`}</span>
+      <span data-install-note style={{ color: muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{pbInstallNote(ins)}</span>
     </div>
   )
 }
@@ -168,7 +168,7 @@ export function PushbackNarrow({ obj, w, h }) {
   const d = useMemo(() => pbDrawing(obj, { objects, T, gridSize, view, box: { w, h: Math.max(220, h - 40 - tableH) }, fontPx: 10, ceilFontPx: paneFontPx({ w, h }) }), [obj, objects, T, gridSize, view, w, h, tableH, u])   // eslint-disable-line react-hooks/exhaustive-deps
   const seg = (v, label) => (
     <button type="button" role="tab" aria-selected={view === v} data-pb-view={v} onClick={() => setPbView(v)}
-      style={{ flex: 1, height: 26, border: 0, borderRadius: 6, background: view === v ? C.active : 'transparent', color: view === v ? C.strong : C.muted, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{label}</button>
+      style={{ flex: 1, height: 26, border: 0, borderRadius: 6, background: view === v ? C.active : 'transparent', color: view === v ? C.strong : C.muted, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer' }}>{label}</button>
   )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -223,8 +223,8 @@ export function PushbackElevationPanel() {
       style={{ position: 'fixed', left: at.left, top: at.top, width: at.w, height: at.h, zIndex: 150, background: C.island, borderRadius: 12,
         boxShadow: '0 10px 30px rgba(0,0,0,.30)', display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>
       <div style={{ height: HEAD_H, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px 0 16px', flexShrink: 0 }}>
-        <span data-pb-elevation-title style={{ flex: 1, minWidth: 0, color: C.strong, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 12, cursor: 'pointer' }}>
+        <span data-pb-elevation-title style={{ flex: 1, minWidth: 0, color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>
           Print in PDF <Toggle on={print} label="Print elevations in the PDF" onClick={() => setPbPrint(!print)} />
         </label>
         <IconBtn name="Close" label="Close elevation" onClick={closePbElevation} />
@@ -254,16 +254,16 @@ export function PushbackSheet({ obj, height = null }) {
   }, [height])
   return (
     <div aria-label="Elevations" data-pb-tab={obj.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, containerType: 'inline-size' }}>
-      <span data-pb-elevation-title style={{ margin: '0 12px', flexShrink: 0, color: C.strong, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+      <span data-pb-elevation-title style={{ margin: '0 12px', flexShrink: 0, color: C.strong, fontSize: T_FS.title, fontWeight: T_FW.title, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
       {/* (pb-round7 1) the sheet scrolls in the card (a deep rack's table is long), its scrollbar in the card's right margin */}
       <div data-pb-scroll style={{ marginLeft: 12, flex: '0 1 auto', minHeight: 0, overflowX: 'hidden', overflowY: 'auto' }}>
         <div ref={box} style={{ width: 'calc(100cqw - 24px)' }}><PushbackNarrow obj={obj} w={size.w} h={size.h} /></div>
       </div>
       <div style={{ margin: '0 12px 12px', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-        <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: 12, cursor: 'pointer' }}>
+        <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>
           Print in PDF <Toggle on={print} label="Print elevations in the PDF" onClick={() => setPbPrint(!print)} />
         </label>
-        <button type="button" className="st-hov" onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', border: 0, borderRadius: 6, background: C.inset, color: C.text, fontSize: 12, cursor: 'pointer' }}>Side by side</button>
+        <button type="button" className="st-hov" onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', border: 0, borderRadius: 6, background: C.inset, color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer' }}>Side by side</button>
       </div>
     </div>
   )
@@ -277,6 +277,7 @@ import { TYPE_NAMES } from '../racks/setups'
 import { laneSpec } from '../racks/laneEngine'
 import { rackColors } from '../render/rackFamily'
 import { BEAM_TYPES as BEAM_RACKS } from '../utils/rackTypes'
+import { T_FS, T_FW } from './type.js'
 /** The picked row: a style's key, 'beam' (a beam row was clicked), or null (none yet: the tab may show the first push-back). */
 export const usePbPick = create(() => ({ key: null }))
 /** The layout's rack styles that are not beam racks: [{ key, kind: 'pushback' | 'other', type, label, sub, rack }]. */
@@ -305,7 +306,7 @@ export function StyleRows({ styles, pickedKey }) {
         <span aria-hidden style={{ width: 10, height: 10, flexShrink: 0, borderRadius: 2, background: rackColors(st.type)?.icon || C.muted }} />
         <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.strong }}>{st.label}</span>
-          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.muted, fontSize: 12 }}>{st.sub}</span>
+          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{st.sub}</span>
         </span>
       </div>
     )
@@ -316,5 +317,5 @@ export function StyleView({ style, height }) {
   const objects = useCanvasStore(s => s.objects)
   const o = objects.find(x => x.id === style.rack.id) || style.rack
   if (style.kind === 'pushback') return <div data-style-view={style.key} style={{ marginLeft: 12, flexShrink: 0, maxHeight: height, overflowX: 'hidden', overflowY: 'auto' }}><div style={{ width: 276 }}><PushbackNarrow obj={o} w={276} h={height} /></div></div>
-  return <div data-style-view={style.key} style={{ margin: '0 12px', height: 120, borderRadius: 8, background: '#FFFFFF', color: '#767C74', fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>{style.label}: its elevation is not drawn yet.</div>
+  return <div data-style-view={style.key} style={{ margin: '0 12px', height: 120, borderRadius: 8, background: '#FFFFFF', color: '#767C74', fontSize: T_FS.value, fontWeight: T_FW.value, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, textAlign: 'center' }}>{style.label}: its elevation is not drawn yet.</div>
 }

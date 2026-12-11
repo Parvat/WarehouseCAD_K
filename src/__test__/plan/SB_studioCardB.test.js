@@ -74,7 +74,7 @@ describe('SB — the list (C2)', () => {
     expect(list).toMatch(/height: 48, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 6px 0 10px', borderRadius: 8, cursor: 'pointer', background: on \? C\.active : 'transparent'/)
     expect(list).toMatch(/const title = !t\.named && ceil\?\.name \? name\.replace\(` · \$\{ceil\.name\}`, ''\) : name/)
     expect(list).toMatch(/<span style=\{\{ fontFamily: MONO \}\}>\{counts\.get\(t\.id\) \|\| 0\}<\/span> bays/)
-    expect(list).toMatch(/background: C\.island, color: C\.accent, fontSize: 10, fontWeight: 600, letterSpacing: '\.06em'[^>]*>DEFAULT<\/span>/)
+    expect(list).toMatch(/background: C\.island, color: C\.accent, fontSize: T_FS\.label, fontWeight: T_FW\.label, letterSpacing: '\.06em'[^>]*>DEFAULT<\/span>/)
     expect(list).toMatch(/<IconBtn name="More" label=\{`\$\{name\} menu`\}/)
     expect(list).toMatch(/<Btn kind="primary" disabled=\{!canApply\}[\s\S]*opacity: canApply \? 1 : 0\.45, cursor: canApply \? 'pointer' : 'not-allowed'/)
     expect(list).toMatch(/<Btn kind="ghost" disabled=\{!pr\} onClick=\{\(\) => startNew\(store\)\}[^>]*><Plus \/>New<\/Btn>/)
@@ -103,7 +103,7 @@ describe('SB — the editor (C3)', () => {
     expect(ed).toMatch(/\[\['depthIn', 'Depth', 'in'\], \['faceIn', 'Width', 'in'\], \['heightIn', 'Height', 'in'\], \['weightLb', 'Weight', 'lb'\]\]/)
     expect(ed).toMatch(/role="group" aria-label="Rack" style=\{box\}>\s*<span style=\{caption\}>Rack<\/span>/)
     expect(ed.indexOf('aria-label="Pallet depth"') > ed.indexOf('aria-label="Rack"')).toBe(true)          // the frame warning inside the Rack box
-    expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/background: '#F2C77A', color: '#3A2E17', fontSize: 12, fontWeight: 600[\s\S]{0,120}Set to \{to\}″/)
+    expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/background: '#F2C77A', color: '#3A2E17', fontSize: T_FS\.button, fontWeight: T_FW\.button[\s\S]{0,120}Set to \{to\}″/)
     expect(ed).toMatch(/<Btn kind="ghost" onClick=\{cancelEdit\}>Cancel<\/Btn>\s*<Btn kind="primary" onClick=\{save\} style=\{\{ flex: 1 \}\}>Save elevation<\/Btn>/)
     expect(read('components/Elevations/ElevationsTab.jsx')).toMatch(/const shown = e \? \{ \.\.\.e\.draft, id: e\.id \|\| 'draft' \} : active/)   // the sheet follows the draft
   })
@@ -168,7 +168,7 @@ describe.each(['horizontal', 'vertical'])('SB — Generate / Regenerate (C4), %s
     expect(P.projectOf(st().elevations).rules.wallClearIn).toBe(pr.rules.wallClearIn)
     const card = read('components/Generate/GeneratePanel.jsx')
     expect(card).toMatch(/<select aria-label="Forklift" value=\{mhe\} disabled=\{!project\} onChange=\{e => setDraft\(d => \(\{ \.\.\.d, mhe: e\.target\.value \}\)\)\}/)
-    expect(card).toMatch(/\{mheOptions\[mhe\]\?\.label \|\| mhe\} · <span style=\{\{ fontFamily: MONO, fontSize: 12 \}\}>\{ftIn\(aisleFt\)\}<\/span><Icon name="Chevron"/)
+    expect(card).toMatch(/\{mheOptions\[mhe\]\?\.label \|\| mhe\} · <span style=\{\{ fontFamily: MONO, fontSize: T_FS\.value, fontWeight: T_FW\.value \}\}>\{ftIn\(aisleFt\)\}<\/span><Icon name="Chevron"/)
   })
 })
 

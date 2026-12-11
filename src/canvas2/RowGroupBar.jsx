@@ -11,6 +11,7 @@ import { useAreaPrompt, answerArea, answerChoice, dismissAreaNote } from '../uti
 import { FILL_TOOL, useSectionAsk, dismissSectionAsk, makeFillSection } from '../utils/fillTool'
 import { SPLIT_TOOL } from '../utils/splitTool'
 import { B, MONO, modePill, Sep, barBtn, btnClass, CloseBtn, NoticePill } from '../studio/barParts'
+import { T_FS, T_FW } from '../studio/type.js'
 
 /* The Row group's mode bar and the notices (STUDIO.md §1; design/studio/Studio.dc.html C8 and C6):
      - the Row group (utils/rowGroupTool.js; rows picked with the Row group tool, or the selection bar's Row group):
@@ -44,7 +45,7 @@ export function rowLabel(key, objects, gridSize = 40) {
 
 /** "Ask | Auto apply": one switch, both words shown, the current one filled (the bar's segmented look). */
 function AskAuto({ auto, onChange }) {
-  const seg = (on) => ({ height: 28, display: 'flex', alignItems: 'center', padding: '0 10px', borderRadius: 6, fontSize: 12, background: on ? B.active : 'transparent', color: on ? B.accent : B.muted })
+  const seg = (on) => ({ height: 28, display: 'flex', alignItems: 'center', padding: '0 10px', borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, background: on ? B.active : 'transparent', color: on ? B.accent : B.muted })
   return (
     <button type="button" role="switch" aria-checked={auto} aria-label="Auto apply"
       title={auto ? 'Auto apply: an edit to one row is applied to the others at once (one undo step)' : 'Ask: after an edit to one row, the bar asks before applying it to the others'}
@@ -72,15 +73,15 @@ function GroupBar() {
   const close = () => { clearGroup(); if (picking) useCanvasStore.getState().setActiveTool(HOME_TOOL); useCanvasStore.getState().clearSelection(); useCanvasStore.getState().setActiveWall(null) }
   return (
     <div role="toolbar" aria-label="Row group" data-mode-bar="row-group" className="st-pill" style={modePill}>
-      <span style={{ fontWeight: 600, color: B.strong }}>Row group</span>
-      <span style={{ color: B.muted, fontSize: 12 }}><span style={{ fontFamily: MONO, color: B.text }}>{keys.length}</span> row{keys.length === 1 ? '' : 's'}</span>
+      <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Row group</span>
+      <span style={{ color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}><span style={{ fontFamily: MONO, color: B.text }}>{keys.length}</span> row{keys.length === 1 ? '' : 's'}</span>
       <Sep />
       <AskAuto auto={alwaysApply} onChange={setAlwaysApply} />
       {s && (
         <span role="alertdialog" aria-label="Apply to the other rows?" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <Sep />
           {s.narrowLost > 0 && (
-            <span title={`${s.narrowLost} position${s.narrowLost === 1 ? '' : 's'} lost to narrow aisles`} style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 4, background: B.warnBg, color: B.warnFg, fontSize: 12 }}>
+            <span title={`${s.narrowLost} position${s.narrowLost === 1 ? '' : 's'} lost to narrow aisles`} style={{ height: 22, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 4, background: B.warnBg, color: B.warnFg, fontSize: T_FS.value, fontWeight: T_FW.value }}>
               <span style={{ fontFamily: MONO }}>−{s.narrowLost.toLocaleString('en-US')}</span>&nbsp;positions
             </span>
           )}
@@ -93,7 +94,7 @@ function GroupBar() {
           )}
         </span>
       )}
-      {picking && !s && <><Sep /><span data-mode-hint style={{ color: B.muted, fontSize: 12 }}>Click rows to add · click a bay to edit · Shift+click to remove</span></>}
+      {picking && !s && <><Sep /><span data-mode-hint style={{ color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Click rows to add · click a bay to edit · Shift+click to remove</span></>}
       <Sep />
       <button type="button" aria-label="Done" title="Done — end the Row group (Esc)" onClick={close} className={btnClass(true)} style={barBtn(true)}>Done</button>
       <CloseBtn label="Clear the row group" title="Clear the row group (Esc)" onClick={close} />
@@ -109,7 +110,7 @@ export function RowGroupNote() {
   const s = pending && pending.summary
   if (!s) return null
   return (
-    <div role="note" aria-label="Row group edit" style={{ margin: '12px 16px', padding: '8px 10px', borderRadius: 6, background: B.warnBg, color: B.warnFg, fontSize: 12, lineHeight: 1.45, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <div role="note" aria-label="Row group edit" style={{ margin: '12px 16px', padding: '8px 10px', borderRadius: 6, background: B.warnBg, color: B.warnFg, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, display: 'flex', flexDirection: 'column', gap: 2 }}>
       <span>{s.text}</span>
       {s.warned.length > 0 && (
         <span aria-label="Rows with warnings" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -188,8 +189,8 @@ function Notices() {
     out.push(
       <div key="place" style={live}>
         <NoticePill label={`Placing ${placingName(placing.items)}`} lines={lines} onClose={() => cancelPlacement()} closeLabel="Cancel placing" closeTitle={placing.escHint || 'Esc to cancel'}>
-          <span style={{ fontWeight: 600, color: B.strong }}>Placing {placingName(placing.items)}</span><span style={{ color: B.muted }}> · </span>{placing.blocked
-            ? <span style={{ color: B.errFg, fontWeight: 600 }}>Can't place here — {placing.blocked}</span>
+          <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: B.strong }}>Placing {placingName(placing.items)}</span><span style={{ color: B.muted }}> · </span>{placing.blocked
+            ? <span style={{ color: B.errFg, fontWeight: T_FW.value }}>Can't place here — {placing.blocked}</span>
             : <span>Click to place{placing.snapped?.cross || placing.snapped?.run ? <span style={{ color: B.muted }}> · snapped to {[placing.snapped.cross, placing.snapped.run].filter(Boolean).join(', ')}</span> : null}</span>}
           <span style={{ color: B.muted }}> · {placing.escHint || 'Esc to cancel'}</span>
         </NoticePill>

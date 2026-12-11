@@ -16,6 +16,7 @@ import { useLengthField } from '../../studio/lengthField'   // (units-2)
 import { useUnits, isDefaultUnits } from '../../utils/units'
 import { useViewPrefs } from '../../studio/viewPrefs'
 import { useRules } from '../../rules/useRules'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* ── Generate / Regenerate, inside the right card (STUDIO.md §7; design/studio/Studio.dc.html panel "gen", C4) ──────
    Opened from the top bar's Generate / Regenerate (no modal); its X and Cancel go back to the card that was showing.
@@ -32,7 +33,7 @@ import { useRules } from '../../rules/useRules'
    building, zones, hand-placed racks, text, dimensions, layers and elevation types kept. On an empty plan it draws a
    new building from the fields. Starting over on a layout is the layout menu's ("Start over with a new building"). */
 
-const unit = { color: C.strong, fontFamily: MONO, fontSize: 12 }
+const unit = { color: C.strong, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }
 /** A number in the 30h field with its unit after it (240′, 3″): the input as wide as its digits. */
 function UnitNum({ value, onChange, aria, u, min = 0, title, disabled }) {
   // (units-2) a length (… (ft), … (in)): every form typed is read, shown in the project's units (studio/lengthField.js)
@@ -143,7 +144,7 @@ export function GeneratePanel({ onClose } = {}) {
     <div aria-label="Generate" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: '0 1 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px 10px', flexShrink: 0 }}>
         <Icon name="Generate" active />
-        <span style={{ fontWeight: 600, color: C.strong }}>{label} layout</span>
+        <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>{label} layout</span>
         <button type="button" className="st-hov" aria-label="Close" onClick={() => onClose?.()} style={{ marginLeft: 'auto', width: 26, height: 26, border: 0, borderRadius: 6, background: 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, cursor: 'pointer' }}><Icon name="Close" color={C.muted} /></button>
       </div>
 
@@ -160,18 +161,18 @@ export function GeneratePanel({ onClose } = {}) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 16px 12px' }}>
-          <span style={{ color: C.muted, fontSize: 12 }}>Row direction</span>
+          <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Row direction</span>
           <Seg aria="Row direction" value={f.orientation} onChange={v => setGenField('orientation', v)} options={[{ value: 'auto', label: 'Auto' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }]} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 16px 12px' }}>
-          <span style={{ color: C.muted, fontSize: 12 }} title={f.columnsAlongWall ? 'Column grid starts at the wall — a line sits on it.' : 'Column grid inset one pitch from the wall — no column on it.'}>Columns along wall</span>
+          <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }} title={f.columnsAlongWall ? 'Column grid starts at the wall — a line sits on it.' : 'Column grid inset one pitch from the wall — no column on it.'}>Columns along wall</span>
           <Seg aria="Columns along wall" value={f.columnsAlongWall} onChange={v => setGenField('columnsAlongWall', v)} options={[{ value: true, label: 'Yes' }, { value: false, label: 'No' }]} />
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px 12px' }}>
-          <span style={{ flex: 1, color: C.muted, fontSize: 12 }}>Forklift</span>
+          <span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Forklift</span>
           <span style={{ position: 'relative', height: 30, display: 'flex', alignItems: 'center', gap: 8, padding: '0 10px', borderRadius: 6, background: C.inset, color: C.strong, opacity: project ? 1 : 0.45 }}>
-            {mheOptions[mhe]?.label || mhe} · <span style={{ fontFamily: MONO, fontSize: 12 }}>{ftIn(aisleFt)}</span><Icon name="Chevron" size={12} color={C.muted} />
+            {mheOptions[mhe]?.label || mhe} · <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }}>{ftIn(aisleFt)}</span><Icon name="Chevron" size={12} color={C.muted} />
             <select aria-label="Forklift" value={mhe} disabled={!project} onChange={e => setDraft(d => ({ ...d, mhe: e.target.value }))}
               style={{ position: 'absolute', inset: 0, opacity: 0, cursor: project ? 'pointer' : 'not-allowed', width: '100%' }}>
               {Object.entries(mheOptions).map(([k, o]) => <option key={k} value={k}>{o.label || k} · {ftIn(o.aisleFt)}</option>)}
@@ -192,7 +193,7 @@ export function GeneratePanel({ onClose } = {}) {
         </Note>
         {result?.failed && !generating && <Note level="error" role="alert" style={{ margin: '0 16px 12px' }}>Nothing fits — the layout is unchanged.</Note>}
         {result != null && !result.failed && !generating && (
-          <div data-testid="regen-result" style={{ margin: '0 16px 12px', color: C.muted, fontSize: 12 }}>
+          <div data-testid="regen-result" style={{ margin: '0 16px 12px', color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>
             <span style={{ fontFamily: MONO, color: C.strong }}>{result.total.toLocaleString()}</span> positions · <span style={{ fontFamily: MONO, color: C.accent }}>{result.usable.toLocaleString()}</span> usable
             {result.regenerated ? <> · {result.rows} row{result.rows === 1 ? '' : 's'} replaced{result.handPlaced ? `, ${result.handPlaced} hand-placed kept` : ''}</> : null}
             {result.horizontalTotal != null ? <> · auto-picked {result.orientation}</> : null}

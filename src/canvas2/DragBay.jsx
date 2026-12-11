@@ -20,6 +20,7 @@ import { buildingOutline } from '../utils/floorGeom'
 import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
+import { T_FS, T_FW } from '../studio/type.js'
 
 export const AFTER_MS = 3000
 
@@ -149,7 +150,7 @@ export function ChainHint() {
     <>
       <div data-chain-underline style={{ position: 'absolute', zIndex: 144, left: x0, top: yb - 1, width: Math.max(4, x1 - x0), height: 1.5, background: DIM_INK, pointerEvents: 'none' }} />
       <div role="tooltip" data-chain-tip style={{ position: 'absolute', zIndex: 144, left: (x0 + x1) / 2, top: yb + 6, transform: 'translateX(-50%)', padding: '3px 7px', borderRadius: 5,
-        background: '#1F2321', color: '#F2F4F1', fontSize: 11, whiteSpace: 'nowrap', pointerEvents: 'none', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>Click to type</div>
+        background: '#1F2321', color: '#F2F4F1', fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', pointerEvents: 'none', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>Click to type</div>
     </>
   )
 }

@@ -4,6 +4,7 @@ import { useMheOptions } from '../../rules/useMheOptions'
 import { useColumnCheck, conflictKey } from '../../generate/useColumnCheck'
 import { Icon } from '../../studio/Icon'
 import { Row, ToggleRow, Seg, Note, Hint, SecLabel, C, MONO } from '../../studio/cardParts'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* ── Column check — the absorb vs remove decision ────────────────────────────
    checkColumns hands back both numbers for every conflict. The whole point of
@@ -47,8 +48,8 @@ function uprightBayText(h) {
 function Stat({ label, value, tone }) {
   return (
     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} data-tone={tone}>
-      <span style={{ fontFamily: MONO, fontSize: 15, color: C.strong }}>{value}</span>
-      <span style={{ color: C.muted, fontSize: 12 }}>{label}</span>
+      <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.strong }}>{value}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
     </div>
   )
 }
@@ -86,7 +87,7 @@ function ConflictCard({ conflict, index }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 10, borderTop: `1px solid ${C.divider}` }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ color: C.strong }}>{rack?.label || 'Rack'} · column <span style={{ fontFamily: MONO }}>{conflict.columnIndex + 1}</span></span>
-        <span style={{ fontFamily: MONO, fontSize: 12, color: C.muted }}>#{index + 1}</span>
+        <span style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: C.muted }}>#{index + 1}</span>
       </div>
 
       {/* Both numbers, always together — the trade-off is the content. */}
@@ -124,7 +125,7 @@ export function ColumnCheckBody({ toggles = true }) {
     <>
       <SecLabel>Column check</SecLabel>
       {/* Forklift — the project's (Project setup), the same value that drives the generated aisle width */}
-      <Row label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="Forklift" kind="object" /><span style={{ color: C.muted, fontSize: 12 }}>MHE</span></span>}>
+      <Row label={<span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="Forklift" kind="object" /><span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>MHE</span></span>}>
         <span aria-label="Forklift" title="Set in Project setup" style={{ color: C.strong }}>{mheOptions[mheKey]?.label || mheKey}</span>
       </Row>
 
@@ -158,7 +159,7 @@ export function ColumnCheckBody({ toggles = true }) {
           {/* Can't be built: a column through an upright frame. Flagged only — nothing here moves the rack. */}
           {uprightHits.map((h, i) => (
             <Note key={'up' + i} level="warning" data-testid="column-on-upright">
-              <strong style={{ fontWeight: 600 }}>Column on upright frame</strong>
+              <strong style={{ fontWeight: T_FW.value }}>Column on upright frame</strong>
               {' · '}{objects.find(o => o.id === h.rackId)?.label || 'Rack'}
               {' · '}{uprightBayText(h)}
               {' · column '}{h.columnIndex + 1}

@@ -69,6 +69,7 @@ import { nanoid } from 'nanoid'
 import { openPlaceGrid } from '../../studio/PlaceColumnGrid'
 import { oneColumn } from '../../utils/oneColumn'
 import { columnToolOpts } from '../../utils/columnTool'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* One glyph per preset — the text badges ate the popover's width. */
 const PEN_ICONS = { pencil: Pencil, marker: PenTool, highlighter: Highlighter, technical: Ruler }
@@ -460,7 +461,7 @@ const BROKEN_HINT = ' — unavailable: CanvasObjectCore.jsx is missing its path-
 function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, selectedStroke, place }) {
   const row = (label, children) => (
     <div style={{ display:'flex', alignItems:'center', gap:8, minHeight:26 }}>
-      <span style={{ fontSize:10, fontFamily:'var(--font-mono)', color:'var(--panel-text3)',
+      <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', color:'var(--panel-text3)',
         width:44, flexShrink:0 }}>{label}</span>
       <div style={{ display:'flex', gap:4, flex:1, flexWrap:'wrap', alignItems:'center', minWidth:0 }}>{children}</div>
     </div>
@@ -470,7 +471,7 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
       style={{
         minWidth:26, height:24, padding:'0 7px', borderRadius:6, cursor:'pointer',
         display:'flex', alignItems:'center', justifyContent:'center',
-        fontSize:10, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
+        fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
         background: on ? 'var(--panel-hover)' : 'transparent',
         color:      on ? 'var(--text)'        : 'var(--panel-text2)',
         border:`1px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
@@ -524,9 +525,9 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
           value={prefs.width} onChange={e => setWidth(e.target.value)}
           style={{ width:50, height:24, borderRadius:6, padding:'0 6px',
             background:'var(--surface2)', border:'1px solid var(--panel-border)',
-            fontSize:10, fontFamily:'var(--font-mono)', color:'var(--text)', outline:'none' }}/>
+            fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', color:'var(--text)', outline:'none' }}/>
       </>)}
-      <div style={{ fontSize:9.5, fontFamily:'var(--font-mono)', color:'var(--panel-text4)',
+      <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', color:'var(--panel-text4)',
         marginTop:-4, paddingLeft:52 }}>
         {pen.label} {pen.min}–{pen.max}px{pen.alpha < 1 ? ` · ${Math.round(pen.alpha*100)}% alpha` : ''}
       </div>
@@ -557,14 +558,14 @@ function PenOptions({ prefs, setPrefs, strokeColor, setStrokeColor, horizontal, 
               minWidth:26, height:24, padding:'0 7px', borderRadius:6,
               cursor: isStroked ? 'pointer' : 'not-allowed', opacity: isStroked ? 1 : 0.4,
               display:'flex', alignItems:'center', justifyContent:'center',
-              fontSize:10, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
+              fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily:'var(--font-mono)', whiteSpace:'nowrap',
               background: on ? 'var(--panel-hover)' : 'transparent',
               color:      on ? 'var(--text)'        : 'var(--panel-text2)',
               border:`1px solid ${on ? 'var(--panel-text4)' : 'var(--panel-border)'}`,
             }}>{j}</button>
         )
       }))}
-      <p style={{ margin:0, fontSize:9.5, lineHeight:1.45, fontFamily:'var(--font-mono)',
+      <p style={{ margin:0, fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight:1.45, fontFamily:'var(--font-mono)',
         color:'var(--panel-text4)' }}>
         {selectedStroke
           ? 'Editing the selected stroke — each change is one undo step.'
@@ -721,7 +722,7 @@ function ItemRow({ item, color, onPick, pinned, onTogglePin }) {
           alignItems:'center', justifyContent:'center', color }}>
           <ItemIcon item={item} size={21}/>
         </span>
-        <span style={{ flex:1, minWidth:0, fontSize:12.5, fontWeight:500, lineHeight:1.35,
+        <span style={{ flex:1, minWidth:0, fontSize: T_FS.button, fontWeight: T_FW.button, lineHeight:1.35,
           overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{item.label}</span>
       </button>
       <PinDot id={item.id} pinned={pinned} onTogglePin={onTogglePin}/>
@@ -750,7 +751,7 @@ function ItemTile({ item, color, onPick, pinned, onTogglePin }) {
         onMouseEnter={e => { e.currentTarget.style.background='var(--tile-hover)' }}
         onMouseLeave={e => { e.currentTarget.style.background='var(--tile-bg)' }}>
         <ItemIcon item={item} size={21}/>
-        <span style={{ fontSize:10, fontWeight:600, color:'var(--panel-label)', lineHeight:1.25,
+        <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color:'var(--panel-label)', lineHeight:1.25,
           textAlign:'center', width:'100%', minWidth:0,
           overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
           {text}
@@ -825,8 +826,8 @@ function PinnedTray({ items, mode, colorOf, onPick, pinned, onTogglePin, onClose
     <FloatingPanel ariaLabel="Pinned objects" pos={pos} setPos={setPos} defaultPos={defaultPos}>
       <div style={{ width:212, overflow:'hidden' }}>
         <div style={{ display:'flex', alignItems:'center', gap:7, padding:'2px 10px 6px' }}>
-          <span style={{ fontSize:10, fontWeight:700, letterSpacing:'0.09em', color:'var(--panel-text3)' }}>PINNED</span>
-          <span style={{ fontSize:10, fontWeight:600, color:'var(--panel-text4)' }}>{items.length}</span>
+          <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing:'0.09em', color:'var(--panel-text3)' }}>PINNED</span>
+          <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color:'var(--panel-text4)' }}>{items.length}</span>
           <span style={{ flex:1, minWidth:12 }}/>
           <button aria-label="Close pinned" title="Close pinned" onClick={onClose}
             style={{ width:18, height:18, border:'none', background:'transparent', borderRadius:4,
@@ -838,7 +839,7 @@ function PinnedTray({ items, mode, colorOf, onPick, pinned, onTogglePin, onClose
           <ItemBody items={items} mode={mode} colorOf={colorOf} onPick={onPick}
             pinned={pinned} onTogglePin={onTogglePin} minTile={58} padX={10} padB={10}/>
         ) : (
-          <p style={{ margin:0, padding:'0 10px 12px', fontSize:11.5, lineHeight:1.5,
+          <p style={{ margin:0, padding:'0 10px 12px', fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight:1.5,
             color:'var(--panel-text4)' }}>
             Pin an object to keep it here.
           </p>
@@ -1249,12 +1250,12 @@ export function FloatingToolbar({ studio = false } = {}) {
         borderRadius:7, background:'#0B101D', color:'#FFFFFF', zIndex:6,
         transition:T_MOVE,
         display:'flex', alignItems:'center', justifyContent:'center',
-        fontSize:12, fontWeight:700, lineHeight:1,
+        fontSize: T_FS.button, fontWeight: T_FW.button, lineHeight:1,
       }}>T</span>
 
       <span style={{
         position:'absolute', top:LOGO_Y + 4, left:40, zIndex:6,
-        fontSize:14, fontWeight:500, color:'var(--panel-label)', whiteSpace:'nowrap',
+        fontSize: T_FS.button, fontWeight: T_FW.button, color:'var(--panel-label)', whiteSpace:'nowrap',
         opacity: showWordmark ? 1 : 0, transition:FADE, pointerEvents:'none',
       }}>Library</span>
 
@@ -1350,8 +1351,8 @@ export function FloatingToolbar({ studio = false } = {}) {
                 <input ref={searchRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search"
                   style={{ width:'100%', height:28, boxSizing:'border-box', borderRadius:8,
                     border:'0.5px solid var(--panel-border)', background:'#FFFFFF',
-                    padding:'0 8px 0 26px', fontSize:12, color:'var(--text)',
-                    outline:'none', font:'inherit', fontWeight:500 }}/>
+                    padding:'0 8px 0 26px', fontSize: T_FS.button, color:'var(--text)',
+                    outline:'none', font:'inherit', fontWeight: T_FW.button }}/>
               </div>
               <ViewToggle mode={viewMode} onChange={setViewMode}/>
             </div>
@@ -1360,7 +1361,7 @@ export function FloatingToolbar({ studio = false } = {}) {
               results.length
                 ? <ItemBody items={results} mode={viewMode}
                     colorOf={colorOf} onPick={pickItem} pinned={pinned} onTogglePin={togglePin}/>
-                : <p style={{ margin:0, padding:'14px 6px', fontSize:11.5, color:'var(--panel-text4)', textAlign:'center' }}>
+                : <p style={{ margin:0, padding:'14px 6px', fontSize: T_FS.label, fontWeight: T_FW.label, color:'var(--panel-text4)', textAlign:'center' }}>
                     No objects match “{query}”.
                   </p>
             ) : SECTIONS.map(sec => {
@@ -1385,7 +1386,7 @@ export function FloatingToolbar({ studio = false } = {}) {
                         near-black --panel-label to the muted grey: six headers
                         all shouting at full contrast is what made the column
                         read as dense. The category glyph carries the identity. */}
-                    <span style={{ flex:1, minWidth:0, fontSize:11, fontWeight:600, letterSpacing:'0.10em',
+                    <span style={{ flex:1, minWidth:0, fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing:'0.10em',
                       textTransform:'uppercase', color:'var(--panel-muted)',
                       overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{sec.label}</span>
                     <ChevronRight size={12} strokeWidth={ICON_STROKE} absoluteStrokeWidth
@@ -1423,7 +1424,7 @@ export function FloatingToolbar({ studio = false } = {}) {
             onMouseLeave={e => e.currentTarget.style.background='transparent'}>
             <Icon size={17} strokeWidth={ICON_STROKE} absoluteStrokeWidth style={{ flexShrink:0 }}/>
             {!collapsed && (
-              <span style={{ flex:1, minWidth:0, fontSize:12, fontWeight:500,
+              <span style={{ flex:1, minWidth:0, fontSize: T_FS.button, fontWeight: T_FW.button,
                 overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{label}</span>
             )}
           </button>

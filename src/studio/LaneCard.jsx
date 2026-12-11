@@ -18,6 +18,7 @@ import { levelsResolver } from '../utils/elevations'
 import { rackNumbersNow } from '../utils/rackLines'
 import { lineNamer } from '../utils/lineNames'
 import { parseLengthAs, showLengthAs, useUnits } from '../utils/units'
+import { T_FS, T_FW } from './type.js'
 import { SetupSec } from './SetupField'   // (bom-setups) its BOM setup
 import { openPbElevation } from './PushbackElevation'   // (pb-round 5) its elevation panel
 import { pbEditPatch } from '../racks/pushbackElevation'   // (pb-round3) a height typed: snapped, the levels above moved
@@ -92,14 +93,14 @@ function PushbackCard({ obj, s, levels, pal, tag, set, heightAuto }) {
   return (
     <div data-lane-card={obj.type} style={{ display: 'contents' }}>
       <Head caption={laneHeadline(obj, { tag, levels, pal, lost })} right={<>
-        <Btn kind="inset" aria-label="Elevation" title="Its front and side views" data-pb-elevation-open onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', fontSize: 12 }}>Elevation</Btn>
+        <Btn kind="inset" aria-label="Elevation" title="Its front and side views" data-pb-elevation-open onClick={() => openPbElevation(obj.id)} style={{ height: 28, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }}>Elevation</Btn>
         <CardLock obj={obj} />
       </>} />
       <Sec aria-label="Push-back" gap={9}>
         <Grid2>
           <Field label="Lanes"><NumInput aria="Lanes" value={s.lanes} min={1} step={1} onCommit={v => { if (v >= 1) set({ lanes: Math.round(v) }) }} /></Field>
           <Field label="Deep (pallets)" title={`2 to ${maxDeep} deep`}><NumInput key={'deep' + deepNote} aria="Deep (pallets)" value={s.deep} min={2} step={1} onCommit={v => { if (v >= 1) { const k = Math.round(v); setDeepNote(c => (k > maxDeep ? c + 1 : 0)); if (Math.min(k, maxDeep) !== s.deep) set({ deep: k }) } }} />
-            {(deepNote > 0 || overDeep) && <span data-deep-note role="status" style={{ display: 'block', marginTop: 4, fontSize: 11.5, lineHeight: 1.35, color: '#F2C77A' }}>{`Push-back is set to max ${maxDeep} deep (change in Max deep).`}</span>}</Field>
+            {(deepNote > 0 || overDeep) && <span data-deep-note role="status" style={{ display: 'block', marginTop: 4, fontSize: T_FS.label, fontWeight: T_FW.label, lineHeight: 1.35, color: '#F2C77A' }}>{`Push-back is set to max ${maxDeep} deep (change in Max deep).`}</span>}</Field>
           <Field label="Levels"><NumInput aria="Levels" value={levels} min={1} step={1} onCommit={v => { if (v >= 1) set({ levels: Math.round(v) }) }} /></Field>
           <Field label="Pallet size (in)" title="Depth × width"><PalletSize w={s.palletWIn} d={s.palletDIn} onCommit={(w, d) => { if (w !== s.palletWIn || d !== s.palletDIn) set({ palletWIn: w, palletDIn: d }) }} /></Field>
         </Grid2>

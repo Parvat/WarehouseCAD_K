@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
+import { T_FS, T_FW } from './type.js'
 import { useUnits, isDefaultUnits, parseLength, fmtLength } from '../utils/units'   // (units)
 
 /* The right card's parts (STUDIO.md §3, §5; every value from design/studio/Studio.dc.html — C1 props, C5 check,
@@ -33,8 +34,8 @@ export function Head({ caption, children, last, right }) {
   return (
     <div style={{ padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: last ? 'none' : `1px solid ${C.divider}` }}>
       {right
-        ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: 12 }}>{caption}</span>{right}</div>
-        : caption != null && <span style={{ color: C.muted, fontSize: 12 }}>{caption}</span>}
+        ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{caption}</span>{right}</div>
+        : caption != null && <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{caption}</span>}
       {children}
     </div>
   )
@@ -44,7 +45,7 @@ export function Head({ caption, children, last, right }) {
 export function BigFigure({ value, unit, right }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-      <span style={{ fontFamily: MONO, fontSize: 24, fontWeight: 500, color: C.strong }}>{value}</span>
+      <span style={{ fontFamily: MONO, fontSize: T_FS.big, fontWeight: T_FW.big, color: C.strong }}>{value}</span>
       {unit && <span style={{ color: C.muted }}>{unit}</span>}
       {right != null && <span style={{ marginLeft: 'auto', fontFamily: MONO, color: C.accent }}>{right}</span>}
     </div>
@@ -60,10 +61,10 @@ export function Sec({ children, gap = 10, last, label, style, ...rest }) {
     </div>
   )
 }
-export const SecLabel = ({ children }) => <span style={{ color: C.muted, fontSize: 12 }}>{children}</span>
+export const SecLabel = ({ children }) => <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{children}</span>
 /** A summary block's caption (STUDIO.md §7a Summary): 11px, uppercase, muted. */
-export const Caption = ({ children }) => <span data-caption style={{ color: C.muted, fontSize: 11, textTransform: 'uppercase' }}>{children}</span>
-export const Hint = ({ children, style }) => <span style={{ color: C.muted, fontSize: 12, lineHeight: 1.45, ...style }}>{children}</span>
+export const Caption = ({ children }) => <span data-caption style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textTransform: 'uppercase' }}>{children}</span>
+export const Hint = ({ children, style }) => <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, ...style }}>{children}</span>
 
 export const Grid2 = ({ children }) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>{children}</div>
 
@@ -71,7 +72,7 @@ export const Grid2 = ({ children }) => <div style={{ display: 'grid', gridTempla
 export const fieldBox = (words = false) => ({
   height: 30, width: '100%', minWidth: 0, display: 'flex', alignItems: 'center', padding: '0 10px', border: 0, borderRadius: 6,
   background: C.inset, color: C.strong, outline: 'none',
-  ...(words ? { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: 13 } : { fontFamily: MONO, fontSize: 12 }),
+  ...(words ? { fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontSize: T_FS.value, fontWeight: T_FW.value } : { fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value }),
 })
 
 /** Label above, field below (C1 Bays / Beam, C6 Width / Length). */
@@ -82,7 +83,7 @@ export function Field({ label, children, title }) {
   const shown = typeof label === 'string' ? label.replace(/\s*\(ft\)$/, '') : label
   return (
     <label title={title} style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ color: C.muted, fontSize: 12 }}>{shown}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{shown}</span>
       {children}
     </label>
   )
@@ -91,7 +92,7 @@ export function Field({ label, children, title }) {
 export function InlineField({ label, children, labelWidth = 56 }) {
   return (
     <label style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-      <span style={{ width: labelWidth, flexShrink: 0, color: C.muted, fontSize: 12 }}>{label}</span>
+      <span style={{ width: labelWidth, flexShrink: 0, color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{label}</span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex' }}>{children}</span>
     </label>
   )
@@ -201,7 +202,7 @@ export function Seg({ options, value, onChange, aria, mono = false }) {
         return (
           <button key={String(o.value ?? o.label)} type="button" aria-pressed={on} aria-label={o.aria} title={o.title} disabled={o.disabled}
             onClick={() => (o.onClick ? o.onClick() : onChange(o.value))}
-            style={{ flex: 1, minWidth: 0, height: 28, border: 0, borderRadius: 4, background: on ? C.active : 'transparent', color: on ? C.accent : C.muted, fontSize: 12, fontFamily: mono ? MONO : 'inherit', cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>
+            style={{ flex: 1, minWidth: 0, height: 28, border: 0, borderRadius: 4, background: on ? C.active : 'transparent', color: on ? C.accent : C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: mono ? MONO : 'inherit', cursor: 'pointer', padding: '0 4px', whiteSpace: 'nowrap' }}>
             {o.label}
           </button>
         )
@@ -213,13 +214,13 @@ export function Seg({ options, value, onChange, aria, mono = false }) {
 /** Card buttons, 36 high, radius 8: primary (accent), ghost (separator line), inset, danger (ghost, danger text). */
 export function Btn({ kind = 'ghost', children, style, ...rest }) {
   const k = {
-    primary: { border: 0, background: C.accent, color: C.onAccent, fontWeight: 600 },
+    primary: { border: 0, background: C.accent, color: C.onAccent, fontWeight: T_FW.button },
     ghost:   { border: `1px solid ${C.separator}`, background: 'transparent', color: C.text },
     inset:   { border: 0, background: C.inset, color: C.text },
     danger:  { border: `1px solid ${C.separator}`, background: 'transparent', color: C.danger },
   }[kind]
   /* hover: a secondary / inset / danger button turns the inset fill; the mint primary does not change (studio.css .st-hov) */
-  return <button type="button" className={kind === 'primary' ? undefined : 'st-hov'} {...rest} style={{ height: 36, padding: '0 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', ...k, ...style }}>{children}</button>
+  return <button type="button" className={kind === 'primary' ? undefined : 'st-hov'} {...rest} style={{ height: 36, padding: '0 14px', borderRadius: 8, fontSize: T_FS.button, fontWeight: T_FW.button, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, whiteSpace: 'nowrap', ...k, ...style }}>{children}</button>
 }
 
 /** An icon button in the card (28 square, transparent; the danger icon for Delete). */
@@ -238,8 +239,8 @@ export function Totals({ items }) {
     <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
       {items.map(it => (
         <div key={it.label} style={{ display: 'flex', flexDirection: 'column' }}>
-          <span data-total={it.label} style={{ fontFamily: MONO, fontSize: 15, color: it.accent ? C.accent : C.strong }}>{it.value}</span>
-          <span style={{ color: C.muted, fontSize: 12 }}>{it.label}</span>
+          <span data-total={it.label} style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: it.accent ? C.accent : C.strong }}>{it.value}</span>
+          <span style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>{it.label}</span>
         </div>
       ))}
     </div>
@@ -248,15 +249,15 @@ export function Totals({ items }) {
 
 /** A level tag (C5): 18 high, radius 4, 11 / 600. */
 export const Tag = ({ level, children }) => (
-  <span style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: LEVEL[level].bg, color: LEVEL[level].fg, fontSize: 11, fontWeight: 600, flexShrink: 0 }}>{children || LEVEL[level].label}</span>
+  <span style={{ height: 18, padding: '0 6px', display: 'flex', alignItems: 'center', borderRadius: 4, background: LEVEL[level].bg, color: LEVEL[level].fg, fontSize: T_FS.label, fontWeight: T_FW.label, flexShrink: 0 }}>{children || LEVEL[level].label}</span>
 )
 /** A count chip (C5 header): 20 high, radius 10, mono 11. */
 export const CountChip = ({ level, n }) => (
-  <span data-count={level} style={{ height: 20, padding: '0 7px', display: 'flex', alignItems: 'center', borderRadius: 10, background: LEVEL[level].bg, color: LEVEL[level].fg, fontFamily: MONO, fontSize: 11 }}>{n}</span>
+  <span data-count={level} style={{ height: 20, padding: '0 7px', display: 'flex', alignItems: 'center', borderRadius: 10, background: LEVEL[level].bg, color: LEVEL[level].fg, fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label }}>{n}</span>
 )
 /** A message box (C4): radius 6, padding 8px 10px, 12px, the level's colours. */
 export const Note = ({ level = 'note', children, style, ...rest }) => (
-  <div {...rest} style={{ padding: '8px 10px', borderRadius: 6, background: LEVEL[level].bg, color: LEVEL[level].fg, fontSize: 12, lineHeight: 1.45, ...style }}>{children}</div>
+  <div {...rest} style={{ padding: '8px 10px', borderRadius: 6, background: LEVEL[level].bg, color: LEVEL[level].fg, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, ...style }}>{children}</div>
 )
 
 /** A collapsible card section: its label row (13, text colour) with the Chevron, the section's line under it. */
@@ -265,7 +266,7 @@ export function Fold({ title, children, defaultOpen = false, aria, last, gap = 1
   return (
     <div role="group" aria-label={aria || title} style={{ borderBottom: last ? 'none' : `1px solid ${C.divider}` }}>
       <button type="button" className="st-hov" aria-expanded={open} onClick={() => setOpen(o => !o)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, background: 'transparent', color: C.text, fontSize: 13, textAlign: 'left', cursor: 'pointer' }}>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, background: 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ flex: 1 }}>{title}</span>
         <span style={{ display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
       </button>

@@ -5,6 +5,7 @@ import { setCrossAisleWidth, deleteCrossAisle } from '../utils/crossAisleCut'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { ftIn, sizeWords } from '../utils/bom'
 import { Head, Sec, Field, TextInput, Row, Hint, Btn, C, MONO } from './cardParts'
+import { T_FS, T_FW } from './type.js'
 
 /* A picked cross-aisle in the right card (STUDIO.md §7a Cross-aisles): its place from the start wall — typed: it moves
    there in whole bays, as far as 3 bays a run allow, one undo — the runs either side, its Width — typed: the run after it
@@ -33,7 +34,7 @@ export function CrossAisleCard() {
         <Field label="Position from start wall" title="From the building's inner wall at the run's start (the left, the top) to the aisle — in whole bays">
           <TextInput aria="Cross-aisle position" value={fmt(at)} onCommit={commit} />
         </Field>
-        <Row label="Runs"><span data-cross-runs style={{ fontFamily: MONO, color: C.strong, fontSize: 12 }}>{runs.a} bays · {runs.b} bays</span></Row>
+        <Row label="Runs"><span data-cross-runs style={{ fontFamily: MONO, color: C.strong, fontSize: T_FS.value, fontWeight: T_FW.value }}>{runs.a} bays · {runs.b} bays</span></Row>
         <Field label="Width" title="The run after it starts this far from the run before it — whole bays to where the row ended">
           <TextInput aria="Cross-aisle width" value={fmt(runs.w)} onCommit={width} />
         </Field>

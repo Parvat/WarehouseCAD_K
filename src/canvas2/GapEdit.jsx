@@ -16,6 +16,7 @@ import { gapSpotsAll, gapSpotLike } from './gapSpots'
 import { rackFootprint } from '../generate/rackFootprint'
 import { rackName } from '../utils/gapType'
 import { DIM_BLUE, DIM_RED } from '../render/labelOps'
+import { T_FS, T_FW } from '../studio/type.js'
 
 /** The gap being typed: a spot (gapSpots.js) or null; `plan`: what Enter would do now (planGapType), for the marks. */
 export const useGapEdit = create(() => ({ edit: null, plan: null }))
@@ -84,7 +85,7 @@ export function GapEdit() {
   const bad = plan && !plan.ok
   const seg = (m, label) => (
     <button type="button" aria-pressed={mode === m} onMouseDown={e => e.preventDefault()} onClick={() => setGapMove(m)}
-      style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, fontSize: 12, cursor: 'pointer', background: mode === m ? '#2C5E46' : 'transparent', color: mode === m ? '#EAF5EE' : '#C9CEC9' }}>{label}</button>
+      style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: mode === m ? '#2C5E46' : 'transparent', color: mode === m ? '#EAF5EE' : '#C9CEC9' }}>{label}</button>
   )
   return (
     <div data-gap-edit style={{ position: 'absolute', zIndex: 146, left: cx - w / 2, top: cy - h / 2, width: w }}>
@@ -92,10 +93,10 @@ export function GapEdit() {
         onBlur={(e) => { if (e.relatedTarget && e.currentTarget.parentElement.contains(e.relatedTarget)) return; closeGapEdit() }}
         style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '1px solid ' + (bad ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
           background: '#FFFFFF', color: '#1B1F1C', textAlign: 'center', fontFamily: FONT, fontWeight: 700, fontSize: px }} />
-      {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: 12, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
+      {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
       {edit.kind !== 'flue' && edit.kind !== 'wall-hi' && edit.kind !== 'user' && (
         <div role="group" aria-label="Move rows" data-gap-move style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 8, background: '#1F2421', width: 'max-content' }}>
-          <span style={{ padding: '0 8px', fontSize: 12, color: '#8E968F' }}>Move</span>
+          <span style={{ padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#8E968F' }}>Move</span>
           {seg('after', 'All after')}{seg('row', 'This row')}
         </div>
       )}

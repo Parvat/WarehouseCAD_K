@@ -11,6 +11,7 @@ import { useLocked } from './useLocked'
 import { CardLock } from './CardLock'
 import { Head, Sec, Grid2, Field, TextInput, NumInput, StaticField, Caption, Seg, SelectField, C, MONO, LockedFields } from './cardParts'
 import { mheProfiles, equipmentOf, CUSTOM, customProfile } from '../utils/equipment'
+import { T_FS, T_FW } from './type.js'
 
 /* Sections in the right card (STUDIO.md §7a Sections): a selected section's block — its Name (typed: one undo step),
    its Equipment (the aisle checks of its racks: the project's forklift by default, another of the forklift list, or
@@ -94,12 +95,12 @@ export function SectionsList({ style } = {}) {
     return [...secs.map(s => ({ id: s.id, name: s.label || 'Section', swatch: colorOf(s)?.c || null, ...fig(m.bySection.get(s.id) || []) })), { id: null, name: 'Unassigned', ...fig(m.unassigned) }]
   }, [objects, gs, ledger, elevations])
   if (!rows.length) return null
-  const cell = { padding: '6px 8px', fontSize: 12, borderTop: `1px solid ${C.divider}` }
+  const cell = { padding: '6px 8px', fontSize: T_FS.value, fontWeight: T_FW.value, borderTop: `1px solid ${C.divider}` }
   return (
     <Sec aria-label="Sections" gap={8} style={style}>
       <Caption>Sections</Caption>
       <table aria-label="Sections list" style={{ width: '100%', borderCollapse: 'collapse' }}>
-        <thead><tr>{['Section', 'Rows', 'Positions'].map((h, i) => <th key={h} style={{ ...cell, borderTop: 'none', color: C.muted, fontSize: 11, fontWeight: 500, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
+        <thead><tr>{['Section', 'Rows', 'Positions'].map((h, i) => <th key={h} style={{ ...cell, borderTop: 'none', color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, textAlign: i ? 'right' : 'left' }}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map(r => (
             <tr key={r.id || 'unassigned'} data-section-row={r.id || 'unassigned'} className={r.id ? 'st-hov' : undefined}

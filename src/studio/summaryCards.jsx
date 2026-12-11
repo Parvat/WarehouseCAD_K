@@ -24,6 +24,7 @@ import { Caption, CountChip, Btn, C, MONO } from './cardParts'
 import { Icon } from './Icon'
 import { useViewPrefs } from './viewPrefs'
 import { textLz } from '../utils/textSizes'
+import { T_FS, T_FW } from './type.js'
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
 /* Summary follows selection (STUDIO.md §7a): the right card's Properties tab shows the layout's figures under whatever is
@@ -50,7 +51,7 @@ export function Block({ label, aria, children, last }) {
 /** A line: its label left (12, muted), its value right (mono). `muted`: a value not set. */
 export function Line({ label, value, sum, muted, swatch, children }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: 12 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontSize: T_FS.value, fontWeight: T_FW.value }}>
       {swatch !== undefined && <span style={{ width: 8, height: 8, borderRadius: 2, flexShrink: 0, background: swatch || 'transparent', border: swatch ? 'none' : `1px solid ${C.separator}` }} />}
       <span style={{ color: C.muted, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{label}</span>
       <span data-sum={sum} style={{ marginLeft: 'auto', fontFamily: muted ? undefined : MONO, color: muted ? C.muted : C.strong, whiteSpace: 'nowrap' }}>{children ?? value}</span>
@@ -82,8 +83,8 @@ export function showLostRacks(ids, objects) {
 function Figure({ label, value, color = C.strong, sum, onClick, title }) {
   const body = (
     <>
-      <span data-sum={sum} style={{ fontFamily: MONO, fontSize: 15, color }}>{value}</span>
-      <span style={{ color: C.muted, fontSize: 12 }}>{label}</span>
+      <span data-sum={sum} style={{ fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color }}>{value}</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
     </>
   )
   return onClick
@@ -191,10 +192,10 @@ export function AislesBlock({ objects, gs, profile, rackIds = null, section = nu
     <Block label="Aisles">
       <Line label="Pick aisle" sum="pick-aisle" value={span(a.pick, gs)} />
       <Line label="Cross aisles" sum="cross-aisles" value={a.cross.length ? `${a.cross.length} · ${span(a.cross, gs)}` : '0'} />
-      <span style={{ color: C.muted, fontSize: 12 }}>Equipment</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Equipment</span>
       {a.equip.map(e => (
         <span key={e.text} data-equipment data-design-note={e.note && /^Designed/.test(e.text) ? '' : undefined}
-          style={{ fontSize: 12, lineHeight: 1.45, color: e.note ? '#F2C77A' : C.strong }}>{e.text}</span>
+          style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: e.note ? '#F2C77A' : C.strong }}>{e.text}</span>
       ))}
     </Block>
   )
@@ -211,9 +212,9 @@ export function ChecksBlock({ objects, T, gs, profile, pickBothSides, ids = null
   return (
     <Block label="Checks" last={last}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {none ? <span style={{ color: C.muted, fontSize: 12 }}>No issues</span>
+        {none ? <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>No issues</span>
           : ['error', 'warning', 'note'].map(l => counts[l] > 0 && <span key={l} title={plural(counts[l], l)}><CountChip level={l} n={counts[l]} /></span>)}
-        <Btn kind="inset" aria-label="Open layout check" style={{ marginLeft: 'auto', height: 26, padding: '0 10px', fontSize: 12 }} onClick={() => runLayoutCheck(useCanvasStore)}>Open</Btn>
+        <Btn kind="inset" aria-label="Open layout check" style={{ marginLeft: 'auto', height: 26, padding: '0 10px', fontSize: T_FS.value, fontWeight: T_FW.value }} onClick={() => runLayoutCheck(useCanvasStore)}>Open</Btn>
       </div>
     </Block>
   )
@@ -227,7 +228,7 @@ export function SummaryFold({ children }) {
     // (open, its last block's own line closes it)
     <div role="group" aria-label="Summary fold" style={{ display: 'flex', flexDirection: 'column', borderBottom: open ? 'none' : `1px solid ${C.divider}` }}>
       <button type="button" className="st-hov" aria-expanded={open} aria-label="Summary" onClick={() => useViewPrefs.getState().setSummaryOpen(!open)}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, borderBottom: open ? `1px solid ${C.divider}` : 'none', background: 'transparent', color: C.text, fontSize: 13, textAlign: 'left', cursor: 'pointer' }}>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, borderBottom: open ? `1px solid ${C.divider}` : 'none', background: 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', cursor: 'pointer' }}>
         <span style={{ flex: 1 }}>Summary</span>
         <span style={{ display: 'flex', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}><Icon name="Chevron" size={12} color={C.muted} /></span>
       </button>
@@ -310,7 +311,7 @@ export function LineSummary({ obj }) {
       <RackingBlock f={f} T={T} show={['lines', 'bays', 'frames', 'levels']} />
       <Block label={`Parts · ${lines.map(l => l.label).join(', ')}`} aria="Parts">
         {f.parts.map(p => <Line key={p.key} label={p.name} sum={'part:' + p.key} value={n(p.qty)} />)}
-        {!f.parts.length && <span style={{ color: C.muted, fontSize: 12 }}>No parts</span>}
+        {!f.parts.length && <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>No parts</span>}
       </Block>
     </div>
   )
@@ -328,7 +329,7 @@ export function BaySummary({ obj }) {
       <Line label="Levels" sum="levels" value={lv} />
       {b.lost > 0 && (
         <Line label="Lost" sum="lost">
-          <button type="button" className="st-hov" aria-label="Show lost racks" onClick={() => showLostRacks([obj.id], objects)} style={{ border: 0, padding: '0 4px', borderRadius: 4, background: 'transparent', fontFamily: MONO, fontSize: 12, color: LOST_COLOR, cursor: 'pointer' }}>{n(b.lost)}</button>
+          <button type="button" className="st-hov" aria-label="Show lost racks" onClick={() => showLostRacks([obj.id], objects)} style={{ border: 0, padding: '0 4px', borderRadius: 4, background: 'transparent', fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: LOST_COLOR, cursor: 'pointer' }}>{n(b.lost)}</button>
         </Line>
       )}
     </Block>

@@ -1,6 +1,7 @@
 import { TEXT_FONTS, textFace } from '../../theme/tokens'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { C, SecLabel, Field, Grid2, SelectField, Seg, fieldBox } from '../../studio/cardParts'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 /* Only faces the app actually loads (index.html) plus generics. An unloaded
    family renders as a silent system fallback, which is how every canvas label
@@ -9,7 +10,7 @@ import { C, SecLabel, Field, Grid2, SelectField, Seg, fieldBox } from '../../stu
 /* a label over a group of buttons: a div, not a <label> (a label would click its first button) */
 const Labeled = ({ label, children }) => (
   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-    <span style={{ color: C.muted, fontSize: 12 }}>{label}</span>
+    <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{label}</span>
     {children}
   </div>
 )

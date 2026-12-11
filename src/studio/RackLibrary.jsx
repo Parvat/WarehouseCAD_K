@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RACK_FAMILIES } from '../render/rackFamily'
 import { textOwnsKey } from '../utils/typing'
+import { T_FS, T_FW } from './type.js'
 
 /* (rack-design) The racking library — design/rack-library.png. A compact dark flyout right of the rail, as wide as its
    longest name: a search box, then the rack types in their colour families (PALLET, LANE, FLOW, OTHER), each a 28 px row
@@ -61,7 +62,7 @@ export function RackGlyph({ icon, color }) {
   return <svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true" style={{ flexShrink: 0, display: 'block' }}>{g}</svg>
 }
 
-const GROUP = { padding: '8px 8px 2px', color: '#8A918C', fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase' }
+const GROUP = { padding: '8px 8px 2px', color: '#8A918C', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.08em', textTransform: 'uppercase' }
 
 /** The flyout. `items`: the Racking section's library items (FloatingToolbar's secItems); `onPick(item)`; `onKeep(item)`:
  *  a double-click — the type stays on until Esc; `onClose`. */
@@ -128,9 +129,9 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="5" cy="5" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M7.6 7.6 11 11" stroke="currentColor" strokeWidth="1.3" /></svg>
         <input ref={searchRef} type="search" role="searchbox" aria-label="Search racking" placeholder="Search racking" value={q}
           onChange={(e) => setQ(e.target.value)}
-          style={{ flex: 1, minWidth: 0, width: 0, border: 0, outline: 'none', background: 'transparent', color: '#E8EAE6', fontSize: 13, fontFamily: 'inherit', padding: 0 }} />
+          style={{ flex: 1, minWidth: 0, width: 0, border: 0, outline: 'none', background: 'transparent', color: '#E8EAE6', fontSize: T_FS.value, fontWeight: T_FW.value, fontFamily: 'inherit', padding: 0 }} />
       </label>
-      {!flat.length && <span style={{ padding: '8px', color: '#8A918C', fontSize: 12 }}>No match</span>}
+      {!flat.length && <span style={{ padding: '8px', color: '#8A918C', fontSize: T_FS.value, fontWeight: T_FW.value }}>No match</span>}
       {groups.map(([g, rows]) => (
         <div key={g} role="group" aria-label={g} style={{ display: 'flex', flexDirection: 'column' }}>
           <span style={GROUP} aria-hidden="true">{g}</span>
@@ -142,7 +143,7 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
                 onMouseEnter={(e) => { if (f.item) setActive(i); showTip(e, f) }} onMouseLeave={hideTip}
                 onClick={(e) => { hideTip(); if (e.detail > 1) return; pick(f) }}
                 onDoubleClick={() => { hideTip(); pick(f, true) }}
-                style={{ height: 28, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px 0 8px', border: 0, borderRadius: 6, background: on ? '#2C312E' : 'transparent', color: '#E8EAE6', fontSize: 13, textAlign: 'left', whiteSpace: 'nowrap', ...(f.item ? null : { opacity: 0.45, cursor: 'not-allowed' }) }}>
+                style={{ height: 28, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 10px 0 8px', border: 0, borderRadius: 6, background: on ? '#2C312E' : 'transparent', color: '#E8EAE6', fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'left', whiteSpace: 'nowrap', ...(f.item ? null : { opacity: 0.45, cursor: 'not-allowed' }) }}>
                 <RackGlyph icon={r.icon} color={rackIconColor(g, r)} />
                 <span>{r.name}</span>
               </button>
@@ -151,7 +152,7 @@ export function RackLibrary({ items, onPick, onKeep = null, onClose }) {
         </div>
       ))}
       {tip && (
-        <span role="tooltip" style={{ position: 'fixed', left: tip.left, top: tip.top, transform: 'translateY(-50%)', padding: '5px 9px', borderRadius: 6, background: '#111412', color: '#FFFFFF', fontSize: 12, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(15,18,16,.25)', zIndex: 160 }}>
+        <span role="tooltip" style={{ position: 'fixed', left: tip.left, top: tip.top, transform: 'translateY(-50%)', padding: '5px 9px', borderRadius: 6, background: '#111412', color: '#FFFFFF', fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', pointerEvents: 'none', boxShadow: '0 6px 16px rgba(15,18,16,.25)', zIndex: 160 }}>
           {tip.text}
         </span>
       )}

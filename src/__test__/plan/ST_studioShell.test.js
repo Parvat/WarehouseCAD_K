@@ -42,7 +42,7 @@ describe('ST — the frame', () => {
     const f = read('studio/StudioFrame.jsx')
     expect(f).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)
     expect(f).toMatch(/<span data-check-dots[^>]*><Dots p=\{all\} onDot=\{onDot\} \/><\/span>/)   // (panels-simple: the Summary card's dots, the whole layout — was: one count chip)
-    expect(f).toMatch(/background: '#7BD3A4', color: '#0F2A1F', fontSize: 13, fontWeight: 600 \}\}>Export</)
+    expect(f).toMatch(/background: '#7BD3A4', color: '#0F2A1F', fontSize: T_FS\.button, fontWeight: T_FW\.button \}\}>Export</)
   })
   it('ST-scrollbars: one global scrollbar style — thin, 8px, the mockup\'s thumb and border; no other scrollbar rule', () => {
     const css = read('studio/studio.css'), idx = read('index.css')

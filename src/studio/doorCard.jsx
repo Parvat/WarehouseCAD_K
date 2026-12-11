@@ -13,6 +13,7 @@ import { doorWall, spanOf, neighbourGaps, doorPlaced, doorsOnWall, doorNumbers }
 import { doorClearOf } from '../utils/doorClear'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { notify } from '../utils/notice'
+import { T_FS, T_FW } from './type.js'
 
 const len = (px, gs) => { const t = Math.round(px / gs * 12), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f}′ ${i}″` : `${f}′` }
 const feet = (t) => parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"'))
@@ -78,7 +79,7 @@ export function DoorMain({ obj }) {
         {gaps && (
           <div aria-label="Gaps to neighbours" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {[[gaps.prev, gaps.prevDoor, ends[0]], [gaps.next, gaps.nextDoor, ends[1]]].map(([v, id, end]) => v == null ? null : (
-              <div key={end} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+              <div key={end} style={{ display: 'flex', justifyContent: 'space-between', fontSize: T_FS.value, fontWeight: T_FW.value }}>
                 <span style={{ color: C.muted }}>Gap {gapName(id, end)}</span>
                 <span data-door-gap={end} style={{ fontFamily: MONO, color: C.strong }}>{len(v, gs)}</span>
               </div>

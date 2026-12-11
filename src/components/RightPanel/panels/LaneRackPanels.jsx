@@ -7,6 +7,7 @@ import { levelsResolver } from '../../../utils/elevations'
 /** (lane-positions) a lane rack's positions: lanes × deep × levels (utils/capacity.js), its levels from its elevation type */
 const usePal = (obj) => { const T = useCanvasStore(s => s.elevations); return getRackCapacity(obj, undefined, levelsResolver(T))?.total ?? 0 }
 import { C, fieldBox, Grid2, Seg, Totals, SecLabel, Hint, Note, Row } from '../../../studio/cardParts'
+import { T_FS, T_FW } from '../../../studio/type.js'
 
 /* ── Studio card parts shared by the lane racks (presentation only; every panel keeps its own recalc) ──
    Each panel returns a column of card parts; PropertiesPanel wraps it in the card block (padding 12px 16px). */
@@ -19,7 +20,7 @@ const Labeled = ({ label, children }) => (
 
 /** "Mode  FIFO — …" read-out line. */
 const ModeLine = ({ children }) => (
-  <Row label={<SecLabel>Mode</SecLabel>}><span style={{ color: C.accent, fontSize: 12, textAlign: 'right' }}>{children}</span></Row>
+  <Row label={<SecLabel>Mode</SecLabel>}><span style={{ color: C.accent, fontSize: T_FS.value, fontWeight: T_FW.value, textAlign: 'right' }}>{children}</span></Row>
 )
 
 /** A whole-number field written on blur / Enter (uncontrolled, re-keyed on the value as before). */

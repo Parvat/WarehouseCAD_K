@@ -9,6 +9,7 @@ import { useRuleSets, allSets, jobOf, rulesOf, STANDARD_ID } from '../rules/chec
 import { projectOf, withProject, newProject, openSetup } from '../utils/project'
 import { runLayoutCheck } from '../utils/layoutCheck'
 import { textOwnsKey } from '../utils/typing'
+import { T_FS, T_FW } from './type.js'
 
 /** Make set `id` the layout's (one undo) and run Check again. */
 export function switchRuleSet(store, id) {
@@ -44,10 +45,10 @@ export function RulesSwitch() {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!open) { openList(); return } setHi(h => Math.min(items.length - 1, Math.max(0, h + (e.key === 'ArrowDown' ? 1 : -1)))); return }
           if (e.key === 'Enter' && open) { e.preventDefault(); pick(items[hi]) }
         }}
-        style={{ height: 24, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: C.text, fontSize: 11, cursor: 'pointer', maxWidth: 170, whiteSpace: 'nowrap' }}>
+        style={{ height: 24, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: C.text, fontSize: T_FS.label, fontWeight: T_FW.label, cursor: 'pointer', maxWidth: 170, whiteSpace: 'nowrap' }}>
         <span style={{ color: C.muted }}>Rules:</span>
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{cur.name}</span>
-        <span aria-hidden style={{ color: C.muted, fontSize: 9 }}>▾</span>
+        <span aria-hidden style={{ color: C.muted, fontSize: T_FS.label, fontWeight: T_FW.label }}>▾</span>
       </button>
       {open && (
         <Popover anchor={btn.current} onClose={() => setOpen(false)} role="listbox" label="Rule sets" width={200}
@@ -55,10 +56,10 @@ export function RulesSwitch() {
           {items.map((it, i) => it.edit
             ? <div key="edit" style={{ borderTop: `1px solid ${C.divider}`, marginTop: 4, paddingTop: 4 }}>
                 <div role="option" aria-selected={hi === i} data-rules-edit onMouseEnter={() => setHi(i)} onClick={() => pick(it)}
-                  style={{ height: 28, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: C.text, fontSize: 13 }}>Edit rules…</div>
+                  style={{ height: 28, display: 'flex', alignItems: 'center', padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>Edit rules…</div>
               </div>
             : <div key={it.s.id} role="option" aria-selected={it.s.id === cur.id} data-rules-option={it.s.id} onMouseEnter={() => setHi(i)} onClick={() => pick(it)}
-                style={{ height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: it.s.id === cur.id ? C.accent : C.text, fontSize: 13 }}>
+                style={{ height: 28, display: 'flex', alignItems: 'center', gap: 8, padding: '0 8px', borderRadius: 6, cursor: 'pointer', background: hi === i ? C.active : 'transparent', color: it.s.id === cur.id ? C.accent : C.text, fontSize: T_FS.value, fontWeight: T_FW.value }}>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.s.name}</span>
               </div>)}
         </Popover>

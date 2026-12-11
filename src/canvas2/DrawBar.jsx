@@ -32,6 +32,7 @@ import {
   commitText, textFields, pickDrawTool, shapeObject,
 } from '../utils/drawTool'
 import { TOOLS } from '../constants'
+import { T_FS, T_FW } from '../studio/type.js'
 
 /** (d1-fixes) A text finished (Esc, Done, a click elsewhere): Select with it selected; nothing typed — the home tool. */
 export function finishText(store) {
@@ -49,9 +50,9 @@ export function cancelText(store) {
   if (t?.id && store.getState().objects.some(o => o.id === t.id)) store.getState().selectObject(t.id, false)
 }
 
-const word = { color: B.muted, fontSize: 12 }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 const HINT = '#767C74'
-const valueBox = { height: 26, width: 44, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
+const valueBox = { height: 26, width: 44, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 /* (d1-polish) no Draw bar and no Text bar: nothing shows while a draw tool is on — a new shape or text starts with its
    kind's last used style (utils/drawStyles.js) and is styled on the selection bar once drawn (it is selected). */

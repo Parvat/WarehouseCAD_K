@@ -17,6 +17,7 @@ import { Icon } from '../studio/Icon'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { parseAisleFt } from './FillBar'
 import { barLength } from '../utils/units'
+import { T_FS, T_FW } from '../studio/type.js'
 
 const SELECT = '#2E7D5B'
 
@@ -64,8 +65,8 @@ export function CrossAisleBandPreview() {
   )
 }
 
-const valueBox = { height: 26, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, border: 0, boxSizing: 'border-box' }
-const word = { color: B.muted, fontSize: 12 }
+const valueBox = { height: 26, padding: '0 8px', display: 'flex', alignItems: 'center', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
+const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
 
 /* the Width: the equipment's cross-aisle width where the pointer is, until a length is typed (this tool's, until it ends) */
 function WidthField() {

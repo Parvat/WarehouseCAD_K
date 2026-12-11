@@ -8,6 +8,7 @@ import { SectionHeader } from '../shared/SectionHeader'
 import { objectContains } from '../../utils/canvas'
 import { getCanvasContainerSize } from '../../utils/canvasContainer'
 import { dropRotation } from '../../utils/rowRotation'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 const FP_TYPES_SET = new Set(['fp_rect','fp_l','fp_t','fp_u','fp_cross','fp_l_mirror'])
 
@@ -479,14 +480,14 @@ export function WarehouseObjectPicker() {
                     {/* Name + badges */}
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{
-                        fontSize: 10, fontWeight: 600, fontFamily: 'var(--font-ui)',
+                        fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-ui)',
                         color: 'var(--text)', lineHeight: 1.3,
                         whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                       }}>{item.label}</div>
                       <div style={{ display: 'flex', gap: 3, marginTop: 2, flexWrap: 'wrap' }}>
                         {/* Snap type badge */}
                         <span style={{
-                          fontSize: 7, fontFamily: 'var(--font-mono)', fontWeight: 700,
+                          fontSize: T_FS.label, fontFamily: 'var(--font-mono)', fontWeight: T_FW.label,
                           padding: '1px 4px', borderRadius: 2,
                           background: badge.color + '22', color: badge.color,
                           border: '1px solid ' + badge.color + '44',
@@ -495,7 +496,7 @@ export function WarehouseObjectPicker() {
                         {/* Aisle requirement badge for MHE */}
                         {hasClearance && (
                           <span style={{
-                            fontSize: 7, fontFamily: 'var(--font-mono)', fontWeight: 700,
+                            fontSize: T_FS.label, fontFamily: 'var(--font-mono)', fontWeight: T_FW.label,
                             padding: '1px 4px', borderRadius: 2,
                             background: '#f59e0b22', color: '#f59e0b',
                             border: '1px solid #f59e0b44',
@@ -503,12 +504,12 @@ export function WarehouseObjectPicker() {
                         )}
                         {/* Variant dims / grid config summary */}
                         {item.type === 'column_grid' ? (
-                          <span style={{ fontSize: 7, fontFamily: 'var(--font-mono)', color: 'var(--text3)', padding: '1px 2px' }}>
+                          <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)', padding: '1px 2px' }}>
                             {gridSetup.baysX} x {gridSetup.baysY} bays
                           </span>
                         ) : (
                           <span style={{
-                            fontSize: 7, fontFamily: 'var(--font-mono)',
+                            fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)',
                             color: 'var(--text3)', padding: '1px 2px',
                           }}>{variant.w}'x{variant.h}'</span>
                         )}
@@ -523,7 +524,7 @@ export function WarehouseObjectPicker() {
                         flexShrink: 0, padding: '5px 8px',
                         background: cat.color + '22', border: '1px solid ' + cat.color + '55',
                         borderRadius: 4, cursor: 'pointer',
-                        fontSize: 9, fontFamily: 'var(--font-mono)', fontWeight: 700,
+                        fontSize: T_FS.label, fontFamily: 'var(--font-mono)', fontWeight: T_FW.label,
                         color: cat.color, letterSpacing: '0.03em',
                         transition: 'all 0.1s',
                       }}
@@ -535,7 +536,7 @@ export function WarehouseObjectPicker() {
                   {/* Column grid config form OR normal variant selector */}
                   {item.type === 'column_grid' ? (
                     <div style={{ borderTop: '1px solid var(--border)', padding: '6px 8px', display: 'flex', flexDirection: 'column', gap: 5 }}>
-                      <div style={{ fontSize: 8, fontFamily: 'var(--font-mono)', color: 'var(--text3)', marginBottom: 2 }}>
+                      <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)', marginBottom: 2 }}>
                         {gridSetup.baysX} x {gridSetup.baysY} bays -- drop inside floor plan to auto-fit
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -544,13 +545,13 @@ export function WarehouseObjectPicker() {
                           { key: 'baysY', label: 'Bays Y' },
                         ].map(({ key, label }) => (
                           <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1 }}>
-                            <span style={{ fontSize: 7, fontFamily: 'var(--font-mono)', color: 'var(--text3)' }}>{label}</span>
+                            <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', color: 'var(--text3)' }}>{label}</span>
                             <input type="number" min={1} max={50} step={1}
                               value={gridSetup[key]}
                               onChange={e => setGridSetup(prev => ({ ...prev, [key]: Math.max(1, Number(e.target.value)) }))}
                               style={{
                                 width: '100%', padding: '2px 4px', borderRadius: 3,
-                                fontSize: 10, fontFamily: 'var(--font-mono)', textAlign: 'right',
+                                fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)', textAlign: 'right',
                                 background: 'var(--surface3)', border: '1px solid var(--border)',
                                 color: 'var(--text)', outline: 'none',
                               }}
@@ -570,7 +571,7 @@ export function WarehouseObjectPicker() {
                           onClick={() => setVariantSel(prev => ({ ...prev, [item.id]: i }))}
                           style={{
                             padding: '2px 5px', borderRadius: 3, cursor: 'pointer',
-                            fontSize: 7, fontFamily: 'var(--font-mono)',
+                            fontSize: T_FS.label, fontWeight: T_FW.label, fontFamily: 'var(--font-mono)',
                             background: selIdx === i ? cat.color + '33' : 'transparent',
                             border: selIdx === i ? '1px solid ' + cat.color + '66' : '1px solid transparent',
                             color: selIdx === i ? cat.color : 'var(--text3)',

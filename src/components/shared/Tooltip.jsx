@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import ReactDOM from 'react-dom'
+import { T_FS, T_FW } from '../../studio/type.js'
 
 export function Tooltip({ children, content }) {
   const [pos, setPos] = useState(null)
@@ -41,7 +42,7 @@ export function Tooltip({ children, content }) {
           border: '1px solid var(--border2)',
           borderRadius: 4,
           padding: '4px 8px',
-          fontSize: 11,
+          fontSize: T_FS.label, fontWeight: T_FW.label,
           fontFamily: 'var(--font-mono)',
           color: 'var(--text)',
           whiteSpace: 'nowrap',

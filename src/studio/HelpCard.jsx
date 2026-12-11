@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { C, MONO } from './cardParts'
+import { T_FS, T_FW } from './type.js'
 
 /* The shortcut sheet (STUDIO.md §1 bottom-right, §7a): every mouse and key action of 7a, grouped — Select, Bays,
    Row group, Tools, Keys. Opened by the bottom-right island's ? and the ? key; Esc or a click outside closes it.
@@ -57,10 +58,10 @@ export function HelpBody() {
     <div role="dialog" aria-label="Shortcuts" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 14px', overflowY: 'auto', minHeight: 0 }}>
       {HELP.map(g => (
         <section key={g.title} aria-label={g.title} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: C.muted }}>{g.title}</div>
+          <div style={{ fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase', color: C.muted }}>{g.title}</div>
           {g.rows.map(([k, v]) => (
-            <div key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 10, fontSize: 12, lineHeight: 1.4 }}>
-              <span style={{ fontFamily: MONO, fontSize: 11, color: C.strong }}>{k}</span>
+            <div key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 10, fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.4 }}>
+              <span style={{ fontFamily: MONO, fontSize: T_FS.label, fontWeight: T_FW.label, color: C.strong }}>{k}</span>
               <span style={{ color: C.text }}>{v}</span>
             </div>
           ))}

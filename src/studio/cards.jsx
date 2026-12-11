@@ -29,6 +29,7 @@ import { isDeep, deepOf, deepGapOf, acrossIn as deepAcrossIn } from '../utils/de
 import { slideOffColumn } from '../utils/slideOffColumn'   // (fill-columns-e)
 import { doFix } from '../utils/checkWords'   // (bom-setups B2) Check's Fix button
 import { useRowGroup } from '../utils/rowGroupTool'
+import { T_FS, T_FW } from './type.js'
 import { setGroupBays, rowBays } from '../utils/groupBays'   // (dealer-fixes-a 1)
 import { useSettledStore, useSettledObjects } from '../canvas2/settled'   // (drag-perf-bar) held still during a drag
 
@@ -68,7 +69,7 @@ export function NothingSelected() {
   return (
     <Head last={false}>
       <span style={{ color: C.strong }}>Nothing selected</span>
-      <span style={{ color: C.muted, fontSize: 12 }}>Click a rack, zone or wall to edit it.</span>
+      <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Click a rack, zone or wall to edit it.</span>
     </Head>
   )
 }
@@ -81,7 +82,7 @@ function ElevationChip() {
   const t = types.length === 1 ? typeById(T, types[0].id) : null
   return (
     <Row label="Elevation" title="Set elevations in the Elevations tab">
-      <span aria-label="Elevation" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px', borderRadius: 6, background: C.inset, fontSize: 12, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+      <span aria-label="Elevation" style={{ display: 'flex', alignItems: 'center', gap: 6, height: 26, padding: '0 8px', borderRadius: 6, background: C.inset, fontSize: T_FS.value, fontWeight: T_FW.value, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
         {t && <span style={{ width: 8, height: 8, borderRadius: 2, background: t.color, flexShrink: 0 }} />}
         {t ? nameOf(T, t) : `mixed — ${types.map(x => { const y = typeById(T, x.id); return `${y ? nameOf(T, y) : '—'} (${x.bays})` }).join(', ')}`}
       </span>
@@ -169,7 +170,7 @@ export function DeepFields({ obj, showLevels = true }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
       <Grid2>
-        {showLevels && <Field label="Levels" title="Set by its elevation (Elevations tab)"><span aria-label="Levels" style={{ fontFamily: 'var(--font-mono)', fontSize: 12, padding: '6px 0' }}>{levels}</span></Field>}
+        {showLevels && <Field label="Levels" title="Set by its elevation (Elevations tab)"><span aria-label="Levels" style={{ fontFamily: 'var(--font-mono)', fontSize: T_FS.value, fontWeight: T_FW.value, padding: '6px 0' }}>{levels}</span></Field>}
         <Field label="Number deep"><NumInput aria="Number deep" value={deepOf(obj)} min={2} step={1} onCommit={v => { const n = Math.max(2, Math.min(6, Math.round(v))); if (n !== deepOf(obj)) apply({ deep: n }) }} /></Field>
         <Field label="Deep spacing (in)"><NumInput aria="Deep spacing (in)" value={deepGapOf(obj)} min={0} step={1} onCommit={v => { if (v >= 0 && v !== deepGapOf(obj)) apply({ deepGapIn: v }) }} /></Field>
       </Grid2>
@@ -224,7 +225,7 @@ export function RowGroupMain({ obj, newBeam, setNewBeam, rows }) {
   return (
     <>
       <div aria-label="Row group edit" style={{ padding: '8px 16px 12px', display: 'flex', flexDirection: 'column', gap: 4, borderBottom: `1px solid ${C.divider}` }}>
-        <span style={{ color: C.muted, fontSize: 12 }}>Editing {name} · changes go to all {rows.length}</span>
+        <span style={{ color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Editing {name} · changes go to all {rows.length}</span>
         <BigFigure value={n(total)} unit="positions in group" />
       </div>
       <RackFields obj={obj} newBeam={newBeam} setNewBeam={setNewBeam} group rows={rows} />
@@ -248,7 +249,7 @@ export function ZoneMain({ obj }) {
   }
   return (
     <div aria-label="Zone settings" style={{ padding: '8px 16px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: 12 }}>Zone</span><CardLock obj={obj} /></div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 28 }}><span style={{ flex: 1, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>Zone</span><CardLock obj={obj} /></div>
       <LockedFields locked={locked}>
         <InlineField label="Name"><TextInput words aria="Zone name" value={obj.label || ''} onCommit={t => commitObjectUpdate(obj.id, { label: t })} /></InlineField>
         <Grid2>
@@ -286,13 +287,13 @@ export function CheckCard() {
   return (
     <div aria-label="Layout check" style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 16px 10px', flexShrink: 0 }}>
-        <span style={{ fontWeight: 600, color: C.strong }}>Check layout</span>
+        <span style={{ fontSize: T_FS.title, fontWeight: T_FW.title, color: C.strong }}>Check layout</span>
         {['error', 'warning', 'note'].map(l => counts[l] > 0 && <CountChip key={l} level={l} n={counts[l]} />)}
         <span style={{ marginLeft: 'auto' }}><IconBtn name="Close" label="Close layout check" onClick={close} size={26} color={C.muted} /></span>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', padding: '0 16px 8px', flexShrink: 0 }}><RulesSwitch /></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '0 8px 8px', overflowY: 'auto', minHeight: 0 }}>
-        {!items.length && <span style={{ padding: '0 8px 8px', color: C.muted, fontSize: 12 }}>{remindersLabel(result) || 'No issues found.'}</span>}
+        {!items.length && <span style={{ padding: '0 8px 8px', color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value }}>{remindersLabel(result) || 'No issues found.'}</span>}
         {items.map(({ it, level, reminder, marked }, i) => {
           const [t, d] = split(it.text)
           const on = !reminder && hiKey === issueKey(it)
@@ -301,8 +302,8 @@ export function CheckCard() {
               <button type="button" className="st-hov" aria-label={it.text} title={reminder ? 'Open Project settings' : 'Show it on the drawing'}
                 onClick={() => (reminder ? openSetup('settings') : goToIssue(useCanvasStore, it, getCanvasContainerSize()))}
                 style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4, padding: 10, border: 0, borderRadius: 8, background: 'transparent', textAlign: 'left', color: C.text, cursor: 'pointer' }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag level={level} /><span style={{ fontSize: 13, color: C.strong }}>{t}</span>{marked && <span style={{ fontSize: 11, color: C.muted }}>Marked as OK</span>}</span>
-                {d && <span style={{ fontSize: 12, lineHeight: 1.45, color: C.muted }}>{d}</span>}
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Tag level={level} /><span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: C.strong }}>{t}</span>{marked && <span style={{ fontSize: T_FS.label, fontWeight: T_FW.label, color: C.muted }}>Marked as OK</span>}</span>
+                {d && <span style={{ fontSize: T_FS.value, fontWeight: T_FW.value, lineHeight: 1.45, color: C.muted }}>{d}</span>}
               </button>
               {/* (bom-setups B2) a fix that is one move (a rack moved by the stated distance, a drive-in's entry flipped): Fix does
                   exactly that — one undo; more than one way: the text alone */}
@@ -310,7 +311,7 @@ export function CheckCard() {
                 <span style={{ order: 3, flexBasis: '100%', display: 'flex', padding: '0 10px 8px' }}>
                   <button type="button" className="st-hov" aria-label={`Fix: ${it.fix}`} data-fix={issueKey(it)} title={`${it.fix.charAt(0).toUpperCase() + it.fix.slice(1)} — Ctrl+Z puts it back`}
                     onClick={() => doFix(useCanvasStore, it.fixAction)}
-                    style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, background: C.accent, color: '#FFFFFF', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, background: C.accent, color: '#FFFFFF', fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     Fix</button>
                 </span>
               )}
@@ -320,20 +321,20 @@ export function CheckCard() {
                 <button type="button" className="st-hov" aria-label="Slide off column" data-slide-off={it.ids[0]}
                   title={slideSaid[issueKey(it)] || 'Slide this row along its run, the least that clears the column (its Row group slides with it) — Ctrl+Z puts it back'}
                   onClick={() => { const p = slideOffColumn(useCanvasStore, it.ids[0], useRowGroup.getState().keys); if (!p.ok) setSlideSaid(s => ({ ...s, [issueKey(it)]: p.reason })) }}
-                  style={{ height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: slideSaid[issueKey(it)] ? C.muted : C.accent, fontSize: 11, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  style={{ height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: slideSaid[issueKey(it)] ? C.muted : C.accent, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', cursor: 'pointer', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {slideSaid[issueKey(it)] || 'Slide off column'}</button>
                 </span>
               )}
               {!reminder && (
                 <button type="button" className="st-hov" aria-label={marked ? 'Undo mark' : 'Mark as OK'} title={marked ? 'Count it again' : 'Accept it: it stays listed, greyed, and no longer counts'}
                   onClick={() => markCheckItem(useCanvasStore, it, !marked)}
-                  style={{ flexShrink: 0, margin: '8px 6px 0 0', height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: marked ? C.accent : C.muted, fontSize: 11, whiteSpace: 'nowrap', cursor: 'pointer' }}>{marked ? 'Undo mark' : 'Mark as OK'}</button>
+                  style={{ flexShrink: 0, margin: '8px 6px 0 0', height: 24, padding: '0 8px', border: 0, borderRadius: 6, background: C.inset, color: marked ? C.accent : C.muted, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', cursor: 'pointer' }}>{marked ? 'Undo mark' : 'Mark as OK'}</button>
               )}
             </div>
           )
         })}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', padding: '10px 16px', borderTop: `1px solid ${C.divider}`, color: C.muted, fontSize: 12, flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '10px 16px', borderTop: `1px solid ${C.divider}`, color: C.muted, fontSize: T_FS.value, fontWeight: T_FW.value, flexShrink: 0 }}>
         Click an item to zoom to it<span style={{ marginLeft: 'auto', fontFamily: MONO, color: C.text }}>{n(f.usable)} / {n(f.gross)}</span>
       </div>
     </div>
