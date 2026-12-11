@@ -8,7 +8,8 @@
 
 import { getFpWallSegments } from '../utils/canvas'
 
-export const DIM_INK = '#2F6FD6'   // the colgrid mockup's dimension blue
+import { DIM } from '../theme/style'
+export const DIM_INK = DIM.color   // (style-pass; STYLE.md §4 — was #2F6FD6, the colgrid mockup's)
 
 /** A wall's length as the mockup writes it: 250′-0″. */
 export const dimText = (px, gs = 40) => { const t = Math.round((px / gs) * 12), f = Math.floor(t / 12); return `${f}′-${t - f * 12}″` }
@@ -52,6 +53,8 @@ export function buildingDims(fp, gridSize = 40, lz = 1, clear = null) {
       line: [[d1[0], d1[1], cx - ux * g, cy - uy * g], [cx + ux * g, cy + uy * g, d2[0], d2[1]]],
       ticks: [d1, d2].map(([x, y]) => [x - nx * tick, y - ny * tick, x + nx * tick, y + ny * tick]),
       ext: [seg.a, seg.b].map(p => [p.x + nx * extGap, p.y + ny * extGap, p.x + nx * (off - tick), p.y + ny * (off - tick)]), dash,
+      // (style-pass §4) for the canvas: its two ends on the line, its direction, the corners it measures from
+      ends: [d1, d2], dir: [ux, uy], corners: [[seg.a.x, seg.a.y], [seg.b.x, seg.b.y]],
       text, tx: cx, ty: cy, angle, fs, tw, box: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, lenFt: seg.lenFt,
     })
   })

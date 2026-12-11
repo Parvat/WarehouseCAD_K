@@ -90,9 +90,10 @@ describe('DW — doors on their walls', () => {
     // at every door edge and both corners; each value centred on its own segment (on the line, or lifted straight up on a
     // short leader — never sideways); widths bold in the door's colour, gaps regular in the dimension blue
     const ch = D.chains.find(c => c.wallKey === wallKey(w)), br0 = D.bars.find(b => b.id === top[0].id), lineY = br0.y + br0.h + GS
-    const ticks = ch.ops.filter(o => o.points[0] === o.points[2]).map(o => o.points[0]).sort((a, b) => a - b)
+    // (style-pass, STYLE.md §4 — was: an upright tick line at each stop) a 45° slash centred on each stop
+    const ticks = ch.ops.filter(o => o.name === 'dim-tick').map(o => (o.points[0] + o.points[2]) / 2).sort((a, b) => a - b)
     const edges = [w.lo, w.hi, ...top.flatMap(d => spanOf(d))].sort((a, b) => a - b)
-    expect([ticks.length, ticks.every((v, i) => Math.abs(v - edges[i]) < 1e-6), ch.ops.filter(o => o.points[1] === o.points[3]).every(o => Math.abs(o.points[1] - lineY) < 1e-6)]).toEqual([edges.length, true, true])
+    expect([ticks.length, ticks.every((v, i) => Math.abs(v - edges[i]) < 1e-6), ch.ops.filter(o => o.name !== 'dim-tick').every(o => Math.abs(o.points[1] - lineY) < 1e-6)]).toEqual([edges.length, true, true])
     const vals = D.labels.filter(l => l.wallKey === wallKey(w) && l.stop).sort((p, q) => p.at.x - q.at.x)
     expect(vals.map(l => (l.kind === 'width' ? 'W' : 'g')).join('')).toEqual('gWgWgWg')
     const endGap = wallGaps(objs, w, { gs: GS, withEnd: true }).pop()
@@ -100,7 +101,7 @@ describe('DW — doors on their walls', () => {
     for (const l of vals) {
       const t = l.ops.find(o => o.op === 'text'), lead = l.ops.find(o => o.op === 'line'), m = (l.stop.lo + l.stop.hi) / 2
       expect([l.kind, Math.abs(l.at.x - m) < 1e-6, lead ? lead.points[0] === m && lead.points[2] === m && lead.points[1] === lineY : Math.abs(l.at.y - lineY) < 1e-6, t.fontStyle, t.fill])
-        .toEqual([l.kind, true, true, l.kind === 'width' ? '700' : '400', l.kind === 'width' ? top.find(d => d.id === l.id).stroke || '#6366f1' : t.fill])
+        .toEqual([l.kind, true, true, '400', '#3A6EA5'])   // (style-pass §4 — was: widths '700' in the door's colour) every value plain, regular, the dimension blue
     }
     // (labels larger — zoomed out: the 3 ft man door's value wider than its segment — lifted straight up, above the boxes, on
     // a leader from the line; the others stay on their segments)

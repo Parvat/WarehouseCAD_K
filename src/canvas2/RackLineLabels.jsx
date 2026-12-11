@@ -30,7 +30,8 @@ import { useLabelObjects, useLabelsHeld } from './settled'
 import { useDragPreview } from './dragPreview'   // (drag-perf-bar)
 import { RACK_NUMBER } from '../render/rackFamily'   // (rack-design) the rack numbers' colour
 
-const WORDS = RACK_NUMBER, TICK = '#2E7D5B', FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+import { ROW_LABEL, PLAN_TEXT_MIN, FONT as STYLE_FONT, PLAN_KEPT } from '../theme/style'   // (style-pass; STYLE.md §5)
+const WORDS = RACK_NUMBER, TICK = PLAN_KEPT.tallyTick, FONT = STYLE_FONT
 import { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls, thinRowLabels, thinZoom } from './rowLabelPlace'   // (lane-fixes 8) the placement, pure: the canvas and the PDF
 import { aisleWarnProfile } from './hitTest'   // (bom-setups B1)
 export { ROW_LABEL_PX, rowLabelFs, rowLabelPlaces, otherLabelPlaces, placeRowLabels, rowReach, beamOffWalls }
@@ -74,9 +75,11 @@ export function RackLineLabels() {
   /* (round2 5, frame 5 C) where even the turned labels would touch on screen (zoomed far out, or over each other at their real
      size): the first, the last and every 5th of each run — the rest come back when zoomed in (thinRowLabels). The zoom is
      read only below the zoom where they start to touch, so panning and zooming above it re-render nothing here. */
-  const tz = useMemo(() => thinZoom(placed), [placed])
+  /* (style-pass; STYLE.md §5) at their on-screen minimum (row numbers 11 px) when zoomed out: thinned where they would touch
+     at that size — first, last, every 5th — all back when zoomed in */
+  const tz = useMemo(() => thinZoom(placed, 2, PLAN_TEXT_MIN.rowNumber), [placed])
   const thinAt = useLiveView(s => (s.zoom < tz ? s.zoom : 0))
-  const places = useMemo(() => (thinAt ? thinRowLabels(placed, thinAt) : placed), [placed, thinAt])
+  const places = useMemo(() => (thinAt ? thinRowLabels(placed, thinAt, 2, PLAN_TEXT_MIN.rowNumber) : placed), [placed, thinAt])
   // Per section (row-numbering fixes): each chip filled with its section's colour, the text white or dark to read on it
   const secOf = useMemo(() => lineSections(objects, T, gs), [objects, T, gs])
   // the Tally's tallied lines (studio/tally.js): a small green tick just before the label (every line it names checked)
@@ -102,15 +105,28 @@ export function RackLineLabels() {
         const col = secOf ? secOf.get(p.nos[0])?.color : null
         const my = p.y + p.h / 2, w0 = p.w / k0, h0 = p.h / k0
         // a plain label: at its right end (a line across) or its middle
-        if (!col) return <Text key={p.key} name="rack-line-label" text={p.text} x={p.align === 'right' ? p.x + p.w - w0 : p.x + p.w / 2 - w0 / 2} y={my - h0 / 2} width={w0} height={h0} align={p.align} verticalAlign="middle"
-          fontSize={fs} fontFamily={FONT} fill={WORDS} listening={false} perfectDrawEnabled={false} />
+        if (!col) {
+          /* (style-pass; STYLE.md §5) one line along the row, #55605A regular; never under 11 px on screen — grown, its near
+             end stays 6 px past the row end (minText.js pin) */
+          const tx = p.align === 'right' ? p.x + p.w - w0 : p.align === 'left' ? p.x : p.x + p.w / 2 - w0 / 2
+          const tw = p.text.length * fs * 0.62, tc = p.align === 'right' ? p.x + p.w - tw / 2 : p.align === 'left' ? p.x + tw / 2 : p.x + p.w / 2
+          // the row end: right of a label across (it ends there), left of a turned one (its frame starts there)
+          const near = p.align === 'right' ? p.x + p.w + fs * 0.5 : p.x - fs * 0.5
+          const pin = { x: near, y: my, dx: p.align === 'right' ? -1 : 1, dy: 0, half: tw / 2, gapPx: ROW_LABEL.past }
+          return (
+            <Group key={p.key} name="rack-line-label-group" listening={false} minLabel={{ fs, at: { x: tc, y: my }, box: { w: tw, h: h0 }, floor: PLAN_TEXT_MIN.rowNumber, pin }}>
+              <Text name="rack-line-label" text={p.text} x={tx} y={my - h0 / 2} width={w0} height={h0} align={p.align} verticalAlign="middle" wrap="none"
+                fontSize={fs} fontFamily={FONT} fontStyle={String(ROW_LABEL.weight)} fill={WORDS} listening={false} perfectDrawEnabled={false} />
+            </Group>
+          )
+        }
         const twL = p.text.length * fsL * 0.62 + fsL * 0.5, cxL = (p.align === 'right' ? p.x + p.w - twL : p.align === 'left' ? p.x : p.x + p.w / 2 - twL / 2) + twL / 2, tw = twL / k0
         return (
           // (Rule 8) a chip is a label: under 11 px its chip and text hide together (canvas2/minText.js)
-          <Group key={p.key} listening={false} minLabel={{ fs, at: { x: cxL, y: my }, box: { w: tw, h: h0 } }}>
+          <Group key={p.key} listening={false} minLabel={{ fs, at: { x: cxL, y: my }, box: { w: tw, h: h0 }, floor: PLAN_TEXT_MIN.rowNumber }}>
             <Rect name="rack-line-chip" x={cxL - tw / 2} y={my - h0 / 2} width={tw} height={h0} fill={col} cornerRadius={fs * 0.25} listening={false} perfectDrawEnabled={false} />
             <Text name="rack-line-label" text={p.text} x={cxL - tw / 2} y={my - h0 / 2} width={tw} height={h0} align="center" verticalAlign="middle"
-              fontSize={fs} fontFamily={FONT} fontStyle="600" fill={chipText(col)} listening={false} perfectDrawEnabled={false} />
+              fontSize={fs} fontFamily={FONT} fontStyle={PLAN_KEPT.weight.semibold} fill={chipText(col)} listening={false} perfectDrawEnabled={false} />
           </Group>
         )
       }
@@ -125,7 +141,7 @@ export function RackLineLabels() {
         const tw = p.text.length * fsL * 0.62, start = p.align === 'right' ? p.x + p.w - tw : p.align === 'left' ? p.x : p.x + p.w / 2 - tw / 2
         const c = p0.turned ? start + tw + fsL * 0.6 : start - fsL * 1.05 + fsL / 2, my = p.y + p.h / 2
         const tick = <Text key={'t' + p.key} name="rack-line-tick" text="✓" x={c - fs / 2} y={my - p.h / k0 / 2} width={fs} height={p.h / k0} align="center" verticalAlign="middle"
-          fontSize={fs} fontStyle="700" fontFamily={FONT} fill={TICK} listening={false} perfectDrawEnabled={false} />
+          fontSize={fs} fontStyle={PLAN_KEPT.weight.bold} fontFamily={FONT} fill={TICK} listening={false} perfectDrawEnabled={false} />
         return p0.turned ? turn({ ...p0, key: 't' + p0.key }, tick) : tick
       })}
     </Group>

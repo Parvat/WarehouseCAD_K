@@ -7,7 +7,8 @@
 //
 // Pure layout in world px, as label ops (render/labelOps.js): the canvas and the PDF at the same label scale.
 
-const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+import { DIM, FONT, PLAN_KEPT } from '../theme/style'   // (style-pass; STYLE.md §4)
+import { dimTickOp } from './labelOps'
 
 /** A value's box in a chain: its text's width and the box around it (world px), at font size `fs`. */
 export const chainValueBox = (text, fs, bold = false) => { const tw = String(text).length * fs * (bold ? 0.64 : 0.6); return { tw, w: tw + fs * 0.4, h: fs * 1.4 } }
@@ -22,7 +23,7 @@ export const chainValueBox = (text, fs, bold = false) => { const tw = String(tex
  *   u:      one label px (world px); ink: the line and text colour; lo / hi: the run's ends (default: the stops' ends)
  *   cursor: the index of a stop being typed — a thin text cursor after its value
  */
-export function dimChain(stops, { axis = 'x', at = 0, out = -1, u = 1, ink = '#2F6FD6', lo, hi, cursor = -1, faint = false } = {}) {
+export function dimChain(stops, { axis = 'x', at = 0, out = -1, u = 1, ink = DIM.color, lo, hi, cursor = -1, faint = false } = {}) {
   const fs = 10.5 * u, tick = 5.5 * u, pad = 3 * u, gap = 4 * u, sw = 1 * u
   const P = (q, c) => (axis === 'x' ? [q, c] : [c, q])
   const runLo = lo ?? Math.min(...stops.map(s => s.lo)), runHi = hi ?? Math.max(...stops.map(s => s.hi))
@@ -41,13 +42,13 @@ export function dimChain(stops, { axis = 'x', at = 0, out = -1, u = 1, ink = '#2
   for (let i = outs.length - 1; i >= 0; i--) { const v = outs[i]; v.c = Math.min(v.c, edge - gap - along(v) / 2, runHi - along(v) / 2); edge = v.c - along(v) / 2 }
   edge = -Infinity
   for (const v of outs) { v.c = Math.max(v.c, edge + gap + along(v) / 2, runLo + along(v) / 2); edge = v.c + along(v) / 2 }
-  const line = (a, b, extra) => ({ op: 'line', points: [...a, ...b], stroke: ink, strokeWidth: sw, ...extra })
+  const line = (a, b, extra) => ({ op: 'line', dim: true, points: [...a, ...b], stroke: ink, strokeWidth: sw, ...extra })
   const ops = [], items = []
   const ticks = new Set()
   sized.forEach((v, i) => {
     const { s } = v, mine = []
     const push = (...o) => { ops.push(...o); mine.push(...o) }
-    for (const q of [s.lo, s.hi]) { const k = Math.round(q * 1000); if (!ticks.has(k)) { ticks.add(k); push(line(P(q, at - tick), P(q, at + tick))) } }
+    for (const q of [s.lo, s.hi]) { const k = Math.round(q * 1000); if (!ticks.has(k)) { ticks.add(k); const [tx, ty] = P(q, at); push(dimTickOp(tx, ty, axis === 'x' ? [1, 0] : [0, 1], tick, ink, sw)) } }   // (style-pass) a 45° slash
     let cx, cy
     if (v.fits) {
       const brk = along(v) / 2 + pad
@@ -57,12 +58,12 @@ export function dimChain(stops, { axis = 'x', at = 0, out = -1, u = 1, ink = '#2
       push(line(P(s.lo, at), P(s.hi, at)))
       // the leader: from the segment's middle on the chain to the value's near side on the outside row
       const near = rowAt - out * (across(v) / 2)
-      push(line(P(v.m, at + out * tick * 0.6), P(v.c, near), { strokeWidth: 0.8 * u, leader: true }))
+      push(line(P(v.m, at + out * tick * 0.6), P(v.c, near), { strokeWidth: PLAN_KEPT.lw.w0_8 * u, leader: true }))
       ;[cx, cy] = P(v.c, rowAt)
     }
     const box = { x: cx - v.w / 2, y: cy - v.h / 2, w: v.w, h: v.h }
-    push({ op: 'text', x: box.x, y: box.y, w: box.w, h: box.h, text: s.text, fontSize: fs, fill: ink, fontFamily: FONT, fontStyle: s.style || (s.bold ? '700' : '400'), ...(faint ? { opacity: 0.85 } : null) })
-    if (i === cursor) { const x = cx + v.tw / 2 + fs * 0.08; push({ op: 'line', points: [x, cy - fs * 0.55, x, cy + fs * 0.55], stroke: ink, strokeWidth: 0.8 * u }) }
+    push({ op: 'text', dim: true, x: box.x, y: box.y, w: box.w, h: box.h, text: s.text, fontSize: fs, fill: ink, fontFamily: FONT, fontStyle: s.style || (s.bold ? PLAN_KEPT.weight.bold : PLAN_KEPT.weight.regular), ...(faint ? { opacity: 0.85 } : null) })
+    if (i === cursor) { const x = cx + v.tw / 2 + fs * 0.08; push({ op: 'line', points: [x, cy - fs * 0.55, x, cy + fs * 0.55], stroke: ink, strokeWidth: PLAN_KEPT.lw.w0_8 * u }) }
     items.push({ stop: s, box, out: !v.fits, ops: mine })
   })
   const inRow = Math.max(tick, Math.max(0, ...sized.map(across)) / 2)

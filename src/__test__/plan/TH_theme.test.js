@@ -54,8 +54,8 @@ describe('TH — type and tokens', () => {
   it('TH-select: canvas selection and handles are one token, THEME blue — the CSS --select-blue and theme/tokens.js SELECT_BLUE agree', () => {
     const css = read('index.css')
     expect((css.match(/--select-blue:(#[0-9A-F]{6});/) || [])[1]).toBe(SELECT_BLUE)
-    expect(SELECT_BLUE).toBe('#1B4FD8')
-    expect(selectTint(0.1)).toBe('rgba(27,79,216,0.1)')
+    expect(SELECT_BLUE).toBe('#3A6EA5')   // (style-pass, STYLE.md §6 — was '#1B4FD8')
+    expect(selectTint(0.1)).toBe('rgba(58,110,165,0.1)')
     expect([HANDLE_ACCENT, OVERLAY.edge]).toEqual([SELECT_BLUE, SELECT_BLUE])
     expect(read('canvas2/RowGroupPreview.jsx')).toMatch(/export const GROUP = SELECT_BLUE/)
     const shapes = read('canvas2/shapes.jsx'), ov = read('canvas2/Overlays.jsx')
@@ -140,7 +140,8 @@ describe('TH — broken items', () => {
   it('TH-export-window (B9): its chrome is PJS, pine primary, white secondary, radius 2, Lucide Printer and X; the drawing is untouched', () => {
     const p = read('export/pdfExport.js')
     expect(/🖨|✕ Close|#f0b429|font-family: Arial/.test(p.slice(p.indexOf('<style>'), p.indexOf('</body>')))).toBe(false)
-    expect(p).toMatch(/\.btn-primary \{ background: #14392B; color: #FFFFFF;/)
+    // (style-pass — was the literals #14392B / #FFFFFF in the file) the same values from theme/style.js
+    expect(p).toMatch(/\.btn-primary \{ background: \$\{PLAN_KEPT\.color\.pineDark\}; color: \$\{C\.white\};/)
     expect(p).toMatch(/border-radius: 2px;/)
     expect(p).toMatch(/font-family: 'Plus Jakarta Sans'/)
     // the buttons' glyphs: the icon set's Close and Export (STUDIO.md §9), in the button's text colour
@@ -148,7 +149,7 @@ describe('TH — broken items', () => {
     expect(/lucide-react/.test(p)).toBe(false)
     expect(p).toMatch(/\$\{ICON_PRINTER\}Print \/ Save as PDF/)
     // the drawing keeps its own type: the plan's sheet text in Arial, the zone label a plain sans
-    expect(p).toMatch(/font-family="Arial, sans-serif" fill="#111">SCALE \(FEET\)/)
-    expect(p).toMatch(/font-family="sans-serif" font-weight="600"/)
+    expect(p).toMatch(/font-family="Arial, sans-serif" fill="\$\{PLAN_KEPT\.color\.print111\}">SCALE \(FEET\)/)   // (style-pass — was fill="#111"; the same value from theme/style.js)
+    expect(p).toMatch(/font-family="sans-serif" font-weight="\$\{PLAN_KEPT\.weight\.semibold\}"/)   // (style-pass — was font-weight="600"; the same value from theme/style.js)
   })
 })

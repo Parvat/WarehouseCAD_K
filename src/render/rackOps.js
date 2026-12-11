@@ -29,6 +29,7 @@
 //   { op:'text', x, y, size, text, color, bold? }                 words at a real height (x the centre, y the top)
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { C, PLAN, PLAN_KEPT } from '../theme/style'   // (style-pass)
 import { BEAM_TYPES } from '../utils/rackTypes'
 import { hasEmpty, isEmptySide } from '../utils/bayEmpty'
 import { deepOf, deepGapOf } from '../utils/deep'   // (r2-double-deep)
@@ -44,17 +45,17 @@ export const RACK_PALETTE = {
   divider:   RACK_FAMILIES.pallet.tint,
   upright:   RACK_FAMILIES.pallet.line,
   structure: RACK_FAMILIES.pallet.line,
-  conflict:  '#C0392B',
+  conflict:  C.error,                       // (style-pass; STYLE.md §1 — was #C0392B)
 }
 
 /** Screen widths (px): the outline, a hairline (lane lines, deep lines), a slot's dash line, the mezzanine's edge. (The
  *  travel arrow's was here as 2 px; it is a real width now — ARROW_STROKE_IN, rack-fixes 2.) */
-export const RACK_LINE = { edge: 1.25, hair: 1, lane: 1.5, slot: 1, mezz: 3 }   // (rack-design-match) lane 1.5, arrow 2, mezz 3 — as the mockup
+export const RACK_LINE = { edge: PLAN.rackLine, ...PLAN_KEPT.rackLine }   // (style-pass; STYLE.md §6 — the outline 1.2 px, was 1.25)   // (rack-design-match) lane 1.5, arrow 2, mezz 3 — as the mockup
 /** The pallet slots' dash, screen px. */
 export const SLOT_DASH = [4, 3]
 /** (rack-fixes 4) A beam rack's pallet slots (selective, back-to-back, double-deep): lighter — 0.75 px, dash 2 3, the
  *  family tint at 55 %. Every other rack keeps SLOT_DASH at RACK_LINE.slot. */
-export const BEAM_SLOT = { strokeWidth: 0.75, dash: [2, 3], opacity: 0.55 }
+export const BEAM_SLOT = { strokeWidth: PLAN_KEPT.lw.w0_75, dash: [2, 3], opacity: 0.55 }
 /** (rack-fixes 2) A travel arrow's stroke, REAL inches — it scales with the drawing like the face bars (was 2 screen px). */
 export const ARROW_STROKE_IN = 2
 /** A face bar's real depth, inches (ENTRY / LOAD / PICK). */

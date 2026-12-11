@@ -17,6 +17,7 @@ import { DoorDrawing } from './DoorAnnot'
 import { AisleLabelItem } from './DimensionLabels'
 import { placeRowLabels, rowLabelFs } from './rowLabelPlace'
 import { aisleLabelBoxes } from '../render/labelOps'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /** (dealer-fixes-a, round 2, item 3) What is being placed, all of it, as the plan will draw it: walls, sections, zones, doors,
  *  racks, columns, drawn shapes, texts, the aisle widths and the row numbers. Drawn once where it was copied from — the ghost's
@@ -50,7 +51,7 @@ export const GhostItems = memo(function GhostItems({ items, gridSize }) {
         return <FallbackShape key={o.id} obj={o} />
       })}
       {G.floors.length > 0 && items.filter(o => o.type === 'aisle' && G.by.has(o.row1Id) && G.by.has(o.row2Id)).map(a => <AisleLabelItem key={a.id} aisle={a} row1={G.by.get(a.row1Id)} row2={G.by.get(a.row2Id)} lz={textLz('aisle', gridSize, a.labelSizeIn, sizes)} gridSize={gridSize} />)}
-      {G.rows.map(p => <Text key={'r' + p.key} text={p.text} x={p.x} y={p.y} width={p.w} height={p.h} align={p.align} verticalAlign="middle" fontSize={fs} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill="#3F4541" listening={false} />)}
+      {G.rows.map(p => <Text key={'r' + p.key} text={p.text} x={p.x} y={p.y} width={p.w} height={p.h} align={p.align} verticalAlign="middle" fontSize={fs} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill={PLAN_KEPT.color.ghostInk} listening={false} />)}
       {G.door && <DoorDrawing D={G.door} />}
       {G.columns.map(c => <Path key={c.id} name="ghost-columns" data={c.g.body} fill={c.g.color} listening={false} perfectDrawEnabled={false} />)}
     </>

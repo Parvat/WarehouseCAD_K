@@ -22,13 +22,14 @@ import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../stud
 import { SELECT_BLUE, selectTint } from '../theme/tokens'
 import { T_FS, T_FW } from '../studio/type.js'
 import { parseLengthAs, barLength, useUnits } from '../utils/units'   // (units-2)
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* Add door's mode bar (STUDIO.md §7; the mode bars' look, C9 / C10; design/doorbar.png): top 76 — "Add door", the door
    types in the library today (a segmented control), the width (the type's; typed here for the next door), the Row toggle —
    on, Gap (ft) and Count slide in beside it (nothing else opens; utils/doorRowTool.js) — Done, ✕ (Esc too) back to Select.
    The hint is one line just below the bar, in the drawings' words colour on the ground (not in the bar). */
 const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
-const HINT = '#767C74'                                         // the drawings' words (STUDIO.md) — readable on the ground
+const HINT = PLAN_KEPT.color.steel                                         // the drawings' words (STUDIO.md) — readable on the ground
 const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 export function DoorBar() {
@@ -59,7 +60,7 @@ export function DoorBar() {
       <button type="button" aria-label="Row" aria-pressed={row} title="Row — a row of equal doors along a wall" onClick={() => { useDoorTool.setState({ row: !row, typed: null, rowDrag: null }) }} className={btnClass(row)}
         style={{ ...barBtn(row), display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px 0 8px' }}><Icon name="Door row" size={16} active={row} />Row</button>
       {row && (
-        <span data-row-fields style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: '1px solid #3A403C', animation: 'st-slide-in .16s ease-out' }}>
+        <span data-row-fields style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: `1px solid ${PLAN_KEPT.color.barBorder}`, animation: 'st-slide-in .16s ease-out' }}>
           <span style={word}>Gap</span>
           <input aria-label="Row gap (ft)" className="st-field" style={{ ...valueBox, width: 72 }} value={gapText ?? barLength(rowGap, U)}
             onChange={e => setGapText(e.target.value)} onBlur={commitGap} onKeyDown={fieldKeys(setGapText)} />
@@ -88,8 +89,8 @@ export function DoorPreview() {
   return (
     <>
       <Rect name="door-preview" x={cx} y={cy} offsetX={at.width / 2} offsetY={at.height / 2} width={at.width} height={at.height} rotation={at.rotation}
-        fill={selectTint(0.18)} stroke={SELECT_BLUE} strokeWidth={1.5} dash={[5, 3]} strokeScaleEnabled={false} listening={false} />
-      <Line points={at.line} stroke={SELECT_BLUE} strokeWidth={3} strokeScaleEnabled={false} listening={false} />
+        fill={selectTint(0.18)} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5} dash={[5, 3]} strokeScaleEnabled={false} listening={false} />
+      <Line points={at.line} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w3} strokeScaleEnabled={false} listening={false} />
     </>
   )
 }
@@ -127,12 +128,12 @@ export function RowPreview() {
   const box = (w, s0, W, D, red, key) => {
     const inward = w.inward || 1, a0 = w.at, a1 = w.at + inward * D
     const p = w.axis === 'x' ? { x: s0, y: Math.min(a0, a1), w: W, h: Math.abs(a1 - a0) } : { x: Math.min(a0, a1), y: s0, w: Math.abs(a1 - a0), h: W }
-    return <Rect key={key} name={red ? 'door-row-door-refused' : 'door-row-door'} x={p.x} y={p.y} width={p.w} height={p.h} fill={red ? 'rgba(229,72,77,0.14)' : selectTint(0.14)} stroke={red ? '#E5484D' : SELECT_BLUE} strokeWidth={1.5} dash={[5, 3]} strokeScaleEnabled={false} listening={false} />
+    return <Rect key={key} name={red ? 'door-row-door-refused' : 'door-row-door'} x={p.x} y={p.y} width={p.w} height={p.h} fill={red ? planTint(C.error, 0.14) : selectTint(0.14)} stroke={red ? C.error : SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5} dash={[5, 3]} strokeScaleEnabled={false} listening={false} />
   }
   const pill = (w, s0, s1, D, text, red) => {
     const inward = w.inward || 1, c = (s0 + s1) / 2, across = w.at + inward * (D + 2.2 * gs)
     const [x, y] = w.axis === 'x' ? [c, across] : [across, c]
-    return <LabelOps name="door-row-count" ops={pillOps(x, y, text, 10.5 / lz, lz, { color: '#FFFFFF', bg: red ? '#C0392B' : '#2E7D5B', opacity: 1, padX: 7 / lz, rx: 8 / lz })} />
+    return <LabelOps name="door-row-count" ops={pillOps(x, y, text, 10.5 / lz, lz, { color: C.white, bg: red ? C.error : PLAN_KEPT.color.pine, opacity: 1, padX: 7 / lz, rx: 8 / lz })} />
   }
   if (F && F.n >= 0) {
     const D = F.spec.depthFt * gs, lo = Math.min(...F.starts, drag.p0), hi = Math.max(...F.starts.map(v => v + F.W), drag.p0)
@@ -155,8 +156,8 @@ export function RowPreview() {
     const [x0, y0] = P(a, along), [x1, y1] = P(b, along), [tx, ty] = P(m, along - inward * 0.9 * gs)
     return (
       <Group key={key} name={'door-row-distance:' + key} listening={false}>
-        <Line points={[x0, y0, x1, y1]} stroke="#2F6FD6" strokeWidth={1} dash={[2, 3]} strokeScaleEnabled={false} listening={false} />
-        <Text x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} align="center" verticalAlign="middle" text={text} fontSize={fs} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill="#2F6FD6" listening={false} />
+        <Line points={[x0, y0, x1, y1]} stroke={C.select} strokeWidth={PLAN_KEPT.lw.w1} dash={[2, 3]} strokeScaleEnabled={false} listening={false} />
+        <Text x={tx - tw / 2} y={ty - th / 2} width={tw} height={th} align="center" verticalAlign="middle" text={text} fontSize={fs} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill={C.select} listening={false} />
       </Group>
     )
   }

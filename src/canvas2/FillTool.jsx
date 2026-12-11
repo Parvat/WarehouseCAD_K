@@ -4,6 +4,7 @@ import { useFillTool, boxOfDrag } from '../utils/fillTool'
 import { rackFootprint } from '../generate/columnCheck'
 import { fmtLen } from '../utils/copyChange'
 import { MHE_PROFILES } from '../generate/columnCheck'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* "Fill racking" on the canvas (utils/fillTool.js, generate/fillRacking.js):
    the box being dragged, the racks it would place (faint), and a label with
@@ -24,17 +25,17 @@ export function FillOverlay() {
   const w = text.length * fs * 0.6 + padX * 2, h = fs + padY * 2
   return (
     <Group name="fill-overlay" listening={false}>
-      <Rect x={b.x} y={b.y} width={b.w} height={b.h} fill="#7BD3A4" opacity={0.06} listening={false} />
+      <Rect x={b.x} y={b.y} width={b.w} height={b.h} fill={PLAN_KEPT.color.mint} opacity={0.06} listening={false} />
       {(plan?.racks || []).map((r, i) => { const f = rackFootprint(r); return (
-        <Rect key={'r' + i} x={f.x} y={f.y} width={f.w} height={f.h} fill="#FFFFFF" stroke="rgba(46,125,91,0.55)" strokeWidth={1}
+        <Rect key={'r' + i} x={f.x} y={f.y} width={f.w} height={f.h} fill={C.white} stroke={planTint(PLAN_KEPT.color.pine, 0.55)} strokeWidth={PLAN_KEPT.lw.w1}
           strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
       ) })}
-      <Rect name="fill-box" x={b.x} y={b.y} width={b.w} height={b.h} stroke="#2E7D5B" strokeWidth={1.5} dash={[6, 4]}
+      <Rect name="fill-box" x={b.x} y={b.y} width={b.w} height={b.h} stroke={PLAN_KEPT.color.pine} strokeWidth={PLAN_KEPT.lw.w1_5} dash={[6, 4]}
         strokeScaleEnabled={false} listening={false} />
       <Group name="fill-label" x={b.x + b.w - w} y={b.y + b.h - h / 2} listening={false}>
-        <Rect width={w} height={h} fill="#1F2321" cornerRadius={3 / zoom} listening={false} />
+        <Rect width={w} height={h} fill={C.panel} cornerRadius={3 / zoom} listening={false} />
         <Text text={text} width={w} height={h} align="center" verticalAlign="middle" fontSize={fs}
-          fontFamily="JetBrains Mono, monospace" fill="#F2F4F1" listening={false} />
+          fontFamily="JetBrains Mono, monospace" fill={PLAN_KEPT.color.paper} listening={false} />
       </Group>
     </Group>
   )

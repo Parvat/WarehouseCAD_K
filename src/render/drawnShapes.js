@@ -9,6 +9,7 @@ import { distToSegment, getObjectBounds } from '../utils/canvas'
 import { layoutText, makeMeasure, fontSpec } from '../utils/textLayout'
 import { textInches, textLz, useTextSizes } from '../utils/textSizes'
 import { isDefaultUnits, fmtLength, unitsNow } from '../utils/units'   // (units) the project's units
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** Feet and inches as every plan label writes them (utils/bom.js ftIn's format: 13′-9″) — kept here, no BOM import. */
@@ -208,7 +209,7 @@ export const isFilled = (o) => !!o.fill && !o.noFill && drawnGeom(o).closed
  *  "filled, tinted" swatch) or hatched (its fill colour's 45° lines — the "no racking" look). → { kind, color, alpha } */
 export const FILL_TINT = 0.15
 export function fillPaint(o) {
-  if (o.type === 'block_arrow') return { kind: 'solid', color: o.fill || '#E07B22', alpha: 1 }   // (d2-arrows) filled solid
+  if (o.type === 'block_arrow') return { kind: 'solid', color: o.fill || PLAN_KEPT.color.blockArrow, alpha: 1 }   // (d2-arrows) filled solid
   if (!isFilled(o)) return { kind: 'none' }
   if (o.fillStyle === 'hatch') return { kind: 'hatch', color: o.fill, alpha: 0.55 }
   return { kind: 'tint', color: o.fill, alpha: Number.isFinite(o.fillOpacity) ? o.fillOpacity : FILL_TINT }
@@ -265,7 +266,7 @@ export function rectLabel(o, gs = 40, sizes) {
    units (utils/units.js: ft-in, or metres on the plan). The plan (canvas2/shapes.jsx DrawnBody — the drag preview too)
    and the PDF (drawnSVG) draw these same labels. */
 export const DIM_TYPES = new Set(['line', 'elbow', 'polyline', 'polygon', 'rect', 'circle'])
-export const DIM_BLUE = '#1B4FD8'
+export const DIM_BLUE = C.select
 export const canDim = (o) => !!o && DIM_TYPES.has(o.type) && isDrawn(o)
 const areaText = (ft2) => (unitsNow().metric ? `${Math.round(ft2 * 0.09290304 * 10) / 10} m²` : `${Math.round(ft2).toLocaleString('en-US')} sq ft`)
 function polyArea(P) { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1] } return a / 2 }
@@ -281,7 +282,7 @@ function polyCentroid(P) {
 export function dimLabels(o, gs = 40, sizes) {
   if (!o || !o.showDims || !canDim(o)) return []
   const fs = (textInches('shape', null, sizes) / 12) * gs, len = (px) => fmtLength((px / gs) * 12, 'plan', 'dash')
-  const ink = o.stroke || '#1F2321', gap = fs * 0.85 + ((o.strokeWidth || 2) / 2)
+  const ink = o.stroke || C.panel, gap = fs * 0.85 + ((o.strokeWidth || 2) / 2)
   const out = []
   /** a segment's length, off its middle on the side `away` points to (or above it: up, else left) */
   const seg = (a, b, key, away = null) => {
@@ -397,17 +398,17 @@ export function drawnSVG(o, u, gs = 40, sizes) {
   const defs = fp.kind === 'hatch' ? `<defs><pattern id="${pid}" patternUnits="userSpaceOnUse" width="${hatchGap(gs)}" height="${hatchGap(gs)}" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${hatchGap(gs)}" stroke="${fp.color}" stroke-opacity="${fp.alpha}" stroke-width="${sw * 0.6}"/></pattern></defs>` : ''
   const fill = fp.kind === 'tint' ? `fill="${fp.color}" fill-opacity="${fp.alpha}"` : fp.kind === 'hatch' ? `fill="url(#${pid})"` : 'fill="none"'
   const dp = drawnPaths(o, gs)
-  const paint = `stroke="${o.stroke || '#1F2321'}" stroke-width="${sw}"${dash} stroke-linejoin="${dp.join}" stroke-linecap="${dp.cap}" ${fill}`
+  const paint = `stroke="${o.stroke || C.panel}" stroke-width="${sw}"${dash} stroke-linejoin="${dp.join}" stroke-linecap="${dp.cap}" ${fill}`
   if (g.kind === 'ellipse') return `${defs}<ellipse cx="${g.cx}" cy="${g.cy}" rx="${g.rx}" ry="${g.ry}" ${paint}/>` + dimLabels(o, gs, sizes).map(l => `<text data-dim="${l.key}" x="${l.x}" y="${l.y + l.fs * 0.35}" font-size="${l.fs}" font-family="'Plus Jakarta Sans', sans-serif" fill="${l.color}" text-anchor="middle">${esc(l.text)}</text>`).join('')
   // (d2-arrows) a block arrow: filled solid, its words in white along it
   if (o.type === 'block_arrow') {
     const t = blockText(o, gs)
-    const words = t ? `<text x="${t.x}" y="${t.y + t.fs * 0.35}" font-size="${t.fs}" font-family="'Plus Jakarta Sans', sans-serif" font-weight="700" fill="#FFFFFF" text-anchor="middle" transform="rotate(${t.rot} ${t.x} ${t.y})">${esc(t.text)}</text>` : ''
+    const words = t ? `<text x="${t.x}" y="${t.y + t.fs * 0.35}" font-size="${t.fs}" font-family="'Plus Jakarta Sans', sans-serif" font-weight="${PLAN_KEPT.weight.bold}" fill="${C.white}" text-anchor="middle" transform="rotate(${t.rot} ${t.x} ${t.y})">${esc(t.text)}</text>` : ''
     return `<path data-block-arrow d="${pathD(dp.cmds)}" fill="${fp.color}" stroke="none"/>` + words
   }
   const lab = rectLabel(o, gs, sizes)
-  const words = lab ? lab.lines.map(l => `<text x="${l.x}" y="${l.y + l.fs * 0.85}" font-size="${l.fs}" font-family="'Plus Jakarta Sans', sans-serif"${l.bold ? ' font-weight="600"' : ''} fill="${o.stroke || '#1F2321'}" text-anchor="middle">${esc(l.text)}</text>`).join('') : ''
-  const heads = dp.heads.map(h => `<polygon data-arrow-head points="${h.map(p => p.join(',')).join(' ')}" fill="${o.stroke || '#1F2321'}" stroke="none"/>`).join('')
+  const words = lab ? lab.lines.map(l => `<text x="${l.x}" y="${l.y + l.fs * 0.85}" font-size="${l.fs}" font-family="'Plus Jakarta Sans', sans-serif"${l.bold ? ' font-weight="600"' : ''} fill="${o.stroke || C.panel}" text-anchor="middle">${esc(l.text)}</text>`).join('') : ''
+  const heads = dp.heads.map(h => `<polygon data-arrow-head points="${h.map(p => p.join(',')).join(' ')}" fill="${o.stroke || C.panel}" stroke="none"/>`).join('')
   // (shape-dims) its dimensions, as on the plan
   const dims = dimLabels(o, gs, sizes).map(l => `<text data-dim="${l.key}" x="${l.x}" y="${l.y + l.fs * 0.35}" font-size="${l.fs}" font-family="'Plus Jakarta Sans', sans-serif" fill="${l.color}" text-anchor="${l.anchor === 'left' ? 'start' : 'middle'}"${l.rot ? ` transform="rotate(${l.rot} ${l.x} ${l.y})"` : ''}>${esc(l.text)}</text>`).join('')
   // the fill under the stroke when the stroke is pulled back (a head) or rounded: its own outline
@@ -420,7 +421,7 @@ export function drawnSVG(o, u, gs = 40, sizes) {
  *  { box: { x, y, width, height }, lines, lineH, anchor } */
 export function textGeom(o) {
   const L = layoutText(o), box = getObjectBounds(o)
-  return { box, lines: L.lines, lineH: L.lineH, fontSize: o.fontSize || 14 }
+  return { box, lines: L.lines, lineH: L.lineH, fontSize: o.fontSize || PLAN_KEPT.fs.f14 }
 }
 /** (d1-final) A text's Box (its card's Box option): the frame round its words, a quarter of its height clear. → { x, y,
  *  width, height } or null. */
@@ -437,7 +438,7 @@ export function textSVG(o) {
   // (d1-fixes) turned in 90° steps about its box's centre, as on the canvas (shapes.jsx spin)
   const turn = o.rotation ? ` transform="rotate(${o.rotation} ${T.box.x + T.box.width / 2} ${T.box.y + T.box.height / 2})"` : ''
   const bx = textBox(o)
-  const frame = bx ? `<rect${turn} x="${bx.x}" y="${bx.y}" width="${bx.width}" height="${bx.height}" fill="${o.boxFill || 'none'}" stroke="${o.boxStroke || o.fill || '#1F2321'}" stroke-width="${(o.fontSize || 14) * 0.06}"/>` : ''
-  return frame + `<text${turn} x="${x}" y="${o.y}" font-size="${T.fontSize}" font-family="'${o.fontFamily || 'Plus Jakarta Sans'}', sans-serif"${weight}${style} fill="${o.fill || '#1F2321'}" text-anchor="${a}">` +
+  const frame = bx ? `<rect${turn} x="${bx.x}" y="${bx.y}" width="${bx.width}" height="${bx.height}" fill="${o.boxFill || 'none'}" stroke="${o.boxStroke || o.fill || C.panel}" stroke-width="${(o.fontSize || 14) * 0.06}"/>` : ''
+  return frame + `<text${turn} x="${x}" y="${o.y}" font-size="${T.fontSize}" font-family="'${o.fontFamily || 'Plus Jakarta Sans'}', sans-serif"${weight}${style} fill="${o.fill || C.panel}" text-anchor="${a}">` +
     T.lines.map((l, i) => `<tspan x="${x}" y="${o.y + i * T.lineH}">${esc(l) || ' '}</tspan>`).join('') + '</text>'
 }

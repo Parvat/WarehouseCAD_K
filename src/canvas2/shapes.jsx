@@ -1,12 +1,14 @@
 import { SELECT_BLUE, selectTint, textFace } from '../theme/tokens'
+import { C, DIM, PLAN, PLAN_TEXT_MIN, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass)
 import { useTextSizes, textHeight } from '../utils/textSizes'
 import { useCallback, useMemo, memo } from 'react'
 import { Group, Rect, Path, Shape, Circle, Ellipse, Line, Text } from 'react-konva'
 import { drawnGeom, dashOf, textGeom, fillPaint, hatchSegments, drawnBox, rectLabel, textBox, isDrawn, shapePoints, isPointShape, drawnPaths, tracePath, cornerR, blockText, pathD, endHandlePts, dimLabels, dimWidth } from '../render/drawnShapes'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { getObjectBounds, insetPolygon } from '../utils/canvas'
-import { wallStyleOf, wallColorOf, thinLine, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
-import { zoneLabels, dimPieces, ZONE_FONT } from '../render/zoneLabels'   // (round2, item 7)
+import { wallStyleOf, wallColorOf, thinLine, wallHatch, lineWidth, hatchLineWidth, hatchEvery } from '../render/wallStyle'   // (round2, item 6)
+import { zoneLabels, dimPieces, ZONE_FONT, zoneShades } from '../render/zoneLabels'
+import { DimLine, DimTick, DimBacking } from './dimDraw'   // (style-pass)   // (round2, item 7)
 import { useZoneLabelEdit } from './zoneLabelStore'
 import { doorsOf, doorGeom, doorDims, zoneEdgePieces } from '../render/zoneDoors'   // (zones-fix 1d)
 import { useZoneDoors } from './zoneDoorStore'
@@ -77,7 +79,7 @@ export const idFromNode = n => {
   return nm.startsWith('obj:') ? nm.slice(4) : null
 }
 
-const STRUCT_BLUE = '#3B6FB5'   // the building grid, and nothing else
+const STRUCT_BLUE = PLAN_KEPT.color.structBlue   // the building grid, and nothing else
 
 /* How far outside its own outline an object can still be grabbed, in SCREEN px.
    Measured against the real problem: at the whole-building zoom a selective
@@ -222,8 +224,8 @@ export function Ops({ ops, opacity = 1, listening = false, lz = DEFAULT_LZ }) {
           const w = Math.max(o.size * o.text.length * 0.8, o.size * 2)
           return (
             <Text key={i} name="rack-text" x={o.x - w / 2} y={o.y} width={w} align="center" text={o.text}
-              fontSize={o.size} fontFamily={RACK_FONT} fontStyle={o.bold ? '700' : '600'} fill={o.color}
-              {...(o.halo ? { stroke: '#FFFFFF', strokeWidth: o.size * 0.35, fillAfterStrokeEnabled: true, lineJoin: 'round' } : null)}
+              fontSize={o.size} fontFamily={RACK_FONT} fontStyle={o.bold ? PLAN_KEPT.weight.bold : PLAN_KEPT.weight.semibold} fill={o.color}
+              {...(o.halo ? { stroke: C.white, strokeWidth: o.size * 0.35, fillAfterStrokeEnabled: true, lineJoin: 'round' } : null)}
               opacity={(o.opacity ?? 1) * opacity} listening={false} perfectDrawEnabled={false} />
           )
         }
@@ -308,7 +310,7 @@ function HitPad({ obj, gridSize, listening }) {
     <Shape
       listening
       perfectDrawEnabled={false}
-      fill="#000"
+      fill={PLAN_KEPT.color.black}
       sceneFunc={() => {}}
       hitFunc={(ctx, shape) => {
         const { mx, my } = hitPadMargins(b, shape.getStage()?.scaleX())
@@ -374,14 +376,14 @@ function RackShapeView({ obj: stored, ops: storedOps, gridSize, listening = fals
           perfectDrawEnabled={false} listening={false} />
       ))}
       {flueRects.map((r, i) => (
-        <Rect key={'fh' + i} {...r} fill={selectTint(0.14)} stroke={SELECT_BLUE} strokeWidth={1}
+        <Rect key={'fh' + i} {...r} fill={selectTint(0.14)} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1}
           dash={[2, 3]} strokeScaleEnabled={false} perfectDrawEnabled={false}
           shadowForStrokeEnabled={false} listening={false} />
       ))}
       {/* a picked bay (one, or several — STUDIO.md §7): the bay filled in the selection blue, a solid edge; its row is
           outlined thin and dashed (SelectionOutline `dashed`) */}
       {[...activeBayRects(obj, gridSize), ...msRects].map((r, i) => (
-        <Rect key={'bay' + i} {...r} name="bay-pick" fill={selectTint(0.32)} stroke={SELECT_BLUE} strokeWidth={1.5}
+        <Rect key={'bay' + i} {...r} name="bay-pick" fill={selectTint(0.32)} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5}
           strokeScaleEnabled={false} perfectDrawEnabled={false}
           shadowForStrokeEnabled={false} listening={false} />
       ))}
@@ -413,7 +415,7 @@ function FloorPlanShapeView({ obj, gridSize, listening = false, bind }) {
   const wt = obj.wallThicknessFt ? obj.wallThicknessFt * gridSize : (obj.strokeWidth || 10)
   // (round2, item 6) its wall style and colour (render/wallStyle.js): Solid (the band filled), Hollow, Hatch, Line
   const wall = wallColorOf(obj), style = wallStyleOf(obj)
-  const floor = obj.noFill ? null : (obj.fill ?? 'rgba(14,20,30,0.88)')
+  const floor = obj.noFill ? null : (obj.fill ?? planTint(PLAN_KEPT.color.tooltipBg, 0.88))
   const inner = insetPolygon(verts, wt)
 
   return (
@@ -462,18 +464,22 @@ function FloorPlanShapeView({ obj, gridSize, listening = false, bind }) {
             return
           }
           // the thin lines: 1.5 screen px at the zoom drawn
-          const lw = thinLine(shape?.getStage?.()?.scaleX?.() || 1, wt)
+          // (style-pass; STYLE.md §6) Hollow 1.5 px, Hatch 1.5 px + 45° lines 1.2 px every 5 px, Line one 3 px line — screen px
+          const sc = shape?.getStage?.()?.scaleX?.() || 1
+          const lw = thinLine(sc, wt)
           c.strokeStyle = wall
           c.lineWidth = lw
           c.lineJoin = 'miter'
-          if (style === 'line') { c.beginPath(); trace(insetPolygon(verts, wt / 2)); c.stroke(); return }
+          if (style === 'line') { c.lineWidth = lineWidth(sc); c.beginPath(); trace(insetPolygon(verts, wt / 2)); c.stroke(); return }
           if (style === 'hatch') {
             c.save()
             c.beginPath(); trace(verts); trace([...inner].reverse()); c.clip('evenodd')
             c.beginPath()
-            for (const [x1, y1, x2, y2] of wallHatch(verts, hatchGap(wt))) { c.moveTo(x1, y1); c.lineTo(x2, y2) }
+            for (const [x1, y1, x2, y2] of wallHatch(verts, hatchEvery(sc))) { c.moveTo(x1, y1); c.lineTo(x2, y2) }
+            c.lineWidth = hatchLineWidth(sc)
             c.stroke()
             c.restore()
+            c.lineWidth = lw
           }
           // the band's two faces (Hollow; Hatch's edges), drawn inside the band so the outline stays exact
           c.beginPath(); trace(insetPolygon(verts, lw / 2)); c.stroke()
@@ -532,11 +538,11 @@ const labelFor = t => String(t || '')
  *  out of here automatically, because Scene only routes what nothing claimed. */
 function FallbackShapeView({ obj, listening = false, bind }) {
   if (obj.type === 'annot_dim') return null   // (dimensions E) your own dimension draws itself (DimensionLabels.jsx UserDims)
-  const stroke = obj.stroke || '#6B7280'
+  const stroke = obj.stroke || PLAN_KEPT.color.grey500
   const fill = obj.noFill ? undefined : obj.fill
   const opacity = obj.opacity ?? 1
   const common = {
-    stroke, strokeWidth: obj.strokeWidth || 1.5,
+    stroke, strokeWidth: obj.strokeWidth || PLAN_KEPT.lw.w1_5,
     strokeScaleEnabled: false, perfectDrawEnabled: false,
     shadowForStrokeEnabled: false, listening,
   }
@@ -587,7 +593,7 @@ function FallbackShapeView({ obj, listening = false, bind }) {
   if (!(b.width > 0) || !(b.height > 0)) return null
   // (doors5) a door is drawn as a thin bar on its wall (DoorAnnot.jsx) — no filled box: its footprint stays, unpainted, as
   // the object's own node (the pick and the selection outline still use it)
-  if (isDoor(obj)) return <Group name={nodeName(obj.id)} listening={listening} {...spin(obj)} {...(bind ? bind(obj) : null)}><Rect x={b.x} y={b.y} width={b.width} height={b.height} fill="rgba(0,0,0,0)" listening={listening} perfectDrawEnabled={false} /></Group>
+  if (isDoor(obj)) return <Group name={nodeName(obj.id)} listening={listening} {...spin(obj)} {...(bind ? bind(obj) : null)}><Rect x={b.x} y={b.y} width={b.width} height={b.height} fill={PLAN_KEPT.none} listening={listening} perfectDrawEnabled={false} /></Group>
 
   return (
     <Group name={nodeName(obj.id)} listening={listening} opacity={opacity} {...spin(obj)}
@@ -621,8 +627,8 @@ function DrawnShapeView({ obj, listening = false, bind }) {
 export function DrawnBody({ obj, gs = 40, sizes, listening = false }) {
   const g = drawnGeom(obj), fp = fillPaint(obj), dp = drawnPaths(obj, gs)
   const plain = !dp.heads.length && !(cornerR(obj, gs) > 0)
-  const ink = obj.stroke || '#1F2321'
-  const common = { stroke: ink, strokeWidth: obj.strokeWidth || 2, dash: dashOf(obj) || undefined, lineJoin: dp.join, lineCap: dp.cap,
+  const ink = obj.stroke || C.panel
+  const common = { stroke: ink, strokeWidth: obj.strokeWidth || PLAN_KEPT.lw.w2, dash: dashOf(obj) || undefined, lineJoin: dp.join, lineCap: dp.cap,
     strokeScaleEnabled: false, perfectDrawEnabled: false, shadowForStrokeEnabled: false, listening }
   /* (d1-final, the Rectangle mockup) the inside: tinted (its fill colour, light) or hatched (45° lines, clipped to it) */
   const outline = (ctx) => { if (g.kind === 'ellipse') { ctx.beginPath(); ctx.ellipse(g.cx, g.cy, Math.max(g.rx, 0), Math.max(g.ry, 0), 0, 0, Math.PI * 2); ctx.closePath() } else tracePath(ctx, dp.fillCmds || dp.cmds) }
@@ -634,7 +640,7 @@ export function DrawnBody({ obj, gs = 40, sizes, listening = false }) {
       <>
         <Line name="drawn-shape" points={g.pts.flat()} closed fill={fp.color} listening={listening} perfectDrawEnabled={false} />
         {t && <Text name="block-text" x={t.x} y={t.y} offsetX={tw / 2} offsetY={t.fs * 0.55} width={tw} align="center" rotation={t.rot} text={t.text}
-          fontSize={t.fs} fontStyle="bold" fontFamily="'Plus Jakarta Sans', sans-serif" fill="#FFFFFF" listening={false} />}
+          fontSize={t.fs} fontStyle={PLAN_KEPT.weight.boldWord} fontFamily="'Plus Jakarta Sans', sans-serif" fill={C.white} listening={false} />}
       </>
     )
   }
@@ -646,7 +652,7 @@ export function DrawnBody({ obj, gs = 40, sizes, listening = false }) {
           : <Path name="drawn-fill" data={pathD(dp.fillCmds)} fill={fp.color} opacity={fp.alpha} listening={false} />)}
       {fp.kind === 'hatch' && (
         <Group name="drawn-hatch" clipFunc={outline} listening={false}>
-          {hatchSegments(drawnBox(obj), gs).map((s, i) => <Line key={i} points={s} stroke={fp.color} opacity={fp.alpha} strokeWidth={1} strokeScaleEnabled={false} listening={false} />)}
+          {hatchSegments(drawnBox(obj), gs).map((s, i) => <Line key={i} points={s} stroke={fp.color} opacity={fp.alpha} strokeWidth={PLAN_KEPT.lw.w1} strokeScaleEnabled={false} listening={false} />)}
         </Group>
       )}
       {g.kind === 'ellipse'
@@ -662,7 +668,7 @@ export function DrawnBody({ obj, gs = 40, sizes, listening = false }) {
           text={l.text} fontSize={l.fs} fontFamily="'Plus Jakarta Sans', sans-serif" fill={l.color} listening={false} />) })}
       {lab && lab.lines.map((l, i) => (
         <Text key={i} name={'rect-label' + (i ? '-size' : '')} x={l.x - lab.width / 2 - l.fs} y={l.y} width={lab.width + 2 * l.fs} align="center" text={l.text}
-          fontSize={l.fs} fontStyle={l.bold ? '600' : 'normal'} fontFamily="'Plus Jakarta Sans', sans-serif" fill={ink} listening={false} />
+          fontSize={l.fs} fontStyle={l.bold ? PLAN_KEPT.weight.semibold : 'normal'} fontFamily="'Plus Jakarta Sans', sans-serif" fill={ink} listening={false} />
       ))}
     </>
   )
@@ -703,7 +709,7 @@ function AisleShapeView({ obj, objects, row1, row2, listening = false, bind }) {
       <Shape
         listening={listening}
         perfectDrawEnabled={false}
-        fill="#000"
+        fill={PLAN_KEPT.color.black}
         sceneFunc={() => {}}
         hitFunc={(ctx, shape) => {
           ctx.beginPath()
@@ -806,7 +812,8 @@ export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], das
   const zoom = useView().zoom || 1
   if (stored && stored.type === 'annot_dim') return null   // (dimensions E) a dimension shows its selection itself (a thicker line — UserDims)
   /* a row whose bays are picked: thin and dashed (STUDIO.md §7); a selected row: the 2px solid outline */
-  const line = dashed ? { strokeWidth: 1, dash: [5, 4] } : { strokeWidth: 2 }
+  // (style-pass; STYLE.md §6) selected: a 2 px outline in the selection blue
+  const line = dashed ? { strokeWidth: PLAN_KEPT.lw.w1, dash: PLAN_KEPT.bayPickDash } : { strokeWidth: PLAN.selectLine }
   /* (rack-design) a selected rack keeps its own family lines: the selection is a 2 px outline 4 px outside it, and a
      square white handle edged in the selection blue at each corner (design/rack-plan-colour.png R1) */
   if (typeof obj.type === 'string' && obj.type.startsWith('rack_')) {
@@ -819,7 +826,7 @@ export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], das
         <Rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} stroke={RACK_SELECT} {...(dashed ? line : { strokeWidth: RACK_SELECT_PX })}
           strokeScaleEnabled={false} perfectDrawEnabled={false} shadowForStrokeEnabled={false} listening={false} />
         {!dashed && [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y], i) => (
-          <Rect key={i} name="sel-corner" x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} fill="#FFFFFF" stroke={RACK_SELECT} strokeWidth={1}
+          <Rect key={i} name="sel-corner" x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} fill={PLAN.handle.fill} stroke={RACK_SELECT} strokeWidth={PLAN.handle.line}
             strokeScaleEnabled={false} perfectDrawEnabled={false} shadowForStrokeEnabled={false} listening={false} />
         ))}
       </Group>
@@ -843,7 +850,7 @@ export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], das
     return (
       <Line name={'sel:' + obj.id}
         points={pts} closed
-        stroke={SELECT_BLUE} strokeWidth={2}
+        stroke={SELECT_BLUE} strokeWidth={PLAN.selectLine}
         strokeScaleEnabled={false} perfectDrawEnabled={false}
         shadowForStrokeEnabled={false} listening={false}
       />
@@ -867,7 +874,7 @@ export function SelectionOutline({ obj: stored, gridSize = 40, objects = [], das
  *  8 on its edges, a circle's 4 on the circle, a polyline's corners. Drawn for every one selected (several, or locked:
  *  no live handles), white squares edged in the selection blue at screen size; the live handles draw over them. */
 function DrawnMarks({ obj }) {
-  const z = useView().zoom || 1, s = 6 / z
+  const z = useView().zoom || 1, s = PLAN.handle.size / z   // (style-pass: 7 px, was 6)
   let P
   if (obj.type === 'line' || obj.type === 'elbow' || obj.type === 'block_arrow') { const h = endHandlePts(obj); P = [[h.a.x, h.a.y], [h.b.x, h.b.y]] }   // (d1-polish: behind an arrowhead's tip)
   else if (isPointShape(obj)) P = shapePoints(obj)
@@ -879,7 +886,7 @@ function DrawnMarks({ obj }) {
   }
   return (
     <Group name={'sel:' + obj.id} listening={false}>
-      {P.map(([x, y], i) => <Rect key={i} name="sel-mark" x={x - s / 2} y={y - s / 2} width={s} height={s} fill="#FFFFFF" stroke={SELECT_BLUE} strokeWidth={1} strokeScaleEnabled={false} listening={false} />)}
+      {P.map(([x, y], i) => <Rect key={i} name="sel-mark" x={x - s / 2} y={y - s / 2} width={s} height={s} fill={PLAN.handle.fill} stroke={SELECT_BLUE} strokeWidth={PLAN.handle.line} strokeScaleEnabled={false} listening={false} />)}
     </Group>
   )
 }
@@ -904,8 +911,8 @@ function RackingAreaShapeView({ obj, listening = false, bind }) {
   if (!(obj.width > 0) || !(obj.height > 0)) return null
   return (
     <Group name={nodeName(obj.id)} listening={listening} {...(bind ? bind(obj) : null)}>
-      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill="#7BD3A4" opacity={0.06} perfectDrawEnabled={false} listening={false} />
-      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} stroke="#2E7D5B" strokeWidth={1.5}
+      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={PLAN_KEPT.color.mint} opacity={0.06} perfectDrawEnabled={false} listening={false} />
+      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} stroke={PLAN_KEPT.color.pine} strokeWidth={PLAN_KEPT.lw.w1_5}
         dash={[6, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={listening} />
     </Group>
   )
@@ -921,21 +928,38 @@ function ZoneShapeView({ obj, gridSize = 40, listening = false, bind, ghost = fa
   const pick = useZoneDoors(s => (s.pick && s.pick.zoneId === obj.id ? s.pick.doorId : null))
   const slide = useZoneDoors(s => (s.drag && s.drag.zoneId === obj.id ? s.drag : null))
   if (!(obj.width > 0) || !(obj.height > 0)) return null
-  const stroke = obj.stroke || '#64748b'
+  const stroke = obj.stroke || PLAN_KEPT.zoneDefault
+  // (style-pass; STYLE.md §6) its outline 1.5 px and its name 13 px in the darker shades of its fill's hue
+  const shade = zoneShades(obj)
   // (round2, item 7) its name in the middle, its width above and its length at its right side (render/zoneLabels.js);
   // (zones-fix 1b) the sizes are plan dimensions — the dimension blue, the shape sizes' height; the name never clipped
   const L = zoneLabels(obj, gridSize, sizes)
   const hide = (part) => editing === part
   const doors = doorsOf(obj).map(d => (slide && slide.doorId === d.id ? { ...d, at: slide.at } : d))
   /* (the selection bar keeps off them: label-pill — studio/SelectionBar.jsx labelRectsOnScreen) */
+  /* (style-pass; STYLE.md §4) its sizes are dimensions: 1 px line, 45° ticks 8 px, the value 12 px at least on a white backing */
+  const tickOf = (l) => <DimTick key={'t' + l.join()} x={(l[0] + l[2]) / 2} y={(l[1] + l[3]) / 2} dir={Math.abs(l[0] - l[2]) < 1e-9 ? [1, 0] : [0, 1]} stroke={DIM_BLUE} />
+  const dimText = (d, name, x, W, align, color, key) => {
+    const tw = d.box.w - d.fs * 0.7, cx = align === 'center' ? x + W / 2 : align === 'left' ? x + tw / 2 : x + W - tw / 2
+    const onLine = align === 'center' ? { alongX: true, len: Math.abs(d.line[2] - d.line[0]) } : null
+    // beside an upright line (left- or right-aligned): grown, it stays 4 px off the line
+    const side = align === 'left' ? 1 : align === 'right' ? -1 : 0
+    const pin = side ? { x: d.line[0], y: d.ty, dx: side, dy: 0, half: tw / 2, gapPx: DIM.ext.past } : undefined
+    return (
+      <Group key={key} listening={false} minLabel={{ fs: d.fs, at: { x: cx, y: d.ty }, box: { w: d.box.w, h: d.box.h }, floor: PLAN_TEXT_MIN.size, ...(onLine ? { onLine } : null), ...(pin ? { pin } : null) }}>
+        <DimBacking cx={cx} cy={d.ty} tw={tw} fs={d.fs} />
+        <Text name={name} text={d.text} x={x} y={d.ty - d.fs / 2} width={W} align={align}
+          wrap="none" fontSize={d.fs} fontFamily={ZONE_FONT} fontStyle={String(DIM.text.weight)} fill={color} listening={false} />
+      </Group>
+    )
+  }
   const dim = (d, part) => {
     const W = Math.max(d.box.w * 2, d.fs * 8)
     return (
       <Group key={part} name={'zone-dim zone-dim-' + part} listening={false}>
-        {dimPieces(d).map((l, i) => <Line key={i} points={l} stroke={DIM_BLUE} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-        {d.ticks.map((l, i) => <Line key={'t' + i} points={l} stroke={DIM_BLUE} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-        {!hide(part) && <Text name={'zone-dim-text zone-' + part + '-text label-pill'} text={d.text} x={part === 'width' ? d.tx - W / 2 : d.tx} y={d.ty - d.fs / 2} width={W} align={part === 'width' ? 'center' : 'left'}
-          wrap="none" fontSize={d.fs} fontFamily={ZONE_FONT} fill={DIM_BLUE} listening={false} />}
+        {dimPieces(d).map((l, i) => <DimLine key={i} points={l} stroke={DIM_BLUE} />)}
+        {d.ticks.map(tickOf)}
+        {!hide(part) && dimText(d, 'zone-dim-text zone-' + part + '-text label-pill', part === 'width' ? d.tx - W / 2 : d.tx, W, part === 'width' ? 'center' : 'left', DIM_BLUE, 'v')}
       </Group>
     )
   }
@@ -944,28 +968,29 @@ function ZoneShapeView({ obj, gridSize = 40, listening = false, bind, ghost = fa
     const W = Math.max(D.box.w * 2, D.fs * 8), x = D.align === 'center' ? D.tx - W / 2 : D.align === 'left' ? D.tx : D.tx - W
     return (
       <Group key={d.id + k} name={'zone-door-dim zone-door-' + k} listening={false}>
-        <Line points={D.line} stroke={D.color} strokeWidth={1} dash={D.dotted ? [2, 3] : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
-        {D.ticks.map((l, i) => <Line key={i} points={l} stroke={D.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
-        <Text name={'zone-door-text zone-door-' + k + '-text label-pill'} text={D.text} x={x} y={D.ty - D.fs / 2} width={W} align={D.align} wrap="none" fontSize={D.fs} fontFamily={ZONE_FONT} fill={D.color} listening={false} />
+        <DimLine points={D.line} stroke={D.color} dash={D.dotted ? PLAN_KEPT.doorOffsetDash : undefined} />
+        {D.ticks.map(tickOf)}
+        {dimText(D, 'zone-door-text zone-door-' + k + '-text label-pill', x, W, D.align, D.color, 'v')}
       </Group>
     )
   }
   return (
     <Group name={nodeName(obj.id)} listening={listening} opacity={obj.opacity ?? 1} {...(bind ? bind(obj) : null)}>
-      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={obj.fill || stroke + '22'} stroke={doors.length ? undefined : stroke} dash={ghost ? [8, 5] : undefined}
-        strokeWidth={1.5} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={listening} />
-      {doors.length > 0 && zoneEdgePieces(obj, doors).map((l, i) => <Line key={'e' + i} name="zone-edge" points={l} stroke={stroke} strokeWidth={1.5} dash={ghost ? [8, 5] : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+      <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={obj.fill || stroke + PLAN_KEPT.zoneTintAlpha} stroke={doors.length ? undefined : shade.line} dash={ghost ? PLAN_KEPT.ghostDash : undefined}
+        strokeWidth={PLAN.zone.line} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={listening} />
+      {doors.length > 0 && zoneEdgePieces(obj, doors).map((l, i) => <Line key={'e' + i} name="zone-edge" points={l} stroke={shade.line} strokeWidth={PLAN.zone.line} dash={ghost ? PLAN_KEPT.ghostDash : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
       {doors.map(d => {
-        const g = doorGeom(obj, d), on = d.id === pick, c = on ? SELECT_BLUE : stroke
+        // (style-pass; STYLE.md §6) the leaf 1.5 px #1F2321, the swing 1 px dashed 3/2; picked: the selection blue, 2 px
+        const g = doorGeom(obj, d), on = d.id === pick, c = on ? SELECT_BLUE : C.doorLeaf
         return (
           <Group key={d.id} name={'zone-door' + (on ? ' zone-door-picked' : '')} doorId={d.id} listening={false}>
-            <Line points={[g.hinge.x, g.hinge.y, g.tip.x, g.tip.y]} stroke={c} strokeWidth={on ? 2.5 : 1.5} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
-            <Line points={g.arc} stroke={c} strokeWidth={on ? 1.5 : 1} dash={[4, 3]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+            <Line points={[g.hinge.x, g.hinge.y, g.tip.x, g.tip.y]} stroke={c} strokeWidth={on ? PLAN.selectLine : PLAN.door.leaf} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+            <Line points={g.arc} stroke={c} strokeWidth={PLAN.door.arc} dash={PLAN.door.arcDash} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
           </Group>
         )
       })}
       {!hide('name') && <Text name="zone-name label-pill" x={obj.x + obj.width / 2 - nameW / 2} y={obj.y + obj.height / 2 - L.name.fs / 2} width={nameW} align="center" text={L.name.text} wrap="none"
-        fontSize={L.name.fs} fontStyle="600" fontFamily={ZONE_FONT} fill={stroke} listening={false} />}
+        minPx={PLAN_TEXT_MIN.zoneName} fontSize={L.name.fs} fontStyle={String(PLAN_KEPT.zoneNameWeight)} fontFamily={ZONE_FONT} fill={shade.name} listening={false} />}
       {!ghost && dim(L.width, 'width')}
       {!ghost && dim(L.length, 'length')}
       {!ghost && doors.map(d => { const D = doorDims(obj, d, gridSize, sizes); return [D.offset && doorDim(d, D.offset, 'offset'), doorDim(d, D.width, 'width')] })}
@@ -975,9 +1000,9 @@ function ZoneShapeView({ obj, gridSize = 40, listening = false, bind, ghost = fa
 
 /** A door's clear space (fill-doors round, utils/doorClear.js): its outline dashed in the door's own colour, no fill,
  *  screen-px edge — the plan only, never the PDF; never takes a press. */
-function DoorClearShapeView({ rect, color = '#64748b' }) {
+function DoorClearShapeView({ rect, color = PLAN_KEPT.color.slate }) {
   if (!(rect.w > 0) || !(rect.h > 0)) return null
-  return <Rect name="door-clear" x={rect.x} y={rect.y} width={rect.w} height={rect.h} stroke={color} strokeWidth={1}
+  return <Rect name="door-clear" x={rect.x} y={rect.y} width={rect.w} height={rect.h} stroke={color} strokeWidth={PLAN_KEPT.lw.w1}
     dash={[6, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
 }
 

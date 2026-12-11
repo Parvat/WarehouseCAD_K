@@ -648,7 +648,9 @@ describe('EV — the editor (v2 §B–C, E)', () => {
     expect(s.some(x => /^Beam 96″ · 2 pallets/.test(x))).toBe(true)
     expect(s.some(x => /PITCH|CLR|CLEARANCE|CLEAR HEIGHT|SPRINKLERS|FRAME|BEAM |DOESN'T/.test(x))).toBe(false)   // the old drawing's
     expect(texts.some(i => ['pallet', 'gap', 'open', 'chain'].includes(i.role?.id))).toBe(false)                 // no per-level chain on screen
-    expect(d.items.filter(i => i.t === 'rect' && ['upright', 'beam', 'frame'].includes(i.tag)).every(i => i.fill === '#14392B')).toBe(true)
+    // (style-pass, STYLE.md §6 — was: the beams pine too) the beams #E07B2A
+    expect(d.items.filter(i => i.t === 'rect' && ['upright', 'frame'].includes(i.tag)).every(i => i.fill === '#14392B')).toBe(true)
+    expect(d.items.filter(i => i.t === 'rect' && i.tag === 'beam').every(i => i.fill === '#E07B2A')).toBe(true)
     const loads = d.items.filter(i => i.tag === 'load')
     expect([loads.filter(i => i.fill === C.load && i.stroke === C.loadEdge).length, loads.filter(i => i.fill === C.deck).length]).toEqual([8, 8])
     expect(d.items.some(i => i.t === 'line' && i.stroke === '#1F2321' && i.sw === 2.5)).toBe(true)              // the ground line

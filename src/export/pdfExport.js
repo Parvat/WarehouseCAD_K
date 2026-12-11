@@ -25,6 +25,7 @@
 // entry for why that's a deliberate boundary, not an oversight.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { C, DIM, PLAN, PLAN_TEXT_MIN, PLAN_KEPT, planTint, FONT } from '../theme/style'   // (style-pass)
 import { computeBom } from '../utils/bom'
 import { checkColumnsFor } from '../utils/equipment'
 import { polygonOf, sectionStyle, boundaryOf, wallInOf, edgeRuns } from '../utils/sectionAreas'
@@ -44,7 +45,7 @@ import { typeIdAt, sprinklerClearance } from '../utils/elevations'
 import { nameOf, ceilingFor, palletFor } from '../utils/project'
 import { bayLedger } from '../utils/bayLedger'
 import { getFpVertices, insetPolygon } from '../utils/canvas'
-import { wallStyleOf, wallColorOf, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
+import { wallStyleOf, wallColorOf, wallHatch } from '../render/wallStyle'   // (round2, item 6)
 import { zoneLabels, dimPieces } from '../render/zoneLabels'   // (round2, item 7)
 import { doorsOf, doorGeom, doorDims, zoneEdgePieces } from '../render/zoneDoors'   // (zones-fix 1d)
 import { DIM_BLUE } from '../render/labelOps'
@@ -104,12 +105,12 @@ const xmlEsc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 /* (lane-fixes 8, pdf-parity) `px`: world units per screen px on paper — the canvas draws this edge in SCREEN px, and on
    paper 1 px = 0.25 mm (the drawn shapes' rule); without it the old 0.5 world units per px. */
 export function otherSVG(o, px = 0.5) {
-  if (o.type === 'circle' && Number.isFinite(o.cx)) return `<circle data-other="${o.type}" cx="${o.cx}" cy="${o.cy}" r="${o.r || 10}" fill="${o.noFill ? 'none' : (o.fill || 'none')}" stroke="${o.stroke || '#6B7280'}" stroke-width="${(o.strokeWidth || 1.5) * px}"/>`
+  if (o.type === 'circle' && Number.isFinite(o.cx)) return `<circle data-other="${o.type}" cx="${o.cx}" cy="${o.cy}" r="${o.r || 10}" fill="${o.noFill ? 'none' : (o.fill || 'none')}" stroke="${o.stroke || PLAN_KEPT.color.grey500}" stroke-width="${(o.strokeWidth || 1.5) * px}"/>`
   const b = getObjectBounds(o)
   if (!b || !(b.width > 0) || !(b.height > 0)) return ''
   const cx = b.x + b.width / 2, cy = b.y + b.height / 2
   const turn = o.rotation ? ` transform="rotate(${o.rotation} ${cx} ${cy})"` : ''
-  const fill = o.noFill ? 'none' : (o.fill || 'none'), stroke = o.stroke || '#6B7280'
+  const fill = o.noFill ? 'none' : (o.fill || 'none'), stroke = o.stroke || PLAN_KEPT.color.grey500
   const fs = Math.min(11, b.height * 0.5), name = otherName(o.type)
   const words = b.width > 24 && b.height > 12 ? `<text x="${cx}" y="${cy + fs * 0.35}" font-size="${fs}" font-family="sans-serif" fill="${stroke}" fill-opacity="0.75" text-anchor="middle">${xmlEsc(name)}</text>` : ''
   return `<g data-other="${o.type}"${turn} opacity="${o.opacity ?? 1}"><rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${fill}" stroke="${stroke}" stroke-width="${(o.strokeWidth || 1.5) * px}"/>${words}</g>`
@@ -198,21 +199,23 @@ function floorPlanSVG(obj, gridSize, px = null) {
   const inner = insetPolygon(verts, wt)
   // (round2, item 6) its wall style and colour, as on the plan (render/wallStyle.js)
   const wallColor = wallColorOf(obj), style = wallStyleOf(obj)
-  const floorColor = obj.noFill ? 'none' : (obj.fill || '#ffffff')
+  const floorColor = obj.noFill ? 'none' : (obj.fill || C.white)
   const path = (pts) => pts.map((v, i) => `${i ? 'L' : 'M'}${v.x},${v.y}`).join(' ') + ' Z'
   const band = `${path(verts)} ${path([...inner].reverse())}`
   let wall = ''
   if (style === 'solid') wall = `<path d="${band}" fill="${wallColor}" fill-rule="evenodd"/>`
   else {
     // the thin lines: the canvas's 1.5 screen px, printed as the drawn shapes print (`px` world units a screen px)
-    const lw = Math.min(Math.max(wt * 0.9, 0.01), 1.5 * (px || gridSize * 0.025))
-    const line = (pts) => `<path d="${path(pts)}" fill="none" stroke="${wallColor}" stroke-width="${lw}" stroke-linejoin="miter"/>`
-    if (style === 'line') wall = line(insetPolygon(verts, wt / 2))
+    // (style-pass; STYLE.md §6) Hollow / Hatch 1.5 px, Hatch's 45° lines 1.2 px every 5 px, Line 3 px — the screen's, at the sheet
+    const u = px || gridSize * 0.025
+    const lw = Math.min(Math.max(wt * 0.9, 0.01), PLAN.wall.hollow * u)
+    const line = (pts, w = lw) => `<path d="${path(pts)}" fill="none" stroke="${wallColor}" stroke-width="${w}" stroke-linejoin="miter"/>`
+    if (style === 'line') wall = line(insetPolygon(verts, wt / 2), PLAN.wall.line * u)
     else {
       if (style === 'hatch') {
         const id = 'wh-' + String(obj.id || Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '')
         wall += `<clipPath id="${id}"><path d="${band}" clip-rule="evenodd" fill-rule="evenodd"/></clipPath>` +
-          `<g clip-path="url(#${id})"><path d="${wallHatch(verts, hatchGap(wt)).map(([a, b, c, d]) => `M${a},${b}L${c},${d}`).join('')}" stroke="${wallColor}" stroke-width="${lw}" fill="none"/></g>`
+          `<g clip-path="url(#${id})"><path d="${wallHatch(verts, PLAN.wall.hatchEvery * u).map(([a, b, c, d]) => `M${a},${b}L${c},${d}`).join('')}" stroke="${wallColor}" stroke-width="${PLAN.wall.hatchLine * u}" fill="none"/></g>`
       }
       wall += line(insetPolygon(verts, lw / 2)) + line(insetPolygon(verts, Math.max(lw / 2, wt - lw / 2)))
     }
@@ -225,14 +228,25 @@ function floorPlanSVG(obj, gridSize, px = null) {
 
 /* ── The building's size as dimension lines (render/buildingDims.js — the canvas's own layout) — always on the PDF
    (col-grid round). */
+// (style-pass, STYLE.md §4) a building dimension's 45° end ticks (DIM.tick.length screen px at the sheet's lz) and its
+// extension lines (DIM.ext.gap off the corner, DIM.ext.past beyond the line)
+const bdTicks = (d, lz) => d.ends.map(([x, y]) => {
+  const a = Math.atan2(d.dir[1], d.dir[0]) - (DIM.tick.angle * Math.PI) / 180, h = DIM.tick.length / 2 / lz
+  return [x - Math.cos(a) * h, y - Math.sin(a) * h, x + Math.cos(a) * h, y + Math.sin(a) * h]
+})
+const bdExt = (d, lz) => d.corners.map((c, k) => {
+  const e = d.ends[k], dx = e[0] - c[0], dy = e[1] - c[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L
+  const g = DIM.ext.gap / lz, p = DIM.ext.past / lz
+  return [c[0] + ux * g, c[1] + uy * g, e[0] + ux * p, e[1] + uy * p]
+})
 function buildingDimsSVG(obj, gridSize, lz, objects = []) {
   // (doors-edit) past the door chains outside its walls
   const dims = buildingDims(obj, gridSize, lz)
   if (!dims.length) return ''
   const sw = 1 / lz, ln = (l, extra = '') => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${DIM_INK}" stroke-width="${sw}"${extra}/>`
   return `<g data-building-dims="${esc(obj.id || '')}">` + dims.map(d =>
-    d.line.map(l => ln(l)).join('') + d.ticks.map(l => ln(l)).join('') + d.ext.map(l => ln(l, ` stroke-dasharray="${d.dash} ${d.dash}"`)).join('') +
-    `<text x="${d.tx}" y="${d.ty}" text-anchor="middle" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-weight="700" font-size="${d.fs}" fill="${DIM_INK}"${d.angle ? ` transform="rotate(${d.angle} ${d.tx} ${d.ty})"` : ''}>${esc(d.text)}</text>`).join('') + '</g>'
+    d.line.map(l => ln(l)).join('') + bdTicks(d, lz).map(l => ln(l)).join('') + bdExt(d, lz).map(l => ln(l)).join('') +   // (style-pass §4) 45° ticks; extension lines 2 off the corner, 4 past the line
+    `<text x="${d.tx}" y="${d.ty}" text-anchor="middle" dominant-baseline="central" font-family="${FONT}" font-weight="${DIM.text.weight}" font-size="${d.fs}" fill="${DIM_INK}"${d.angle ? ` transform="rotate(${d.angle} ${d.tx} ${d.ty})"` : ''}>${esc(d.text)}</text>`).join('') + '</g>'
 }
 
 /* ── Column grid — the real column squares in the canvas's own look
@@ -242,7 +256,7 @@ function buildingDimsSVG(obj, gridSize, lz, objects = []) {
    a 1.5-unit outline, its name centred, drawing-size text sized to the zone. */
 function zoneSVG(obj, gridSize, px = null) {
   if (!(obj.width > 0) || !(obj.height > 0)) return ''
-  const stroke = /^#[0-9a-f]{6}$/i.test(obj.stroke || '') ? obj.stroke : '#64748b'
+  const stroke = /^#[0-9a-f]{6}$/i.test(obj.stroke || '') ? obj.stroke : PLAN_KEPT.color.slate
   // (CLAUDE.md Rule 8 — the CAD text model) its name at the zone names' real height (utils/textSizes.js 'names', its own if set)
   const fs = textHeight('names', gridSize, obj.labelSizeIn)
   const name = esc(zoneLabels(obj, gridSize)?.name.text || obj.label || 'Zone')   // (zones-fix) an unnamed zone: its type's name, as on the plan
@@ -267,7 +281,7 @@ function zoneSVG(obj, gridSize, px = null) {
   return `<g data-zone="${esc(obj.id || '')}">` +
     `<rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" fill="${stroke}" fill-opacity="0.13" stroke="${doors.length ? 'none' : stroke}" stroke-width="${lw}"/>` +   // (pdf-parity) the canvas's 1.5 screen px
     edge +
-    `<text x="${obj.x + obj.width / 2}" y="${obj.y + obj.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="600" font-size="${fs}" fill="${stroke}">${name}</text>` +
+    `<text x="${obj.x + obj.width / 2}" y="${obj.y + obj.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="${PLAN_KEPT.weight.semibold}" font-size="${fs}" fill="${stroke}">${name}</text>` +
     (L ? `<g data-zone-dims>${dim(L.width, 'middle')}${dim(L.length, 'start')}</g>` : '') + doorSvg + '</g>'
 }
 
@@ -278,7 +292,7 @@ function sectionSVG(obj, u, doors = [], gridSize = 40) {
   const pts = polygonOf(obj).map(p => p.join(',')).join(' '), st = sectionStyle(obj, false), b = boundaryOf(obj)
   // its colour (the outline, a tint, the label); a Fence or a Wall on its edges, cut where a door stands
   const runs = b === 'none' ? [] : edgeRuns(obj, doors)
-  const edge = b === 'fence' ? { c: '#4A514D', w: 0.35 * u } : { c: '#1F2321', w: (wallInOf(obj) / 12) * gridSize }
+  const edge = b === 'fence' ? { c: PLAN_KEPT.color.sectionInk, w: 0.35 * u } : { c: C.panel, w: (wallInOf(obj) / 12) * gridSize }
   return `<g data-section="${esc(obj.id || '')}">` +
     `<polygon points="${pts}" fill="${st.fill || 'none'}"${b === 'none' ? ` stroke="${st.stroke}" stroke-width="${0.3 * u}" stroke-dasharray="${1.8 * u} ${1.2 * u}"` : ''}/>` +
     runs.map(r => `<line x1="${r.a[0]}" y1="${r.a[1]}" x2="${r.b[0]}" y2="${r.b[1]}" stroke="${edge.c}" stroke-width="${edge.w}"/>`).join('') +
@@ -289,9 +303,9 @@ function sectionSVG(obj, u, doors = [], gridSize = 40) {
    size), just outside each building at its bottom-left: each section's colour swatch and its name. */
 function sectionKeySVG(objects, gridSize, lz) {
   return sectionLegend(objects, gridSize, lz).map(L => `<g data-section-key="${esc(L.fpId)}">` +
-    `<rect x="${L.x}" y="${L.y}" width="${L.w}" height="${L.h}" rx="${L.m.fs * 0.3}" fill="#ffffff" stroke="#D5D9D6" stroke-width="${L.m.fs * 0.06}"/>` +
-    L.items.map(q => `<rect x="${q.sx}" y="${q.sy}" width="${L.m.sw}" height="${L.m.sw}" rx="${L.m.sw * 0.2}" fill="${q.color || '#9AA29C'}"/>` +
-      `<text x="${q.tx}" y="${q.y + q.h / 2}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${L.m.fs}" fill="#1F2321">${esc(q.name)}</text>`).join('') +
+    `<rect x="${L.x}" y="${L.y}" width="${L.w}" height="${L.h}" rx="${L.m.fs * 0.3}" fill="${C.white}" stroke="${PLAN_KEPT.color.legendLine}" stroke-width="${L.m.fs * 0.06}"/>` +
+    L.items.map(q => `<rect x="${q.sx}" y="${q.sy}" width="${L.m.sw}" height="${L.m.sw}" rx="${L.m.sw * 0.2}" fill="${q.color || PLAN_KEPT.color.gridline}"/>` +
+      `<text x="${q.tx}" y="${q.y + q.h / 2}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${L.m.fs}" fill="${C.panel}">${esc(q.name)}</text>`).join('') +
     '</g>').join('')
 }
 
@@ -321,7 +335,7 @@ export function rowNumbersSVG(places, objects, gridSize, elevations = null) {
     // a chip (Per section): as RackLineLabels draws it
     const tw = p.text.length * fs * 0.62 + fs * 0.5, cx = (p.align === 'right' ? p.x + p.w - tw : p.align === 'left' ? p.x : p.x + p.w / 2 - tw / 2) + tw / 2
     return `<rect x="${cx - tw / 2}" y="${my - p.h / 2}" width="${tw}" height="${p.h}" rx="${fs * 0.25}" fill="${col}"/>` +
-      `<text data-rack-number="${esc(p.text)}" x="${cx}" y="${my}" font-size="${fs}" ${font} font-weight="600" fill="${chipText(col)}" text-anchor="middle" dominant-baseline="central">${esc(p.text)}</text>`
+      `<text data-rack-number="${esc(p.text)}" x="${cx}" y="${my}" font-size="${fs}" ${font} font-weight="${PLAN_KEPT.weight.semibold}" fill="${chipText(col)}" text-anchor="middle" dominant-baseline="central">${esc(p.text)}</text>`
   }
   // (round2 5, frame 5 B) a line up and down: its label turned to run along it, as the plan draws it — every one printed
   return '<g data-rack-numbers="1">' + places.map(p => (p.turned
@@ -334,7 +348,7 @@ function columnAnnotSVG(obj, gridSize, objects, lz, clear = null) {
   const a = columnAnnot(obj, objects, gridSize, lz, clear)
   if (!a) return ''
   const sw = a.u, ln = (l) => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${ANNOT.ink}" stroke-width="${sw}"/>`
-  const font = `font-family="'Plus Jakarta Sans', sans-serif" font-weight="600"`
+  const font = `font-family="'Plus Jakarta Sans', sans-serif" font-weight="${PLAN_KEPT.weight.semibold}"`
   return `<g data-column-annot="${esc(obj.id || '')}">` +
     a.lines.map(l => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${ANNOT.line}" stroke-width="${sw}" stroke-dasharray="${a.dash} ${a.dash}"/>`).join('') +
     a.chain.map(c => [...c.segs, ...c.ticks].map(ln).join('') +
@@ -399,7 +413,7 @@ function opToSVG(o, lz, px = 1) {
   if (o.op === 'text') {
     return `<text x="${o.x}" y="${o.y + o.size * 0.82}" font-size="${o.size}" text-anchor="middle" ` +
       `font-family="Plus Jakarta Sans, sans-serif" font-weight="${o.bold ? 700 : 600}" fill="${o.color}"` +
-      `${o.halo ? ` stroke="#FFFFFF" stroke-width="${o.size * 0.35}" stroke-linejoin="round" paint-order="stroke"` : ''}>${o.text}</text>`
+      `${o.halo ? ` stroke="${C.white}" stroke-width="${o.size * 0.35}" stroke-linejoin="round" paint-order="stroke"` : ''}>${o.text}</text>`
   }
   /* Travel arrows: world size, inside the lane's front pallet (arrowGeom, the same geometry the canvas draws). */
   if (o.op === 'arrows') {
@@ -526,7 +540,7 @@ export function labelsSVG(objects, gridSize, opts) {
   { const sfs = 10 / textLz('row', gridSize)
     for (const o of objects) if (o.type === 'rack_shelving' && o.width > 0 && o.height > 0) {
       const f = shelfFoot(o), text = shelvingLabel(o, gridSize, shelvingTag(objects, o, gridSize, opts.elevations || null)), w = text.length * sfs * 0.62
-      ops.push({ op: 'text', name: 'shelving-size', x: f.x + f.w / 2 - w / 2, y: f.y + f.h + sfs * 0.4, w, h: sfs * 1.25, text, fontSize: sfs, fill: '#767C74', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" })
+      ops.push({ op: 'text', name: 'shelving-size', x: f.x + f.w / 2 - w / 2, y: f.y + f.h + sfs * 0.4, w, h: sfs * 1.25, text, fontSize: sfs, fill: PLAN_KEPT.color.steel, fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" })
     } }
   return `<g class="labels">${ops.map(labelOpToSVG).join('')}</g>`
 }
@@ -568,15 +582,15 @@ function scaleBarSVG(x, y, gridSize, u) {
   let bars = ''
   for (let i = 0; i < ticks; i++) {
     bars += `<rect x="${x + i * tickPx}" y="${y}" width="${tickPx}" height="${h}" ` +
-      `fill="${i % 2 === 0 ? '#111' : '#fff'}" stroke="#111" stroke-width="${0.3 * u}"/>`
+      `fill="${i % 2 === 0 ? PLAN_KEPT.color.print111 : C.white}" stroke="${PLAN_KEPT.color.print111}" stroke-width="${0.3 * u}"/>`
   }
   let labels = ''
   for (let i = 0; i <= ticks; i++) {
     labels += `<text x="${x + i * tickPx}" y="${y + h + fs * 1.3}" font-size="${fs}" font-family="Arial, sans-serif" ` +
-      `text-anchor="middle" fill="#111">${i * ftPerTick}'</text>`
+      `text-anchor="middle" fill="${PLAN_KEPT.color.print111}">${i * ftPerTick}'</text>`
   }
   return `<g>${bars}${labels}` +
-    `<text x="${x}" y="${y - fs * 0.6}" font-size="${fs}" font-family="Arial, sans-serif" fill="#111">SCALE (FEET)</text></g>`
+    `<text x="${x}" y="${y - fs * 0.6}" font-size="${fs}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">SCALE (FEET)</text></g>`
 }
 
 /* ── Title block — bottom-right corner, the standard CAD sheet position, a
@@ -590,13 +604,13 @@ function scaleBarSVG(x, y, gridSize, u) {
 /** The elevation legend beside the title block: swatch, type, bay count (the canvas legend's rows). */
 function elevLegendSVG(x, y, u, rows, table) {
   const rowH = 4.2 * u, w = 60 * u, h = rowH * (rows.length + 1.4)
-  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="${0.3 * u}"/>` +
-    `<text x="${x + 2 * u}" y="${y + rowH * 0.85}" font-size="${3 * u}" font-weight="700" font-family="Arial, sans-serif" fill="#111">ELEVATIONS</text>`
+  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.white}" stroke="${PLAN_KEPT.color.print111}" stroke-width="${0.3 * u}"/>` +
+    `<text x="${x + 2 * u}" y="${y + rowH * 0.85}" font-size="${3 * u}" font-weight="${PLAN_KEPT.weight.bold}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">ELEVATIONS</text>`
   rows.forEach(({ type, bays }, i) => {
     const ry = y + rowH * (i + 1.25)
-    inner += `<rect x="${x + 2 * u}" y="${ry + 0.6 * u}" width="${3 * u}" height="${3 * u}" fill="${esc(tint(type.color))}" fill-opacity="${ELEV_FILL_OPACITY}" stroke="#333" stroke-width="${0.15 * u}"/>` +
-      `<text x="${x + 6.5 * u}" y="${ry + 3.1 * u}" font-size="${2.8 * u}" font-family="Arial, sans-serif" fill="#111">${esc(nameOf(table, type))}</text>` +
-      `<text x="${x + w - 2 * u}" y="${ry + 3.1 * u}" font-size="${2.8 * u}" font-family="Arial, sans-serif" text-anchor="end" fill="#111">${bays} bay${bays === 1 ? '' : 's'}</text>`
+    inner += `<rect x="${x + 2 * u}" y="${ry + 0.6 * u}" width="${3 * u}" height="${3 * u}" fill="${esc(tint(type.color))}" fill-opacity="${ELEV_FILL_OPACITY}" stroke="${PLAN_KEPT.color.print333}" stroke-width="${0.15 * u}"/>` +
+      `<text x="${x + 6.5 * u}" y="${ry + 3.1 * u}" font-size="${2.8 * u}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">${esc(nameOf(table, type))}</text>` +
+      `<text x="${x + w - 2 * u}" y="${ry + 3.1 * u}" font-size="${2.8 * u}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print111}">${bays} bay${bays === 1 ? '' : 's'}</text>`
   })
   return { svg: `<g>${inner}</g>`, w, h }
 }
@@ -611,13 +625,13 @@ function titleBlockSVG(x, y, u, { title, scaleRatio, date }) {
   ]
   const rowH = h / (rows.length + 1)
   const padX = 2 * u
-  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="${0.4 * u}"/>` +
-    `<text x="${x + padX}" y="${y + rowH * 0.7}" font-size="${4.5 * u}" font-weight="700" font-family="Arial, sans-serif" fill="#111">TRACE</text>` +
-    `<line x1="${x}" y1="${y + rowH}" x2="${x + w}" y2="${y + rowH}" stroke="#111" stroke-width="${0.25 * u}"/>`
+  let inner = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.white}" stroke="${PLAN_KEPT.color.print111}" stroke-width="${0.4 * u}"/>` +
+    `<text x="${x + padX}" y="${y + rowH * 0.7}" font-size="${4.5 * u}" font-weight="${PLAN_KEPT.weight.bold}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">TRACE</text>` +
+    `<line x1="${x}" y1="${y + rowH}" x2="${x + w}" y2="${y + rowH}" stroke="${PLAN_KEPT.color.print111}" stroke-width="${0.25 * u}"/>`
   rows.forEach(([label, value], i) => {
     const ry = y + rowH * (i + 1.7)
-    inner += `<text x="${x + padX}" y="${ry}" font-size="${2.6 * u}" font-family="Arial, sans-serif" fill="#666">${esc(label)}</text>` +
-      `<text x="${x + w - padX}" y="${ry}" font-size="${3 * u}" font-family="Arial, sans-serif" text-anchor="end" fill="#111">${esc(value)}</text>`
+    inner += `<text x="${x + padX}" y="${ry}" font-size="${2.6 * u}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print666}">${esc(label)}</text>` +
+      `<text x="${x + w - padX}" y="${ry}" font-size="${3 * u}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print111}">${esc(value)}</text>`
   })
   return `<g>${inner}</g>`
 }
@@ -735,7 +749,7 @@ export function buildLayoutSVG(objects, layers, gridSize, { title = 'Untitled La
   }
 
   const body = [
-    `<rect x="${vb.x}" y="${vb.y}" width="${vb.width}" height="${vb.height}" fill="#ffffff"/>`,
+    `<rect x="${vb.x}" y="${vb.y}" width="${vb.width}" height="${vb.height}" fill="${C.white}"/>`,
     ...floors.map(o => floorPlanSVG(o, gridSize, PX)),
     ...floors.map(o => buildingDimsSVG(o, gridSize, bldLz(o), objects.filter(usable))),
     // the sections under everything else, as on the plan
@@ -759,7 +773,7 @@ export function buildLayoutSVG(objects, layers, gridSize, { title = 'Untitled La
     scaleBarSVG(vb.x + 10 * u, titleY + titleH * 0.45, gridSize, u),
     titleBlockSVG(titleX, titleY, u, { title, scaleRatio, date }),
     legend,
-    `<rect x="${vb.x + u}" y="${vb.y + u}" width="${vb.width - 2 * u}" height="${vb.height - 2 * u}" fill="none" stroke="#111" stroke-width="${0.4 * u}"/>`,
+    `<rect x="${vb.x + u}" y="${vb.y + u}" width="${vb.width - 2 * u}" height="${vb.height - 2 * u}" fill="none" stroke="${PLAN_KEPT.color.print111}" stroke-width="${0.4 * u}"/>`,
   ].join('\n')
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" ` +
@@ -796,15 +810,15 @@ export function buildElevationSheets(objects, { title = 'Untitled Layout', eleva
       const bottom = d.bottom * k
       const label = `${nameOf(T, type)} · ${ftInDash(e.beamIn)} bay`
       return `<g transform="translate(${x + 4} ${y})">` +
-        `<rect x="0" y="0" width="${fs * 1.1}" height="${fs * 1.1}" fill="${esc(tint(type.color))}" fill-opacity="${ELEV_FILL_OPACITY}" stroke="#333" stroke-width="0.2"/>` +
-        `<text x="${fs * 1.5}" y="${fs}" font-size="${fs * 1.15}" font-weight="700" font-family="Arial, sans-serif" fill="#111">${esc(label)}</text>` +
-        `<text x="${box.w}" y="${fs}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${e.bays} bay${e.bays === 1 ? '' : 's'}</text>` +
+        `<rect x="0" y="0" width="${fs * 1.1}" height="${fs * 1.1}" fill="${esc(tint(type.color))}" fill-opacity="${ELEV_FILL_OPACITY}" stroke="${PLAN_KEPT.color.print333}" stroke-width="${PLAN_KEPT.lw.w0_2}"/>` +
+        `<text x="${fs * 1.5}" y="${fs}" font-size="${fs * 1.15}" font-weight="${PLAN_KEPT.weight.bold}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">${esc(label)}</text>` +
+        `<text x="${box.w}" y="${fs}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print444}">${e.bays} bay${e.bays === 1 ? '' : 's'}</text>` +
         `<g transform="translate(0 ${fs * 2}) scale(${k})" data-elev-drawing>${d.items.map(itemSVG).join('')}</g>` +
-        `<text x="${box.w / 2}" y="${bottom + fs * 3.4}" font-size="${fs * 1.7}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.6" fill="#222">RACK ELEVATIONS</text>` +
-        `<text x="${box.w / 2}" y="${bottom + fs * 4.9}" font-size="${fs * 1.05}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.3" fill="#222">SCALE: ${esc(sc.label)}</text></g>`
+        `<text x="${box.w / 2}" y="${bottom + fs * 3.4}" font-size="${fs * 1.7}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.6" fill="${PLAN_KEPT.color.print222}">RACK ELEVATIONS</text>` +
+        `<text x="${box.w / 2}" y="${bottom + fs * 4.9}" font-size="${fs * 1.05}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.3" fill="${PLAN_KEPT.color.print222}">SCALE: ${esc(sc.label)}</text></g>`
     })
-    const header = `<text x="${paperW - margin}" y="${margin + 9}" font-size="4.5" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${esc(title)} · sheet ${p + 2}</text>`
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="#fff"/>${header}${parts.join('')}<rect x="2" y="2" width="${paperW - 4}" height="${paperH - 4}" fill="none" stroke="#111" stroke-width="0.4"/></svg>`
+    const header = `<text x="${paperW - margin}" y="${margin + 9}" font-size="${PLAN_KEPT.fs.f4_5}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print444}">${esc(title)} · sheet ${p + 2}</text>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="${C.white}"/>${header}${parts.join('')}<rect x="2" y="2" width="${paperW - 4}" height="${paperH - 4}" fill="none" stroke="${PLAN_KEPT.color.print111}" stroke-width="${PLAN_KEPT.lw.w0_4}"/></svg>`
     pages.push({ svg, paperW, paperH })
   }
   return pages
@@ -865,25 +879,25 @@ export function exportLayoutToPDF(filename, storeState) {
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; background: #888; }
+  html, body { width: 100%; height: 100%; background: ${PLAN_KEPT.color.print888}; }
   .page { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
-  svg { background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,0.3); max-width: 100%; height: auto; }
+  svg { background: ${C.white}; box-shadow: 0 4px 24px ${planTint(PLAN_KEPT.color.black, 0.3)}; max-width: 100%; height: auto; }
   @page { size: ${paperW}mm ${paperH}mm; margin: 0; }
   @media print {
-    html, body { background: #fff; }
+    html, body { background: ${C.white}; }
     .page { padding: 0; min-height: 0; }
     svg { box-shadow: none; max-width: none; width: ${paperW}mm; height: ${paperH}mm; }
     .no-print { display: none !important; }
   }
   .toolbar { position: fixed; top: 12px; right: 12px; z-index: 999; display: flex; gap: 8px; }
   .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 2px; cursor: pointer;
-         font-size: 14px; font-weight: 500; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+         font-size: ${PLAN_KEPT.fs.f14}px; font-weight: ${PLAN_KEPT.weight.medium}; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   .btn svg { flex-shrink: 0; background: none; box-shadow: none; }
-  .btn-primary { background: #14392B; color: #FFFFFF; border: 1px solid #14392B; }
-  .btn-primary:hover { background: #1D5340; border-color: #1D5340; }
-  .btn-secondary { background: #FFFFFF; color: #171A18; border: 1px solid #DEDACF; }
-  .btn-secondary:hover { border-color: #C3BEB1; }
-  .btn:focus-visible { outline: 3px solid rgba(20,57,43,.28); outline-offset: 2px; }
+  .btn-primary { background: ${PLAN_KEPT.color.pineDark}; color: ${C.white}; border: 1px solid ${PLAN_KEPT.color.pineDark}; }
+  .btn-primary:hover { background: ${PLAN_KEPT.color.pineMid}; border-color: ${PLAN_KEPT.color.pineMid}; }
+  .btn-secondary { background: ${C.white}; color: ${PLAN_KEPT.color.inkDeep}; border: 1px solid ${PLAN_KEPT.color.lineLight}; }
+  .btn-secondary:hover { border-color: ${PLAN_KEPT.color.hatch}; }
+  .btn:focus-visible { outline: 3px solid ${planTint(PLAN_KEPT.color.pineDark, 0.28)}; outline-offset: 2px; }
 </style>
 </head>
 <body>

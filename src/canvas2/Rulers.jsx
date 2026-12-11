@@ -21,6 +21,7 @@
 
 import { worldToScreen, screenToWorld } from './viewport'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const RULER_PX     = 20   // band thickness — matches the original's w-5/h-5
 const MIN_LABEL_PX  = 56  // labelled ticks need room for the text
@@ -72,8 +73,8 @@ function HRuler({ view, gridSize, widthPx }) {
           const x = screenXFor(ft)
           return (
             <g key={ft}>
-              <line x1={x} y1={8} x2={x} y2={RULER_PX} stroke="var(--border)" strokeWidth="1" />
-              <text x={x + 2} y={9} fontSize="7" fill="var(--text3)" fontFamily="JetBrains Mono,monospace">
+              <line x1={x} y1={8} x2={x} y2={RULER_PX} stroke="var(--border)" strokeWidth={PLAN_KEPT.lw.w1} />
+              <text x={x + 2} y={9} fontSize={PLAN_KEPT.fs.f7} fill="var(--text3)" fontFamily="JetBrains Mono,monospace">
                 {pxToFtIn(ft * gridSize, gridSize)}
               </text>
             </g>
@@ -82,7 +83,7 @@ function HRuler({ view, gridSize, widthPx }) {
         {showInches && ticks.map((ft) =>
           Array.from({ length: 11 }, (_, i) => i + 1).map((inch) => {
             const x = screenXFor(ft + inch / 12)
-            return <line key={`${ft}.${inch}`} x1={x} y1={14} x2={x} y2={RULER_PX} stroke="var(--border)" strokeWidth="1" opacity={0.6} />
+            return <line key={`${ft}.${inch}`} x1={x} y1={14} x2={x} y2={RULER_PX} stroke="var(--border)" strokeWidth={PLAN_KEPT.lw.w1} opacity={0.6} />
           })
         )}
       </svg>
@@ -111,8 +112,8 @@ function VRuler({ view, gridSize, heightPx }) {
           const y = screenYFor(ft)
           return (
             <g key={ft}>
-              <line x1={8} y1={y} x2={RULER_PX} y2={y} stroke="var(--border)" strokeWidth="1" />
-              <text x={10} y={y + 2} fontSize="7" fill="var(--text3)" fontFamily="JetBrains Mono,monospace"
+              <line x1={8} y1={y} x2={RULER_PX} y2={y} stroke="var(--border)" strokeWidth={PLAN_KEPT.lw.w1} />
+              <text x={10} y={y + 2} fontSize={PLAN_KEPT.fs.f7} fill="var(--text3)" fontFamily="JetBrains Mono,monospace"
                 textAnchor="middle" transform={`rotate(-90,10,${y + 2})`}>
                 {pxToFtIn(ft * gridSize, gridSize)}
               </text>
@@ -122,7 +123,7 @@ function VRuler({ view, gridSize, heightPx }) {
         {showInches && ticks.map((ft) =>
           Array.from({ length: 11 }, (_, i) => i + 1).map((inch) => {
             const y = screenYFor(ft + inch / 12)
-            return <line key={`${ft}.${inch}`} x1={14} y1={y} x2={RULER_PX} y2={y} stroke="var(--border)" strokeWidth="1" opacity={0.6} />
+            return <line key={`${ft}.${inch}`} x1={14} y1={y} x2={RULER_PX} y2={y} stroke="var(--border)" strokeWidth={PLAN_KEPT.lw.w1} opacity={0.6} />
           })
         )}
       </svg>

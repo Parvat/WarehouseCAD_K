@@ -39,6 +39,8 @@ import { laneEngineOn } from '../racks/laneEngine'   // (r3-drive-in)
 import { pbOverhangPx } from '../racks/pbOverhang'   // (pb-round6 2)
 import { useRackLost } from '../studio/useRackLost'   // (pb-round6 3)
 import { palWords } from '../utils/palWords'
+import { DIM, C, PLAN, PLAN_TEXT_MIN, PLAN_KEPT, FONT } from '../theme/style'   // (style-pass)
+import { DimLine, DimTick, DimExt } from './dimDraw'
 
 /* ── Dimension labels — ported from the SVG engine, render-only ──────────────
    CanvasUI.jsx's RackLabels/FpSegmentDimLabels and CanvasOverlays.jsx's live
@@ -90,10 +92,10 @@ export function rackLabelsEligible(type) {
  *  verticalAlign are no-ops without one — same fix BUG 10 needed for the
  *  rotate handle's glyph). (cx, cy) is the pill's own centre, matching every
  *  call site's own dmx/dmy-style centre math. */
-export function LabelPill({ cx, cy, text, fontSize, zoom, color = '#4a9eff', bg: bg0 = '#0a0d16',
+export function LabelPill({ cx, cy, text, fontSize, zoom, color = PLAN_KEPT.color.oldBlue, bg: bg0 = PLAN_KEPT.color.night,
   padX = 4 / zoom, heightScale = 1.5, rx = 2 / zoom, stroke, strokeWidth, opacity: op0 = 0.85, plain = false }) {
   // (PP) `plain`: dimension text in the CAD style — no badge (the box kept, unfilled: what other labels keep off)
-  const bg = plain ? 'rgba(0,0,0,0)' : bg0, opacity = plain ? 1 : op0
+  const bg = plain ? PLAN_KEPT.none : bg0, opacity = plain ? 1 : op0
   const w = text.length * fontSize * 0.62 + padX * 2
   const h = fontSize * heightScale
   return (
@@ -103,7 +105,7 @@ export function LabelPill({ cx, cy, text, fontSize, zoom, color = '#4a9eff', bg:
         perfectDrawEnabled={false} shadowForStrokeEnabled={false} listening={false} />
       <Text x={cx - w / 2} y={cy - h / 2} width={w} height={h}
         text={text} align="center" verticalAlign="middle"
-        fontSize={fontSize} fontFamily="JetBrains Mono, monospace" fill={color}
+        fontSize={fontSize} fontFamily={plain ? FONT : PLAN_KEPT.monoFont} fill={color}
         listening={false} />
     </Group>
   )
@@ -277,14 +279,15 @@ export function FpDimLabels({ obj, zoom, gridSize, activeWallIdx = null }) {
   const act = activeWallIdx != null ? walls[activeWallIdx] : null
   return (
     <Group name={'fpdim:' + obj.id} listening={false} {...spin(obj, gridSize)}>
-      {act && <Line name="wall-select" points={[act.a.x, act.a.y, act.b.x, act.b.y]} stroke={WALL_SELECT} strokeWidth={3} strokeScaleEnabled={false} lineCap="butt" listening={false} perfectDrawEnabled={false} />}
+      {act && <Line name="wall-select" points={[act.a.x, act.a.y, act.b.x, act.b.y]} stroke={WALL_SELECT} strokeWidth={PLAN_KEPT.lw.w3} strokeScaleEnabled={false} lineCap="butt" listening={false} perfectDrawEnabled={false} />}
       {dims.map(d => (
         <Group key={d.wallIdx} name="fp-dim-line" listening={false}>
-          {d.line.map((l, k) => <Line key={'l' + k} points={l} stroke={DIM_INK} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
-          {d.ticks.map((l, k) => <Line key={'t' + k} points={l} stroke={DIM_INK} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
-          {d.ext.map((l, k) => <Line key={'e' + k} points={l} stroke={DIM_INK} strokeWidth={1} dash={[2, 2]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+          {d.line.map((l, k) => <DimLine key={'l' + k} points={l} stroke={DIM_INK} />)}
+          {/* (style-pass §4) 45° ticks; extension lines 2 px off the corner to 4 px past the line */}
+          {d.ends.map((p, k) => <DimTick key={'t' + k} x={p[0]} y={p[1]} dir={d.dir} stroke={DIM_INK} />)}
+          {d.corners.map((p, k) => <DimExt key={'e' + k} from={p} to={d.ends[k]} stroke={DIM_INK} />)}
           <Text name="fp-dim-value label-pill" text={d.text} x={d.tx} y={d.ty} width={d.tw + d.fs} offsetX={(d.tw + d.fs) / 2} offsetY={d.fs / 2} align="center" rotation={d.angle}
-            fontSize={d.fs} fontStyle="700" fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill={DIM_INK} listening={false} />
+            fontSize={d.fs} fontStyle={String(DIM.text.weight)} fontFamily={FONT} fill={DIM_INK} listening={false} />
         </Group>
       ))}
     </Group>
@@ -304,7 +307,7 @@ export function SectionDimLabels({ obj, zoom, gridSize }) {
 }
 
 /* The building dimension style along a closed outline's edges (`walls`: [{ a, b, lenPx }]), each dimension outside it. */
-const WALL_SELECT = '#2E7D5B'
+const WALL_SELECT = PLAN_KEPT.color.pine
 function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
 
   let signedArea = 0
@@ -321,7 +324,7 @@ function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
     const ax = seg.a.x, ay = seg.a.y
     const bx = seg.b.x, by = seg.b.y
     const isActive = activeWallIdx === i
-    const clr = '#4a9eff'
+    const clr = PLAN_KEPT.color.oldBlue
     const edx = bx - ax, edy = by - ay
     const elen = Math.hypot(edx, edy) || 1
     const nx = ws * edy / elen
@@ -334,7 +337,7 @@ function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
 
     return (
       <Group key={i} listening={false}>
-        {isActive && <Line name="wall-select" points={[ax, ay, bx, by]} stroke={WALL_SELECT} strokeWidth={3} strokeScaleEnabled={false} lineCap="butt" listening={false} perfectDrawEnabled={false} />}
+        {isActive && <Line name="wall-select" points={[ax, ay, bx, by]} stroke={WALL_SELECT} strokeWidth={PLAN_KEPT.lw.w3} strokeScaleEnabled={false} lineCap="butt" listening={false} perfectDrawEnabled={false} />}
         <Line points={[d1x, d1y, d2x, d2y]} stroke={clr} strokeWidth={lw} opacity={0.8} listening={false} />
         <Line points={[ax + nx * 4 / zoom, ay + ny * 4 / zoom, d1x, d1y]} stroke={clr} strokeWidth={lw} opacity={0.5} listening={false} />
         <Line points={[bx + nx * 4 / zoom, by + ny * 4 / zoom, d2x, d2y]} stroke={clr} strokeWidth={lw} opacity={0.5} listening={false} />
@@ -342,7 +345,7 @@ function EdgeDims({ walls, zoom, gridSize, activeWallIdx = null }) {
           points={[d1x, d1y, d1x + ux * 6 / zoom + ny * 3 / zoom, d1y + uy * 6 / zoom - nx * 3 / zoom, d1x + ux * 6 / zoom - ny * 3 / zoom, d1y + uy * 6 / zoom + nx * 3 / zoom]} />
         <Line closed fill={clr} opacity={0.8} listening={false}
           points={[d2x, d2y, d2x - ux * 6 / zoom + ny * 3 / zoom, d2y - uy * 6 / zoom - nx * 3 / zoom, d2x - ux * 6 / zoom - ny * 3 / zoom, d2y - uy * 6 / zoom + nx * 3 / zoom]} />
-        <LabelPill cx={dmx} cy={dmy} text={label} fontSize={fs} zoom={zoom} color={clr} bg="#0a0d16" heightScale={1.5} opacity={0.92} />
+        <LabelPill cx={dmx} cy={dmy} text={label} fontSize={fs} zoom={zoom} color={clr} bg={PLAN_KEPT.color.night} heightScale={1.5} opacity={0.92} />
       </Group>
     )
   })
@@ -421,13 +424,14 @@ export const DragGapDims = memo(function DragGapDims({ objects, before, ids, lz,
     if (!Ls.length) return []
     const both = { ...Ls[0], gapLo: Math.min(...Ls.map(L => L.gapLo)), gapHi: Math.max(...Ls.map(L => L.gapHi)), text: Ls.map(L => String(L.text)).sort((a, b) => b.length - a.length)[0] }
     const at = dragStation(both, lz, gridSize, others, guides).positions
-    return Ls.flatMap(L => aisleLabelOps({ ...L, positions: at }, lz, { solids }))
+    // (style-pass; STYLE.md §4) changing while dragged: its line 1.5 px, its value semibold
+    return Ls.flatMap(L => aisleLabelOps({ ...L, positions: at }, lz, { solids })).map(o => (o.dim && o.name !== 'dim-tick' ? { ...o, drag: true } : o))
   }, [objects, ids, gridSize, lz, guides, v])
   const was = useMemo(() => (ids && before ? before.filter(o => ids.has(o.id) && /^rack_/.test(o.type || '')).map(o => rackFootprint(o)) : []), [ids, before])
   if (!ids || !ids.size) return null
   return (
     <Group name="drag-gap-dims" listening={false}>
-      {was.map((f, i) => <Rect key={i} name="drag-was" x={f.x} y={f.y} width={f.w} height={f.h} stroke="#9AA29C" strokeWidth={1} dash={[4, 3]} opacity={0.7} strokeScaleEnabled={false} listening={false} />)}
+      {was.map((f, i) => <Rect key={i} name="drag-was" x={f.x} y={f.y} width={f.w} height={f.h} stroke={DIM.color} strokeWidth={DIM.line} dash={DIM.drag.oldDash} opacity={DIM.drag.oldOpacity} strokeScaleEnabled={false} listening={false} />)}
       <LabelOps ops={ops} name="drag-gaps" cover />
     </Group>
   )
@@ -607,7 +611,7 @@ export function DimToolPreview({ objects, lz, gridSize = 40, labels = EMPTY }) {
   return (
     <Group name="dim-tool-preview" listening={false}>
       {ends.map((b, i) => (b.w || b.h
-        ? <Rect key={i} name="dim-end" x={b.x} y={b.y} width={b.w} height={b.h} stroke={DIM_BLUE} strokeWidth={2} dash={[6, 4]} strokeScaleEnabled={false} listening={false} />
+        ? <Rect key={i} name="dim-end" x={b.x} y={b.y} width={b.w} height={b.h} stroke={DIM_BLUE} strokeWidth={PLAN_KEPT.lw.w2} dash={[6, 4]} strokeScaleEnabled={false} listening={false} />
         : <Rect key={i} name="dim-end" x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} fill={DIM_BLUE} listening={false} />))}
       {ops.length ? <LabelOps ops={ops} name="dim-tool-line" cover /> : null}
     </Group>

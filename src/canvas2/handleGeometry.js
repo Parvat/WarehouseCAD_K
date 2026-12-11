@@ -15,6 +15,7 @@
 // before comparing it to the same UNROTATED positions CanvasUI computes.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { PLAN } from '../theme/style'   // (style-pass)
 import { SELECT_BLUE } from '../theme/tokens'
 import { getObjectBounds, getHandlePositions, HANDLES } from '../utils/canvas'
 import { endHandlePts } from '../render/drawnShapes'
@@ -26,12 +27,12 @@ import { withOverhang } from '../racks/pbOverhang'   // (pb-round6 2)
    units). Drawn small — the handles are chrome, not content — but hit in a
    comfortable 14–16 px area. One set for every handle: the resize squares,
    and the rotate grip of a rack, a selection group and a building. */
-export const HANDLE_PX = 6          // a resize square, drawn
+export const HANDLE_PX = PLAN.handle.size   // a resize square, drawn (style-pass; STYLE.md §6 — 7 px, was 6)
 export const HANDLE_HIT_PX = 14     // a resize square, hit
 export const GRIP_PX = 10           // the rotate grip, drawn (diameter)
 export const GRIP_HIT_PX = 16       // the rotate grip, hit (diameter)
 export const GRIP_STEM_PX = 12      // the grip's stem, from the handle gap to the grip
-export const HANDLE_FILL = '#ffffff'
+export const HANDLE_FILL = PLAN.handle.fill
 export const HANDLE_ACCENT = SELECT_BLUE
 
 /* CanvasUI.jsx's own per-type suppression, verbatim:

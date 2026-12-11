@@ -4,6 +4,8 @@
 
 import { useMemo } from 'react'
 import { Group, Line, Circle, Text, Rect } from 'react-konva'
+import { DimLine, DimTick, DimBacking, dirOf } from './dimDraw'   // (style-pass; STYLE.md §4)
+import { DIM, PLAN, PLAN_TEXT_MIN, PLAN_KEPT } from '../theme/style'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { columnAnnot, ANNOT } from '../render/columnAnnot'
@@ -242,19 +244,28 @@ export function ColumnGridAnnot() {
         return (
           <Group key={(pv ? 'pv' : '') + g.id} name={(pv ? 'column-annot-preview:' : 'column-annot:') + g.id} listening={false}>
             {m && m.old && m.old.cols.map((c, i) => <Rect key={'oc' + i} name="column-old" x={c.x} y={c.y} width={c.w} height={c.h} fill={ANNOT.line} opacity={0.3} listening={false} perfectDrawEnabled={false} />)}
-            {oldLines.map((p, i) => <Line key={'ol' + i} name="column-old-line" points={p} stroke={ANNOT.line} opacity={0.45} strokeWidth={1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+            {oldLines.map((p, i) => <Line key={'ol' + i} name="column-old-line" points={p} stroke={ANNOT.line} opacity={0.45} strokeWidth={PLAN_KEPT.lw.w1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
             {a.lines.map((l, i) => isBlue(l.axis, l.axis === 'x' ? l.x1 : l.y1)
-              ? <Line key={'l' + i} name="column-moving-line" points={[l.x1, l.y1, l.x2, l.y2]} stroke={SELECT_BLUE} strokeWidth={1.5} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />
-              : <Line key={'l' + i} name="column-gridline" points={[l.x1, l.y1, l.x2, l.y2]} stroke={ANNOT.line} strokeWidth={1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
+              ? <Line key={'l' + i} name="column-moving-line" points={[l.x1, l.y1, l.x2, l.y2]} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />
+              : <Line key={'l' + i} name="column-gridline" points={[l.x1, l.y1, l.x2, l.y2]} stroke={ANNOT.line} strokeWidth={PLAN_KEPT.lw.w1} dash={[4, 4]} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
             {a.chain.map((c, i) => {
+              /* (style-pass; STYLE.md §4) a value that changes while the grid moves: its line 1.5 px, its number semibold, in the
+                 dimension blue — no box (was: a blue box round it); the box's place is still marked (column-chain-changed) */
               const box = boxed.has(i) && c.text, w = c.tw + a.fs * 0.8, h = a.fs * 1.5
+              const len = c.axis === 'x' ? c.hi - c.lo : c.hi - c.lo
               return (
                 <Group key={'c' + i} listening={false}>
-                  {[...c.segs, ...c.ticks].map((l, k) => <Line key={k} points={l} stroke={ANNOT.ink} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />)}
-                  {box && <Rect name="column-chain-changed" x={c.tx - w / 2} y={c.ty - h / 2} width={w} height={h} cornerRadius={a.fs * 0.2} fill="#EAF0FD" stroke={SELECT_BLUE} strokeWidth={1} strokeScaleEnabled={false} listening={false} perfectDrawEnabled={false} />}
-                  {/* (Rule 8, labels-final) at its drawing size; too long for its bay: left out (render/dimChain.js) */}
-                  <Text name="column-chain-text label-pill" text={c.text} x={c.tx} y={c.ty} width={c.tw + a.fs * 0.4} align="center" wrap="none" offsetX={(c.tw + a.fs * 0.4) / 2} offsetY={a.fs / 2}
-                    fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={box ? SELECT_BLUE : ANNOT.ink} listening={false} />
+                  {c.segs.map((l, k) => <DimLine key={k} points={l} stroke={ANNOT.ink} bold={!!box} />)}
+                  {c.ticks.map((l, k) => <DimTick key={'t' + k} x={(l[0] + l[2]) / 2} y={(l[1] + l[3]) / 2} dir={c.axis === 'x' ? [1, 0] : [0, 1]} stroke={ANNOT.ink} />)}
+                  {box && <Rect name="column-chain-changed" x={c.tx - w / 2} y={c.ty - h / 2} width={w} height={h} fill={PLAN_KEPT.none} listening={false} perfectDrawEnabled={false} />}
+                  {/* (Rule 8) at its real size, never under 12 px on screen (STYLE.md §5), on a white backing */}
+                  {c.text ? (
+                    <Group listening={false} minLabel={{ fs: a.fs, at: { x: c.tx, y: c.ty }, box: { w: c.tw + a.fs * 0.4, h: a.fs * 1.3 }, floor: PLAN_TEXT_MIN.dimension, ...(c.out ? null : { onLine: { alongX: c.axis === 'x', len } }) }}>
+                      <DimBacking cx={c.tx} cy={c.ty} tw={c.tw} fs={a.fs} />
+                      <Text name="column-chain-text label-pill" text={c.text} x={c.tx} y={c.ty} width={c.tw + a.fs * 0.4} align="center" wrap="none" offsetX={(c.tw + a.fs * 0.4) / 2} offsetY={a.fs / 2}
+                        fontSize={a.fs} fontStyle={String(box ? DIM.drag.weight : DIM.text.weight)} fontFamily={FONT} fill={ANNOT.ink} listening={false} />
+                    </Group>
+                  ) : null}
                 </Group>
               )
             })}
@@ -262,15 +273,15 @@ export function ColumnGridAnnot() {
               const blue = isBlue(b.axis, at(b.axis, b.i)), faint = isNew(b), ink = blue ? SELECT_BLUE : ANNOT.bubble
               return (
                 <Group key={'b' + i} name={faint ? 'column-new-bubble' : blue ? 'column-moving-bubble label-pill' : 'column-bubble label-pill'} opacity={faint ? 0.4 : 1} listening={false} minLabel={pv ? undefined : { fs: b.fs, at: { x: b.x, y: b.y }, box: { w: b.r * 2, h: b.r * 2 } }}>
-                  <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ink} strokeWidth={blue ? 1.5 : 1} strokeScaleEnabled={false} listening={false} />
-                  <Text name={faint ? 'column-new-bubble-text' : 'column-bubble-text'} text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle="600" fontFamily={FONT} fill={ink} listening={false} />
+                  <Circle x={b.x} y={b.y} radius={b.r} fill={ANNOT.bubbleFill} stroke={ink} strokeWidth={blue ? PLAN_KEPT.lw.w1_5 : PLAN_KEPT.lw.w1} strokeScaleEnabled={false} listening={false} />
+                  <Text name={faint ? 'column-new-bubble-text' : 'column-bubble-text'} text={b.text} x={b.x - b.r} y={b.y - b.r} width={b.r * 2} height={b.r * 2} align="center" verticalAlign="middle" fontSize={b.fs} fontStyle={PLAN_KEPT.weight.semibold} fontFamily={FONT} fill={ink} listening={false} />
                 </Group>
               )
             })}
             {notes.map((n, i) => {
               const w = n.text.length * a.fs * 0.62
               return <Text key={'n' + i} name="column-move-note" text={n.text} x={n.align === 'center' ? n.x - w / 2 : n.x} y={n.y - a.fs / 2} width={w} align={n.align} wrap="none"
-                fontSize={a.fs} fontStyle="600" fontFamily={FONT} fill={SELECT_BLUE} listening={false} />
+                fontSize={a.fs} fontStyle={PLAN_KEPT.weight.semibold} fontFamily={FONT} fill={SELECT_BLUE} listening={false} />
             })}
           </Group>
         )

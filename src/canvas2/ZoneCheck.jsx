@@ -9,6 +9,7 @@ import { landZones } from '../utils/rackingAreaTool'
 import { zoneProblems, isZoneObj, walkwayInNow } from '../utils/zoneCheck'
 import { getColumnCheckView } from '../generate/columnCheckView'
 import { MHE_PROFILES } from '../generate/columnCheck'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* The live zone check (STUDIO.md §7a Zone): while a zone is dragged or resized, the layout the drop would leave — the
    zone where it is now, the racks under it cut as the drop cuts them (rackingAreaTool.js landZones) — is checked
@@ -72,9 +73,9 @@ export function ZoneCheckPreview() {
     <Group listening={false} name="zone-check">
       {result.zones.map(z => (
         <Group key={z.id} listening={false}>
-          <Rect x={z.box.x} y={z.box.y} width={z.box.w} height={z.box.h} fill="rgba(192,57,43,0.18)" stroke={REMOVED} strokeWidth={2}
+          <Rect x={z.box.x} y={z.box.y} width={z.box.w} height={z.box.h} fill={planTint(C.error, 0.18)} stroke={REMOVED} strokeWidth={PLAN_KEPT.lw.w2}
             strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} name="zone-check-red" />
-          <LabelPill cx={z.box.x + z.box.w / 2} cy={z.box.y + z.box.h / 2} text={text} fontSize={FONT_PX / zoom} zoom={zoom} color="#FFFFFF" bg={REMOVED} opacity={0.95} />
+          <LabelPill cx={z.box.x + z.box.w / 2} cy={z.box.y + z.box.h / 2} text={text} fontSize={FONT_PX / zoom} zoom={zoom} color={C.white} bg={REMOVED} opacity={0.95} />
         </Group>
       ))}
     </Group>

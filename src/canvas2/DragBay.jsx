@@ -21,6 +21,7 @@ import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 export const AFTER_MS = 3000
 
@@ -128,8 +129,8 @@ export function DragBayBox() {
       onChange={e => { clearTimeout(timer); const a = useDragBay.getState().act; if (a) useDragBay.setState({ act: { ...a, typed: e.target.value } }) }}
       onMouseDown={e => e.stopPropagation()}
       style={{ position: 'absolute', zIndex: 146, left: cx - w / 2, top: cy - h / 2, width: w, height: h, boxSizing: 'border-box', padding: '0 4px',
-        border: '1px solid ' + DIM_INK, borderRadius: 3, outline: 'none', background: '#FFFFFF', color: DIM_INK, textAlign: 'center',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontWeight: 600, fontSize: px, boxShadow: '0 2px 6px rgba(47,111,214,.25)' }} />
+        border: '1px solid ' + DIM_INK, borderRadius: 3, outline: 'none', background: C.white, color: DIM_INK, textAlign: 'center',
+        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontWeight: PLAN_KEPT.weightN.semibold, fontSize: px, boxShadow: `0 2px 6px ${planTint(C.select, 0.25)}` }} />
   )
 }
 
@@ -150,7 +151,7 @@ export function ChainHint() {
     <>
       <div data-chain-underline style={{ position: 'absolute', zIndex: 144, left: x0, top: yb - 1, width: Math.max(4, x1 - x0), height: 1.5, background: DIM_INK, pointerEvents: 'none' }} />
       <div role="tooltip" data-chain-tip style={{ position: 'absolute', zIndex: 144, left: (x0 + x1) / 2, top: yb + 6, transform: 'translateX(-50%)', padding: '3px 7px', borderRadius: 5,
-        background: '#1F2321', color: '#F2F4F1', fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', pointerEvents: 'none', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>Click to type</div>
+        background: C.panel, color: PLAN_KEPT.color.paper, fontSize: T_FS.label, fontWeight: T_FW.label, whiteSpace: 'nowrap', pointerEvents: 'none', fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif" }}>Click to type</div>
     </>
   )
 }

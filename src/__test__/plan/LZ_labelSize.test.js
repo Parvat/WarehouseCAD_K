@@ -118,7 +118,7 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
   it('LZ-pdf: the PDF draws the same labels at the same size — aisle and cross-aisle labels at the aisle widths\' real text height (labels-cad: every one, none left out; the old Label size no longer sizes them), Column labels switch honoured (warnings kept)', () => {
     const p = pinched(objs)
     const at = (labels) => buildLayoutSVG(p, [], GS, { labels: { showAisles: true, showMarks: true, profile: MHE_PROFILES.reach, pickBothSides: false, ...labels } }).svg
-    const fontSizes = (svg) => [...svg.matchAll(/<text x="[^"]*" y="[^"]*" font-size="([^"]+)" font-family="JetBrains/g)].map(m => +m[1])
+    const fontSizes = (svg) => [...svg.matchAll(/<text x="[^"]*" y="[^"]*" font-size="([^"]+)" font-family="(?:JetBrains|'Inter')/g)].map(m => +m[1])   // (style-pass §4: dimension values in the plan font, Inter — was JetBrains Mono)
     const med = at({ labelSize: 'medium', showColumnLabels: true }), big = at({ labelSize: 'large', showColumnLabels: true })
     const nAisle = aisles.length, nCross = crossAisleLabels(p, GS).length
     expect(nCross).toBeGreaterThan(0)
@@ -136,12 +136,12 @@ describe.each(['horizontal', 'vertical'])('LZ — %s', (orientation) => {
     expect(grey(med)).toBeGreaterThan(0)
     expect(grey(off)).toBe(0)
     // the red ones: their lines (and, where the gap holds it, the number) stay with the switch off, as do the shades
-    const redText = (svg) => (svg.match(/fill="#C0392B"[^>]*>\d+′-\d+″</g) || []).length, redLine = (svg) => (svg.match(/<polyline[^>]*stroke="#C0392B"[^>]*stroke-dasharray/g) || []).length
+    const redText = (svg) => (svg.match(/fill="#D64545"[^>]*>\d+′-\d+″</g) || []).length, redLine = (svg) => (svg.match(/<polyline[^>]*stroke="#D64545"[^>]*stroke-dasharray/g) || []).length
     expect([redText(off), redLine(off)]).toEqual([redText(med), redLine(med)])
     expect(redLine(off)).toBeGreaterThan(0)
     expect((med.match(/rgba\(192,57,43,0\.16\)/g) || []).length).toBe(0)   // (bom-setups B1) no red shade any more (was: the same with the switch off)
     // X marks (red polylines) and upright flags (orange polygons) unchanged by the switch
-    const red = (svg) => (svg.match(/<polyline[^>]*stroke="#C0392B"/g) || []).length, orange = (svg) => (svg.match(/stroke="#E67E22"/g) || []).length
+    const red = (svg) => (svg.match(/<polyline[^>]*stroke="#D64545"/g) || []).length, orange = (svg) => (svg.match(/stroke="#E67E22"/g) || []).length
     expect(red(off)).toBe(red(med))                                                    // X marks, oversized crosses, under-travel arrows
     expect(red(med)).toBeGreaterThan(0)
     expect(orange(off)).toBe(orange(med))

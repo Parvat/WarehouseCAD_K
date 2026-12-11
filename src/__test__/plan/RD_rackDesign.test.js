@@ -40,7 +40,7 @@ describe('RD — the family colours', () => {
   })
 
   it('RD-select: the selection blue is never a family colour (line, tint or icon), nor the rack numbers\' grey', () => {
-    expect(RACK_SELECT).toBe('#2F6FD6')
+    expect(RACK_SELECT).toBe('#3A6EA5')   // (style-pass §6 — was '#2F6FD6')
     const all = Object.values(RACK_FAMILIES).flatMap(f => Object.values(f)).map(v => v.toUpperCase())
     expect(all).not.toContain(RACK_SELECT.toUpperCase())
     expect(RACK_NUMBER.toUpperCase()).not.toBe(RACK_SELECT.toUpperCase())

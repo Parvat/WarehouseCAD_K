@@ -17,6 +17,8 @@ import { shownIn } from '../utils/layers'
 import { doorDrawing } from '../render/doorAnnot'
 import { useTextSizes, textLz } from '../utils/textSizes'
 import { floorUnit } from './minText'
+import { PLAN_KEPT, PLAN_TEXT_MIN } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { DimLine, DimTick, DimBacking } from './dimDraw'   // (style-pass; STYLE.md §4)
 export { floorUnit }
 
 /** The chain's widths and gaps laid out now: [{ key (its wall), w, stop ({ kind: 'gap' | 'door', … }), door (the door it
@@ -37,7 +39,9 @@ export const doorGapSpot = (key, e) => VALUES.find(g => g.key === key && (e.kind
 /* one label (a badge, a width, a gap): its shapes in one group, at its real size */
 function DoorLabel({ l }) {
   return (
-    <Group name={'door-' + l.kind + ':' + l.key} listening={false} minLabel={{ fs: l.fs, at: l.at, box: { w: l.box.w, h: l.box.h } }}>
+    <Group name={'door-' + l.kind + ':' + l.key} listening={false}
+      minLabel={{ fs: l.fs, at: l.at, box: { w: l.box.w, h: l.box.h }, floor: l.kind === 'badge' ? PLAN_TEXT_MIN.doorNumber : PLAN_TEXT_MIN.dimension }}>
+      {l.kind !== 'badge' && <DimBacking cx={l.at.x} cy={l.at.y} tw={l.box.w - l.fs * 0.4} fs={l.fs} />}
       {l.ops.map((o, i) => {
         if (o.op === 'circle') return <Circle key={i} name="door-badge-ring" x={o.x} y={o.y} radius={o.r} fill={o.fill} stroke={o.stroke} strokeWidth={o.strokeWidth} perfectDrawEnabled={false} listening={false} />
         if (o.op === 'rect') return <Rect key={i} name="door-badge-ring" x={o.x} y={o.y} width={o.w} height={o.h} cornerRadius={o.cornerRadius || 0} fill={o.fill} stroke={o.stroke} strokeWidth={o.strokeWidth} perfectDrawEnabled={false} listening={false} />
@@ -69,12 +73,14 @@ export function DoorAnnot() {
 export function DoorDrawing({ D, name }) {
   return (
     <Group name={name} listening={false}>
-      {D.bars.map(b => <Rect key={b.id} name={'door-bar:' + b.id} x={b.x} y={b.y} width={b.w} height={b.h} fill={b.fill} stroke={b.stroke} strokeWidth={1}
+      {D.bars.map(b => <Rect key={b.id} name={'door-bar:' + b.id} x={b.x} y={b.y} width={b.w} height={b.h} fill={b.fill} stroke={b.stroke} strokeWidth={PLAN_KEPT.lw.w1}
         strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
       {/* the chain along each wall (chain.png): its line, broken round its values, and its ticks — drawing size */}
       {D.chains.map(c => (
         <Group key={'c:' + c.wallKey} name={'door-chain:' + c.wallKey} listening={false}>
-          {c.ops.map((o, i) => <Line key={i} points={o.points} stroke={o.stroke} strokeWidth={o.strokeWidth} perfectDrawEnabled={false} listening={false} />)}
+          {c.ops.map((o, i) => o.name === 'dim-tick'
+            ? <DimTick key={i} x={(o.points[0] + o.points[2]) / 2} y={(o.points[1] + o.points[3]) / 2} dir={o.dir} stroke={o.stroke} />
+            : <DimLine key={i} points={o.points} stroke={o.stroke} />)}
         </Group>
       ))}
       {D.labels.map(l => <DoorLabel key={l.key} l={l} />)}

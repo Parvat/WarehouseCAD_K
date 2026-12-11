@@ -137,7 +137,7 @@ describe.each(['horizontal', 'vertical'])('PX — %s', (orientation) => {
     // world units, a third as heavy as the screen
     const sheet = buildLayoutSVG(racks, [], GS), svg = sheet.svg
     const n = racks.reduce((k, r) => k + borders(r).length, 0)
-    expect(svg.split(`fill="none" stroke="#2B3A67" stroke-width="${1.25 * sheet.px}"`).length - 1).toBe(n)
+    expect(svg.split(`fill="none" stroke="#2B3A67" stroke-width="${1.2 * sheet.px}"`).length - 1).toBe(n)   // (style-pass §6 — was 1.25)
     expect(svg).not.toMatch(/#DCE8DC/i)
     expect((svg.match(/<g fill="#2B3A67">/g) || []).length).toBe(racks.length)
   })

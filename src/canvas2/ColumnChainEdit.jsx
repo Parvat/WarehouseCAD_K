@@ -17,6 +17,8 @@ import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 import { columnMoveMode } from '../utils/columnMove'
 import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { dimEditBox, DIM_EDIT_H, DIM_EDIT_PX } from './dimEditStyle'   // (style-pass; STYLE.md §4)
 
 /** The value being typed: { gridId, axis, lo, hi } (world px — the segment as it was clicked) or null. */
 export const useChainEdit = create(() => ({ edit: null }))
@@ -59,13 +61,11 @@ export function ColumnChainEdit() {
     useChainEdit.setState({ edit: null })
     if (save && e && text.trim() !== seed.current) applyChainEdit(useCanvasStore, e, feetOf(text))   // (unchanged: the rounded text never moves it)
   }
-  const px = Math.max(12, spot.fs * view.zoom), w = Math.max(72, spot.tw * view.zoom + 24), h = px * 1.4 + 6
+  const px = Math.max(12, spot.fs * view.zoom), w = Math.max(72, spot.tw * view.zoom + 24), h = DIM_EDIT_H
   const cx = (spot.x + spot.w / 2) * view.zoom + view.panX, cy = (spot.y + spot.h / 2) * view.zoom + view.panY
   return (
     <input ref={ref} aria-label="Column bay length (ft)" value={text} onChange={e => setText(e.target.value)} autoFocus
       onBlur={() => done(true)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false) }}
-      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, boxSizing: 'border-box', padding: '0 4px',
-        border: '1px solid ' + DIM_INK, borderRadius: 3, outline: 'none', background: '#FFFFFF', color: DIM_INK, textAlign: 'center',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontWeight: 600, fontSize: px }} />
+      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, ...dimEditBox(false) }} />
   )
 }

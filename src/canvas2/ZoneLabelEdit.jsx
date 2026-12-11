@@ -5,6 +5,8 @@ import { zoneLabels, ZONE_FONT } from '../render/zoneLabels'
 import { useZoneLabelEdit, closeZoneLabel, applyZoneLabel } from './zoneLabelStore'
 import { useTextSizes } from '../utils/textSizes'
 import { useUnits } from '../utils/units'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { dimEditBox, DIM_EDIT_H } from './dimEditStyle'   // (style-pass; STYLE.md §4)
 
 /* (round2, items 7 and 8 — design/round2-final.png frame 6) The box a zone's name or size is typed in, right over the label
    on the plan (zoneLabelStore.js): opened by a double-click on it, all of its text selected so typing replaces it; Enter
@@ -36,7 +38,7 @@ export function ZoneLabelEdit() {
   }
   const lab = L[part], b = lab.box, zm = view.zoom || 1
   const fs = Math.max(11, lab.fs * zm)
-  const w = Math.max(64, b.w * zm + 20), h = fs * 1.35 + 6
+  const w = Math.max(64, b.w * zm + 20), h = DIM_EDIT_H
   const cx = part === 'length' ? b.x * zm + view.panX + w / 2 - 4 : (b.x + b.w / 2) * zm + view.panX
   const cy = (b.y + b.h / 2) * zm + view.panY
   return (
@@ -45,8 +47,6 @@ export function ZoneLabelEdit() {
       onBlur={() => finish(true)}
       onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); finish(true) } else if (e.key === 'Escape') { e.preventDefault(); finish(false) } }}
       onMouseDown={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}
-      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, boxSizing: 'border-box', padding: '0 6px',
-        border: `1px solid ${bad ? '#E5484D' : L.color}`, borderRadius: 4, outline: 'none', background: '#FFFFFF', color: part === 'name' ? L.color : '#1F2321',
-        fontFamily: ZONE_FONT, fontSize: fs, fontWeight: part === 'name' ? 600 : 400, textAlign: 'center', cursor: 'text' }} />
+      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, ...dimEditBox(bad), cursor: 'text' }} />
   )
 }

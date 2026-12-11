@@ -33,6 +33,7 @@ import {
 } from '../utils/drawTool'
 import { TOOLS } from '../constants'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /** (d1-fixes) A text finished (Esc, Done, a click elsewhere): Select with it selected; nothing typed — the home tool. */
 export function finishText(store) {
@@ -51,7 +52,7 @@ export function cancelText(store) {
 }
 
 const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
-const HINT = '#767C74'
+const HINT = PLAN_KEPT.color.steel
 const valueBox = { height: 26, width: 44, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 /* (d1-polish) no Draw bar and no Text bar: nothing shows while a draw tool is on — a new shape or text starts with its
@@ -59,14 +60,14 @@ const valueBox = { height: 26, width: 44, padding: '0 8px', borderRadius: 6, bac
 
 const LEN_FS = 10
 /* (the mockups) the green of a snap ring, the close ring and the typing pill; the angle's brown */
-const SNAP_GREEN = '#2E7D5B', ANGLE = '#9A5B13'
+const SNAP_GREEN = PLAN_KEPT.color.pine, ANGLE = PLAN_KEPT.color.brownAmber
 /** A pill on the canvas, screen-size (it is chrome, not drawing — CLAUDE.md Rule 8): green, white words. */
 function Pill({ x, y, text, name, z, color = SNAP_GREEN }) {
   const fs = 11 / z, padX = 8 / z, h = 20 / z, w = String(text).length * fs * 0.58 + 2 * padX
   return (
     <Group name={name} listening={false}>
       <Rect x={x} y={y} width={w} height={h} cornerRadius={h / 2} fill={color} listening={false} />
-      <Text name={name + '-text'} x={x} y={y} width={w} height={h} align="center" verticalAlign="middle" text={text} fontSize={fs} fontStyle="600" fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill="#FFFFFF" listening={false} />
+      <Text name={name + '-text'} x={x} y={y} width={w} height={h} align="center" verticalAlign="middle" text={text} fontSize={fs} fontStyle={PLAN_KEPT.weight.semibold} fontFamily="'Plus Jakarta Sans', system-ui, sans-serif" fill={C.white} listening={false} />
     </Group>
   )
 }
@@ -116,7 +117,7 @@ export function DrawPreview() {
     } else if (shape === 'circle') {
       const [c, e] = all, r = Math.hypot(e.x - c.x, e.y - c.y)
       parts.push(<Circle key="c" name="draw-draft" x={c.x} y={c.y} radius={r} fill={fill} opacity={0.9} {...stroke} />)
-      parts.push(<Line key="rad" points={[c.x, c.y, e.x, e.y]} stroke={SELECT_BLUE} strokeWidth={1} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />)
+      parts.push(<Line key="rad" points={[c.x, c.y, e.x, e.y]} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />)
       parts.push(label(c, e, 'R ' + words(r), 'r'))
     } else {
       const closed = shape === 'polyline' && s.closed
@@ -132,7 +133,7 @@ export function DrawPreview() {
         for (let i = 1; i < all.length; i++) parts.push(label(all[i - 1], all[i], words(Math.hypot(all[i].x - all[i - 1].x, all[i].y - all[i - 1].y)), 'seg' + i))
         parts.push(angleAt(all[all.length - 2], end, 'ang'))
       }
-      if (closed && all.length >= 3) parts.push(<Line key="close" points={[end.x, end.y, all[0].x, all[0].y]} stroke={SELECT_BLUE} strokeWidth={1} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />)
+      if (closed && all.length >= 3) parts.push(<Line key="close" points={[end.x, end.y, all[0].x, all[0].y]} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />)
     }
   }
   const sq = 6 / z
@@ -140,11 +141,11 @@ export function DrawPreview() {
   return (
     <Group name="draw-preview" listening={false}>
       {parts}
-      {s.pts.map((p, i) => <Rect key={'pt' + i} name="draw-point" x={p.x - sq / 2} y={p.y - sq / 2} width={sq} height={sq} fill="#FFFFFF" stroke="#5A615C" strokeWidth={1} strokeScaleEnabled={false} listening={false} />)}
+      {s.pts.map((p, i) => <Rect key={'pt' + i} name="draw-point" x={p.x - sq / 2} y={p.y - sq / 2} width={sq} height={sq} fill={C.white} stroke={PLAN_KEPT.color.drawMuted} strokeWidth={PLAN_KEPT.lw.w1} strokeScaleEnabled={false} listening={false} />)}
       {s.at && !s.pts.length && !s.snap && <Circle name="draw-cursor" x={s.at.x} y={s.at.y} radius={3 / z} fill={SELECT_BLUE} listening={false} />}
-      {s.guides.map((g, i) => <Line key={'g' + i} name="draw-snap-guide" points={g.axis === 'x' ? [g.val, g.from, g.val, g.to] : [g.from, g.val, g.to, g.val]} stroke="#22c55e" strokeWidth={1} dash={[6, 3]} opacity={0.9} strokeScaleEnabled={false} listening={false} />)}
+      {s.guides.map((g, i) => <Line key={'g' + i} name="draw-snap-guide" points={g.axis === 'x' ? [g.val, g.from, g.val, g.to] : [g.from, g.val, g.to, g.val]} stroke={PLAN_KEPT.color.green500} strokeWidth={PLAN_KEPT.lw.w1} dash={[6, 3]} opacity={0.9} strokeScaleEnabled={false} listening={false} />)}
       {/* the snap: a green ring on the point, and what it snapped to; at the first point: "close" (d1-fixes: draw-close) */}
-      {ringAt && <Circle name={s.closing ? 'draw-close' : 'draw-snap-ring'} x={ringAt.x} y={ringAt.y} radius={7 / z} stroke={SNAP_GREEN} strokeWidth={2} strokeScaleEnabled={false} listening={false} />}
+      {ringAt && <Circle name={s.closing ? 'draw-close' : 'draw-snap-ring'} x={ringAt.x} y={ringAt.y} radius={7 / z} stroke={SNAP_GREEN} strokeWidth={PLAN_KEPT.lw.w2} strokeScaleEnabled={false} listening={false} />}
       {ringAt && <Pill name={s.closing ? 'draw-close-pill' : 'draw-snap-pill'} x={ringAt.x + 12 / z} y={ringAt.y - 30 / z} text={s.closing ? 'close' : s.snap} z={z} />}
       {/* a length being typed: the green pill by the pointer */}
       {s.typed != null && end && <Pill name="draw-typing" x={end.x + 10 / z} y={end.y + 10 / z} text={s.typed} z={z} />}
@@ -156,7 +157,7 @@ export function DrawPreview() {
 export function TextBoxDraft() {
   const b = useDrawTool(s => s.textPress)
   if (!b) return null
-  return <Rect name="text-box-draft" x={Math.min(b.x0, b.x1)} y={Math.min(b.y0, b.y1)} width={Math.abs(b.x1 - b.x0)} height={Math.abs(b.y1 - b.y0)} stroke={SELECT_BLUE} strokeWidth={1} dash={[5, 4]} strokeScaleEnabled={false} listening={false} />
+  return <Rect name="text-box-draft" x={Math.min(b.x0, b.x1)} y={Math.min(b.y0, b.y1)} width={Math.abs(b.x1 - b.x0)} height={Math.abs(b.y1 - b.y0)} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1} dash={[5, 4]} strokeScaleEnabled={false} listening={false} />
 }
 
 /** A selected shape's marks (d1-fixes, d1-final mockups): a polyline's points — white squares (the one picked filled)
@@ -176,7 +177,7 @@ export function ShapePointHandles({ obj: picked }) {
   return (
     <Group name="shape-points" listening={false}>
       {P.slice(0, closed ? n : n - 1).map((a, i) => { const b = P[(i + 1) % n]; return <Circle key={'m' + i} name="shape-side" x={(a[0] + b[0]) / 2} y={(a[1] + b[1]) / 2} radius={3.5 / zoom} fill={SELECT_BLUE} listening={false} /> })}
-      {P.map(([x, y], i) => { const on = pickedPt.id === obj.id && pickedPt.i === i; return <Rect key={i} name={on ? 'shape-point-picked' : 'shape-point'} x={x - s / 2} y={y - s / 2} width={s} height={s} fill={on ? SELECT_BLUE : '#FFFFFF'} stroke={SELECT_BLUE} strokeWidth={1.5} strokeScaleEnabled={false} listening={false} /> })}
+      {P.map(([x, y], i) => { const on = pickedPt.id === obj.id && pickedPt.i === i; return <Rect key={i} name={on ? 'shape-point-picked' : 'shape-point'} x={x - s / 2} y={y - s / 2} width={s} height={s} fill={on ? SELECT_BLUE : C.white} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5} strokeScaleEnabled={false} listening={false} /> })}
     </Group>
   )
 }
@@ -216,7 +217,7 @@ export function TextEditor() {
       onChange={e => useDrawTool.setState({ text: { ...useDrawTool.getState().text, value: e.target.value } })}
       onMouseDown={e => e.stopPropagation()}
       style={{ position: 'absolute', left: top.x, top: top.y - 2, width: w, height: h, transform: `translateX(${shift})`, zIndex: 120, resize: 'none', overflow: 'hidden',
-        padding: 0, margin: 0, border: `1px dashed ${SELECT_BLUE}`, outline: 'none', background: 'rgba(255,255,255,0.6)', color: f.fill,
+        padding: 0, margin: 0, border: `1px dashed ${SELECT_BLUE}`, outline: 'none', background: planTint(C.white, 0.6), color: f.fill,
         font: fontSpec({ ...f, fontSize: f.fontSize * z, fontFamily: `'${f.fontFamily}', sans-serif` }), lineHeight: L.lineH * z + 'px', textAlign: f.align, whiteSpace: t.width ? 'pre-wrap' : 'pre' }} />
   )
 }

@@ -4,6 +4,7 @@ import { useColumnLine, linesOf, gapsOf } from './columnLines'
 import { useColumnPick } from './columnPick'
 import { useLiveObjects, useView } from './live'
 import { layerShown } from '../utils/layers'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* While a column's line is dragged (canvas2/columnLines.js): the distance to the line before and after it, live, each
    midway between the two lines at the dragged column — dimension numbers (STUDIO.md §2: #1B4FD8, Plus Jakarta Sans
@@ -33,8 +34,8 @@ export function ColumnLineLabels() {
         return (
           <span key={side} data-column-gap={side} style={{
             position: 'absolute', left: sx, top: sy, transform: 'translate(-50%, -150%)', zIndex: 130, pointerEvents: 'none',
-            padding: '1px 5px', borderRadius: 4, background: '#FFFFFF', color: '#1B4FD8', fontFamily: "'Plus Jakarta Sans', sans-serif",
-            fontWeight: 600, fontSize: 12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', boxShadow: '0 1px 3px rgba(15,18,16,.18)',
+            padding: '1px 5px', borderRadius: 4, background: C.white, color: C.select, fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontWeight: PLAN_KEPT.weightN.semibold, fontSize: PLAN_KEPT.fs.f12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', boxShadow: `0 1px 3px ${planTint(PLAN_KEPT.color.shadowInk, 0.18)}`,
           }}>{fmt(d, gs)}</span>
         )
       })}

@@ -12,11 +12,12 @@
 // so a red mark always lands on the column it refers to. Pure: the canvas
 // (shapes.jsx ColumnGridShape) and the PDF export draw from it.
 import { expandColumnGrid } from '../generate/columnCheck'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-export const STRUCT_BLUE = '#3B6FB5'
+export const STRUCT_BLUE = PLAN_KEPT.color.structBlue
 /* STUDIO.md §2 (PlanDetail C18): a column is a SOLID #1F2321 square at its true size — no web, no flanges, no
    outline. The canvas and the PDF both draw it from here. */
-export const COLUMN_COLOR = '#1F2321'
+export const COLUMN_COLOR = C.panel
 export const COLUMN_OPACITY = { body: 1, web: 0, flanges: 0 }
 /** Outline width, inches (drawing units). */
 export const COLUMN_OUTLINE_IN = 1

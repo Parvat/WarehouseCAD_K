@@ -97,9 +97,9 @@ describe('rackOps — rack_row draw-ops', () => {
     expect(slots.opacity).toBe(0.55)
   })
 
-  it('carries the outline in SCREEN px (1.25); the uprights carry no screen floor (real width at every zoom)', () => {
+  it('carries the outline in SCREEN px (1.2); the uprights carry no screen floor (real width at every zoom)', () => {
     expect(ops[0].strokeWidth).toBe(RACK_LINE.edge)
-    expect(RACK_LINE.edge).toBe(1.25)
+    expect(RACK_LINE.edge).toBe(1.2)   // (style-pass §6 — was 1.25)
     expect(ups.minPx).toBeUndefined()
   })
 

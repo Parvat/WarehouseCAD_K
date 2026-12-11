@@ -9,6 +9,7 @@ import { useShownNames } from './sectionNameShown'
 import { useLiveObjects, useView } from './live'
 import { T_FS, T_FW } from '../studio/type.js'
 import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* The Section tool's mode bar (STUDIO.md §7a Sections; the mode bars' look): "Section", Rectangle · Custom shape, the
    hint, ✕ (Esc too) back to Pan. */
@@ -60,7 +61,7 @@ export function SectionRename() {
     <input ref={ref} aria-label="Rename section" value={text} onChange={e => setText(e.target.value)} autoFocus
       onBlur={() => done(true)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false) }}
       style={{ position: 'absolute', zIndex: 145, left: b.x * view.zoom + view.panX - 3, top: b.y * view.zoom + view.panY - 3, width: Math.max(120, b.w * view.zoom + 24), height: px * 1.25 + 6,
-        boxSizing: 'border-box', padding: '0 3px', border: '1px solid #2E7D5B', borderRadius: 3, outline: 'none', background: '#FFFFFF', color: nameColor(obj),
-        fontFamily: LABEL.font, fontSize: px, fontWeight: 600 }} />
+        boxSizing: 'border-box', padding: '0 3px', border: `1px solid ${PLAN_KEPT.color.pine}`, borderRadius: 3, outline: 'none', background: C.white, color: nameColor(obj),
+        fontFamily: LABEL.font, fontSize: px, fontWeight: PLAN_KEPT.weightN.semibold }} />
   )
 }

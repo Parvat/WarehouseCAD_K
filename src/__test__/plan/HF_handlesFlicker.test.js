@@ -20,6 +20,7 @@ import { computeGroupOutline } from '../../canvas2/groupRotate'
 import { clearanceSource } from '../../canvas2/clearanceSource'
 import { aisleWarningRect } from '../../canvas2/aisleMarks'
 import { GS } from './fixtures'
+import { PLAN } from '../../theme/style'
 
 let seq = 0
 const newId = () => 'h' + (++seq)
@@ -61,11 +62,11 @@ describe.each(['horizontal', 'vertical'])('HF — %s', (orientation) => {
   const objs = layout(orientation)
   const rack = objs.find(o => o.type === 'rack_double_row')
 
-  it('HF-handles: resize squares 6 px, rotate grip 10 px on a 12 px stem, the same on screen at 5 %, 20 % and 100 % — at 0°, 90°, 180° and 270°', () => {
-    expect([HANDLE_PX, GRIP_PX, GRIP_STEM_PX]).toEqual([6, 10, 12])
+  it('HF-handles: resize squares 7 px (style-pass; was 6), rotate grip 10 px on a 12 px stem, the same on screen at 5 %, 20 % and 100 % — at 0°, 90°, 180° and 270°', () => {
+    expect([HANDLE_PX, GRIP_PX, GRIP_STEM_PX]).toEqual([7, 10, 12])   // (style-pass §6 — was 6)
     for (const rotation of [0, 90, 180, 270]) for (const z of ZOOMS) {
       const L = computeHandleLayout({ ...rack, rotation }, z)
-      expect(r3(L.hs * 2 * z)).toBe(6)                                         // square side, screen px
+      expect(r3(L.hs * 2 * z)).toBe(7)                                         // square side, screen px
       expect(r3(L.rotateHandle.r * 2 * z)).toBe(10)                            // grip diameter
       expect(r3((L.rotateHandle.lineY - (L.rotateHandle.ry + L.rotateHandle.r)) * z)).toBe(12)   // the stem
     }
@@ -153,11 +154,13 @@ describe('HF — wiring', () => {
   it('HF-wire: the painters draw the layout\'s sizes: white squares with a 1 px accent border, and one shared rotate grip for racks, groups and buildings', () => {
     const src = (f) => readFileSync(f, 'utf8')
     const rh = src('src/canvas2/ResizeHandlesOverlay.jsx')
-    expect(rh).toMatch(/x=\{hp\.x - hs\} y=\{hp\.y - hs\} width=\{hs \* 2\} height=\{hs \* 2\}\s*\n\s*fill=\{HANDLE_FILL\} stroke=\{HANDLE_ACCENT\} strokeWidth=\{1\}/)
+    expect(rh).toMatch(/x=\{hp\.x - hs\} y=\{hp\.y - hs\} width=\{hs \* 2\} height=\{hs \* 2\}\s*\n\s*fill=\{HANDLE_FILL\} stroke=\{HANDLE_ACCENT\} strokeWidth=\{PLAN\.handle\.line\}/)   // (style-pass: the 1 px from theme/style.js)
     expect(rh).toMatch(/<RotateGrip x=\{rx\} y=\{ry\} r=\{r\} sx=\{rx\} sy=\{lineY\} zoom=\{zoom\} \/>/)
     expect(src('src/canvas2/GroupRotateOverlay.jsx')).toMatch(/<RotateGrip x=\{hx\} y=\{hy\} r=\{r\}/)
     expect(src('src/canvas2/FpRotateHandleOverlay.jsx')).toMatch(/<RotateGrip x=\{rx\} y=\{ry\} r=\{r\}/)
-    expect(src('src/canvas2/handleGeometry.js')).toMatch(/HANDLE_FILL = '#ffffff'/)
+    // (style-pass, STYLE.md §6 — was: HANDLE_FILL = '#ffffff' in the file) white, 1 px, the selection blue, from theme/style.js
+    expect(src('src/canvas2/handleGeometry.js')).toMatch(/HANDLE_FILL = PLAN\.handle\.fill/)
+    expect([PLAN.handle.fill, PLAN.handle.line, PLAN.handle.color]).toEqual(['#FFFFFF', 1, '#3A6EA5'])
     // a selected rack shows its outline, squares and grip — no dimension line under it (its labels stay)
     const dl = src('src/canvas2/DimensionLabels.jsx')
     expect(dl).not.toMatch(/key="(totline|wline)"/)

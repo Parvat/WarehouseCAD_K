@@ -7,6 +7,7 @@ import { LabelPill } from './DimensionLabels'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { selectedZones } from './zoneSelection'
 import { useLiveObjects, useView } from './live'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* A zone being resized or placed, on the canvas — pure paint, never listening:
      - while an edge is dragged, the bays (per row) the release will remove, in red: the keeper's own
@@ -14,7 +15,7 @@ import { useLiveObjects, useView } from './live'
        does. Nothing is removed until then. Recomputed a moment after the edge stops (a big layout's
        refit is not a per-frame job);
      - its size, "40' × 30'", on the zone while it is selected, resized or placed (ZoneSizeLabel). */
-export const REMOVED = '#C0392B'
+export const REMOVED = C.error
 const FONT_PX = 11
 
 /** The zone being resized: { zoneId, was (the zone as it was when the drag began) } or nulls. */
@@ -22,7 +23,7 @@ export const useZoneEdit = create(() => ({ zoneId: null, was: null }))
 
 /** "40' × 30'" just inside the top edge of a zone box (world px), clear of the zone's own name. */
 export function ZoneSizeLabel({ box, gridSize, zoom }) {
-  return <LabelPill cx={box.x + box.w / 2} cy={box.y + (FONT_PX * 1.4) / zoom} text={`${pxToFtIn(box.w, gridSize)} × ${pxToFtIn(box.h, gridSize)}`} fontSize={FONT_PX / zoom} zoom={zoom} color="#D8B4FE" />
+  return <LabelPill cx={box.x + box.w / 2} cy={box.y + (FONT_PX * 1.4) / zoom} text={`${pxToFtIn(box.w, gridSize)} × ${pxToFtIn(box.h, gridSize)}`} fontSize={FONT_PX / zoom} zoom={zoom} color={PLAN_KEPT.color.violet200} />
 }
 
 export function ZoneEditPreview({ gridSize }) {
@@ -42,7 +43,7 @@ export function ZoneEditPreview({ gridSize }) {
   if (!zone) return null
   return (
     <Group listening={false}>
-      {boxes.map((b, i) => <Rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill="rgba(192,57,43,0.35)" stroke={REMOVED} strokeWidth={1.5}
+      {boxes.map((b, i) => <Rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill={planTint(C.error, 0.35)} stroke={REMOVED} strokeWidth={PLAN_KEPT.lw.w1_5}
         strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} name="zone-removed-bay" />)}
       <ZoneSizeLabel box={{ x: zone.x, y: zone.y, w: zone.width, h: zone.height }} gridSize={gridSize} zoom={zoom} />
     </Group>

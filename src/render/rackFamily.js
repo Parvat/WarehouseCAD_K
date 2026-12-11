@@ -11,12 +11,15 @@
 // (dashed). `icon` is the library's glyph colour on the dark flyout (studio/RackLibrary.jsx).
 // Literal colours by design (CLAUDE.md: canvas object colours are never themed). Pure: no React, no store.
 
+import { C, PLAN, ROW_LABEL, PLAN_KEPT } from '../theme/style'
+/* (style-pass) the pallet family's line is STYLE.md's rack navy; the other families' identity colours are kept as today
+   (theme/style.js PLAN_KEPT.rackFamily — not in STYLE.md) */
 export const RACK_FAMILIES = {
-  pallet: { line: '#2B3A67', tint: '#8C95B5', icon: '#8FA0D8' },
-  lane:   { line: '#1C7A52', tint: '#86B8A0', icon: '#5BC193' },
-  flow:   { line: '#B26A12', tint: '#D9AE78', icon: '#E3A456' },
-  other:  { line: '#6A4C93', tint: '#B1A0C8', icon: '#B79BE0' },
-  mezz:   { line: '#5A5F5B', tint: '#A9AFAA', icon: '#A9AFAA' },
+  pallet: { line: C.rack, tint: PLAN_KEPT.rackFamily.pallet.tint, icon: PLAN_KEPT.rackFamily.pallet.icon },
+  lane: PLAN_KEPT.rackFamily.lane,
+  flow: PLAN_KEPT.rackFamily.flow,
+  other: PLAN_KEPT.rackFamily.other,
+  mezz: PLAN_KEPT.rackFamily.mezz,
 }
 
 const FAMILY_OF_TYPE = {
@@ -34,8 +37,8 @@ export const rackColors = (type) => RACK_FAMILIES[FAMILY_OF_TYPE[type]] || null
 
 /** A selected rack: a 2 px outline 4 px outside it, and square white handles edged in this blue at its corners. Never a
  *  family colour, so a selected rack keeps its own lines and still reads as selected. */
-export const RACK_SELECT = '#2F6FD6'
-export const RACK_SELECT_GAP_PX = 4, RACK_SELECT_PX = 2, RACK_HANDLE_PX = 7
+export const RACK_SELECT = C.select          // (style-pass; STYLE.md §6 — was #2F6FD6)
+export const RACK_SELECT_GAP_PX = PLAN_KEPT.rackSelectGap, RACK_SELECT_PX = PLAN.selectLine, RACK_HANDLE_PX = PLAN.handle.size
 
 /** The rack numbers (R1, R2 …) beside each line. */
-export const RACK_NUMBER = '#55605A'
+export const RACK_NUMBER = ROW_LABEL.color  // (STYLE.md §5 plan text grey)

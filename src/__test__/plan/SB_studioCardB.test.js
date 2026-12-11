@@ -58,7 +58,9 @@ describe('SB — the sheet (C2, C3)', () => {
     expect(texts.find(i => i.s === '5′-2″ free').x).toBeCloseTo(texts.find(i => i.s === 'Top of load 23′-4″').x, 5)
     expect(texts.find(i => i.s === 'Top of load 23′-4″').x < frame.x).toBe(true)
     // the paper palette: uprights and beams #14392B, the ceiling dashed 6 4, the max load line dashed 5 3, the band at 22%
-    expect(d.items.filter(i => i.tag === 'upright' || i.tag === 'beam').every(i => i.fill === '#14392B')).toBe(true)
+    // (style-pass, STYLE.md §6 — was: the beams #14392B too) the beams #E07B2A
+    expect(d.items.filter(i => i.tag === 'upright').every(i => i.fill === '#14392B')).toBe(true)
+    expect(d.items.filter(i => i.tag === 'beam').every(i => i.fill === '#E07B2A')).toBe(true)
     expect([d.items.find(i => i.tag === 'clear').dash, d.items.find(i => i.tag === 'max-load').dash, d.items.find(i => i.tag === 'band').opacity]).toEqual(['6 4', '5 3', 0.22])
     // one drawing: every caller gets this set (full screen and the PDF too) — there is no other
     const any = elevationLayout(MOCK, 96, { w: 600, h: 500 }, { palletWIn: 40, building: { clearHeightIn: 360 }, view: 'front' }).items.filter(i => i.t === 'text').map(i => i.s)

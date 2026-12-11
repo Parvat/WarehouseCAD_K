@@ -3,6 +3,7 @@ import { Group, Rect, Line, Circle, Text } from 'react-konva'
 import { spin } from './shapes'
 import { computeHandleLayout, HANDLE_FILL, HANDLE_ACCENT } from './handleGeometry'
 import { useFlued } from './dragPreview'   // (gen-lock)
+import { PLAN_KEPT, PLAN } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /** The rotate grip every selection shares (a rack, a group, a building): a
  *  short 1 px stem from (sx, sy) to the grip, and a small white disc with a
@@ -11,15 +12,15 @@ import { useFlued } from './dragPreview'   // (gen-lock)
 export function RotateGrip({ x, y, r, sx, sy, zoom }) {
   return (
     <>
-      <Line name="handleline" points={[sx, sy, x, y]} stroke={HANDLE_ACCENT} strokeWidth={1}
+      <Line name="handleline" points={[sx, sy, x, y]} stroke={HANDLE_ACCENT} strokeWidth={PLAN_KEPT.lw.w1}
         strokeScaleEnabled={false} listening={false} />
       <Circle name="handlecircle" x={x} y={y} radius={r}
-        fill={HANDLE_FILL} stroke={HANDLE_ACCENT} strokeWidth={1}
+        fill={HANDLE_FILL} stroke={HANDLE_ACCENT} strokeWidth={PLAN_KEPT.lw.w1}
         strokeScaleEnabled={false} perfectDrawEnabled={false}
         shadowForStrokeEnabled={false} listening={false} />
       <Text name="handleglyph" x={x - r} y={y - r} width={r * 2} height={r * 2}
         text="↻" align="center" verticalAlign="middle"
-        fontSize={11 / zoom} fontFamily="sans-serif" fill={HANDLE_ACCENT}
+        fontSize={PLAN_KEPT.fs.f11 / zoom} fontFamily="sans-serif" fill={HANDLE_ACCENT}
         listening={false} />
     </>
   )
@@ -64,7 +65,7 @@ function ResizeHandlesOverlayView({ obj: stored, zoom, gridSize = 40 }) {
         return (
           <Rect key={h} name={'handlebox:' + h}
             x={hp.x - hs} y={hp.y - hs} width={hs * 2} height={hs * 2}
-            fill={HANDLE_FILL} stroke={HANDLE_ACCENT} strokeWidth={1}
+            fill={HANDLE_FILL} stroke={HANDLE_ACCENT} strokeWidth={PLAN.handle.line}
             strokeScaleEnabled={false} perfectDrawEnabled={false}
             shadowForStrokeEnabled={false} listening={false}
           />

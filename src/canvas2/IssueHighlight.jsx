@@ -4,6 +4,8 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { useLayoutCheck } from '../utils/layoutCheck'
 import { useDragPreview } from './dragPreview'
 import { useView } from './live'
+import { problemColor, problemFill } from '../render/problemColor'   // (style-pass; STYLE.md §6)
+import { C, PLAN, PLAN_KEPT, PLAN_TEXT_MIN, FONT } from '../theme/style'
 
 /* Check layout's highlight: the PROBLEM of the clicked item (utils/
    layoutCheck.js) — an aisle gap shaded with "7' · needs 8'", an overlap
@@ -44,22 +46,23 @@ export function IssueHighlight() {
   }, [hl])
 
   if (!hl || !hl.shapes.length) return null
-  const fs = 12 / zoom, pad = 4 / zoom
-  const shapes = hl.shapes.map(off)
+  const fs = PLAN_TEXT_MIN.size / zoom, pad = 4 / zoom
+  // (style-pass; STYLE.md §6) a problem: its outline in the error red or the warning amber, with a 14 % fill of it
+  const shapes = hl.shapes.map(off).map(s => ({ ...s, color: problemColor(s.color) }))
   return (
     <Group ref={ref} name="issue-highlight" listening={false} x={all ? ddx : 0} y={all ? ddy : 0}>
       {shapes.filter(s => s.mode === 'xmark').map((s, i) => (
         <Group key={'x' + i} name="issue-hl:xmark" x={s.x} y={s.y} listening={false}>
-          <Rect width={s.w} height={s.h} fill={s.color + '33'} stroke={s.color} strokeWidth={1.5} strokeScaleEnabled={false}
+          <Rect width={s.w} height={s.h} fill={problemFill(s.color)} stroke={s.color} strokeWidth={PLAN_KEPT.lw.w1_5} strokeScaleEnabled={false}
             shadowColor={s.color} shadowBlur={14} shadowOpacity={0.9} listening={false} />
-          <Line points={[0, 0, s.w, s.h]} stroke={s.color} strokeWidth={3} strokeScaleEnabled={false} shadowColor={s.color} shadowBlur={10} listening={false} />
-          <Line points={[s.w, 0, 0, s.h]} stroke={s.color} strokeWidth={3} strokeScaleEnabled={false} shadowColor={s.color} shadowBlur={10} listening={false} />
+          <Line points={[0, 0, s.w, s.h]} stroke={s.color} strokeWidth={PLAN_KEPT.lw.w3} strokeScaleEnabled={false} shadowColor={s.color} shadowBlur={10} listening={false} />
+          <Line points={[s.w, 0, 0, s.h]} stroke={s.color} strokeWidth={PLAN_KEPT.lw.w3} strokeScaleEnabled={false} shadowColor={s.color} shadowBlur={10} listening={false} />
         </Group>
       ))}
       {shapes.filter(s => s.mode !== 'xmark').map((s, i) => (
         <Rect key={'s' + i} name={'issue-hl:' + s.mode} x={s.x} y={s.y} width={s.w} height={s.h}
-          fill={s.mode === 'fill' ? s.color + '4D' : undefined} stroke={s.color} strokeWidth={s.mode === 'outline' ? 3 : 1.5}
-          dash={s.mode === 'outline' ? [8, 5] : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+          fill={problemFill(s.color)} stroke={s.color} strokeWidth={s.mode === 'outline' ? PLAN_KEPT.lw.w3 : PLAN_KEPT.lw.w1_5}
+          dash={s.mode === 'outline' ? PLAN_KEPT.ghostDash : undefined} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
       ))}
       {shapes.filter(s => s.label).map((s, i) => {
         const w = s.label.length * fs * 0.62 + pad * 2, h = fs + pad * 2
@@ -67,7 +70,7 @@ export function IssueHighlight() {
           <Group key={'l' + i} name="issue-hl-label" x={s.x + s.w / 2 - w / 2} y={s.y + s.h / 2 - h / 2} listening={false}>
             <Rect width={w} height={h} fill={s.color} cornerRadius={3 / zoom} listening={false} />
             <Text text={s.label} width={w} height={h} align="center" verticalAlign="middle" fontSize={fs}
-              fontFamily="JetBrains Mono, monospace" fontStyle="bold" fill="#ffffff" listening={false} />
+              fontFamily={PLAN_KEPT.monoFont} fontStyle={PLAN_KEPT.weight.bold} fill={C.white} listening={false} />
           </Group>
         )
       })}

@@ -6,8 +6,9 @@ import { useCanvasStore } from '../store/useCanvasStore'
 import { useCrossAislePick, pickedCrossAisle, bayPitch } from '../utils/crossAisleTool'
 import { useView, useLiveObjects } from './live'
 import { ftIn, sizeWords } from '../utils/bom'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const SELECT = '#2E7D5B'
+const SELECT = PLAN_KEPT.color.pine
 
 export function CrossAislePick() {
   const pick = useCrossAislePick(s => s.pick), drag = useCrossAislePick(s => s.drag)
@@ -25,14 +26,14 @@ export function CrossAislePick() {
   return (
     <Group name="cross-aisle-pick" listening={false}>
       {c.lines.map((l, i) => { const r = rectOf(l); return (
-        <Rect key={i} name="cross-aisle-sel" x={r.x} y={r.y} width={r.w} height={r.h} fill="rgba(46,125,91,0.12)" stroke={SELECT} strokeWidth={1.5}
+        <Rect key={i} name="cross-aisle-sel" x={r.x} y={r.y} width={r.w} height={r.h} fill={planTint(PLAN_KEPT.color.pine, 0.12)} stroke={SELECT} strokeWidth={PLAN_KEPT.lw.w1_5}
           strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
       ) })}
       {label && (
         <Group name="cross-aisle-runs" x={mid.x + mid.w / 2 - lw / 2} y={mid.y + mid.h / 2 - lh / 2} listening={false}>
-          <Rect width={lw} height={lh} fill="#1F2321" cornerRadius={3 / zoom} listening={false} />
+          <Rect width={lw} height={lh} fill={C.panel} cornerRadius={3 / zoom} listening={false} />
           <Text name="cross-aisle-runs-text" text={label} width={lw} height={lh} align="center" verticalAlign="middle" fontSize={fs}
-            fontFamily="JetBrains Mono, monospace" fill="#F2F4F1" listening={false} />
+            fontFamily="JetBrains Mono, monospace" fill={PLAN_KEPT.color.paper} listening={false} />
         </Group>
       )}
     </Group>

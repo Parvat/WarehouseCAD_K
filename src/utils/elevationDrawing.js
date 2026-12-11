@@ -45,6 +45,8 @@ const AMBER = '#B5730F'   // warnings on the drawing (THEME.md's warning)
 /* Studio (STUDIO.md §2 drawing palette, §3 drawing type, §7 the panel's labels; design/studio/Studio.dc.html panel
    "elev"): the right card's sheet. Plus Jakarta Sans for words and numbers alike, numbers 600 in the dimension blue. */
 const S_FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+/* (style-pass; STYLE.md §1) the beams #E07B2A (theme/style.js C.beam — was the uprights' pine) */
+import { C as STYLE_C } from '../theme/style'
 const S = { sel: '#2E7D5B', up: '#14392B', ink: '#1F2321', blue: '#1B4FD8', words: '#767C74', ceil: '#41483F', maxLine: '#C99A1E', maxText: '#8A6D14', maxNote: '#A89060', band: '#F2C230', hatch: '#C3BEB1', tag: '#8A7A55', red: '#C0452A' }
 /* ONE elevation drawing (job 2c): the card's sheet is the reference — full screen and the PDF draw that same Studio
    layout, scaled up from the card's own composition: the mockup's list sheet (276 × 420 at the 300 card) with its 9px
@@ -280,7 +282,7 @@ export function elevationLayout(t, bayIn = 96, box = { w: 800, h: 500 }, opts = 
     const xR = Xf(frontW)
     L.forEach((lv, i) => {
       const isTop = i === L.length - 1, z = lv.beamIn, gone = removing === lv.k, lh0 = loadH(lv, i), over = overMax(lv, lh0), bad = misfit.has(lv.k) || (isTop && !!topIssue) || over
-      if (z > 0) rect(Xf(upW), Y(z), bayIn * s, beamPx, { fill: gone ? '#d0392b' : isActive({ kind: 'beam', k: lv.k }) ? (edit ? S.sel : '#2a7a5f') : S.up, opacity: gone ? 0.5 : 1, role: { kind: 'beam', k: lv.k }, cursor: 'ns-resize', tag: 'beam' })
+      if (z > 0) rect(Xf(upW), Y(z), bayIn * s, beamPx, { fill: gone ? '#d0392b' : isActive({ kind: 'beam', k: lv.k }) ? (edit ? S.sel : '#2a7a5f') : STYLE_C.beam, opacity: gone ? 0.5 : 1, role: { kind: 'beam', k: lv.k }, cursor: 'ns-resize', tag: 'beam' })
       const lh = loadH(lv, i)
       let lastX = null
       for (let p = 0; p < per; p++) {

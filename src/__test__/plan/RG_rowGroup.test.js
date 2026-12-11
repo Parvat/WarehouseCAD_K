@@ -34,6 +34,7 @@ import * as RG from '../../utils/rowGroup'
 import { useRowGroup, installRowGroupWatcher, flushRowGroupWatcher, clearGroup, toggleRowOf, addRowsInBox, addRowOf, applyPending, dismissPending, groupRowsNow, ROW_GROUP_TOOL, startGroupBox, moveGroupBox, commitGroupBox } from '../../utils/rowGroupTool'
 import { usePlacement, startPlacement, cancelPlacement } from '../../utils/placement'
 import { TOOLS } from '../../constants'
+import { PLAN_KEPT } from '../../theme/style'
 
 globalThis.document = globalThis.document || { getElementById: () => null }
 const mem = new Map()
@@ -238,7 +239,7 @@ describe.each([['horizontal', false], ['vertical', true]])('RG — %s rows, the 
     expect(new Set(rects.map(r => r.key)).size).toBe(rects.length)              // every outline keyed uniquely
     const pv = readFileSync('src/canvas2/RowGroupPreview.jsx', 'utf8')
     expect(pv).not.toMatch(/DROPPED/)
-    expect(pv).toMatch(/export const SKIPPED = '#E67E22'/)
+    expect(pv).toMatch(/export const SKIPPED = PLAN_KEPT\.color\.orange\b/); expect(PLAN_KEPT.color.orange).toBe('#E67E22')   // (style-pass: the value moved to theme/style.js)
     expect(pv).toMatch(/rect\(p\.f, p\.key, SKIPPED, \{ dash: \[3, 3\]/)
     applyPending(); await settle()
     const outside = checkLayout(objs(), { gridSize: GS }).errors.filter(e => e.kind === 'outside')
@@ -836,7 +837,7 @@ describe.each([['horizontal', false], ['vertical', true]])('RG — %s rows, plac
     applyPending(); await settle()
     expect(checkLayout(objs(), { gridSize: GS }).errors.some(e => e.kind === 'upright' && e.ids.includes('B'))).toBe(true)
     const pv = readFileSync('src/canvas2/RowGroupPreview.jsx', 'utf8')
-    expect(pv).toMatch(/export const WARNED = '#D35400'/)
+    expect(pv).toMatch(/export const WARNED = PLAN_KEPT\.color\.orangeDark/); expect(PLAN_KEPT.color.orangeDark).toBe('#D35400')   // (style-pass: the value moved to theme/style.js)
     expect(pv).toMatch(/p\.kind === 'warned' \? rect\(p\.f, p\.key, WARNED, \{ dash: \[10, 3\]/)
   })
 

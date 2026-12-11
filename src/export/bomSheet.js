@@ -7,9 +7,10 @@
 import { bomGroups, qtyText, rowsText } from '../utils/bom'
 import { buildingsLine } from '../utils/buildings'
 import { money, QUOTE_WORDS } from '../racks/setups'   // (bom-setups)
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-const INK = '#1F2321', WORDS = '#767C74', RULE = '#D9D6CC', WARN = '#9A5F0A'
+const INK = C.panel, WORDS = PLAN_KEPT.color.steel, RULE = PLAN_KEPT.color.sheetRule, WARN = PLAN_KEPT.color.sheetAmber
 const FONT = "'Plus Jakarta Sans', system-ui, sans-serif", MONO = "'JetBrains Mono', monospace"
 
 /** The BOM (utils/bom.js computeBom) as pages: [{ svg }] — none when it has no lines. Sizes in mm. */
@@ -41,46 +42,46 @@ export function buildBomSheets(bom, { title = '', paperW = 841, paperH = 594 } =
     const part = items.slice(at, at + rowsPerPage)
     let y = M
     const out = []
-    out.push(`<text x="${M}" y="${y + 10}" font-family="${FONT}" font-size="14" font-weight="600" fill="${INK}">Bill of materials</text>`)
-    out.push(`<text x="${paperW - M}" y="${y + 10}" text-anchor="end" font-family="${FONT}" font-size="8" fill="${WORDS}">${esc(title)} · ${types.length ? 'all racking' + (bom.setupTotal != null ? ' · with prices' : ' · quantities only') : 'selective and back-to-back racking · quantities only'}${pages.length || at + rowsPerPage < items.length ? ` · page ${n + 1}` : ''}</text>`)
+    out.push(`<text x="${M}" y="${y + 10}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f14}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${INK}">Bill of materials</text>`)
+    out.push(`<text x="${paperW - M}" y="${y + 10}" text-anchor="end" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8}" fill="${WORDS}">${esc(title)} · ${types.length ? 'all racking' + (bom.setupTotal != null ? ' · with prices' : ' · quantities only') : 'selective and back-to-back racking · quantities only'}${pages.length || at + rowsPerPage < items.length ? ` · page ${n + 1}` : ''}</text>`)
     y += 20
-    if (n === 0) for (const f of bom.flags) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="7.5" fill="${WARN}">⚠ ${esc(f.text)}</text>`); y += 8 }
-    if (n === 0 && where) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="8" font-weight="600" fill="${INK}" data-bom-buildings>Pallet positions: ${esc(where)}</text>`); y += 8 }
+    if (n === 0) for (const f of bom.flags) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f7_5}" fill="${WARN}">⚠ ${esc(f.text)}</text>`); y += 8 }
+    if (n === 0 && where) { out.push(`<text x="${M}" y="${y + 6}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${INK}" data-bom-buildings>Pallet positions: ${esc(where)}</text>`); y += 8 }
     y += 4
-    out.push(`<text x="${colPart}" y="${y + 6}" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">PART</text>`)
-    out.push(`<text x="${colSize}" y="${y + 6}" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">SIZE</text>`)
-    out.push(`<text x="${colQty}" y="${y + 6}" text-anchor="end" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">QTY</text>`)
+    out.push(`<text x="${colPart}" y="${y + 6}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f7}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${WORDS}">PART</text>`)
+    out.push(`<text x="${colSize}" y="${y + 6}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f7}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${WORDS}">SIZE</text>`)
+    out.push(`<text x="${colQty}" y="${y + 6}" text-anchor="end" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f7}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${WORDS}">QTY</text>`)
     y += 9
-    out.push(`<line x1="${M}" y1="${y}" x2="${paperW - M}" y2="${y}" stroke="${INK}" stroke-width="0.5"/>`)
+    out.push(`<line x1="${M}" y1="${y}" x2="${paperW - M}" y2="${y}" stroke="${INK}" stroke-width="${PLAN_KEPT.lw.w0_5}"/>`)
     for (const it of part) {
       y += ROW
       if (it.sum) {
-        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="8" font-weight="700" fill="${INK}" data-bom-sum="${esc(it.sum)}">${esc(it.sum)}</text>`)
-        out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="8" font-weight="700" fill="${INK}">${esc(money(it.v))}</text>`)
+        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8}" font-weight="${PLAN_KEPT.weight.bold}" fill="${INK}" data-bom-sum="${esc(it.sum)}">${esc(it.sum)}</text>`)
+        out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" font-weight="${PLAN_KEPT.weight.bold}" fill="${INK}">${esc(money(it.v))}</text>`)
         continue
       }
       if (it.head && it.head.tags != null) {
-        out.push(`<line x1="${M}" y1="${y - ROW + 2}" x2="${paperW - M}" y2="${y - ROW + 2}" stroke="${RULE}" stroke-width="0.4"/>`)
-        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="8.5" font-weight="700" fill="${INK}" data-bom-group="${esc(it.head.id)}">${esc(it.head.name)}<tspan font-weight="400" fill="${WORDS}" font-size="7.5">${it.head.tags ? '  ' + esc(it.head.tags) : ''}</tspan></text>`)
-        if (it.priced) for (const [x, w] of [[colQty - 110, 'QTY'], [colQty - 55, 'PRICE'], [colQty, 'TOTAL']]) out.push(`<text x="${x}" y="${y}" text-anchor="end" font-family="${FONT}" font-size="7" font-weight="600" fill="${WORDS}">${w}</text>`)
+        out.push(`<line x1="${M}" y1="${y - ROW + 2}" x2="${paperW - M}" y2="${y - ROW + 2}" stroke="${RULE}" stroke-width="${PLAN_KEPT.lw.w0_4}"/>`)
+        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8_5}" font-weight="${PLAN_KEPT.weight.bold}" fill="${INK}" data-bom-group="${esc(it.head.id)}">${esc(it.head.name)}<tspan font-weight="${PLAN_KEPT.weight.regular}" fill="${WORDS}" font-size="${PLAN_KEPT.fs.f7_5}">${it.head.tags ? '  ' + esc(it.head.tags) : ''}</tspan></text>`)
+        if (it.priced) for (const [x, w] of [[colQty - 110, 'QTY'], [colQty - 55, 'PRICE'], [colQty, 'TOTAL']]) out.push(`<text x="${x}" y="${y}" text-anchor="end" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f7}" font-weight="${PLAN_KEPT.weight.semibold}" fill="${WORDS}">${w}</text>`)
         continue
       }
       if (it.head) {
         out.push(`<line x1="${M}" y1="${y - ROW + 2}" x2="${paperW - M}" y2="${y - ROW + 2}" stroke="${it.head.total ? INK : RULE}" stroke-width="${it.head.total ? 0.5 : 0.4}"/>`)
-        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="8.5" font-weight="700" fill="${INK}" data-bom-group="${esc(it.head.id)}">${esc(it.head.name)}<tspan font-weight="400" fill="${WORDS}" font-size="7.5">${it.head.rows.length ? '  ' + esc(rowsText(it.head.rows, bom.names)) : ''}</tspan></text>`)
+        out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8_5}" font-weight="${PLAN_KEPT.weight.bold}" fill="${INK}" data-bom-group="${esc(it.head.id)}">${esc(it.head.name)}<tspan font-weight="${PLAN_KEPT.weight.regular}" fill="${WORDS}" font-size="${PLAN_KEPT.fs.f7_5}">${it.head.rows.length ? '  ' + esc(rowsText(it.head.rows, bom.names)) : ''}</tspan></text>`)
         continue
       }
       const l = it.l
-      if (it.first && !bom.hasSections && items.indexOf(it) > 0) out.push(`<line x1="${M}" y1="${y - ROW + 2}" x2="${paperW - M}" y2="${y - ROW + 2}" stroke="${RULE}" stroke-width="0.4"/>`)
-      out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="8" fill="${INK}"${it.first ? ' font-weight="600"' : ''}>${it.first ? esc(l.part) : ''}</text>`)
-      out.push(`<text x="${colSize}" y="${y}" font-family="${MONO}" font-size="8" fill="${INK}">${esc(l.size || '—')}</text>`)
+      if (it.first && !bom.hasSections && items.indexOf(it) > 0) out.push(`<line x1="${M}" y1="${y - ROW + 2}" x2="${paperW - M}" y2="${y - ROW + 2}" stroke="${RULE}" stroke-width="${PLAN_KEPT.lw.w0_4}"/>`)
+      out.push(`<text x="${colPart}" y="${y}" font-family="${FONT}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}"${it.first ? ' font-weight="600"' : ''}>${it.first ? esc(l.part) : ''}</text>`)
+      out.push(`<text x="${colSize}" y="${y}" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}">${esc(l.size || '—')}</text>`)
       if (it.priced) {
-        out.push(`<text x="${colQty - 110}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="8" fill="${INK}">${esc(l.qty.toLocaleString('en-US'))}</text>`)
-        out.push(`<text x="${colQty - 55}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="8" fill="${INK}">${esc(money(l.price))}</text>`)
-        out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="8" fill="${INK}">${esc(money(l.total))}</text>`)
-      } else out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="8" fill="${INK}">${esc(it.setup ? l.qty.toLocaleString('en-US') : qtyText(l))}</text>`)
+        out.push(`<text x="${colQty - 110}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}">${esc(l.qty.toLocaleString('en-US'))}</text>`)
+        out.push(`<text x="${colQty - 55}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}">${esc(money(l.price))}</text>`)
+        out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}">${esc(money(l.total))}</text>`)
+      } else out.push(`<text x="${colQty}" y="${y}" text-anchor="end" font-family="${MONO}" font-size="${PLAN_KEPT.fs.f8}" fill="${INK}">${esc(it.setup ? l.qty.toLocaleString('en-US') : qtyText(l))}</text>`)
     }
-    pages.push({ svg: `<svg xmlns="http://www.w3.org/2000/svg" data-bom-sheet width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="#FFFFFF"/>${out.join('')}</svg>` })
+    pages.push({ svg: `<svg xmlns="http://www.w3.org/2000/svg" data-bom-sheet width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="${C.white}"/>${out.join('')}</svg>` })
   }
   return pages
 }
