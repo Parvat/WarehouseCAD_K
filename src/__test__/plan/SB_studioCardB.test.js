@@ -153,7 +153,7 @@ describe.each(['horizontal', 'vertical'])('SB — Generate / Regenerate (C4), %s
     const card = read('components/Generate/GeneratePanel.jsx'), frame = read('studio/StudioFrame.jsx')
     expect(card).toMatch(/const label = hasRacks \? 'Regenerate' : 'Generate'/)
     expect(card).toMatch(/\{label\} layout<\/span>/)
-    expect(frame).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)
+    expect(read('studio/RailActions.jsx')).toMatch(/const genLabel = hasRacks \? 'Regenerate' : 'Generate'/)   // (zones-fix: the rail's foot — was StudioFrame.jsx)
     expect(card).toMatch(/\{ask && \(\s*<Note level="warning" data-testid="regen-edits"/)
   })
 

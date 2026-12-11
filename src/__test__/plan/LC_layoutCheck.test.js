@@ -411,7 +411,7 @@ describe.each(['horizontal', 'vertical'])('LC — %s', (orientation) => {
     expect(m.LC.useLayoutCheck.getState().askExport).toBe(null)
     const dlg = readFileSync('src/components/RightPanel/LayoutCheckPanel.jsx', 'utf8')
     expect(dlg).toMatch(/\{n\} error\{n === 1 \? '' : 's'\} found\. Export anyway\?/)
-    expect(readFileSync('src/studio/StudioFrame.jsx', 'utf8')).toMatch(/onClick=\{\(\) => exportWithCheck\(useCanvasStore, exportAsPDF\)\}/)
+    expect(readFileSync('src/studio/RailActions.jsx', 'utf8')).toMatch(/onClick=\{\(\) => exportWithCheck\(useCanvasStore, exportAsPDF\)\}/)   // (zones-fix: Export in the rail's foot — was StudioFrame.jsx)
   })
 })
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { fitRef } from './viewPrefs'
 import { T_FS, T_FW } from './type.js'
+import { RailActions } from './RailActions'
 
 /* The Studio's left rail, its library flyout and the bottom tool pill (STUDIO.md §1; values from
    design/studio/Studio.dc.html, screen C1). The library's own logic — what each section holds, how an item is placed,
@@ -12,6 +13,7 @@ import { T_FS, T_FW } from './type.js'
 export const RAIL_ICON = {
   floorplans: 'Floor plans', racking: 'Racking', ops: 'Ops', structural: 'Structural', safety: 'Safety', zones: 'Zones',
   draw: 'Blocks',          // (d1-fixes) the one Draw button — the set's shapes glyph (was the Blocks section's)
+  sections: 'Zones',       // (zones-fix) Sections: the Section tool and the zone types (was the tool pill's Section ▾)
 }
 
 const railBtn = (on, color = 'transparent') => ({
@@ -19,7 +21,8 @@ const railBtn = (on, color = 'transparent') => ({
   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0,
 })
 
-/** The rail: one button per library section, then Project settings. `open` is the section whose flyout is open. */
+/** The rail: one button per library section (the last, Sections: the Section tool and the zone types — zones-fix), then
+ *  Project settings, then (zones-fix) Generate and Export under a divider. `open` is the section whose flyout is open. */
 export function StudioRail({ sections, open, onOpen, onSettings }) {
   return (
     <div className="st-island" data-island="rail" style={{ left: 16, top: 76, width: 48, flexDirection: 'column', gap: 4, padding: '6px 0' }}>
@@ -33,6 +36,9 @@ export function StudioRail({ sections, open, onOpen, onSettings }) {
       <button type="button" aria-label="Project settings" title="Project settings" onClick={onSettings} style={railBtn(false)}>
         <Icon name="Settings" />
       </button>
+      {/* (zones-fix) Generate / Regenerate and Export: the bar's foot, under a divider (was the left-actions island) */}
+      <span style={{ width: 24, height: 1, background: '#3A403C', margin: '4px 0' }} />
+      <RailActions />
     </div>
   )
 }
@@ -73,6 +79,51 @@ export function StudioFlyout({ section, items, onPick, onClose, onKeep: keepAll 
   )
 }
 
+/** (zones-fix) The Sections list, right of the rail (the library flyout's island and rows — design/zone2.png frame 1):
+ *  "Section" first — the Section tool's Rectangle (a drag draws a section; R while the list is open), with its Custom
+ *  shape beside it on the same row (the pen; P) — then the zone types (`zones`: [{ id, label, icon }], each placed by
+ *  `onZone(id)`). A pick closes it; Esc and a click outside close it too. */
+export function SectionsFlyout({ section, rect, pen, zones, onZone, onClose }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const down = (e) => { if (!ref.current?.contains(e.target) && !e.target.closest?.('[data-island="rail"]')) onClose() }
+    // Esc, R and P are the list's while it is open — taken before the canvas's own keys (R, P keep their tools otherwise)
+    const key = (e) => {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); return }
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const k = String(e.key).toLowerCase(), t = k === 'r' ? rect : k === 'p' ? pen : null
+      if (t) { e.preventDefault(); e.stopImmediatePropagation(); t.onClick(); onClose() }
+    }
+    document.addEventListener('mousedown', down); window.addEventListener('keydown', key, true)
+    return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true) }
+  }, [onClose, rect, pen])
+  const row = (on) => ({ height: 36, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '0 8px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', fontSize: T_FS.value, fontWeight: T_FW.value, color: on ? '#7BD3A4' : '#E8EAE6', textAlign: 'left' })
+  const label = (t) => <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
+  return (
+    <div ref={ref} className="st-island" role="menu" aria-label={section.label} data-island="flyout" data-sections-list
+      style={{ left: 72, top: 76, width: 232, flexDirection: 'column', alignItems: 'stretch', padding: 6, maxHeight: 'calc(100vh - 152px)', overflowY: 'auto' }}>
+      <span style={{ padding: '6px 8px 6px', color: '#9AA29C', fontSize: T_FS.label, fontWeight: T_FW.label, letterSpacing: '.06em', textTransform: 'uppercase' }}>{section.label}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <button type="button" role="menuitem" aria-label="Section" title="Section — drag a box (R)" aria-pressed={!!rect.on}
+          onClick={() => { rect.onClick(); onClose() }} style={{ ...row(rect.on), flex: 1, minWidth: 0 }}>
+          <Icon name="Custom area" kind="object" size={18} active={!!rect.on} />{label('Section')}
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: T_FS.label, fontWeight: T_FW.label, color: '#7E8680' }}>R</span>
+        </button>
+        <button type="button" role="menuitem" aria-label="Custom shape" title="Section, custom shape — click points, double-click to close (P)" aria-pressed={!!pen.on}
+          onClick={() => { pen.onClick(); onClose() }} style={{ ...row(pen.on), width: 36, padding: 0, justifyContent: 'center' }}>
+          <Icon name="Freehand" size={18} active={!!pen.on} />
+        </button>
+      </div>
+      {zones.map(z => (
+        <button key={z.id} type="button" role="menuitem" aria-label={z.label} title={z.label}
+          onClick={() => { onZone(z.id); onClose() }} style={row(false)}>
+          <Icon name={z.icon || 'Custom area'} kind="object" size={18} />{label(z.label)}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /* the tool pill's button: 36×36, radius 8; active = the active fill and the active icon */
 const pillBtn = (on, wide) => ({
   height: 36, ...(wide ? { padding: '0 6px', gap: 2 } : { width: 36 }), border: 0, borderRadius: 8,
@@ -89,8 +140,8 @@ function Hint({ label, keyName }) {
   )
 }
 
-/* a small dark menu above a pill button (Line tools, Zone, Section). A row's `keyName` is its key while the menu is
-   open (the Section menu's R and P) — taken here, before the canvas's own keys (R, P keep their tools otherwise). */
+/* a small dark menu above a pill button (Line tools). A row's `keyName` is its key while the menu is
+   open — taken here, before the canvas's own keys (R, P keep their tools otherwise). */
 function PillMenu({ label, rows, onClose }) {
   const ref = useRef(null)
   useEffect(() => {
@@ -117,11 +168,10 @@ function PillMenu({ label, rows, onClose }) {
   )
 }
 
-/** The tool pill: Select, Pan, Section ▾ (Rectangle, Custom shape, then the zone types — Office, Washroom, Staging, Custom zone) | Fill racking, Row group, Split | Line tools ▾,
- *  Measure, Dimension. `tools` describes each (id, label, icon, kind, key, on, onClick); `lineTools` and `sections` fill
- *  the two menus; `penOptions` is shown above the pill while Freehand is the tool. (round2, item 7: the Zone ▾ menu is
- *  gone — zones are rows of the Section menu; zones-fix: one row per type, utils/zonePlace.js.) */
-export function StudioToolPill({ groups, lineTools, sections = [], penOptions }) {
+/** The tool pill: Select, Pan, Fit | Fill racking, Row group, Split, Cross aisle | Measure, Dimension. `tools` describes
+ *  each (id, label, icon, kind, key, on, onClick); `lineTools` fills its menu; `penOptions` is shown above the pill while
+ *  Freehand is the tool. (zones-fix: the Section ▾ menu — Section and its Zone — moved to the rail's Sections list.) */
+export function StudioToolPill({ groups, lineTools, penOptions }) {
   const [hover, setHover] = useState(null)
   const [menu, setMenu] = useState(null)
   const lineOn = lineTools.some(t => t.on)   // (d1-final: the pill passes none — Line tools left it)
@@ -137,20 +187,7 @@ export function StudioToolPill({ groups, lineTools, sections = [], penOptions })
     <div className="st-pill" role="toolbar" aria-label="Drawing tools" data-island="tool-pill"
       style={{ left: '50%', bottom: 'calc(20px + var(--tally-lift, 0px))', transform: 'translateX(-50%)', gap: 2, padding: 5 }}>
       {groups[0].map(btn)}
-      {/* Section ▾ (after Pan): Rectangle (R) · Custom shape (P) — STUDIO.md §7a Sections */}
-      {sections.length > 0 && (
-        <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover('section')} onMouseLeave={() => setHover(h => (h === 'section' ? null : h))}>
-          <button type="button" aria-label="Section" aria-haspopup="menu" aria-expanded={menu === 'section'} aria-pressed={sections.some(t => t.on)}
-            onClick={() => setMenu(m => (m === 'section' ? null : 'section'))} style={pillBtn(sections.some(t => t.on), true)}>
-            <Icon name="Zones" kind="rail" active={sections.some(t => t.on)} />
-            <Icon name="Chevron" size={12} color="#9AA29C" />
-          </button>
-          {hover === 'section' && !menu && <Hint label="Section" />}
-          {menu === 'section' && <PillMenu label="Section" onClose={() => setMenu(null)}
-            rows={sections.map(t => ({ ...t, icon: <Icon name={t.icon} kind={t.kind || 'tool'} active={!!t.on} /> }))} />}
-        </div>
-      )}
-      {/* (round2 — move only) Fit to content, right after the Sections tool (was in the bottom-right bar) */}
+      {/* (round2 — move only) Fit to content, right after Pan (zones-fix: the Sections tool left for the rail) */}
       <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover('fit')} onMouseLeave={() => setHover(h => (h === 'fit' ? null : h))}>
         <button type="button" aria-label="Fit" onClick={() => fitRef.current?.()} style={pillBtn(false)}><Icon name="Full screen" /></button>
         {hover === 'fit' && !menu && <Hint label="Fit to content" />}
