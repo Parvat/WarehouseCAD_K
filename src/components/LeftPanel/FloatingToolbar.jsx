@@ -39,9 +39,9 @@ import {
   /* toolbar chrome */
   ArrowUpDown, ArrowLeftRight,
   /* zones */
-  LandPlot, Briefcase, PackageOpen, Bath, BoxSelect,
+  LandPlot,
 } from 'lucide-react'
-import { ZONE_KINDS } from '../../generate/rackingArea'
+import { ZONE_TOOL } from '../../canvas2/zoneTool'   // (round2, item 7) Zone: the Sections tool's dropdown
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { layerForType } from '../../utils/layers'
 import { levelsFor } from '../../utils/rackLevels'
@@ -179,11 +179,6 @@ const FOOTER_ITEMS = [
 
 /* keyed by item id where ids are unique, else by type */
 const ITEM_ICONS = {
-  /* zones */
-  zone_office:         Briefcase,
-  zone_staging:        PackageOpen,
-  zone_washroom:       Bath,
-  zone_custom:         BoxSelect,
   /* racking */
   rack_row:            Grid3x3,
   rack_row_multi:      Columns3,
@@ -280,10 +275,9 @@ const DRAW_ITEMS = [
 /*  which the wall-drag system then reshapes into any outline.                 */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 /* ═══════════════════════════════════════════════════════════════════════════ */
-/*  ZONES — office, staging, washroom, custom area (generate/rackingArea.js).  */
-/*  Plain rectangles on the Zones layer; no racking is placed inside one.      */
+/*  ZONES — (round2, item 7) no library section: a zone is the Sections tool's */
+/*  Zone (the tool pill's dropdown — canvas2/zoneTool.js), drag a box.         */
 /* ═══════════════════════════════════════════════════════════════════════════ */
-const ZONE_ITEMS = ZONE_KINDS.map(z => ({ id: z.type, type: z.type, label: z.label, w: z.w, h: z.h, color: z.color }))
 
 const FP_ITEMS = [
   { id:'fp_rect',     label:'Rectangle', wFt:80,  hFt:60, type:'fp_rect'     },
@@ -862,7 +856,6 @@ function PinnedTray({ items, mode, colorOf, onPick, pinned, onTogglePin, onClose
 /* (d1-final) the pill's Line tools menu (Line, Dimension, Freehand) and its Text button are gone: Line and Text are in the
    rail's Draw flyout (keys L, R, C, T); Dimension (D2) and Freehand draw nothing in canvas2 yet — give them a home then.
    (D1) Arrow and Arc are held out until they draw (docs/EPICS.md). */
-const ZONE_ICON = { zone_office:'Office', zone_staging:'Staging', zone_washroom:'Washroom', zone_custom:'Custom area' }
 
 export function FloatingToolbar({ studio = false } = {}) {
   const {
@@ -1102,13 +1095,11 @@ export function FloatingToolbar({ studio = false } = {}) {
     { id:'ops',        label:'Ops',         icon:'mhe',        cats:['mhe','utilities'] },
     { id:'structural', label:'Structural',  icon:'structural', cats:['structural'] },
     { id:'safety',     label:'Safety',      icon:'safety',     cats:['safety'] },
-    { id:'zones',      label:'Zones',       icon:'zones',      cats:['zones'] },
     { id:'draw',       label:'Draw',        icon:'shapes',     cats:['shapes'] },
   ]
   const catItems = id =>
       id === 'shapes' ? DRAW_ITEMS.map(o => ({ ...o, catId:'shapes' }))
     : id === 'fp'     ? FP_ITEMS.map(o => ({ ...o, catId:'fp' }))
-    : id === 'zones'  ? ZONE_ITEMS.map(o => ({ ...o, catId:'zones' }))
     : getCategoryItems(id).map(o => ({ ...o, catId:id }))
   const secItems = sec => sec.cats.flatMap(catItems)
   const colorOf  = item => CAT_COLOR[item.catId] || 'var(--panel-text2)'
@@ -1150,9 +1141,8 @@ export function FloatingToolbar({ studio = false } = {}) {
     ...allItems,
     ...DRAW_ITEMS.map(o => ({ ...o, catId:'shapes' })),
     ...FP_ITEMS.map(o => ({ ...o, catId:'fp' })),
-    ...ZONE_ITEMS.map(o => ({ ...o, catId:'zones' })),
   ], [allItems])
-  /* the selection bar and the floor's right-click menu place from the library too (Add door, Add zone ▾ —
+  /* the selection bar and the floor's right-click menu place from the library too (Add door, —
      src/studio/selectionActions.js): the same pick, by the item's id */
   useEffect(() => {
     setLibraryPick((id) => { const it = everyItem.find(i => i.id === id); if (!it) return false; pickItem(it); return true })
@@ -1209,9 +1199,10 @@ export function FloatingToolbar({ studio = false } = {}) {
        { id:'dimension', label:'Dimension', icon:'Dimension', kind:'object', on: !measuring && activeTool === DIM_TOOL, onClick: (e) => pickDimTool(useCanvasStore, !!(e && e.detail > 1)), title: 'Dimension — click two things, then where the line goes (double-click: keep it on)' }],
     ]
     const lineTools = []   // (d1-final) Line tools left the pill — Line is in the Draw flyout; Dimension and Freehand draw nothing in canvas2 yet
-    const zones = ZONE_ITEMS.map(z => ({ id: z.id, label: z.label, icon: ZONE_ICON[z.id] || 'Custom area', onClick: () => pickItem({ ...z, catId:'zones' }) }))
-    // the Section tool (canvas2/sectionTool.js): its two ways of drawing, R and P while its menu is open
-    const sectionTools = [tool('section-rect', SECTION_RECT_TOOL, 'Rectangle', 'Custom area', { kind:'object', keyName:'R' }), tool('section-pen', SECTION_PEN_TOOL, 'Custom shape', 'Freehand', { keyName:'P' })]
+    // the Section tool (canvas2/sectionTool.js): its two ways of drawing, R and P while its menu is open; (round2, item 7) and Zone —
+    // drag a box, it is placed (canvas2/zoneTool.js), Z while the menu is open. No other way adds a zone.
+    const sectionTools = [tool('section-rect', SECTION_RECT_TOOL, 'Rectangle', 'Custom area', { kind:'object', keyName:'R' }), tool('section-pen', SECTION_PEN_TOOL, 'Custom shape', 'Freehand', { keyName:'P' }),
+      tool('zone', ZONE_TOOL, 'Zone', 'Zones', { kind:'rail', keyName:'Z', title:'Zone — drag a box: it is placed' })]
     const sec = SECTIONS.find(x => x.id === flyout)
     return (
       <>
@@ -1221,7 +1212,7 @@ export function FloatingToolbar({ studio = false } = {}) {
           onKeep={keepItem} onClose={() => setFlyout(null)} />}
         {sec && sec.id !== 'racking' && <StudioFlyout section={sec} items={secItems(sec)} onPick={pickItem} onClose={() => setFlyout(null)}
           onKeep={sec.id === 'draw' ? (it => selectShape(it, true)) : sec.id === 'structural' ? keepItem : null} keeps={sec.id === 'structural' ? (it => !!it.one) : null} />}
-        <StudioToolPill groups={groups} lineTools={lineTools} zones={zones} sections={sectionTools}
+        <StudioToolPill groups={groups} lineTools={lineTools} sections={sectionTools}
           penOptions={activeTool === TOOLS.FREEHAND && !measuring && (
             <PenOptions prefs={penPrefs} setPrefs={setPenPrefs} place="above"
               strokeColor={strokeColor} setStrokeColor={setStrokeColor} selectedStroke={selectedStroke}/>

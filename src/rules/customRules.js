@@ -1,15 +1,14 @@
 // customRules.js — (rules B) the dealer's own rules: "Minimum distance from <type> to <type>" (rules/checkRules.js
 // cleanCustom). Each is checked like a built-in rule — Check layout items in plain words with the fix, a plan marker (a
 // dimension arrow from one to the other and a chip "<actual> · needs <required>"), the PDF (it prints Check's markers).
-// Types: rack (any, or one rack type), wall, column, dock door, man door, zone (any, or one zone kind), equipment, stair,
-// pallet gate. The distance is the clear gap between the two outlines (0 when they touch or overlap). Pure.
+// Types: rack (any, or one rack type), wall, column, dock door, man door, zone (any zone — round2: zones have no kinds; a
+// rule saved for one kind reads every zone), equipment, stair, pallet gate. The distance is the clear gap between the two outlines (0 when they touch or overlap). Pure.
 import { rackFootprint } from '../generate/columnCheck'
 import { layoutColumns } from '../generate/usableCapacity'
 import { innerOutline } from '../utils/floorGeom'
 import { mezzStairs, mezzGates } from '../racks/mezzanine'
 import { fmtLen, fmtLenDown } from '../utils/copyChange'
 import { checkNames } from '../utils/checkWords'
-import { ZONE_KINDS } from '../generate/rackingArea'
 import { TYPE_NAMES } from '../racks/setups'
 import { rulesOf, customOf } from './checkRules'
 
@@ -20,7 +19,7 @@ export const CUSTOM_TYPES = [
   { type: 'column', label: 'Column', subs: [] },
   { type: 'dock', label: 'Dock door', subs: [] },
   { type: 'mandoor', label: 'Man door', subs: [] },
-  { type: 'zone', label: 'Zone', get subs() { return ZONE_KINDS.map(z => ({ sub: z.type, label: z.label })) } },   // read late: an import cycle
+  { type: 'zone', label: 'Zone', subs: [] },   // (round2, item 7) no kinds: was Office, Staging, Washroom, Custom area
   { type: 'equipment', label: 'Equipment', subs: [] },
   { type: 'stair', label: 'Stair', subs: [] },
   { type: 'gate', label: 'Pallet gate', subs: [] },
@@ -28,8 +27,8 @@ export const CUSTOM_TYPES = [
 const TYPE_LABEL = Object.fromEntries(CUSTOM_TYPES.map(t => [t.type, t.label]))
 let subLabel = null
 const SUB_LABEL_OF = () => (subLabel || (subLabel = Object.fromEntries(CUSTOM_TYPES.flatMap(t => t.subs.map(s => [s.sub, s.label])))))
-/** "Rack", "Drive-in rack", "Office" … */
-export const endWord = (e) => (e?.sub ? (e.type === 'rack' ? `${SUB_LABEL_OF()[e.sub] || TYPE_NAMES?.[e.sub] || 'Rack'} rack` : SUB_LABEL_OF()[e.sub] || TYPE_LABEL[e.type]) : TYPE_LABEL[e?.type] || 'Object')
+/** "Rack", "Drive-in rack", "Zone" … */
+export const endWord = (e) => (e?.sub && e.type !== 'zone' ? (e.type === 'rack' ? `${SUB_LABEL_OF()[e.sub] || TYPE_NAMES?.[e.sub] || 'Rack'} rack` : SUB_LABEL_OF()[e.sub] || TYPE_LABEL[e.type]) : TYPE_LABEL[e?.type] || 'Object')
 /** A custom rule's name: its own, else "<from> to <to>". */
 export const customName = (c) => (c?.name && c.name.trim()) || `${endWord(c.from)} to ${endWord(c.to)}`
 
@@ -64,7 +63,7 @@ export function thingsOf(e, objects, gridSize = 40, N = null) {
       break
     }
     case 'zone':
-      for (const o of objects) if (typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && (!e.sub || o.type === e.sub)) out.push({ id: o.id, name: `the ${o.label || SUB_LABEL_OF()[o.type] || 'zone'}`, b: box(o) })
+      for (const o of objects) if (typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0) out.push({ id: o.id, name: `the ${o.label || 'zone'}`, b: box(o) })
       break
     case 'equipment':
       for (const o of objects) if (typeof o?.type === 'string' && /^(mhe_|util_)/.test(o.type) && o.width > 0) out.push({ id: o.id, name: o.label || o.name || 'equipment', b: box(o) })

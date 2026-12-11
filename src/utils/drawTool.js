@@ -448,21 +448,8 @@ export function polyMeasures(o) {
   return { area: crossing ? null : Math.abs(a2) / 2, perimeter: per, crossing }
 }
 
-/** (d1-final) A drawn rectangle turned into an office-style zone (the same box; the zone rules apply as to any zone
- *  placed — the bays under it go: utils/rackingAreaTool.js installAreaKeeper). One undo. → the zone's id, or null. */
-export const ZONE_FROM_RECT = { type: 'zone_office', color: '#7c3aed', label: 'Office' }
-export function convertRectToZone(store, id, newId) {
-  const st = store.getState(), o = st.objects.find(q => q.id === id)
-  if (!o || o.type !== 'rect' || o.locked) return null
-  const z = {
-    id: newId(), type: ZONE_FROM_RECT.type, x: o.x, y: o.y, width: o.width, height: o.height, rotation: 0,
-    fill: ZONE_FROM_RECT.color + '22', stroke: ZONE_FROM_RECT.color, strokeWidth: 1.5, opacity: 1, noFill: false,
-    label: (o.name && String(o.name).trim()) || ZONE_FROM_RECT.label, layerId: 'zones', ...(o.parentId ? { parentId: o.parentId } : {}),
-  }
-  store.setState({ objects: st.objects.map(q => (q.id === id ? z : q)), selectedIds: [z.id] })
-  store.getState().commitObjectUpdate(z.id, {})
-  return z.id
-}
+/* (round2, item 7) convertRectToZone (a drawn rectangle turned into an office zone) is gone: a zone comes only from the
+   Sections tool's Zone (canvas2/zoneTool.js). */
 
 /** (dealer audit) A drawn circle resized by a handle: it stays a circle, the side (or corner) opposite the handle held —
  *  a side handle sets the diameter along its axis, a corner the larger of the two (was: the box resize made it an

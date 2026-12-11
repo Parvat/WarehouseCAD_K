@@ -5,6 +5,10 @@ import { Group, Rect, Path, Shape, Circle, Ellipse, Line, Text } from 'react-kon
 import { drawnGeom, dashOf, textGeom, fillPaint, hatchSegments, drawnBox, rectLabel, textBox, isDrawn, shapePoints, isPointShape, drawnPaths, tracePath, cornerR, blockText, pathD, endHandlePts, dimLabels, dimWidth } from '../render/drawnShapes'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { getObjectBounds, insetPolygon } from '../utils/canvas'
+import { wallStyleOf, wallColorOf, thinLine, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
+import { zoneLabels, dimPieces, ZONE_FONT } from '../render/zoneLabels'   // (round2, item 7)
+import { useZoneLabelEdit } from './zoneLabelStore'
+import { useUnits } from '../utils/units'
 import { expandColumnGrid } from '../generate/columnCheck'
 import { uprightXs, cantileverGeom, uprightDrawRects, arrowGeom, rackDrawOps } from '../render/rackOps'
 import { RACK_SELECT, RACK_SELECT_GAP_PX, RACK_SELECT_PX, RACK_HANDLE_PX } from '../render/rackFamily'
@@ -404,7 +408,8 @@ function FloorPlanShapeView({ obj, gridSize, listening = false, bind }) {
   if (!verts || verts.length < 3) return null
 
   const wt = obj.wallThicknessFt ? obj.wallThicknessFt * gridSize : (obj.strokeWidth || 10)
-  const wall = obj.stroke || '#4a5568'
+  // (round2, item 6) its wall style and colour (render/wallStyle.js): Solid (the band filled), Hollow, Hatch, Line
+  const wall = wallColorOf(obj), style = wallStyleOf(obj)
   const floor = obj.noFill ? null : (obj.fill ?? 'rgba(14,20,30,0.88)')
   const inner = insetPolygon(verts, wt)
 
@@ -413,6 +418,8 @@ function FloorPlanShapeView({ obj, gridSize, listening = false, bind }) {
       {...(bind ? bind(obj) : null)}>
       <Shape
         ref={attach}
+        name={'fp-wall fp-wall-' + style}   /* (round2) its style read by the tests; wallColor the colour drawn */
+        wallColor={wall}
         listening={listening}
         perfectDrawEnabled={false}
         /* A sceneFunc that paints with raw canvas colours cannot be hit-tested:
@@ -436,18 +443,38 @@ function FloorPlanShapeView({ obj, gridSize, listening = false, bind }) {
           ctx.closePath()
           ctx.strokeShape(shape)
         }}
-        sceneFunc={(ctx) => {
+        sceneFunc={(ctx, shape) => {
           const c = ctx._context
           const trace = (pts) => {
             pts.forEach((v, i) => (i ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y)))
             c.closePath()
           }
           if (floor) { c.beginPath(); trace(inner); c.fillStyle = floor; c.fill() }
-          c.beginPath()
-          trace(verts)
-          trace([...inner].reverse())
-          c.fillStyle = wall
-          c.fill('evenodd')
+          if (style === 'solid') {
+            c.beginPath()
+            trace(verts)
+            trace([...inner].reverse())
+            c.fillStyle = wall
+            c.fill('evenodd')
+            return
+          }
+          // the thin lines: 1.5 screen px at the zoom drawn
+          const lw = thinLine(shape?.getStage?.()?.scaleX?.() || 1, wt)
+          c.strokeStyle = wall
+          c.lineWidth = lw
+          c.lineJoin = 'miter'
+          if (style === 'line') { c.beginPath(); trace(insetPolygon(verts, wt / 2)); c.stroke(); return }
+          if (style === 'hatch') {
+            c.save()
+            c.beginPath(); trace(verts); trace([...inner].reverse()); c.clip('evenodd')
+            c.beginPath()
+            for (const [x1, y1, x2, y2] of wallHatch(verts, hatchGap(wt))) { c.moveTo(x1, y1); c.lineTo(x2, y2) }
+            c.stroke()
+            c.restore()
+          }
+          // the band's two faces (Hollow; Hatch's edges), drawn inside the band so the outline stays exact
+          c.beginPath(); trace(insetPolygon(verts, lw / 2)); c.stroke()
+          c.beginPath(); trace(insetPolygon(verts, Math.max(lw / 2, wt - lw / 2))); c.stroke()
         }}
       />
     </Group>
@@ -885,15 +912,30 @@ function RackingAreaShapeView({ obj, listening = false, bind }) {
  *  CAD text model: utils/textSizes.js 'names', 2 ft; the zone's own Text size if set), scaling with the drawing. */
 function ZoneShapeView({ obj, gridSize = 40, listening = false, bind }) {
   const sizes = useTextSizes(s => s.sizes)
+  useUnits()
+  const editing = useZoneLabelEdit(s => (s.id === obj.id ? s.part : null))   // the label being typed: its box is over it
   if (!(obj.width > 0) || !(obj.height > 0)) return null
   const stroke = obj.stroke || '#64748b'
-  const fs = textHeight('names', gridSize, obj.labelSizeIn, sizes)
+  // (round2, item 7) its name in the middle, its width above and its length at its right side (render/zoneLabels.js)
+  const L = zoneLabels(obj, gridSize, sizes)
+  const hide = (part) => editing === part
+  /* (the selection bar keeps off them: label-pill — studio/SelectionBar.jsx labelRectsOnScreen) */
+  const dim = (d, part) => (
+    <Group key={part} name={'zone-dim zone-dim-' + part} listening={false}>
+      {dimPieces(d).map((l, i) => <Line key={i} points={l} stroke={L.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+      {d.ticks.map((l, i) => <Line key={'t' + i} points={l} stroke={L.color} strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />)}
+      {!hide(part) && <Text name={'zone-dim-text zone-' + part + '-text label-pill'} text={d.text} x={part === 'width' ? d.box.x : d.tx} y={d.ty - d.fs / 2} width={part === 'width' ? d.box.w : undefined} align={part === 'width' ? 'center' : 'left'}
+        wrap="none" fontSize={d.fs} fontFamily={ZONE_FONT} fill={L.color} listening={false} />}
+    </Group>
+  )
   return (
     <Group name={nodeName(obj.id)} listening={listening} opacity={obj.opacity ?? 1} {...(bind ? bind(obj) : null)}>
       <Rect x={obj.x} y={obj.y} width={obj.width} height={obj.height} fill={obj.fill || stroke + '22'} stroke={stroke}
         strokeWidth={1.5} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={listening} />
-      <Text x={obj.x} y={obj.y + obj.height / 2 - fs / 2} width={obj.width} align="center" text={obj.label || 'Zone'} wrap="none"
-        fontSize={fs} fontStyle="600" fontFamily="'Plus Jakarta Sans', sans-serif" fill={stroke} listening={false} />
+      {!hide('name') && <Text name="zone-name label-pill" x={L.name.box.x} y={obj.y + obj.height / 2 - L.name.fs / 2} width={L.name.box.w} align="center" text={L.name.text} wrap="none"
+        fontSize={L.name.fs} fontStyle="600" fontFamily={ZONE_FONT} fill={stroke} listening={false} />}
+      {dim(L.width, 'width')}
+      {dim(L.length, 'length')}
     </Group>
   )
 }

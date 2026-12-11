@@ -8,7 +8,7 @@ import { deleteSelectionWithAreas } from '../../utils/deleteSelection'
 import { useShallow } from 'zustand/react/shallow'
 import { pxToFtInCard as pxToFtIn } from '../../utils/units'   // (units) the project's units, as a card shows them (mm in metric)
 import { TextSizeField } from '../../studio/textSizeCard'
-import { rotateTexts, alignTexts, setLineLength, setLineAngle, setCircleRadius, setPolylineClosed, polyMeasures, convertRectToZone, angleOf } from '../../utils/drawTool'
+import { rotateTexts, alignTexts, setLineLength, setLineAngle, setCircleRadius, setPolylineClosed, polyMeasures, angleOf } from '../../utils/drawTool'
 import { isDrawn, drawnGeom, hasEnds, endsOf, hasCorners, roundOn, blockSize, BLOCK_SIZES, canDim } from '../../render/drawnShapes'
 import { rememberStylesOf } from '../../utils/drawStyles'
 import { WidthPick } from '../../studio/drawnBar'
@@ -24,7 +24,6 @@ import { CartonFlowCard } from '../../studio/CartonFlowCard'   // (r8-carton-flo
 import { MezzanineCard } from '../../studio/MezzanineCard'   // (r9-mezzanine)
 import { Inches } from '../../studio/LaneCard'
 import { shelfSpec, backToBackChange, SHELF_HEIGHT_IN } from '../../racks/shelving'   // (r7-shelving)
-import { nanoid as newIdForZone } from 'nanoid'
 
 /** (dealer audit; d1-final, the mockups' cards) A drawn shape's style after drawing — the Draw bar's own controls:
  *  Stroke colour and width (px), Solid | Dashed; a closed shape's Fill — None | Tinted | Hatched — and its colour. Each
@@ -112,7 +111,7 @@ function BlockArrowFields({ obj, set }) {
   )
 }
 /** (dealer audit; d1-final) A drawn shape's own fields, typed: a rectangle's Name (shown inside with its size and area),
- *  Width and Length (ft), Convert to zone; a circle's Radius and Diameter (linked; under 3″ radius refused); a line's
+ *  Width and Length (ft) (round2: no Convert to zone — a zone comes only from the Sections tool's Zone); a circle's Radius and Diameter (linked; under 3″ radius refused); a line's
  *  Length (its start held) and Angle; a polyline's Open | Closed, and closed its area and perimeter (sides crossing: the
  *  area a dash). Each change one undo. */
 function DrawnSizeFields({ obj, gridSize }) {
@@ -129,8 +128,6 @@ function DrawnSizeFields({ obj, gridSize }) {
         <Field label="Width (ft)"><NumInput aria="Width (ft)" value={ft(obj.width)} min={0.01} step={0.5} onCommit={v => set({ width: v * gridSize })} /></Field>
         <Field label="Length (ft)"><NumInput aria="Length (ft)" value={ft(obj.height)} min={0.01} step={0.5} onCommit={v => set({ height: v * gridSize })} /></Field>
       </Grid2>
-      <Btn kind="ghost" aria-label="Convert to zone" title="Turn this rectangle into an office-style zone — the bays under it go, as with any zone"
-        onClick={() => convertRectToZone(st, obj.id, newIdForZone)} style={{ width: '100%' }}>Convert to zone</Btn>
     </>
   )
   if (obj.type === 'circle') { const r = obj.rx ?? obj.r; return (

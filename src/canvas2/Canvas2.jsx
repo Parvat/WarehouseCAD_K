@@ -26,6 +26,10 @@ import { useColumnCheck } from '../generate/useColumnCheck'
 import { FillOverlay } from './FillTool'
 import { SectionDraft, SectionPointHandles } from './SectionShape'
 import { SectionBar, SectionRename } from './SectionBar'
+import { ZONE_TOOL, startZone, moveZone, commitZone, useZoneTool } from './zoneTool'   // (round2, item 7) the Sections tool's Zone
+import { ZoneDraft } from './ZoneDraft'
+import { ZoneLabelEdit } from './ZoneLabelEdit'
+import { zoneLabelDblClick } from './zoneLabelStore'
 import { FpDimEdit } from './FpDimEdit'
 import { ColumnChainEdit } from './ColumnChainEdit'
 import { DragBayBox, ChainHint } from './DragBay'
@@ -42,7 +46,7 @@ import { DOOR_TOOL, hoverDoor, placeDoor, clearDoorHover, useDoorTool } from '..
 import { SelectionBar, FloorMenu, openFloorMenu } from '../studio/SelectionBar'
 import { PlaceColumnGrid } from '../studio/PlaceColumnGrid'
 import { ColumnLineLabels } from './ColumnLineLabels'
-import { ZoneEditPreview, SelectedZoneSizes } from './ZoneEdit'
+import { ZoneEditPreview } from './ZoneEdit'
 import { ZoneCheckPreview } from './ZoneCheck'
 import { hasResizeHandles, objHasResizeHandles } from './handleGeometry'
 import { FILL_TOOL, startFill, moveFill, commitFill, useFillTool, hoverFill } from '../utils/fillTool'
@@ -552,6 +556,20 @@ export function Canvas2() {
     window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
   }
   const sectionMouseMove = (e) => { if (sectPen) { const w = sectWorld(e); if (w) penMove(w, useCanvasStore, view.current.zoom, !!e.evt?.shiftKey) } }
+  /* (round2, item 7) the Zone tool (zoneTool.js): a press starts the box, the release places the zone (one undo step) and the
+     tool ends; its corners snap as a section's do (Alt: none). Moves and the release are taken on window. */
+  const zoning = !measuring && activeTool === ZONE_TOOL
+  const zoneMouseDown = (e) => {
+    if (e.evt && e.evt.button !== 0) return
+    const w = sectWorld(e)
+    if (!w) return
+    const snapOf = (alt) => { const st = useCanvasStore.getState(); return { objects: st.objects, zoom: view.current.zoom, gridSize: st.gridSize || 40, alt } }
+    startZone(w, snapOf(!!e.evt?.altKey))
+    const rect = e.target.getStage().container().getBoundingClientRect()
+    const move = (ev) => moveZone(screenToWorld(view.current, { x: ev.clientX - rect.left, y: ev.clientY - rect.top }), snapOf(!!ev.altKey))
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); if (useZoneTool.getState().drag) commitZone(useCanvasStore, view.current.zoom) }
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+  }
 
   /* the drawing tools (D1 — utils/drawTool.js, DrawBar.jsx; design/drawbar.png): Line and Rectangle a drag or two clicks,
      Circle the centre then the radius, Polyline and Polygon a click per point (a double-click or Enter finishes). Each
@@ -652,6 +670,9 @@ export function Canvas2() {
         const si = sideAt(sel, w.x, w.y, Math.max(2, (sel.strokeWidth || 2) / 2 + 3) / z)
         if (si >= 0) { addPolylinePoint(useCanvasStore, sel.id, si, w); return }
       }
+      // (round2, items 7 and 8) a zone's name, width or length: typed right there (ZoneLabelEdit.jsx)
+      // (not with Shift or Ctrl: two quick Shift+clicks add and take away a zone — never a typing box)
+      if (!(e.evt && (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey)) && zoneLabelDblClick(useCanvasStore, w.x, w.y, z)) return
       const hit = pickAt(st.objects, st.layers, w.x, w.y, z, st.gridSize || 40)
       const o = hit.id && st.objects.find(q => q.id === hit.id)
       if (o && o.type === 'text' && !o.locked) { editText(useCanvasStore, o.id); return }
@@ -659,7 +680,7 @@ export function Canvas2() {
     onDblClick(e)
   }
 
-  const modeMouseDown = drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : dimming ? dimMouseDown : onStageMouseDown
+  const modeMouseDown = drawing ? drawMouseDown : texting ? textMouseDown : measuring ? measureMouseDown : sectioning ? sectionMouseDown : zoning ? zoneMouseDown : filling ? fillMouseDown : xaisling ? xaisleMouseDown : grouping ? groupMouseDown : splitting ? splitMouseDown : dooring ? doorMouseDown : dimming ? dimMouseDown : onStageMouseDown
   // Space+drag or a middle drag pans in any tool (STUDIO.md §7a)
   const presses = useRef([])      // (d1-final) where the last presses landed (screen) — a double-click is two in one spot
   const stageMouseDown = (e) => { const pp = e?.target?.getStage?.()?.getPointerPosition(); if (pp) presses.current = [...presses.current.slice(-1), pp]; return isForcePan(e && e.evt) ? onStageMouseDown(e) : modeMouseDown(e) }
@@ -668,7 +689,7 @@ export function Canvas2() {
   const groupMouseMove = (e) => { const c = groupCursorAt(e); if (c !== groupCursor) setGroupCursor(c) }
   const stageMouseMove = drawing ? drawMouseMove : texting ? undefined : measuring ? measureMouseMove : sectioning ? sectionMouseMove : splitting ? splitMouseMove : dooring ? doorMouseMove : dimming ? dimMouseMove : grouping ? groupMouseMove : filling ? fillHoverMove : xaisling ? xaisleHoverMove : onStageMouseMove
   const stageMouseLeave = drawing ? () => { if (!useDrawTool.getState().press) useDrawTool.setState({ at: null, guides: [] }) } : texting ? undefined : measuring ? () => setMeasureHover(null) : splitting ? () => useSplit.setState({ hover: null }) : dooring ? () => { if (!useDoorTool.getState().rowDrag) clearDoorHover() } : filling || grouping || xaisling ? undefined : onStageMouseLeave
-  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : drawing || measuring || filling || splitting || dooring || dimming || sectioning || xaisling ? 'crosshair' : cursor
+  const effectiveCursor = grouping ? groupCursor : texting ? 'text' : drawing || measuring || filling || splitting || dooring || dimming || sectioning || zoning || xaisling ? 'crosshair' : cursor
 
   return (
     <div
@@ -800,11 +821,12 @@ export function Canvas2() {
             <ZoneEditPreview gridSize={gridSize} />
             {/* a zone dragged or resized: red with the reason when it blocks an aisle, cuts off faces or closes a zone in (ZoneCheck.jsx) */}
             <ZoneCheckPreview />
-            {/* a selected zone's size (ZoneEdit.jsx) */}
-            <SelectedZoneSizes gridSize={gridSize} />
+            {/* (round2, item 7) no size tag on a selected zone: every zone shows its width and length as dimensions (ZoneShape) */}
             <FillOverlay />
             {/* the Section tool's box or pen, and a selected custom-shape section's points (SectionShape.jsx) */}
             <SectionDraft />
+            {/* (round2, item 7) the Zone tool's box */}
+            <ZoneDraft />
             {unlockedSel && selectedObjects.length === 1 && <SectionPointHandles obj={selectedObjects[0]} />}
             {unlockedSel && selectedObjects.length === 1 && <ShapePointHandles obj={selectedObjects[0]} />}
           </Layer>
@@ -832,6 +854,8 @@ export function Canvas2() {
       <TextEditor />
       {sectioning && <SectionBar />}
       <SectionRename />
+      {/* (round2, items 7 and 8) a zone's name or size typed on the plan */}
+      <ZoneLabelEdit />
       {/* a building's wall dimension typed (FpDimEdit.jsx) */}
       <FpDimEdit />
       {/* a column grid's chain value typed (ColumnChainEdit.jsx) */}

@@ -5,8 +5,8 @@
 //     the same blocks the X marks and usable read);
 //   - it cuts off rack faces: racks only a dead-end pocket reaches, a pocket the zones close (generate/aisleAccess.js);
 //   - it leaves a zone with no way in: no clear floor beside the zone joins the main floor (aisleAccess.js floorAccess)
-//     — for staging a square the truck's travel width wide, for an office, a washroom or a custom area the walkway
-//     (Rules: zones.walkwayIn, 44" by default).
+//     the walkway wide (Rules: zones.walkwayIn, 44" by default). (round2, item 7: zones have no kinds — was: staging the
+//     truck's travel width, an office, a washroom or a custom area the walkway)
 // Check layout keeps its warnings for the first two (a face short of the pick width, an aisle a zone closes); only a
 // zone with no way in is an ERROR there. Pure: objects in, problems out (walkwayInNow reads the Rules).
 
@@ -26,8 +26,8 @@ export function walkwayInNow() {
   try { const v = resolveActive(loadConfig())?.zones?.walkwayIn; if (Number.isFinite(v) && v > 0) w = v } catch { /* the shipped */ }
   return ruleIn('zoneWayIn', w)
 }
-/** The width (ft) a zone's way in needs: staging the truck's travel width; an office, washroom or custom area the walkway. */
-export const wayInFt = (z, travelFt, walkwayIn) => (z.type === 'zone_staging' ? travelFt : walkwayIn / 12)
+/** The width (ft) a zone's way in needs: the walkway (round2 — every zone; was: staging the truck's travel width). */
+export const wayInFt = (z, travelFt, walkwayIn) => walkwayIn / 12   // eslint-disable-line no-unused-vars
 
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 export const isZoneObj = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && o.height > 0

@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store/useCanvasStore'
-import { P, MIXED, Card, Head, Grid, Field, Sec, Text, Box, LenBox, IntBox, WordBox, Shown, Select, ToggleRow, Seg, Btn, ColourField, LockBtn, fmtIn, readIn, boxStyle } from './parts'
+import { P, FONT, MIXED, Card, Head, Grid, Field, Sec, Text, Box, LenBox, IntBox, WordBox, Shown, Select, ToggleRow, Seg, Btn, ColourField, LockBtn, fmtIn, readIn, boxStyle } from './parts'
 import { openWindow } from './panelState'
 import { pickedBays, selectRows, selectBays } from '../../canvas2/selectionLevel'
 import { isBeamRack, typeIdAt, paintRack, sidesOf } from '../../utils/elevations'
@@ -42,8 +42,15 @@ import { doorTypes, doorHeightFt, DOOR_HEIGHT_FT, isDoor } from '../../utils/doo
 import { doorRefit } from '../doorCard'
 import { doorWall, spanOf, doorNumbers } from '../../utils/doorWall'
 import { doorClearOf } from '../../utils/doorClear'
-import { ZONE_KINDS } from '../../generate/rackingArea'
-import { zoneSized } from '../../utils/floorClamp'
+import { WALL_STYLES, wallStyleOf, wallColorOf } from '../../render/wallStyle'   // (round2, item 6)
+import { rackFootprint } from '../../generate/columnCheck'
+import { regenSummary } from '../../generate/regenerate'
+import { regenerateRackingLocked } from '../../generate/traceGenerate'
+import { fillGenFields, setGenField, genBrief } from '../../utils/genFields'
+import { projectOf } from '../../utils/project'
+import { useRackingSettings } from '../../utils/fillTool'
+import { useRules } from '../../rules/useRules'
+import { useMheOptions } from '../../rules/useMheOptions'
 import { setLabelSizeIn, sizeText, SizeInput } from '../textSizeCard'
 import { alignTexts, rotateTexts } from '../../utils/drawTool'
 import { textInches, useTextSizes } from '../../utils/textSizes'
@@ -366,13 +373,89 @@ function LaneCardNew({ obj }) {
 }
 
 /* ── a building ── */
+/* (round2, item 6 — design/round2-final.png frames 4 and 6) the card: Name, Width / Length, Clear height / Sprinklers, the
+   WALL section (Solid · Hollow · Hatch · Line, each a small picture of the style over its name; Thickness 3 6 9 12″; Colour,
+   the shared 10, navy by default), the area. The racks' run is the ⇅ / ⇄ beside the name in the title (BuildingTitle): a
+   click flips it. Was: a Racks run row (read only) and a SHOW section (Inside sizes — it drew nothing; the building's own
+   Text size — the Text panel's Building size sets every building's). */
 const WALLS_IN = [3, 6, 9, 12]
+/** A building's racks' run, by count: 'vertical' | 'horizontal' | null (no racks). */
+function runMost(objects, fp) {
+  const r = runOf(objects, fp)
+  if (r) return r
+  let h = 0, v = 0
+  for (const o of objects) if (isRack(o) && (o.parentId === fp.id)) { if (rackFootprint(o).rotated) v++; else h++ }
+  return h || v ? (v > h ? 'vertical' : 'horizontal') : null
+}
+/** The racks of building `fp` turned the other way: Regenerate (generate/regenerate.js — its generated racks replaced, hand
+ *  placed racks, zones, doors and columns kept) with the other row direction, one undo. The Generate card's Row direction
+ *  follows, so a later Regenerate keeps it. */
+export async function flipRacks(fp, { rules, mheOptions }) {
+  const st = S(), run = runMost(st.objects, fp)
+  if (!run) return null
+  const to = run === 'vertical' ? 'horizontal' : 'vertical'
+  if (!st.selectedIds.includes(fp.id)) st.selectObject(fp.id, false)
+  const project = projectOf(st.elevations)
+  fillGenFields(project)
+  setGenField('orientation', to)
+  const res = await regenerateRackingLocked({ ...genBrief(project, mheOptions), orientation: to }, { rules, beamIn: useRackingSettings.getState().beamIn ?? 96 })
+  // the building stays selected, its card open (Regenerate may clear the selection)
+  if (S().objects.some(o => o.id === fp.id) && !S().selectedIds.includes(fp.id)) S().selectObject(fp.id, false)
+  return res
+}
+function BuildingTitle({ obj }) {
+  const name = useCanvasStore(s => buildingName(s.objects, obj.id))
+  const objects = useCanvasStore(s => s.objects)
+  const { rules } = useRules(), mheOptions = useMheOptions()
+  const run = runMost(objects, obj)
+  const canFlip = !!run && regenSummary(objects, obj).racks.length > 0
+  const [busy, setBusy] = useState(false)
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: '100%' }}>
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{name}</span>
+      {run && (
+        <button type="button" aria-label="Flip racks" data-racks-run={run} disabled={!canFlip || busy}
+          title={canFlip ? `Racks run ${run} — click to flip them ${run === 'vertical' ? 'horizontal' : 'vertical'}` : `Racks run ${run} (no generated racks to flip)`}
+          onClick={async () => { if (busy) return; setBusy(true); try { await flipRacks(obj, { rules, mheOptions }) } finally { setBusy(false) } }}
+          className="st-hov" style={{ flexShrink: 0, height: 20, minWidth: 18, padding: '0 2px', border: 0, borderRadius: 4, background: 'transparent', color: P.blue, fontSize: 15, fontWeight: 600, lineHeight: 1, cursor: canFlip ? 'pointer' : 'default', opacity: canFlip ? 1 : 0.5, fontFamily: FONT }}>
+          {run === 'vertical' ? '⇅' : '⇄'}
+        </button>
+      )}
+    </span>
+  )
+}
+/** A wall style's small picture (frame 4): Solid a filled bar, Hollow its outline, Hatch the outline hatched, Line one line. */
+function WallPic({ style, color }) {
+  const W = 36, H = 8
+  return (
+    <svg aria-hidden width={W} height={H} viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }}>
+      {style === 'solid' && <rect x="0" y="0" width={W} height={H} fill={color} />}
+      {(style === 'hollow' || style === 'hatch') && <rect x="0.75" y="0.75" width={W - 1.5} height={H - 1.5} fill="none" stroke={color} strokeWidth="1.5" />}
+      {style === 'hatch' && [0, 5, 10, 15, 20, 25, 30, 35].map(k => <line key={k} x1={k - 4} y1={H - 1} x2={k + 2} y2={1} stroke={color} strokeWidth="1" />)}
+      {style === 'line' && <line x1="0" y1={H / 2} x2={W} y2={H / 2} stroke={color} strokeWidth="2" />}
+    </svg>
+  )
+}
+function WallStyles({ value, onChange }) {
+  return (
+    <div role="group" aria-label="Wall style" style={{ display: 'flex', padding: 3, gap: 2, boxSizing: 'border-box', borderRadius: 6, background: P.inset, minWidth: 0 }}>
+      {WALL_STYLES.map(o => {
+        const on = value === o.id
+        return (
+          <button key={o.id} type="button" aria-pressed={on} aria-label={o.label} title={`${o.label} wall`} onClick={() => onChange(o.id)}
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, padding: '7px 2px 5px', border: 0, borderRadius: 4, background: on ? P.seg : 'transparent', color: on ? P.strong : P.muted, fontSize: 12.5, fontFamily: FONT, cursor: 'pointer' }}>
+            <WallPic style={o.id} color={on ? '#D8DCD9' : P.muted} />
+            <span>{o.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 function BuildingCard({ obj }) {
   const gs = useCanvasStore(s => s.gridSize) || 40
   const name = useCanvasStore(s => buildingName(s.objects, obj.id))
-  const objects = useCanvasStore(s => s.objects)
-  const run = runOf(objects, obj)
-  const wallIn = Math.round((obj.wallThicknessFt ?? 0.5) * 12)
+  const wallIn = Math.round((obj.wallThicknessFt ?? 0.25) * 12)
   const set = (p) => S().commitObjectUpdate(obj.id, p)
   const area = Math.round((obj.width / gs) * (obj.height / gs))
   return (
@@ -384,17 +467,20 @@ function BuildingCard({ obj }) {
         <Field label="Clear height"><LenBox aria="Clear height" value={obj.clearHeightIn ?? null} placeholder="not set" onCommit={v => set({ clearHeightIn: v })} /></Field>
         <Field label="Sprinklers"><Box aria="Sprinklers" shown={obj.sprinklersIn > 0 ? fmtIn(obj.sprinklersIn) : ''} placeholder="not set"
           read={t => (!String(t).trim() ? { v: null } : readIn(t, { min: 0.01 }))} onCommit={v => set({ sprinklersIn: v ?? undefined })} /></Field>
-        <Field label="Wall" span={2}>
-          <Seg aria="Wall thickness" value={wallIn} onChange={v => set({ wallThicknessFt: v / 12, strokeWidth: Math.max(2, (v / 12) * gs * 0.5) })}
-            options={WALLS_IN.map(v => ({ value: v, label: `${v} in` }))} />
-        </Field>
-        <Field label="Racks run" span={2}><Shown aria="Racks run">{run ? run[0].toUpperCase() + run.slice(1) : '—'}</Shown></Field>
       </Grid>
-      <Text data-building-area style={{ marginTop: 8 }}>{area.toLocaleString('en-US')} sq ft</Text>
-      <Show>
-        <ToggleRow label="Inside sizes" aria="Show clear interior dim" on={!!obj.showWallLabel} onClick={() => set({ showWallLabel: !obj.showWallLabel })} title="The clear interior size, inside the walls" />
-        <Grid><LabelSize objs={[obj]} type="building" /></Grid>
-      </Show>
+      <Sec title="Wall">
+        <WallStyles value={wallStyleOf(obj)} onChange={v => v !== wallStyleOf(obj) && set({ wallStyle: v })} />
+        <Grid>
+          <Field label="Thickness">
+            <Select aria="Wall thickness" value={WALLS_IN.includes(wallIn) ? String(wallIn) : 'other'} onChange={v => { const n = Number(v); if (Number.isFinite(n) && n !== wallIn) set({ wallThicknessFt: n / 12, strokeWidth: Math.max(2, (n / 12) * gs * 0.5) }) }}>
+              {!WALLS_IN.includes(wallIn) && <option value="other">{wallIn}″</option>}
+              {WALLS_IN.map(v => <option key={v} value={String(v)}>{v}″</option>)}
+            </Select>
+          </Field>
+          <Field label="Colour"><ColourField aria="Wall colour" value={wallColorOf(obj)} onPick={c => c && c !== wallColorOf(obj) && set({ wallColor: c })} /></Field>
+        </Grid>
+      </Sec>
+      <Text data-building-area style={{ marginTop: 12 }}>{area.toLocaleString('en-US')} sq ft</Text>
     </>
   )
 }
@@ -578,30 +664,8 @@ function DoorCard({ obj }) {
   )
 }
 
-/* ── a zone ── */
-function ZoneCard({ obj }) {
-  const gs = useCanvasStore(s => s.gridSize) || 40
-  const set = (p) => S().commitObjectUpdate(obj.id, p)
-  const size = (key) => (inches) => { const st = S(), cur = st.objects.find(o => o.id === obj.id), px = (inches / 12) * gs; if (cur && Math.abs(px - cur[key]) > 1e-6) set(zoneSized(st.objects, cur, { [key]: px }, { gridSize: gs })) }
-  return (
-    <>
-      <Grid>
-        <Field label="Name" span={2}><WordBox aria="Zone name" value={obj.label || ''} onCommit={t => set({ label: t })} /></Field>
-        <Field label="Type" span={2}><Select aria="Zone type" value={obj.type} onChange={t => t !== obj.type && set({ type: t })}>{ZONE_KINDS.map(z => <option key={z.type} value={z.type}>{z.label}</option>)}</Select></Field>
-        <Field label="Width"><LenBox aria="Zone width" value={ftOf(obj.width, gs)} onCommit={size('width')} /></Field>
-        <Field label="Length"><LenBox aria="Zone length" value={ftOf(obj.height, gs)} onCommit={size('height')} /></Field>
-      </Grid>
-      <Look>
-        <Grid>
-          <Field label="Fill"><ColourField aria="Zone fill" none value={obj.fill && !/^#[0-9a-f]{6}22$/i.test(obj.fill) ? obj.fill : null} onPick={c => set({ fill: c || undefined })} /></Field>
-          <Field label="Line"><ColourField aria="Zone line" value={obj.stroke || '#64748b'} onPick={c => set({ stroke: c })} /></Field>
-          <LabelSize objs={[obj]} type="names" />
-          <LayerField objs={[obj]} />
-        </Grid>
-      </Look>
-    </>
-  )
-}
+/* ── a zone: (round2, item 7) no card — its colour dots and Delete are its selection bar, its name and size are typed on the
+   plan (canvas2/ZoneLabelEdit.jsx). Was: Name, Type, Width, Length, Fill, Line, Label size, Layer. ── */
 
 /* ── a dimension (your own) ── */
 function DimCard({ obj }) {
@@ -711,9 +775,10 @@ export function usePropsSelection() {
     if (kinds.size > 1) return { kind: 'mixed', title: `${sel.length} items`, objs: sel }
     const o = sel[0]
     if (sel.every(isBeamRack)) return { kind: 'rack', title: sel.length === 1 ? (isDeep(o) ? 'Double-deep' : o.type === 'rack_double_row' ? 'Back-to-back' : 'Rack row') : `${sel.length} rows`, objs: sel }
+    if (sel.every(isZone)) return null   // (round2, item 7) a zone (or several): no Properties card
     if (sel.length > 1) return { kind: 'legacy', title: `${sel.length} ${KIND_NAMES[kindKey(o)]?.toLowerCase() || 'items'}`, objs: sel }
     if (laneEngineOn(o)) return { kind: 'lane', title: LANE_NAMES[o.type] || 'Rack', objs: sel }
-    if (isBuilding(o)) return { kind: 'building', title: 'Building', objs: sel }
+    if (isBuilding(o)) return { kind: 'building', title: <BuildingTitle obj={o} />, objs: sel }
     if (o.type === 'column_grid' && !o.single) {
       const p = colPick && colPick.gridId === o.id && pickedColumn({ ...st, objects: st.objects })
       if (p && (useColumnPick.getState().extra || []).length === 0) return { kind: 'column', title: 'Column', objs: sel, pick: p }
@@ -721,7 +786,6 @@ export function usePropsSelection() {
     }
     if (o.type === 'aisle') return { kind: 'aisle', title: 'Aisle', objs: sel }
     if (isDoor(o)) return { kind: 'door', title: DOOR_NAMES[o.type] || 'Door', objs: sel }
-    if (isZone(o)) return { kind: 'zone', title: 'Zone', objs: sel }
     if (isUserDim(o)) return { kind: 'dim', title: 'Dimension', objs: sel }
     if (o.type === 'text') return { kind: 'text', title: 'Text', objs: sel }
     return { kind: 'legacy', title: null, objs: sel }
@@ -743,7 +807,6 @@ export function PropsCard() {
     column: () => <ColumnCard grid={o} pick={c.pick} />,
     aisle: () => <AisleCard obj={o} />,
     door: () => <DoorCard obj={o} />,
-    zone: () => <ZoneCard obj={o} />,
     dim: () => <DimCard obj={o} />,
     text: () => <TextCard obj={o} />,
     mixed: () => <MixedCard sel={c.objs} />,
