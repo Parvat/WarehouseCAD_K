@@ -115,10 +115,11 @@ function PillMenu({ label, rows, onClose }) {
   )
 }
 
-/** The tool pill: Select, Pan | Fill racking, Row group, Split | Line tools ▾, Measure, Text, Zone ▾.
- *  `tools` describes each (id, label, icon, kind, key, on, onClick); `lineTools` and `zones` fill the two menus;
- *  `penOptions` is shown above the pill while Freehand is the tool. */
-export function StudioToolPill({ groups, lineTools, zones, sections = [], penOptions }) {
+/** The tool pill: Select, Pan, Section ▾ (Rectangle, Custom shape, Zone) | Fill racking, Row group, Split | Line tools ▾,
+ *  Measure, Dimension. `tools` describes each (id, label, icon, kind, key, on, onClick); `lineTools` and `sections` fill
+ *  the two menus; `penOptions` is shown above the pill while Freehand is the tool. (round2, item 7: the Zone ▾ menu is
+ *  gone — Zone is a row of the Section menu.) */
+export function StudioToolPill({ groups, lineTools, sections = [], penOptions }) {
   const [hover, setHover] = useState(null)
   const [menu, setMenu] = useState(null)
   const lineOn = lineTools.some(t => t.on)   // (d1-final: the pill passes none — Line tools left it)
@@ -162,15 +163,6 @@ export function StudioToolPill({ groups, lineTools, zones, sections = [], penOpt
         {penOptions}
       </div>}
       {groups[2].map(btn)}
-      <div style={{ position: 'relative', display: 'flex' }} onMouseEnter={() => setHover('zone')} onMouseLeave={() => setHover(h => (h === 'zone' ? null : h))}>
-        <button type="button" aria-label="Zone" aria-haspopup="menu" aria-expanded={menu === 'zone'} onClick={() => setMenu(m => (m === 'zone' ? null : 'zone'))} style={pillBtn(false, true)}>
-          <Icon name="Custom area" kind="object" />
-          <Icon name="Chevron" size={12} color="#9AA29C" />
-        </button>
-        {hover === 'zone' && !menu && <Hint label="Zone" />}
-        {menu === 'zone' && <PillMenu label="Zones" onClose={() => setMenu(null)}
-          rows={zones.map(z => ({ ...z, icon: <Icon name={z.icon} kind="object" /> }))} />}
-      </div>
     </div>
   )
 }

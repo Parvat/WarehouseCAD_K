@@ -44,6 +44,8 @@ import { typeIdAt, sprinklerClearance } from '../utils/elevations'
 import { nameOf, ceilingFor, palletFor } from '../utils/project'
 import { bayLedger } from '../utils/bayLedger'
 import { getFpVertices, insetPolygon } from '../utils/canvas'
+import { wallStyleOf, wallColorOf, wallHatch, hatchGap } from '../render/wallStyle'   // (round2, item 6)
+import { zoneLabels, dimPieces } from '../render/zoneLabels'   // (round2, item 7)
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { expandColumnGrid } from '../generate/columnCheck'
 import { rackDrawOps, PORTED_RACK_TYPES, uprightDrawRects, arrowGeom } from '../render/rackOps'
@@ -187,17 +189,35 @@ function computeBounds(objects, gridSize) {
    canvas), which would print as a black slab covering most of the sheet.
    An explicit obj.fill (the author picked a colour) is always honoured;
    only the UNSET case gets the print-appropriate default. */
-function floorPlanSVG(obj, gridSize) {
+function floorPlanSVG(obj, gridSize, px = null) {
   const verts = obj.fpVerts || getFpVertices(obj)
   if (!verts || verts.length < 3) return ''
   const wt = obj.wallThicknessFt ? obj.wallThicknessFt * gridSize : (obj.strokeWidth || 10)
   const inner = insetPolygon(verts, wt)
-  const wallColor = obj.stroke || '#4a5568'
+  // (round2, item 6) its wall style and colour, as on the plan (render/wallStyle.js)
+  const wallColor = wallColorOf(obj), style = wallStyleOf(obj)
   const floorColor = obj.noFill ? 'none' : (obj.fill || '#ffffff')
   const path = (pts) => pts.map((v, i) => `${i ? 'L' : 'M'}${v.x},${v.y}`).join(' ') + ' Z'
-  return `<g opacity="${obj.opacity ?? 1}">` +
+  const band = `${path(verts)} ${path([...inner].reverse())}`
+  let wall = ''
+  if (style === 'solid') wall = `<path d="${band}" fill="${wallColor}" fill-rule="evenodd"/>`
+  else {
+    // the thin lines: the canvas's 1.5 screen px, printed as the drawn shapes print (`px` world units a screen px)
+    const lw = Math.min(Math.max(wt * 0.9, 0.01), 1.5 * (px || gridSize * 0.025))
+    const line = (pts) => `<path d="${path(pts)}" fill="none" stroke="${wallColor}" stroke-width="${lw}" stroke-linejoin="miter"/>`
+    if (style === 'line') wall = line(insetPolygon(verts, wt / 2))
+    else {
+      if (style === 'hatch') {
+        const id = 'wh-' + String(obj.id || Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '')
+        wall += `<clipPath id="${id}"><path d="${band}" clip-rule="evenodd" fill-rule="evenodd"/></clipPath>` +
+          `<g clip-path="url(#${id})"><path d="${wallHatch(verts, hatchGap(wt)).map(([a, b, c, d]) => `M${a},${b}L${c},${d}`).join('')}" stroke="${wallColor}" stroke-width="${lw}" fill="none"/></g>`
+      }
+      wall += line(insetPolygon(verts, lw / 2)) + line(insetPolygon(verts, Math.max(lw / 2, wt - lw / 2)))
+    }
+  }
+  return `<g opacity="${obj.opacity ?? 1}" data-wall-style="${style}">` +
     (floorColor !== 'none' ? `<path d="${path(inner)}" fill="${floorColor}"/>` : '') +
-    `<path d="${path(verts)} ${path([...inner].reverse())}" fill="${wallColor}" fill-rule="evenodd"/>` +
+    wall +
     `</g>`
 }
 
@@ -224,9 +244,15 @@ function zoneSVG(obj, gridSize, px = null) {
   // (CLAUDE.md Rule 8 — the CAD text model) its name at the zone names' real height (utils/textSizes.js 'names', its own if set)
   const fs = textHeight('names', gridSize, obj.labelSizeIn)
   const name = esc(obj.label || 'Zone')
+  // (round2, item 7) its width above and its length at its right side, as on the plan (render/zoneLabels.js)
+  const L = zoneLabels(obj, gridSize), sw = px || gridSize * 0.025
+  const ln = (l) => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${stroke}" stroke-width="${sw}"/>`
+  const dim = (d, anchor) => [...dimPieces(d), ...d.ticks].map(ln).join('') +
+    `<text x="${d.tx}" y="${d.ty}" text-anchor="${anchor}" dominant-baseline="central" font-family="'Plus Jakarta Sans', sans-serif" font-size="${d.fs}" fill="${stroke}">${esc(d.text)}</text>`
   return `<g data-zone="${esc(obj.id || '')}">` +
     `<rect x="${obj.x}" y="${obj.y}" width="${obj.width}" height="${obj.height}" fill="${stroke}" fill-opacity="0.13" stroke="${stroke}" stroke-width="${px ? 1.5 * px : gridSize * 0.0375}"/>` +   // (pdf-parity) the canvas's 1.5 screen px
-    `<text x="${obj.x + obj.width / 2}" y="${obj.y + obj.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="600" font-size="${fs}" fill="${stroke}">${name}</text></g>`
+    `<text x="${obj.x + obj.width / 2}" y="${obj.y + obj.height / 2}" text-anchor="middle" dominant-baseline="central" font-family="sans-serif" font-weight="600" font-size="${fs}" fill="${stroke}">${name}</text>` +
+    (L ? `<g data-zone-dims>${dim(L.width, 'middle')}${dim(L.length, 'start')}</g>` : '') + '</g>'
 }
 
 /* ── Section (utils/sectionAreas.js) — as on the plan: a very light fill, a dashed 1-unit outline; its name is in the key
@@ -694,7 +720,7 @@ export function buildLayoutSVG(objects, layers, gridSize, { title = 'Untitled La
 
   const body = [
     `<rect x="${vb.x}" y="${vb.y}" width="${vb.width}" height="${vb.height}" fill="#ffffff"/>`,
-    ...floors.map(o => floorPlanSVG(o, gridSize)),
+    ...floors.map(o => floorPlanSVG(o, gridSize, PX)),
     ...floors.map(o => buildingDimsSVG(o, gridSize, bldLz(o), objects.filter(usable))),
     // the sections under everything else, as on the plan
     ...sections.map(o => sectionSVG(o, u, objects.filter(isDoor), gridSize)),

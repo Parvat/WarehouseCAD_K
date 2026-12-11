@@ -68,7 +68,8 @@ describe('SC — the states', () => {
   it('SC-C6: a zone — "Zone · kind", Name inline, Width / Length, the zone note; a typed size keeps the edge against a wall', () => {
     const c = read('studio/cards.jsx')
     // (doors-edit round: the padlock at the right of the head)
-    expect(c).toMatch(/<span style=\{\{ flex: 1, color: C\.muted, fontSize: 12 \}\}>Zone · \{kind\}<\/span><CardLock obj=\{obj\} \/>/)
+    // (round2 item 7 — was: "Zone · {kind}") zones have no kinds: "Zone" (this card is no longer shown — a zone has none, its bar instead)
+    expect(c).toMatch(/<span style=\{\{ flex: 1, color: C\.muted, fontSize: 12 \}\}>Zone<\/span><CardLock obj=\{obj\} \/>/)
     expect(c).toMatch(/<InlineField label="Name"><TextInput words aria="Zone name"/)
     expect(c).toMatch(/commitObjectUpdate\(obj\.id, zoneSized\(st\.objects, cur, \{ \[key\]: ft \* gridSize \}, \{ gridSize \}\)\)/)
     expect(c).toMatch(/<Hint>No racking is placed inside a zone\. Its edges count as walls\.<\/Hint>/)

@@ -104,8 +104,9 @@ describe.each(['horizontal', 'vertical'])('SBR — the selection bar, %s', (orie
     expect([...(await ssr(SB.SelectionBar)).matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Rows selected', 'Apply elevation', 'Row group', 'Lock', 'Delete'])
     store.setState({ objects: [...store.getState().objects, zone], selectedIds: ['z'] })
     const z = (await ssr(SB.SelectionBar))
-    expect([...z.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Zone width', 'Zone length', 'Lock', 'Duplicate', 'Delete'])
-    expect(z).toMatch(/value="40′"[\s\S]*×[\s\S]*value="30′"/)
+    /* (round2 item 7 — was: Zone width × Zone length, Lock, Duplicate, Delete) a zone's bar: its colour dots and Delete; its
+       size is typed on the plan (double-click), Lock and Duplicate by Ctrl+L / Ctrl+D and the right-click menu */
+    expect([...z.matchAll(/aria-label="([^"]+)"/g)].map(m => m[1]).filter(l => l !== 'Selection')).toEqual(['Zone colour', 'Blue', 'Sand', 'Green', 'Rose', 'Lilac', 'Grey', 'Delete'])
     store.setState({ selectedIds: [fp.id] })
     expect((await ssr(SB.SelectionBar))).toMatch(/Thickness[\s\S]*aria-label="Wall thickness"[\s\S]*>3″<[\s\S]*>6″<[\s\S]*>9″<[\s\S]*>12″<[\s\S]*Add door[\s\S]*Wall clearance/)
     if (grid) { store.setState({ selectedIds: [grid.id] }); expect((await ssr(SB.SelectionBar))).toMatch(/Move column lines[\s\S]*This line[\s\S]*All after/) }
@@ -271,7 +272,8 @@ describe('SBR — the mode bars and the notices', () => {
     expect(SB.openFloorMenu(at(fp.x - 400, fp.y - 400), host)).toBe(false)
     store.setState({ activeTool: 'select' })
     const src = read('studio/SelectionBar.jsx')
-    expect(src).toMatch(/<MenuItem icon=\{null\} keys="Ctrl\+V" disabled=\{!clipboard\?\.length\} title="Paste \(Ctrl\+V\)" onClick=\{run\(pasteHere\)\}>Paste<\/MenuItem>\s*<MenuItem icon=\{\{ name: 'Fill racking' \}\} keys="F" title="Fill racking \(F\) — drag a box" onClick=\{run\(tool\(FILL_TOOL\)\)\}>Fill racking<\/MenuItem>\s*<MenuItem icon=\{\{ name: 'Zones', kind: 'rail' \}\} onClick=\{\(\) => setZones\(z => !z\)\}[\s\S]*?>Add zone<\/MenuItem>\s*\{zones && ZONE_KINDS\.map/)
+    // (round2 zones — was: … Fill racking · Add zone ▾ with its kinds) Paste · Fill racking only: a zone is drawn with the Sections tool's Zone
+    expect(src).toMatch(/<MenuItem icon=\{null\} keys="Ctrl\+V" disabled=\{!clipboard\?\.length\} title="Paste \(Ctrl\+V\)" onClick=\{run\(pasteHere\)\}>Paste<\/MenuItem>\s*<MenuItem icon=\{\{ name: 'Fill racking' \}\} keys="F" title="Fill racking \(F\) — drag a box" onClick=\{run\(tool\(FILL_TOOL\)\)\}>Fill racking<\/MenuItem>\s*<\/Menu>/)
     expect(read('canvas2/Canvas2.jsx')).toMatch(/onContextMenu=\{\(e\) => openFloorMenu\(e, e\.currentTarget\)\}/)
   })
 

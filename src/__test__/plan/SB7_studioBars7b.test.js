@@ -65,16 +65,21 @@ describe('SB7 — a zone\'s way in', () => {
     const office = await corner('zone_office')
     expect(ZC.closedZones(office.objects, { gridSize: GS, travelFt: 8, walkwayIn: 44 })).toEqual([])
     expect(ZC.closedZones(office.objects, { gridSize: GS, travelFt: 8, walkwayIn: 72 }).map(c => c.zone.id)).toEqual(['z'])
+    /* (round2 item 7 — was: staging needed the 8′ travel width, so it had none) zones have no kinds: a staging zone from an
+       old file is judged by the walkway like every zone — through the 5′ corridor it has a way in; 72″ closes it in */
     const staging = await corner('zone_staging')
-    expect(ZC.closedZones(staging.objects, { gridSize: GS, travelFt: 8, walkwayIn: 44 }).map(c => c.zone.id)).toEqual(['z'])
+    expect(ZC.closedZones(staging.objects, { gridSize: GS, travelFt: 8, walkwayIn: 44 }).map(c => c.zone.id)).toEqual([])
+    expect(ZC.closedZones(staging.objects, { gridSize: GS, travelFt: 8, walkwayIn: 72 }).map(c => c.zone.id)).toEqual(['z'])
   })
   it('SB7-way-in-check: Check layout — a zone with no way in is an ERROR (zone-closed); one past the walls is not judged (its "past the walls" warning stays)', async () => {
     const LC = await import('../../utils/layoutCheck')
     const staging = await corner('zone_staging')
-    const res = LC.checkLayout(staging.objects, { gridSize: GS })
-    expect(res.errors.filter(e => e.kind === 'zone-closed').map(e => [e.ids, e.text])).toEqual([[['z'], 'Staging: no way in']])
+    /* (round2 item 7 — was: staging's 8′ travel width closed it in at the default rules; named "Staging" by its kind) every
+       zone the walkway: a 72″ walkway closes it in; an unnamed zone is "Zone" */
+    const res = LC.checkLayout(staging.objects, { gridSize: GS, walkwayIn: 72 })
+    expect(res.errors.filter(e => e.kind === 'zone-closed').map(e => [e.ids, e.text])).toEqual([[['z'], 'Zone: no way in']])
     const out = staging.objects.map(o => (o.id === 'z' ? { ...o, x: o.x - 40 * GS } : o))
-    expect(LC.checkLayout(out, { gridSize: GS }).errors.some(e => e.kind === 'zone-closed')).toBe(false)
+    expect(LC.checkLayout(out, { gridSize: GS, walkwayIn: 72 }).errors.some(e => e.kind === 'zone-closed')).toBe(false)
   })
   it('SB7-walkway-rule: Rules → Zones → Walkway, 44″ by default, editable, validated', async () => {
     const D = await import('../../rules/defaults'), V = await import('../../rules/validate'), ZC = await import('../../utils/zoneCheck')

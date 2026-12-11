@@ -12,6 +12,7 @@ import { isDrawn, hasCorners } from '../render/drawnShapes'
 import { setupsForFile, loadFileSetups } from '../racks/setupStore'   // (bom-setups)
 import { pbDefaultsForFile, loadPbDefaults } from '../racks/pbDefaults'   // (pb-round4)
 import { withRulesForFile, loadFileRules } from '../rules/checkRules'   // (rules F)
+import { plainZone } from './zones'   // (round2, item 7)
 // ─── Scene serialization / deserialization ────────────────────────────────────
 // Format version — bump when breaking changes are made to the schema
 const SCHEMA_VERSION = 2      // 2: the elevation types as their own field (`elevations`)
@@ -78,6 +79,8 @@ export function deserializeScene(json, s) {
     .map(o => pillarToColumn(o, data.gridSize || s.gridSize || 40))
     // (round2) Block this bay is gone: a bay saved blocked loads as a normal bay (counted, no X)
     .map(o => (o && o.blockedBays !== undefined ? unblocked(o) : o))
+    // (round2, item 7) zones have no kinds: an office, staging, washroom or custom area loads as a plain zone, its name and colour kept
+    .map(plainZone)
   // (dealer-fixes-a, round 3, item 1) a column grid standing in no building (its building deleted before the grid went with it) goes
   { const gone = new Set(orphanGrids(s.objects)); if (gone.size) s.objects = s.objects.filter(o => !gone.has(o.id)) }
   // (dealer-fixes-a, round 4, item B) every column is part of the grid: a single column saved before joins its building's grid (within 3 in)

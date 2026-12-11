@@ -19,7 +19,7 @@ export const HELP = [
     ['Building handles', 'Resize the building (8 px hit area)'],
     ['Click a column', 'That column; again or Esc: the whole grid'],
     ['Drag a column', 'Columns layer unlocked: sideways moves its vertical line, up or down its horizontal line'],
-    ['Right-click', 'An object: its menu · the floor: Paste, Fill racking, Add zone'],
+    ['Right-click', 'An object: its menu · the floor: Paste, Fill racking'],
   ] },
   { title: 'Bays', rows: [
     ['Click a selected row', 'Selects that bay; again: back to its row'],

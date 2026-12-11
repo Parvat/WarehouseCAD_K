@@ -107,7 +107,7 @@ describe('TH — broken items', () => {
   it('TH-placing (B6): the placing status names what is placed — a zone by its kind', () => {
     expect([placingName([{ type: 'zone_office' }]), placingName([{ type: 'zone_custom' }]), placingName([{ type: 'rack_row' }]),
       placingName([{ type: 'rack_row' }, { type: 'rack_double_row' }]), placingName([{ type: 'text' }]), placingName([{ type: 'text' }, { type: 'rack_row' }])])
-      .toEqual(['office', 'custom area', 'row', '2 rows', 'object', '2 objects'])
+      .toEqual(['zone', 'zone', 'row', '2 rows', 'object', '2 objects'])   // (round2 item 7 — was: 'office', 'custom area' — zones have no kinds)
     const bar = read('canvas2/RowGroupBar.jsx')
     expect(bar).toMatch(/label=\{`Placing \$\{placingName\(placing\.items\)\}`\}/)
     expect(bar.includes('aria-label="Placing row"')).toBe(false)

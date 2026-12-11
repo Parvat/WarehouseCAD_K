@@ -17,6 +17,7 @@ import { clearDoorHover } from './doorTool'
 import { cancelDraw, useDrawTool } from './drawTool'
 import { cancelPlacement } from './placement'
 import { cancelSection, SECTION_RECT_TOOL, SECTION_PEN_TOOL } from '../canvas2/sectionTool'
+import { cancelZone } from '../canvas2/zoneTool'   // (round2, item 7)
 
 /** The measure mode: on while the ruler is measuring (Canvas2's MeasureOverlay). */
 export const useMeasureMode = create(() => ({ on: false }))
@@ -31,6 +32,7 @@ function clearTransients() {
   clearDoorHover()
   cancelDraw()                                 // the shape being drawn (utils/drawTool.js)
   cancelSection()                              // the Section tool's box or pen points (canvas2/sectionTool.js)
+  cancelZone()                                 // (round2) the Zone tool's box (canvas2/zoneTool.js)
 }
 
 /** End whatever is running — the tool, its box or hover, a placement on the mouse, the measure mode — and go back

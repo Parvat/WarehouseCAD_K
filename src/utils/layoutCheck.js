@@ -555,7 +555,7 @@ function checkLayoutOne(objects, { profile = MHE_PROFILES.reach, gridSize = 40, 
     }
   }
   /* ── a zone with no way in — no access from any aisle: no clear floor beside it joins the main floor (staging: the
-     travel width; an office, washroom or custom area: the Rules' walkway) — an ERROR, whatever placed it (STUDIO.md
+     travel width; an office, washroom or custom area: the Rules' walkway — round2: every zone the walkway) — an ERROR, whatever placed it (STUDIO.md
      §7a Zone) ── */
   for (const { zone } of closedZones(objects, { gridSize, travelFt: profile.travelFt ?? 8, walkwayIn })) {
     const b = { x: zone.x, y: zone.y, w: zone.width, h: zone.height }

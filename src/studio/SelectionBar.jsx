@@ -41,11 +41,10 @@ import { isBeamRack, typeById } from '../utils/elevations'
 import { selectionCells, cellTypes } from '../utils/elevSelection'
 import { assignSelected } from '../utils/elevTab'
 import { nameOf, openSetup, projectOf } from '../utils/project'
-import { zoneSized } from '../utils/floorClamp'
 import { parseFeet } from '../components/RightPanel/panels/RackingAreaPanel'
 import { barLength, parseLength } from '../utils/units'
 import { useColumnCheck } from '../generate/useColumnCheck'
-import { ZONE_KINDS } from '../generate/rackingArea'
+import { ZONE_COLOURS, zoneColourOf, zonePaint } from '../utils/zones'   // (round2, item 7)
 import { B, MONO, pill, Sep, Seg, IconBtn, Chip, Menu, MenuItem, MenuLine } from './barParts'
 import { useColumnMove } from '../utils/columnMove'
 import { Icon, hasIcon } from './Icon'
@@ -59,14 +58,15 @@ import { dimReach } from '../render/buildingDims'
    (selectionActions.js):
      one rack row   Elevation ▾ | Add bay · Remove bay · Split · Row group · Rotate | Duplicate · Delete · ⋯
      several rows   Apply elevation ▾ | Row group · Delete
-     zone           W × L | Lock · Duplicate · Delete
+     zone           the colour dots | Delete (round2, item 7 — design/round2-final.png frame 6; its name and size are typed on the
+                    plan: a double-click on them; Lock Ctrl+L, Duplicate Ctrl+D, both in the right-click menu)
      column grid    none — Show clearances and the lock are in its Properties card (col-grid round; a column picked too)
      aisle label    none (round2 8 — typed in place; its Lock in the card)
      text           Text | Lock · Duplicate · Delete · ⋯ (round2 8 — its options in the card; drawnBar.jsx)
      building/wall  Thickness 3″ 6″ 9″ 12″ | Add door · Wall clearance
    Not drawn while another tool is on, during a drag or a placement, or while a Row group is open (its mode bar is).
    ⋯ More: Lock, the order, Copy, Cut — the card's More → Object / Arrange. The floor's right-click menu (FloorMenu):
-   Paste · Fill racking · Add zone ▾. */
+   Paste · Fill racking (round2: no Add zone — a zone comes only from the Sections tool's Zone). */
 
 const GAP = 8, TOP_SAFE = 68, EDGE = 16, RAIL_RIGHT = 72
 const FP = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
@@ -359,30 +359,6 @@ function MixedBar({ objs }) {
   )
 }
 
-/** 40 ft → 40′; 40.5 → 40′ 6″ (C6's size fields) */
-const feet = (px, gs) => { const t = Math.round(px / gs * 12), f = Math.floor(t / 12), i = t - f * 12; return i ? `${f}′ ${i}″` : `${f}′` }
-/** A zone's width or length, typed (40′, 40' 6", 40) — the card's own write: zoneSized, one undo step. */
-function SizeField({ obj, k, aria }) {
-  const locked = useLocked(obj)
-  const gs = store.getState().gridSize || 40
-  const shown = feet(obj[k], gs)
-  const [text, setText] = useState(null)
-  const commit = () => {
-    const t = text; setText(null)
-    if (t == null) return
-    const ft = parseFeet(String(t).replace(/′/g, "'").replace(/″/g, '"'))
-    if (ft == null) return
-    const st = store.getState(), cur = st.objects.find(o => o.id === obj.id)
-    if (!cur || Math.abs(ft * gs - cur[k]) < 1e-6) return
-    st.commitObjectUpdate(obj.id, zoneSized(st.objects, cur, { [k]: ft * gs }, { gridSize: gs }))
-  }
-  return (
-    <input aria-label={aria} className="st-field" value={text ?? shown} disabled={locked} title={locked ? 'Locked' : undefined} onChange={e => setText(e.target.value)} onFocus={e => { setText(shown); requestAnimationFrame(() => e.target.select()) }}
-      onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setText(null); e.currentTarget.blur() } }}
-      style={{ height: 28, width: 46, boxSizing: 'border-box', padding: 0, border: 0, borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: 12, color: B.strong, textAlign: 'center', flexShrink: 0, ...(locked ? { opacity: 0.45, cursor: 'not-allowed' } : null) }} />
-  )
-}
-
 /** A section (STUDIO.md §7a Sections): Colour ▾ · Fill section (sections-3: the whole section filled with its equipment,
  *  one undo) · (with a Fence or a Wall: Add door — the door tool on its edges) · Lock · Duplicate · Delete. */
 function SectionSelBar({ obj }) {
@@ -444,17 +420,23 @@ function ZoneCovers({ obj }) {
     </>
   )
 }
+/** (round2, item 7 — frame 6) a zone's bar: its colour as dots (the picked one ringed; one undo each), then Delete. The
+ *  racks it covers, when it does, still ask Remove racks · Keep after it (rack-round2 5). */
 function ZoneBar({ obj }) {
   const locked = useLocked(obj)
-  const st = store.getState()
+  const on = zoneColourOf(obj)
+  const pick = (k) => { if (locked || on?.id === k.id) return; store.getState().commitObjectUpdate(obj.id, zonePaint(k.c)) }
   return (
     <>
-      <SizeField obj={obj} k="width" aria="Zone width" />
-      <span style={{ padding: '0 4px', color: B.muted }}>×</span>
-      <SizeField obj={obj} k="height" aria="Zone length" />
+      <div role="group" aria-label="Zone colour" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 4px' }}>
+        {ZONE_COLOURS.map(k => (
+          <button key={k.id} type="button" aria-label={k.name} aria-pressed={on?.id === k.id} title={locked ? 'Locked' : k.name} disabled={locked} data-zone-colour={k.id}
+            onClick={() => pick(k)}
+            style={{ width: 22, height: 22, padding: 0, borderRadius: 11, flexShrink: 0, boxSizing: 'border-box', background: k.dot, cursor: locked ? 'not-allowed' : 'pointer',
+              border: on?.id === k.id ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.12)', boxShadow: on?.id === k.id ? `0 0 0 1px ${k.c}` : 'none', opacity: locked ? 0.45 : 1 }} />
+        ))}
+      </div>
       <Sep />
-      <IconBtn name="Lock" label={locked ? 'Unlock' : 'Lock'} title={locked ? 'Unlock (Ctrl+L)' : 'Lock (Ctrl+L)'} active={locked} pressed={locked} onClick={() => toggleLock(store)} />
-      <IconBtn name="Duplicate" label="Duplicate" title="Duplicate (Ctrl+D)" onClick={duplicateSelection} />
       <IconBtn name="Delete" label="Delete" title="Delete (Del)" danger onClick={deleteSelection} />
       <ZoneCovers obj={obj} />
     </>
@@ -646,7 +628,7 @@ export function SelectionBar() {
   )
 }
 
-/* ── the right-click menus: on empty floor (§6) Paste · Fill racking · Add zone ▾; on an object, its More items ── */
+/* ── the right-click menus: on empty floor (§6) Paste · Fill racking; on an object, its More items ── */
 export const useFloorMenu = create(() => ({ at: null, objId: null }))
 /** A right-click on the canvas (the browser's own menu never): on an object it is selected — its group, as a click
  *  picks it — and its More menu opens there; a building is an object by its wall, its inside is the floor; on empty
@@ -675,17 +657,14 @@ export function FloorMenu() {
   const at = useFloorMenu(s => s.at), objId = useFloorMenu(s => s.objId)
   const clipboard = useCanvasStore(s => s.clipboard)
   const obj = useCanvasStore(s => (objId ? s.objects.find(o => o.id === objId) : null))
-  const [zones, setZones] = useState(false)
   if (!at) return null
-  const close = () => { setZones(false); useFloorMenu.setState({ at: null, objId: null }) }
+  const close = () => { useFloorMenu.setState({ at: null, objId: null }) }
   const run = (fn) => () => { close(); fn() }
   if (objId) return <Menu label="Object" at={at} onClose={close}><MoreItems obj={obj} close={close} /></Menu>
   return (
     <Menu label="Floor" at={at} onClose={close}>
       <MenuItem icon={null} keys="Ctrl+V" disabled={!clipboard?.length} title="Paste (Ctrl+V)" onClick={run(pasteHere)}>Paste</MenuItem>
       <MenuItem icon={{ name: 'Fill racking' }} keys="F" title="Fill racking (F) — drag a box" onClick={run(tool(FILL_TOOL))}>Fill racking</MenuItem>
-      <MenuItem icon={{ name: 'Zones', kind: 'rail' }} onClick={() => setZones(z => !z)} right={<Icon name="Chevron" size={12} color={B.muted} style={zones ? { transform: 'rotate(180deg)' } : undefined} />}>Add zone</MenuItem>
-      {zones && ZONE_KINDS.map(z => <MenuItem key={z.type} icon={hasIcon(z.label, 'object') ? { name: z.label, kind: 'object' } : null} onClick={run(() => pickLibraryItem(z.type))}>{z.label}</MenuItem>)}
     </Menu>
   )
 }
