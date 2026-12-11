@@ -153,13 +153,13 @@ function BottomLeft({ onHub }) {
 
 /* A small card over the bottom-right island (Layers, the shortcut sheet): closed by a click outside it and its button
    (`wrap`), or Esc — Esc is the card's alone while it is open (taken before the canvas's keys). */
-function useCloses(open, close, wrap) {
+function useCloses(open, close, wrap, keep = '') {
   useEffect(() => {
     if (!open) return
     // (d1-bar) a press in a list or popover its fields opened (portalled over the canvas — studio/Popover.jsx) is not outside
-    const down = (e) => { if (!wrap.current?.contains(e.target) && !e.target.closest?.('[data-size-list], [data-popover]')) close() }
-    // (Esc with a Text size list open closes the list only — studio/textSizeCard.jsx)
-    const key = (e) => { if (e.key === 'Escape') { if (document.querySelector('[data-size-list]')) return; e.stopImmediatePropagation(); close() } }
+    const down = (e) => { if (!wrap.current?.contains(e.target) && !e.target.closest?.('[data-size-list], [data-popover]' + keep)) close() }
+    // (Esc with a Text size list or a popover open — the Checks popup's Rules list — closes the list only)
+    const key = (e) => { if (e.key === 'Escape') { if (document.querySelector('[data-size-list], [data-popover]')) return; e.stopImmediatePropagation(); close() } }
     document.addEventListener('mousedown', down); window.addEventListener('keydown', key, true)
     return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key, true) }
   }, [open]) // eslint-disable-line
@@ -237,7 +237,8 @@ function BottomRight() {
   useCloses(view, () => setView(false), viewWrap)
   useCloses(text, () => setText(false), textWrap)
   useCloses(layers, () => setLayers(false), layersWrap)
-  useCloses(checks, () => closeList(useCanvasStore), checkWrap)
+  // (the Summary card's "Back to …" — the double-clicked problem's way back — is part of the list: it keeps it open)
+  useCloses(checks, () => closeList(useCanvasStore), checkWrap, ', [data-panel-back]')
   useCloses(help, closeHelp, helpWrap)
   const tog = (on) => ({ height: 30, padding: '0 10px', border: 0, borderRadius: 6, background: on ? '#2E4A3C' : 'transparent', color: on ? '#7BD3A4' : '#C9CEC9', fontSize: 12 })
   const ico = (on) => ({ ...tog(on), width: 28, padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 })
