@@ -20,7 +20,7 @@ export const TEXT_TYPES = {
   row:       { name: 'Row numbers', inches: 18, fs: 10 },
   doorValue: { name: 'Door chain', inches: 12, fs: 10 },
   doorBadge: { name: 'Door numbers', inches: 12, fs: 8 },
-  column:    { name: 'Column chain and bubbles', inches: 18, fs: 10.5 },
+  column:    { name: 'Columns', inches: 18, fs: 10.5 },
   building:  { name: 'Building size', inches: 24, fs: 12 },
   names:     { name: 'Zone and section names', inches: 24, fs: 11 },
   clearance: { name: 'Clearances', inches: 9, fs: 9.5 },

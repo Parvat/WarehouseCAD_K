@@ -106,7 +106,7 @@ Users forgive a plain interface. They won't forgive frustrating drawing. So, in 
 | round2: rack Levels shows "5 · Main" and applies; Elevation beside it; no bar for a bay; deleting an elevation in use asks | 1 | Done |
 | round2: one type scale in the chrome (13/600, 11/400, 12.5/400, 12.5/500, 24/600 — src/studio/type.js) | 1 | Done |
 | round2: row numbers turned along the row, one line; first / last / every 5th when they would touch; PDF prints all | 1 | Done |
-| round2: building card — flip arrow, WALL (Solid / Hollow / Hatch / Line, thickness, colour) on the plan and the PDF | 1 | Done |
+| round2: building card — flip arrow (asks first: Flip | Cancel; one undo restores all), WALL (Solid / Hollow / Hatch / Line, thickness, colour) on the plan and the PDF | 1 | Done |
 | round2: zones — one plain Zone in the Sections tool, name and two sizes on the plan, typed in place, bar of colours + delete; no kinds | 1 | Done |
 | round2: double-click any plan label to type it in place (canvas2/planEdit.js); no text or dimension options in the floating bar | 1 | Done |
 | Panel fields with no data yet: rack Line / Fill / Pallet slots / Label size, beam-rack BOM setup, lane arrows, building outside sizes and name on plan, grid lines and letters, aisle width on plan, door clear area and number on plan, zone pattern / name on plan / area, dimension text size and colour | 1 | Todo — questions for PP (panels-simple) |

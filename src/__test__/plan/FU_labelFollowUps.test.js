@@ -162,7 +162,7 @@ describe('FU — arrows, sizes, columns', () => {
     // by the field's content), each field a combobox with its arrow
     expect(TS.SIZE_OPTIONS).toEqual([6, 8, 9, 10, 12, 14, 18, 24, 36, 48, 72])
     expect([html.includes('<datalist'), html.includes('value="18"'), html.includes('role="combobox"'), html.includes('aria-label="Aisle widths text size sizes"')]).toEqual([false, true, true, true])
-    for (const t of ['Text size', 'Reset', 'Aisle widths', 'Row numbers', 'Door chain', 'Door numbers', 'Column chain and bubbles', 'Building size', 'Zone and section names', 'Clearances']) expect(html).toContain(t)
+    for (const t of ['Text size', 'Reset', 'Aisle widths', 'Row numbers', 'Door chain', 'Door numbers', 'Columns', 'Building size', 'Zone and section names', 'Clearances']) expect(html).toContain(t)
   })
 
   it('FU-panel: (labels-cad — was: an aisle\'s Label size presets) a selected aisle shows a Text size field in its card — empty: the aisle widths\' size; a plain number, inches (18 = 1 ft 6 in), picked or typed; Reset clears it; one or several aisles', () => {

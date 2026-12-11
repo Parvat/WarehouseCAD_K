@@ -383,6 +383,30 @@ export const TOOLS = {
    "size": 24,
    "body": "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\" fill=\"none\" stroke=\"#7BD3A4\" stroke-width=\"1.6\"/><rect x=\"15.5\" y=\"15\" width=\"2\" height=\"6\" fill=\"#7BD3A4\" shape-rendering=\"crispEdges\" transform=\"rotate(-45 16.5 18)\"/><rect x=\"8\" y=\"10\" width=\"5\" height=\"1\" fill=\"#7BD3A4\" shape-rendering=\"crispEdges\"/><rect x=\"10\" y=\"8\" width=\"1\" height=\"5\" fill=\"#7BD3A4\" shape-rendering=\"crispEdges\"/>"
   }
+ },
+ "View": {
+  "idle": {
+   "viewBox": "0 0 24 24",
+   "size": 24,
+   "body": "<path d=\"M2.5 12C5 7.6 8.3 5.5 12 5.5s7 2.1 9.5 6.5c-2.5 4.4-5.8 6.5-9.5 6.5S5 16.4 2.5 12z\" fill=\"#C9CEC9\"/><circle cx=\"12\" cy=\"12\" r=\"3.6\" fill=\"#1F2321\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\" fill=\"#C9CEC9\"/>"
+  },
+  "active": {
+   "viewBox": "0 0 24 24",
+   "size": 24,
+   "body": "<path d=\"M2.5 12C5 7.6 8.3 5.5 12 5.5s7 2.1 9.5 6.5c-2.5 4.4-5.8 6.5-9.5 6.5S5 16.4 2.5 12z\" fill=\"#7BD3A4\"/><circle cx=\"12\" cy=\"12\" r=\"3.6\" fill=\"#1F2321\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\" fill=\"#7BD3A4\"/>"
+  }
+ },
+ "Layers": {
+  "idle": {
+   "viewBox": "0 0 24 24",
+   "size": 24,
+   "body": "<path d=\"M12 4l9 5-9 5-9-5z\" fill=\"#C9CEC9\"/><path d=\"M3 13.9l1.6-.9L12 17.1l7.4-4.1 1.6.9-9 5z\" fill=\"#C9CEC9\"/>"
+  },
+  "active": {
+   "viewBox": "0 0 24 24",
+   "size": 24,
+   "body": "<path d=\"M12 4l9 5-9 5-9-5z\" fill=\"#7BD3A4\"/><path d=\"M3 13.9l1.6-.9L12 17.1l7.4-4.1 1.6.9-9 5z\" fill=\"#7BD3A4\"/>"
+  }
  }
 }
 export const RAIL = {

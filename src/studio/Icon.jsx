@@ -1,5 +1,4 @@
 import { TOOLS, RAIL, OBJECTS } from './iconData'
-import { EXTRA } from './iconExtra'   // (round2) View, Layers — not in the set yet
 
 /* The one icon set (STUDIO.md §9, design/studio/Icons.dc.html): box style, drawn at 24px only. The markup is copied
    from the design file by scripts/studio-icons.mjs — never redrawn here.
@@ -14,10 +13,9 @@ export function Icon({ name, kind = 'tool', active = false, size = 24, color, cu
   let d
   if (kind === 'tool') d = TOOLS[name] && (active ? TOOLS[name].active : TOOLS[name].idle)
   else if (kind === 'rail') d = RAIL[name]
-  else if (kind === 'extra') d = EXTRA[name]
   else d = OBJECTS[name]
   if (!d) return null
-  let body = (kind === 'object' || kind === 'extra') && active ? d.body.split(IDLE).join(ACTIVE) : d.body
+  let body = kind === 'object' && active ? d.body.split(IDLE).join(ACTIVE) : d.body
   if (color && !active) body = body.split(IDLE).join(color)
   if (cut) body = body.split('fill="#1F2321"').join(`style="fill:${cut}"`).split('stroke="#1F2321"').join(`style="stroke:${cut}"`)
   return (

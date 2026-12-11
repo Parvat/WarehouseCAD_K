@@ -252,7 +252,7 @@ function BottomRight() {
     <div className="st-island" data-island="bottom-right" style={{ right: 16, bottom: 'calc(20px + var(--tally-island-lift, 0px))', width: PANEL_W, height: 40, gap: 2, padding: '0 4px', justifyContent: 'space-between' }}>
       {/* View: the display switches (STUDIO.md §1) */}
       <span ref={viewWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="View" title="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={ico(view)}><Icon name="View" kind="extra" active={view} /></button>
+        <button type="button" aria-label="View" title="View" aria-haspopup="dialog" aria-expanded={view} aria-pressed={view} onClick={() => setView(o => !o)} style={ico(view)}><Icon name="View" active={view} /></button>
         {view && (
           <BarPopup label="View card" width={232}>
             {/* (dimensions C) every automatic dimension — aisles, walls to rows, flues, cross-aisles (was: Aisle labels) */}
@@ -294,7 +294,7 @@ function BottomRight() {
       </span>
       {/* Layers: each layer's show toggle and padlock (STUDIO.md §1) */}
       <span ref={layersWrap} style={{ display: 'flex' }}>
-        <button type="button" aria-label="Layers" title="Layers" aria-haspopup="dialog" aria-expanded={layers} aria-pressed={layers} onClick={() => setLayers(o => !o)} style={ico(layers)}><Icon name="Layers" kind="extra" active={layers} /></button>
+        <button type="button" aria-label="Layers" title="Layers" aria-haspopup="dialog" aria-expanded={layers} aria-pressed={layers} onClick={() => setLayers(o => !o)} style={ico(layers)}><Icon name="Layers" active={layers} /></button>
         {layers && <BarPopup label="Layers card" width={232} style={{ gap: 0 }}><LayerBody /></BarPopup>}
       </span>
       {/* Check: its check mark and the whole layout's dots (a dot opens the list of its colour) — one pressed pill */}

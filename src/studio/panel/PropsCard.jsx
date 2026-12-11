@@ -3,7 +3,8 @@
 // field writes through the app's existing write for it (the same undo step, the same refusals); a field with no data
 // behind it yet is left out (docs/FEATURES.md, panels-simple Questions). Types the mockups do not draw keep their own
 // fields (components/RightPanel/PropertiesPanel.jsx) inside the same card, with no More fold.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '../../store/useCanvasStore'
 import { P, FONT, MIXED, Card, Head, Grid, Field, Sec, Text, Box, LenBox, IntBox, WordBox, Shown, Select, ToggleRow, Seg, Btn, ColourField, LockBtn, fmtIn, readIn, boxStyle } from './parts'
@@ -407,6 +408,28 @@ export async function flipRacks(fp, { rules, mheOptions }) {
   if (S().objects.some(o => o.id === fp.id) && !S().selectedIds.includes(fp.id)) S().selectObject(fp.id, false)
   return res
 }
+/** (round2 fix, PP) The flip asks first: it regenerates the building's racks, so hand changes there are replaced.
+ *  Flip or Cancel; Esc or a click on the dimmed plan cancels. Over everything (portalled to the themed root). */
+function FlipAsk({ name, onFlip, onCancel }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onCancel() } }
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  }, [onCancel])
+  const root = document.querySelector('[data-theme]') || document.body
+  const btn = { height: 32, padding: '0 14px', borderRadius: 6, cursor: 'pointer', fontFamily: FONT, fontSize: T_FS.button, fontWeight: T_FW.button }
+  return createPortal(
+    <div data-flip-ask onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }} style={{ position: 'fixed', inset: 0, zIndex: 220, background: 'var(--overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+      <div role="alertdialog" aria-modal="true" aria-label="Flip rack direction?" style={{ width: 380, maxWidth: '100%', background: P.card, color: P.text, borderRadius: 10, padding: 16, fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 8px 30px rgba(0,0,0,.35)' }}>
+        <div style={{ fontSize: T_FS.title, fontWeight: T_FW.title }}>Flip rack direction in {name}?</div>
+        <div style={{ fontSize: T_FS.value, fontWeight: T_FW.value, color: P.muted, lineHeight: 1.45 }}>This regenerates its racks; manual changes in this building will be replaced.</div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" onClick={onCancel} style={{ ...btn, border: `1px solid ${P.border}`, background: "transparent", color: P.text }}>Cancel</button>
+          <button type="button" autoFocus onClick={onFlip} style={{ ...btn, border: 0, background: P.on, color: "#FFFFFF" }}>Flip</button>
+        </div>
+      </div>
+    </div>, root)
+}
 function BuildingTitle({ obj }) {
   const name = useCanvasStore(s => buildingName(s.objects, obj.id))
   const objects = useCanvasStore(s => s.objects)
@@ -414,13 +437,16 @@ function BuildingTitle({ obj }) {
   const run = runMost(objects, obj)
   const canFlip = !!run && regenSummary(objects, obj).racks.length > 0
   const [busy, setBusy] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const flip = async () => { setAsk(false); if (busy) return; setBusy(true); try { await flipRacks(obj, { rules, mheOptions }) } finally { setBusy(false) } }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: '100%' }}>
       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{name}</span>
+      {ask && <FlipAsk name={name} onFlip={flip} onCancel={() => setAsk(false)} />}
       {run && (
         <button type="button" aria-label="Flip racks" data-racks-run={run} disabled={!canFlip || busy}
           title={canFlip ? `Racks run ${run} — click to flip them ${run === 'vertical' ? 'horizontal' : 'vertical'}` : `Racks run ${run} (no generated racks to flip)`}
-          onClick={async () => { if (busy) return; setBusy(true); try { await flipRacks(obj, { rules, mheOptions }) } finally { setBusy(false) } }}
+          onClick={() => { if (!busy) setAsk(true) }}
           className="st-hov" style={{ flexShrink: 0, height: 20, minWidth: 18, padding: '0 2px', border: 0, borderRadius: 4, background: 'transparent', color: P.blue, fontSize: T_FS.title, fontWeight: T_FW.title, lineHeight: 1, cursor: canFlip ? 'pointer' : 'default', opacity: canFlip ? 1 : 0.5, fontFamily: FONT }}>
           {run === 'vertical' ? '⇅' : '⇄'}
         </button>

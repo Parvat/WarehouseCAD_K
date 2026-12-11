@@ -7447,7 +7447,7 @@ describe('REG — the hand check by real clicks', () => {
       await island.getByRole('button', { name: 'Text', exact: true }).click(); await L.page.waitForTimeout(200)
       expect(await clear('Text card')).toEqual(['Text card', 'up', 0, 8, true])
       const panel = L.page.getByRole('dialog', { name: 'Text card' })
-      const want = { 'Aisle widths': '18', 'Row numbers': '18', 'Door chain': '12', 'Door numbers': '12', 'Column chain and bubbles': '18', 'Building size': '24', 'Zone and section names': '24', 'Clearances': '9' }
+      const want = { 'Aisle widths': '18', 'Row numbers': '18', 'Door chain': '12', 'Door numbers': '12', 'Columns': '18', 'Building size': '24', 'Zone and section names': '24', 'Clearances': '9' }
       for (const [n, v] of Object.entries(want)) expect([n, await panel.getByRole('combobox', { name: n + ' text size' }).inputValue()]).toEqual([n, v])
       // the aisle labels drawn now (world text height, ft)
       const aisleFt = () => L.page.evaluate(() => { const st = window.Konva.stages[0], z = window.__hc.S.getState().zoom, gs = window.__hc.S.getState().gridSize || 40; st.draw(); return [...new Set(st.find(n => /^aisle:/.test(n.name())).flatMap(g => g.find('Text')).map(t => Math.round(t.fontSize() * Math.abs(t.getAbsoluteScale().y) / z / gs * 1000) / 1000))] })
@@ -15723,13 +15723,34 @@ describe('REG — the hand check by real clicks', () => {
       expect(await arrow.innerText()).toBe(run0 === 'vertical' ? '⇅' : '⇄')
       if (await arrow.isDisabled()) { expect(await arrow.getAttribute('title')).toMatch(/no generated racks/); return }
       const sig = () => L.S('return S.getState().objects.filter(o => /^rack_/.test(o.type)).map(o => [Math.round(o.x), Math.round(o.y), Math.round(o.width), o.rotation || 0].join()).sort().join(";")')
-      const s0 = await sig(), h0 = await pnHist()
-      await arrow.click()
+      // (round2 fix, PP) a hand change in the building first — a rack nudged 1″ by the arrow key — so the flip has one to replace
+      const rk0 = await L.S('const st = S.getState(), r = st.objects.find(o => /^rack_/.test(o.type) && !o.locked); return r && { id: r.id, x: r.x }')
+      await L.S('S.getState().selectObject(arg, false)', rk0.id); await wait(200)
+      await L.page.mouse.move(5, 890); await L.page.keyboard.press('ArrowRight'); await wait(300)
+      expect(await L.S('return S.getState().objects.find(o => o.id === arg).x', rk0.id)).not.toBe(rk0.x)
+      await r2Building()
+      const whole = () => L.S('const st = S.getState(); return JSON.stringify([st.objects, st.elevations, st.layers])')
+      const s0 = await sig(), h0 = await pnHist(), w0 = await whole()
+      // the arrow asks first; Cancel, Esc and a click on the dimmed plan each change nothing
+      const ask = L.page.getByRole('alertdialog', { name: 'Flip rack direction?' })
+      const bname = await L.S('return import("/src/utils/buildings.js").then(B => { const st = S.getState(); return B.buildingName(st.objects, st.selectedIds[0]) })')
+      await arrow.click(); await wait(250)
+      expect([await ask.count(), (await ask.innerText()).replace(/\s+/g, ' ').trim()]).toEqual([1, `Flip rack direction in ${bname}? This regenerates its racks; manual changes in this building will be replaced. Cancel Flip`])
+      await ask.getByRole('button', { name: 'Cancel' }).click(); await wait(250)
+      expect([await ask.count(), await whole(), await pnHist()]).toEqual([0, w0, h0])
+      await arrow.click(); await wait(250); await L.page.keyboard.press('Escape'); await wait(250)
+      expect([await ask.count(), await whole(), await pnHist(), await pnProps().count()]).toEqual([0, w0, h0, 1])
+      await arrow.click(); await wait(250); await L.page.mouse.click(8, 200); await wait(250)
+      expect([await ask.count(), await whole(), await pnHist()]).toEqual([0, w0, h0])
+      await arrow.click(); await wait(250)
+      await ask.getByRole('button', { name: 'Flip' }).click()
       const to = run0 === 'vertical' ? 'horizontal' : 'vertical'
       for (let k = 0; k < 60 && (await arrow.getAttribute('data-racks-run', { timeout: 300 }).catch(() => null)) !== to; k++) await wait(250)
       expect([await arrow.getAttribute('data-racks-run'), await arrow.innerText(), (await sig()) !== s0]).toEqual([to, to === 'vertical' ? '⇅' : '⇄', true])
-      expect(await pnHist()).toBeGreaterThan(h0)
+      expect(await pnHist()).toBe(h0 + 1)   // one undo step
+      // ONE Ctrl+Z restores everything exactly — every object (the nudged rack's hand change too), the elevations, the layers
       await pnUndo()
+      expect([await whole(), await pnHist()]).toEqual([w0, h0])
       if (!(await pnProps().count())) { const f0 = await fpOf(); await L.S('S.getState().selectObject(arg, false)', f0.id); await wait(250) }   // (its card back after Ctrl+Z)
       expect([await sig(), await pnProps().getByRole('button', { name: 'Flip racks' }).getAttribute('data-racks-run')]).toEqual([s0, run0])
     }, T)
