@@ -15,9 +15,9 @@ import { editLength } from '../utils/units'
 import { makeMeasure, fontSpec } from '../utils/textLayout'
 
 export const ZONE_DOOR_FT = 3
-export const DOOR_DIM_BLUE = '#2F6FD6'
-export const DOOR_OFFSET_GREY = '#5B615D'
-const FONT = "'Plus Jakarta Sans', sans-serif"
+import { DIM, FONT } from '../theme/style'
+export const DOOR_DIM_BLUE = DIM.color          // (style-pass; STYLE.md §4 — was #2F6FD6)
+export const DOOR_OFFSET_GREY = DIM.color       // (style-pass: a dimension, so the dimension blue — was grey #5B615D; dotted kept)
 const measure = (text, fs) => makeMeasure(fontSpec({ fontSize: fs, bold: false, fontFamily: FONT }), fs)(text)
 
 export const SIDES = ['top', 'right', 'bottom', 'left']

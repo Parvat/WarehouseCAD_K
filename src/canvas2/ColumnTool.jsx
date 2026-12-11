@@ -11,11 +11,12 @@ import { layoutColumns } from '../generate/usableCapacity'
 import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../studio/barParts'
 import { parseLengthAs, barLength, useUnits } from '../utils/units'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* The Column tool (dealer-fixes-a, round 3, item 2; utils/columnTool.js): its mode bar — "Add column", Single | Row; Row: Spacing
    and Count or Fill to wall — the hint below it, and the guides a column shows while it follows the mouse or is dragged. */
 const word = { color: B.muted, fontSize: T_FS.value, fontWeight: T_FW.value }
-const HINT = '#767C74'
+const HINT = PLAN_KEPT.color.steel
 const valueBox = { height: 26, width: 52, padding: '0 8px', borderRadius: 6, background: B.inset, fontFamily: MONO, fontSize: T_FS.value, fontWeight: T_FW.value, color: B.strong, border: 0, boxSizing: 'border-box' }
 
 export function ColumnBar() {
@@ -46,7 +47,7 @@ export function ColumnBar() {
         { value: 'row', label: 'Row', on: row, title: 'A row of columns at a spacing', onClick: () => set({ mode: 'row' }, true) },
       ]} />
       {row && (
-        <span data-row-fields style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: '1px solid #3A403C', animation: 'st-slide-in .16s ease-out' }}>
+        <span data-row-fields style={{ display: 'flex', alignItems: 'center', gap: 8, paddingLeft: 8, borderLeft: `1px solid ${PLAN_KEPT.color.barBorder}`, animation: 'st-slide-in .16s ease-out' }}>
           <span style={word}>Spacing</span>
           <input aria-label="Column spacing (ft)" className="st-field" style={{ ...valueBox, width: 72 }} value={spText ?? barLength(t.spacingFt, U)}
             onChange={e => setSpText(e.target.value)} onBlur={commitSp} onKeyDown={keys(setSpText)} />
@@ -66,9 +67,9 @@ export function ColumnBar() {
   )
 }
 
-const GUIDE = '#22A35A'          // the snap line (design/columns.png panel 1: thin, dashed, green)
+const GUIDE = PLAN_KEPT.color.okGreen          // the snap line (design/columns.png panel 1: thin, dashed, green)
 
-const Guide = ({ axis, val, from, to }) => <Line name="column-snap-guide" points={axis === 'x' ? [val, from, val, to] : [from, val, to, val]} stroke={GUIDE} strokeWidth={1} dash={[5, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+const Guide = ({ axis, val, from, to }) => <Line name="column-snap-guide" points={axis === 'x' ? [val, from, val, to] : [from, val, to, val]} stroke={GUIDE} strokeWidth={PLAN_KEPT.lw.w1} dash={[5, 4]} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
 
 /** (round 7, item 1) Inside the building only the thin dashed snap line: for the column(s) `movers` ([{ x, y }], centres), each way
  *  the one that lines up with a column (of `others`) — a dashed line from the nearest such column to it. The distances are the
@@ -103,7 +104,7 @@ export function ColumnGuides({ gridSize }) {
   if (plan) {
     return (
       <Group name="column-repeat" listening={false}>
-        {plan.copies.map((c, i) => <Rect key={i} name={c.out ? 'column-repeat-out' : 'column-repeat-ghost'} x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} fill={c.out ? 'rgba(192,57,43,.25)' : 'rgba(110,116,112,.45)'} stroke={c.out ? '#C0392B' : undefined} strokeWidth={c.out ? 2 : 0} strokeScaleEnabled={false} listening={false} />)}
+        {plan.copies.map((c, i) => <Rect key={i} name={c.out ? 'column-repeat-out' : 'column-repeat-ghost'} x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} fill={c.out ? planTint(C.error, 0.25) : planTint(PLAN_KEPT.color.columnGhost, 0.45)} stroke={c.out ? C.error : undefined} strokeWidth={c.out ? PLAN_KEPT.lw.w2 : PLAN_KEPT.lw.w0} strokeScaleEnabled={false} listening={false} />)}
         {snapGuides(objects, plan.copies, gridSize)}
       </Group>
     )
@@ -114,7 +115,7 @@ export function ColumnGuides({ gridSize }) {
   const fp = a?.row?.out ? buildingUnder(objects, cols[0].x, cols[0].y) : null, past = fp ? cols.filter(c => !inBuildingAt(fp, c.x, c.y)) : []
   return (
     <Group name="column-guides" listening={false}>
-      {past.map(c => <Rect key={'x' + c.id} name="column-past-wall" x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} stroke="#C0392B" strokeWidth={2} strokeScaleEnabled={false} listening={false} />)}
+      {past.map(c => <Rect key={'x' + c.id} name="column-past-wall" x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} stroke={C.error} strokeWidth={PLAN_KEPT.lw.w2} strokeScaleEnabled={false} listening={false} />)}
       {snapGuides(others, cols, gridSize)}
     </Group>
   )

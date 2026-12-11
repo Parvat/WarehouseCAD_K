@@ -9,9 +9,10 @@
 // marks are therefore the horizontal layout's marks with x and y swapped:
 // same arrows, same labels, same colours.
 import { isDefaultUnits, fmtLength, unitsNow } from '../utils/units'   // (units) the project's units
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-export const CLEAR_COLOR = '#0369a1'
-export const SHORT_COLOR = '#C0392B'
+export const CLEAR_COLOR = PLAN_KEPT.color.clearBlue
+export const SHORT_COLOR = C.error
 
 /** Screen-constant sizes (px), divided by zoom by the caller's `zoom`. */
 const HEAD_PX = 9, MIN_DRAW_PX = 1

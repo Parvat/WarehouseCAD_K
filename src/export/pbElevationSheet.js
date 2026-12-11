@@ -15,6 +15,7 @@ import { getRackCapacity } from '../utils/capacity'
 import { levelsResolver } from '../utils/elevations'
 import { checkNames } from '../utils/checkWords'
 import { setupFor } from '../racks/setupStore'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -60,24 +61,24 @@ const pr = (v) => String(ftInDash(v)).replace(/'/g, '′').replace(/"/g, '″')
 export function installTableSVG(ins, { x = 0, y = 0, w = 200, full = w, fs = 3.6 } = {}) {
   const rh = fs * 1.9, cw = Math.max(fs * 5, Math.min(w / (ins.cols.length + 1), fs * 9))
   const per = Math.max(1, Math.floor(full / cw + 1e-6) - 1), blocks = Math.max(1, Math.ceil(ins.cols.length / per))   // the lines a block holds
-  const out = [`<text x="${x}" y="${y + fs}" font-size="${fs * 1.1}" font-weight="700" font-family="Arial, sans-serif" fill="#111">INSTALL HEIGHTS · top of beam from floor</text>`]
+  const out = [`<text x="${x}" y="${y + fs}" font-size="${fs * 1.1}" font-weight="${PLAN_KEPT.weight.bold}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">INSTALL HEIGHTS · top of beam from floor</text>`]
   let yy = y + fs * 2.6
   for (let b = 0; b < blocks; b++) {
   const from = b * per, cols = ['Level', ...ins.cols.slice(from, from + per).map(c => c.label)]
   if (b) yy += rh * 1.4
-  out.push(`<g data-install-block="${b + 1}">` + cols.map((c, i) => `<text x="${x + i * cw + (i ? cw - 2 : 0)}" y="${yy}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="${i ? 'end' : 'start'}" fill="#555">${esc(c)}</text>`).join(''))
-  out.push(`<line x1="${x}" y1="${yy + fs * 0.5}" x2="${x + cols.length * cw}" y2="${yy + fs * 0.5}" stroke="#999" stroke-width="0.2"/>`)
+  out.push(`<g data-install-block="${b + 1}">` + cols.map((c, i) => `<text x="${x + i * cw + (i ? cw - 2 : 0)}" y="${yy}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="${i ? 'end' : 'start'}" fill="${PLAN_KEPT.color.print555}">${esc(c)}</text>`).join(''))
+  out.push(`<line x1="${x}" y1="${yy + fs * 0.5}" x2="${x + cols.length * cw}" y2="${yy + fs * 0.5}" stroke="${PLAN_KEPT.color.print999}" stroke-width="${PLAN_KEPT.lw.w0_2}"/>`)
   for (const r of [...ins.rows].reverse()) {
     yy += rh
-    out.push(`<text x="${x}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" fill="#111">${r.k + 1}</text>`)
-    r.cells.slice(from, from + per).forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="#111"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
+    out.push(`<text x="${x}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">${r.k + 1}</text>`)
+    r.cells.slice(from, from + per).forEach((c, i) => out.push(`<text x="${x + (i + 2) * cw - 2}" y="${yy}" font-size="${fs}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print111}"${c.typed ? ' font-weight="700" data-typed="1"' : ''}>${esc(pbInch(c.value))}</text>`))
   }
   out.push('</g>')
   }
   yy += rh * 0.9
-  out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">A = front post. Each column is one upright line; the installer hangs that level&apos;s beam in that hole.</text>`)
+  out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print555}">A = front post. Each column is one upright line; the installer hangs that level&apos;s beam in that hole.</text>`)
   yy += rh * 0.8
-  out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="#555">${esc(pbInstallNote(ins))}</text>`)
+  out.push(`<text x="${x}" y="${yy}" font-size="${fs * 0.85}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print555}">${esc(pbInstallNote(ins))}</text>`)
   return { svg: `<g data-pb-install-table>${out.join('')}</g>`, h: yy - y + fs, blocks }
 }
 
@@ -103,13 +104,13 @@ export function buildPbElevationSheets(objects, { title = 'Untitled Layout', ele
     const table = installTableSVG(ins, { x: 0, y: fs * 2 + base.h * k0 + fs * 6, w: boxMm.w * 0.6, full: boxMm.w, fs: fs * 0.85 })
     const svgParts =
       `<g transform="translate(${x} ${y})" data-pb-elevation-sheet="${esc(g.tags.join(','))}">` +
-      `<text x="0" y="${fs}" font-size="${fs * 1.15}" font-weight="700" font-family="Arial, sans-serif" fill="#111">${esc(label)}</text>` +
-      `<text x="${boxMm.w}" y="${fs}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${esc(sub)} · ${g.racks.length} rack${g.racks.length === 1 ? '' : 's'}</text>` +
+      `<text x="0" y="${fs}" font-size="${fs * 1.15}" font-weight="${PLAN_KEPT.weight.bold}" font-family="Arial, sans-serif" fill="${PLAN_KEPT.color.print111}">${esc(label)}</text>` +
+      `<text x="${boxMm.w}" y="${fs}" font-size="${fs * 0.9}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print444}">${esc(sub)} · ${g.racks.length} rack${g.racks.length === 1 ? '' : 's'}</text>` +
       `<g transform="translate(0 ${fs * 2}) scale(${k0})" data-pb-elev-drawing>${d.items.map(itemSVG).join('')}</g>` +
-      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 3}" font-size="${fs * 1.7}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.6" fill="#222">PUSH-BACK ELEVATION</text>` +
-      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 4.6}" font-size="${fs * 1.05}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.3" fill="#222" data-pb-scale>SCALE: ${esc(sc.label)}</text>${table.svg}</g>`
-    const header = `<text x="${paperW - margin}" y="${margin + 9}" font-size="4.5" font-family="Arial, sans-serif" text-anchor="end" fill="#444">${esc(title)} · sheet ${first + p}</text>`
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="#fff"/>${header}${svgParts}<rect x="2" y="2" width="${paperW - 4}" height="${paperH - 4}" fill="none" stroke="#111" stroke-width="0.4"/></svg>`
+      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 3}" font-size="${fs * 1.7}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.6" fill="${PLAN_KEPT.color.print222}">PUSH-BACK ELEVATION</text>` +
+      `<text x="${boxMm.w / 2}" y="${fs * 2 + base.h * k0 + fs * 4.6}" font-size="${fs * 1.05}" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.3" fill="${PLAN_KEPT.color.print222}" data-pb-scale>SCALE: ${esc(sc.label)}</text>${table.svg}</g>`
+    const header = `<text x="${paperW - margin}" y="${margin + 9}" font-size="${PLAN_KEPT.fs.f4_5}" font-family="Arial, sans-serif" text-anchor="end" fill="${PLAN_KEPT.color.print444}">${esc(title)} · sheet ${first + p}</text>`
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paperW}mm" height="${paperH}mm" viewBox="0 0 ${paperW} ${paperH}"><rect width="${paperW}" height="${paperH}" fill="${C.white}"/>${header}${svgParts}<rect x="2" y="2" width="${paperW - 4}" height="${paperH - 4}" fill="none" stroke="${PLAN_KEPT.color.print111}" stroke-width="${PLAN_KEPT.lw.w0_4}"/></svg>`
     return { svg, paperW, paperH, scale: sc.label, tags: g.tags }
   })
 }

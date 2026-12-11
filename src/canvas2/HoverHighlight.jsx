@@ -6,11 +6,12 @@ import { outlineBounds, spin } from './shapes'
 import { bayRectForIndex } from '../render/bayGeom'
 import { useLiveObjects } from './live'
 import { withOverhang } from '../racks/pbOverhang'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* Hover highlights exactly what a click would select (STUDIO.md §7a; hoverTarget.js decides what): a thin dashed
    outline round the building, the row (its section), the bay (one half, or both in a pair's flue), the one column or
    the object under the pointer. Pure paint, never listening. */
-const line = { stroke: SELECT_BLUE, strokeWidth: 1, dash: [4, 3], opacity: 0.85, strokeScaleEnabled: false, perfectDrawEnabled: false, listening: false }
+const line = { stroke: SELECT_BLUE, strokeWidth: PLAN_KEPT.lw.w1, dash: [4, 3], opacity: 0.85, strokeScaleEnabled: false, perfectDrawEnabled: false, listening: false }
 
 export function HoverHighlight() {
   const target = useHoverTarget(s => s.target)

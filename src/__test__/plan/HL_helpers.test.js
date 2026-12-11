@@ -16,6 +16,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { R } from './fixtures'
+import { PLAN_KEPT } from '../../theme/style'
 
 globalThis.document = globalThis.document || { getElementById: () => null }
 const read = (p) => readFileSync(new URL('../../' + p, import.meta.url), 'utf8').split('\r\n').join('\n')
@@ -109,8 +110,10 @@ describe.each(['horizontal', 'vertical'])('HL — %s', (orientation) => {
 describe('HL — drawn', () => {
   it('HL-drawn: a racking area is drawn faintly as the Fill box in the mockup (fill #7BD3A4 6%, edge #2E7D5B 1.5 dashed 6 4) and picked on its edge only; the scene skips no object but the elevation types, a helper Ctrl+A never takes', async () => {
     const sh = read('canvas2/shapes.jsx'), area = sh.slice(sh.indexOf('function RackingAreaShapeView'), sh.indexOf('export const RackingAreaShape') > 0 ? sh.indexOf('/** A zone:') : undefined)
-    expect(area).toMatch(/fill="#7BD3A4" opacity=\{0\.06\} perfectDrawEnabled=\{false\} listening=\{false\}/)
-    expect(area).toMatch(/stroke="#2E7D5B" strokeWidth=\{1\.5\}\s+dash=\{\[6, 4\]\} strokeScaleEnabled=\{false\}/)
+    // (style-pass — was: the literals "#7BD3A4" / "#2E7D5B" / {1.5} in the file) the same values, from theme/style.js PLAN_KEPT
+    expect(area).toMatch(/fill=\{PLAN_KEPT\.color\.mint\} opacity=\{0\.06\} perfectDrawEnabled=\{false\} listening=\{false\}/)
+    expect(area).toMatch(/stroke=\{PLAN_KEPT\.color\.pine\} strokeWidth=\{PLAN_KEPT\.lw\.w1_5\}\s+dash=\{\[6, 4\]\} strokeScaleEnabled=\{false\}/)
+    expect([PLAN_KEPT.color.mint, PLAN_KEPT.color.pine, PLAN_KEPT.lw.w1_5]).toEqual(['#7BD3A4', '#2E7D5B', 1.5])
     expect(read('../design/studio/Studio.dc.html')).toMatch(/fill="#7BD3A4" fill-opacity="\.06" stroke="#2E7D5B" stroke-width="1\.5" stroke-dasharray="6 4"/)
     expect(read('canvas2/hitTest.js')).toMatch(/if \(obj\.type === 'racking_area'\) \{/)            // picked on its outline
     // every object the scene does not draw is a helper Ctrl+A never takes

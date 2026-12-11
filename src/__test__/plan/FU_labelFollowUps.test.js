@@ -203,7 +203,7 @@ describe('FU — arrows, sizes, columns', () => {
     const res = checkColumns({ racks: rk, columns: layoutColumns(objs, GS), profile: MHE_PROFILES.reach, gridSize: GS })
     const c = res.rackConflicts.find(q => q.bayIndex != null && q.positionIndices.length)
     const marks = blockedFaceOps(c, rk.find(r => r.id === c.rackId), GS, labelScale('medium', GS))
-    expect(marks.every(m => m.stroke === '#C0392B')).toBe(true)
+    expect(marks.every(m => m.stroke === '#D64545')).toBe(true)
     const canvas = readFileSync('src/canvas2/Canvas2.jsx', 'utf8')
     expect(canvas.indexOf('<Scene listening part="body" />')).toBeGreaterThan(0)
     expect(canvas.indexOf('<Scene listening part="body" />')).toBeLessThan(canvas.indexOf('<Overlays part="marks"'))

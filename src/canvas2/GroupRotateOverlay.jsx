@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { RotateGrip } from './ResizeHandlesOverlay'
 import { Group, Rect } from 'react-konva'
 import { computeGroupOutline } from './groupRotate'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* ── Group rotate chrome — pure paint, no Konva input ────────────────────────
    CanvasUI.jsx's GroupOutline ported, same colours/dash/sizes — but NOT its
@@ -48,14 +49,14 @@ function GroupRotateOverlayView({ objects, zoom, allObjects = objects }) {
       <Rect
         x={minX - pad - 3 / zoom} y={minY - pad - 3 / zoom}
         width={maxX - minX + pad * 2 + 6 / zoom} height={maxY - minY + pad * 2 + 6 / zoom}
-        stroke="#c084fc" strokeWidth={5} opacity={0.2}
+        stroke={PLAN_KEPT.color.violet400} strokeWidth={PLAN_KEPT.lw.w5} opacity={0.2}
         cornerRadius={4 / zoom} strokeScaleEnabled={false} perfectDrawEnabled={false}
         shadowForStrokeEnabled={false} listening={false}
       />
       <Rect
         x={minX - pad} y={minY - pad}
         width={maxX - minX + pad * 2} height={maxY - minY + pad * 2}
-        stroke="#c084fc" strokeWidth={2.5} dash={[8, 4]}
+        stroke={PLAN_KEPT.color.violet400} strokeWidth={PLAN_KEPT.lw.w2_5} dash={[8, 4]}
         cornerRadius={3 / zoom} strokeScaleEnabled={false} perfectDrawEnabled={false}
         shadowForStrokeEnabled={false} listening={false}
       />

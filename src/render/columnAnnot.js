@@ -14,7 +14,8 @@ import { ftIn } from '../utils/bom'
 import { DIM_INK } from './buildingDims'
 import { dimChain } from './dimChain'
 
-export const ANNOT = { line: '#9AA29C', ink: DIM_INK, bubble: '#2B2F2C', bubbleFill: '#FFFFFF' }
+import { C, PLAN_KEPT } from '../theme/style'
+export const ANNOT = { line: PLAN_KEPT.color.gridline, ink: DIM_INK, bubble: PLAN_KEPT.color.bubble, bubbleFill: C.white }
 
 /** The annotation of grid `cg` → { lines: [{ x1, y1, x2, y2 }], bubbles: [{ x, y, r, fs, text, axis, i (the gridline it names) }], chain: [{ segs:
  *  [[x1, y1, x2, y2] …] (the chain either side of the value's break — or, a value too long for its bay, the whole bay and
@@ -49,8 +50,10 @@ export function columnAnnot(cg, objects, gridSize = 40, lz = 1, clear = null) {
   const side = (stops, axis, at) => {
     const c = dimChain(stops.slice(1).map((b, i) => ({ lo: stops[i], hi: b, text: words(b - stops[i]), style: '600' })), { axis, at, out: -1, u, ink: DIM_INK })
     for (const it of c.items) {
-      const lns = it.ops.filter(o => o.op === 'line').map(o => o.points)
-      chain.push({ segs: lns, ticks: [], text: it.hidden ? '' : it.stop.text, tw: tw(it.stop.text), tx: it.box.x + it.box.w / 2, ty: it.box.y + it.box.h / 2, axis, lo: it.stop.lo, hi: it.stop.hi, out: it.out })
+      // (style-pass) its ticks apart: the canvas draws them as 45° slashes at a screen size (canvas2/dimDraw.jsx)
+      const lns = it.ops.filter(o => o.op === 'line' && o.name !== 'dim-tick').map(o => o.points)
+      const tks = it.ops.filter(o => o.name === 'dim-tick').map(o => o.points)
+      chain.push({ segs: lns, ticks: tks, text: it.hidden ? '' : it.stop.text, tw: tw(it.stop.text), tx: it.box.x + it.box.w / 2, ty: it.box.y + it.box.h / 2, axis, lo: it.stop.lo, hi: it.stop.hi, out: it.out })
     }
     return c.hidden ? 0 : c.reach
   }

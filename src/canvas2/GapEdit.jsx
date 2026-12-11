@@ -17,6 +17,8 @@ import { rackFootprint } from '../generate/rackFootprint'
 import { rackName } from '../utils/gapType'
 import { DIM_BLUE, DIM_RED } from '../render/labelOps'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { dimEditBox, DIM_EDIT_H, DIM_EDIT_PX } from './dimEditStyle'   // (style-pass; STYLE.md §4)
 
 /** The gap being typed: a spot (gapSpots.js) or null; `plan`: what Enter would do now (planGapType), for the marks. */
 export const useGapEdit = create(() => ({ edit: null, plan: null }))
@@ -80,23 +82,22 @@ export function GapEdit() {
     }
   }
   const b = edit.box, px = Math.max(12, b.h * view.zoom * 0.62)
-  const w = Math.max(96, text.length * px * 0.62 + 24), h = px * 1.5 + 6
+  const w = Math.max(96, text.length * DIM_EDIT_PX * 0.62 + 24), h = DIM_EDIT_H
   const cx = (b.x + b.w / 2) * view.zoom + view.panX, cy = (b.y + b.h / 2) * view.zoom + view.panY
   const bad = plan && !plan.ok
   const seg = (m, label) => (
     <button type="button" aria-pressed={mode === m} onMouseDown={e => e.preventDefault()} onClick={() => setGapMove(m)}
-      style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: mode === m ? '#2C5E46' : 'transparent', color: mode === m ? '#EAF5EE' : '#C9CEC9' }}>{label}</button>
+      style={{ height: 24, padding: '0 10px', border: 0, borderRadius: 6, fontSize: T_FS.value, fontWeight: T_FW.value, cursor: 'pointer', background: mode === m ? PLAN_KEPT.color.editOn : 'transparent', color: mode === m ? PLAN_KEPT.color.editOnBg : PLAN_KEPT.color.editBorder }}>{label}</button>
   )
   return (
     <div data-gap-edit style={{ position: 'absolute', zIndex: 146, left: cx - w / 2, top: cy - h / 2, width: w }}>
       <input ref={ref} aria-label="Gap (ft)" value={text} onChange={e => setText(e.target.value)} onKeyDown={onKey}
         onBlur={(e) => { if (e.relatedTarget && e.currentTarget.parentElement.contains(e.relatedTarget)) return; closeGapEdit() }}
-        style={{ width: w, height: h, boxSizing: 'border-box', padding: '0 6px', border: '1px solid ' + (bad ? DIM_RED : DIM_BLUE), borderRadius: 4, outline: 'none',
-          background: '#FFFFFF', color: '#1B1F1C', textAlign: 'center', fontFamily: FONT, fontWeight: 700, fontSize: px }} />
-      {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: '#FFFFFF', border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
+        data-dim-edit="" style={{ width: w, height: h, ...dimEditBox(bad) }} />
+      {bad && <div role="alert" data-gap-error style={{ marginTop: 4, padding: '3px 8px', borderRadius: 6, background: C.white, border: '1px solid ' + DIM_RED, color: DIM_RED, fontSize: T_FS.value, fontWeight: T_FW.value, whiteSpace: 'nowrap', width: 'max-content' }}>{plan.error}</div>}
       {edit.kind !== 'flue' && edit.kind !== 'wall-hi' && edit.kind !== 'user' && (
-        <div role="group" aria-label="Move rows" data-gap-move style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 8, background: '#1F2421', width: 'max-content' }}>
-          <span style={{ padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: '#8E968F' }}>Move</span>
+        <div role="group" aria-label="Move rows" data-gap-move style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: 8, background: PLAN_KEPT.color.editBg, width: 'max-content' }}>
+          <span style={{ padding: '0 8px', fontSize: T_FS.value, fontWeight: T_FW.value, color: PLAN_KEPT.color.editMuted }}>Move</span>
           {seg('after', 'All after')}{seg('row', 'This row')}
         </div>
       )}
@@ -124,11 +125,11 @@ export function GapEditMarks() {
   const names = plan.ids.map(id => rackName(objects, id, gs, T)).filter((v, i, a) => a.indexOf(v) === i)
   return (
     <Group name="gap-edit-marks" listening={false}>
-      {fps.map((f, i) => <Rect key={i} name="gap-move-outline" x={f.x} y={f.y} width={f.w} height={f.h} stroke={clr} strokeWidth={2} strokeScaleEnabled={false} listening={false} />)}
-      <Line name="gap-move-arrow" points={pts} stroke={clr} strokeWidth={1.5} strokeScaleEnabled={false} listening={false} />
+      {fps.map((f, i) => <Rect key={i} name="gap-move-outline" x={f.x} y={f.y} width={f.w} height={f.h} stroke={clr} strokeWidth={PLAN_KEPT.lw.w2} strokeScaleEnabled={false} listening={false} />)}
+      <Line name="gap-move-arrow" points={pts} stroke={clr} strokeWidth={PLAN_KEPT.lw.w1_5} strokeScaleEnabled={false} listening={false} />
       <Line points={horiz ? [pts[2] - fs * 0.5, pts[3] - Math.sign(pts[3] - pts[1]) * fs * 0.8, pts[2], pts[3], pts[2] + fs * 0.5, pts[3] - Math.sign(pts[3] - pts[1]) * fs * 0.8]
         : [pts[2] - Math.sign(pts[2] - pts[0]) * fs * 0.8, pts[3] - fs * 0.5, pts[2], pts[3], pts[2] - Math.sign(pts[2] - pts[0]) * fs * 0.8, pts[3] + fs * 0.5]}
-        stroke={clr} strokeWidth={1.5} strokeScaleEnabled={false} listening={false} />
+        stroke={clr} strokeWidth={PLAN_KEPT.lw.w1_5} strokeScaleEnabled={false} listening={false} />
       <Text name="gap-move-note" text={`${names.join(', ')} ${ok ? 'move' : '— can\'t move'}`} x={horiz ? ax + fs * 0.8 : ax + L + fs} y={horiz ? ay + L / 2 - fs / 2 : ay - fs / 2}
         fontSize={fs} fontFamily={FONT} fill={clr} listening={false} />
     </Group>

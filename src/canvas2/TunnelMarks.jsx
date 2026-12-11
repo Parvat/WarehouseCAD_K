@@ -5,8 +5,9 @@ import { Group, Rect, Shape, Text } from 'react-konva'
 import { useCanvasStore } from '../store/useCanvasStore'
 import { tunnelsNow, useTunnelPick, pickedTunnel, tunnelPitch } from '../utils/tunnel'
 import { useView, useLiveObjects } from './live'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const SELECT = '#2E7D5B', HATCH = '#8A7A55'
+const SELECT = PLAN_KEPT.color.pine, HATCH = PLAN_KEPT.color.tunnelTag
 
 export function TunnelMarks() {
   const objects = useLiveObjects(), gs = useCanvasStore(s => s.gridSize) || 40
@@ -26,7 +27,7 @@ export function TunnelMarks() {
               sceneFunc={(ctx, shape) => {
                 const w = shape.width(), h = shape.height()
                 ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip()
-                ctx.fillStyle = 'rgba(244,243,239,0.75)'; ctx.fillRect(0, 0, w, h)
+                ctx.fillStyle = planTint(C.canvas, 0.75); ctx.fillRect(0, 0, w, h)
                 ctx.beginPath()
                 for (let k = 0; k < w + h; k += step) { ctx.moveTo(k, 0); ctx.lineTo(k - h, h) }
                 ctx.strokeStyle = HATCH; ctx.lineWidth = 1 / zoom; ctx.stroke()
@@ -38,8 +39,8 @@ export function TunnelMarks() {
             const mid = t.segs[Math.floor(t.segs.length / 2)], r = rectOf(t, mid), text = 'TUNNEL', lw = text.length * fs * 0.62 + 6 / zoom, lh = fs + 4 / zoom
             return (
               <Group x={r.x + r.w / 2 - lw / 2} y={r.y + r.h / 2 - lh / 2} listening={false}>
-                <Rect width={lw} height={lh} fill="#FFFFFF" stroke={HATCH} strokeWidth={1 / zoom} cornerRadius={2 / zoom} listening={false} />
-                <Text name="tunnel-label" text={text} width={lw} height={lh} align="center" verticalAlign="middle" fontSize={fs} fontStyle="bold"
+                <Rect width={lw} height={lh} fill={C.white} stroke={HATCH} strokeWidth={PLAN_KEPT.lw.w1 / zoom} cornerRadius={2 / zoom} listening={false} />
+                <Text name="tunnel-label" text={text} width={lw} height={lh} align="center" verticalAlign="middle" fontSize={fs} fontStyle={PLAN_KEPT.weight.boldWord}
                   fontFamily="JetBrains Mono, monospace" fill={HATCH} listening={false} />
               </Group>
             )
@@ -47,7 +48,7 @@ export function TunnelMarks() {
         </Group>
       ))}
       {picked && picked.segs.map((s, i) => { const r = rectOf(picked, s, drag ? drag.d * tunnelPitch(picked, gs) : 0); return (
-        <Rect key={'p' + i} name="tunnel-sel" x={r.x} y={r.y} width={r.w} height={r.h} fill="rgba(46,125,91,0.12)" stroke={SELECT} strokeWidth={1.5}
+        <Rect key={'p' + i} name="tunnel-sel" x={r.x} y={r.y} width={r.w} height={r.h} fill={planTint(PLAN_KEPT.color.pine, 0.12)} stroke={SELECT} strokeWidth={PLAN_KEPT.lw.w1_5}
           strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
       ) })}
     </Group>

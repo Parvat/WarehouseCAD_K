@@ -1,4 +1,6 @@
 import { Group, Line, Rect, Text } from 'react-konva'
+import { DimLine, DimTick, DimExt, DimBacking } from './dimDraw'
+import { DIM, PLAN_TEXT_MIN } from '../theme/style'
 
 /* Paints a label op list (render/labelOps.js) with Konva. Everything is in
    world units and scales with the stage like any drawn object — no stroke is
@@ -22,6 +24,13 @@ export function LabelOps({ ops, name, fit: useFit = true, cover = false }) {
   const out = []
   for (let i = 0; i < ops.length; i++) {
     const o = ops[i]
+    if (o.op === 'line' && o.dim) {
+      /* (style-pass; STYLE.md §4) a dimension's line, ticks and extension lines at their screen sizes (dimDraw.jsx) */
+      if (o.name === 'dim-tick') out.push(<DimTick key={i} x={(o.points[0] + o.points[2]) / 2} y={(o.points[1] + o.points[3]) / 2} dir={o.dir} stroke={o.stroke} opacity={o.opacity ?? 1} />)
+      else if (o.name === 'dim-ext' && o.from) out.push(<DimExt key={i} from={o.from} to={o.to} stroke={o.stroke} opacity={o.opacity ?? 1} />)
+      else out.push(<DimLine key={i} name={o.name} points={o.points} stroke={o.stroke} bold={!!(o.bold || o.drag)} dash={o.dash} opacity={o.opacity ?? 1} />)
+      continue
+    }
     if (o.op === 'line') {
       out.push(<Line key={i} name={o.name} points={o.points} stroke={o.stroke} strokeWidth={o.strokeWidth} dash={o.dash} opacity={o.opacity ?? 1}
         perfectDrawEnabled={false} listening={false} />)
@@ -46,9 +55,16 @@ export function LabelOps({ ops, name, fit: useFit = true, cover = false }) {
       fs: txt.fontSize, at, box: { w: (pill ? o : txt).w, h: (pill ? o : txt).h },
       fit: fit ? (fit.alongX ? { w: fit.len } : { h: fit.len }) : undefined,
       ...(cover ? { cover: true } : null),
+      /* (style-pass; STYLE.md §5) never smaller on screen than its minimum: a dimension's value 12, any other label 11 */
+      floor: txt.dim ? PLAN_TEXT_MIN.dimension : PLAN_TEXT_MIN.other,
+      ...(txt.onLine ? { onLine: txt.onLine } : null),
     }
+    const dimText = !!txt.dim
+    const tw = dimText ? String(txt.text).length * txt.fontSize * 0.62 : 0
     out.push(
       <Group key={i} minLabel={minLabel} listening={false}>
+        {/* (style-pass; STYLE.md §4) a dimension's value: on a white backing, 4 px each side */}
+        {dimText && !txt.turned && <DimBacking cx={at.x} cy={at.y} tw={tw} fs={txt.fontSize} />}
         {pill && (
           // a pill (pillOps: its rect, then its text in the same box) is named, so the selection bar keeps off it
           <Rect name="label-pill" x={o.x} y={o.y} width={o.w} height={o.h} fill={o.fill} stroke={o.stroke} strokeWidth={o.strokeWidth}
@@ -56,7 +72,7 @@ export function LabelOps({ ops, name, fit: useFit = true, cover = false }) {
             perfectDrawEnabled={false} shadowForStrokeEnabled={false} listening={false} />
         )}
         <Text x={txt.x} y={txt.turned ? txt.y + txt.h : txt.y} width={txt.turned ? txt.h : txt.w} height={txt.turned ? txt.w : txt.h} rotation={txt.turned ? -90 : 0} text={txt.text} align="center" verticalAlign="middle"
-          fontSize={txt.fontSize} fontFamily={txt.fontFamily} fontStyle={txt.fontStyle} fill={txt.fill} listening={false} />
+          fontSize={txt.fontSize} fontFamily={txt.fontFamily} fontStyle={dimText ? (txt.drag ? String(DIM.drag.weight) : String(DIM.text.weight)) : txt.fontStyle} fill={txt.fill} listening={false} />
       </Group>,
     )
     if (pill) i++

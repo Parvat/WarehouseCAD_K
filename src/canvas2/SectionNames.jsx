@@ -32,9 +32,10 @@ import { placeRowLabels, ROW_LABEL_PX } from './RackLineLabels'
 import { worldBoundsOf } from './hitTest'
 import { lineNamer } from '../utils/lineNames'
 import { textLz } from '../utils/textSizes'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* the zone size tag's pill (ZoneEdit.jsx ZoneSizeLabel → DimensionLabels.jsx LabelPill); the text white */
-const TAG = { px: 11, bg: '#0a0d16', fg: '#F2F4F1', opacity: 0.85, padX: 4, radius: 2, font: 'JetBrains Mono, monospace' }
+const TAG = { px: 11, bg: PLAN_KEPT.color.night, fg: PLAN_KEPT.color.paper, opacity: 0.85, padX: 4, radius: 2, font: 'JetBrains Mono, monospace' }
 /* how far in from the edge the tag's near side sits (screen px): as the zone size tag sits under its top edge — clear of
    the selected section's edge handles, which take a press first */
 const INSET_PX = TAG.px * 1.4 - (TAG.px * 1.5) / 2

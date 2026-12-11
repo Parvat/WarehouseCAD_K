@@ -17,17 +17,18 @@
 import { SELECT_BLUE } from '../theme/tokens'
 import { getObjectBounds, getHandlePositions, HANDLES, getFpWallSegments, ANNOT_LINE_TYPES, ANNOT_RECT_TYPES } from '../utils/canvas'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* The overlay palette, lifted verbatim from CanvasUI so the ported handles are
    the same blue and the same ink. Canvas drawing colours stay literal by
    design — CLAUDE.md keeps them out of the theme system. */
 export const OVERLAY = {
   edge:    SELECT_BLUE, // selection box + handle outline (theme/tokens.js)
-  handle:  '#0e1420',   // handle fill
-  accent:  '#f0b429',   // rotate handle + active wall dimension
-  rotateBg:'#16181d',
-  dimBg:   '#0a0d16',
-  conflict:'#C0392B',
+  handle:  PLAN_KEPT.color.handleDark,   // handle fill
+  accent:  PLAN_KEPT.color.measureAmber,   // rotate handle + active wall dimension
+  rotateBg:PLAN_KEPT.color.rotateBg,
+  dimBg:   PLAN_KEPT.color.night,
+  conflict:C.error,
 }
 
 export const FP_TYPES = new Set(
@@ -86,7 +87,7 @@ export function handleLayout(obj, zoom, { isFp = false } = {}) {
   if (isFp || FP_TYPES.has(obj.type)) {
     return {
       kind: 'fp',
-      rotate: rotateLayout(b, zoom, { dist: 56, lineWidth: 1.2, opacity: 0.7 }),
+      rotate: rotateLayout(b, zoom, { dist: 56, lineWidth: PLAN_KEPT.lw.w1_2, opacity: 0.7 }),
     }
   }
 
@@ -116,14 +117,14 @@ export function handleLayout(obj, zoom, { isFp = false } = {}) {
     box: obj.type === 'aisle' ? null : {
       x: b.x - 6, y: b.y - 6, w: b.width + 12, h: b.height + 12,
       stroke: OVERLAY.edge,
-      strokeWidth: 1.2 / zoom,
+      strokeWidth: PLAN_KEPT.lw.w1_2 / zoom,
       dash: [5 / zoom, 3 / zoom],
       cornerRadius: 2 / zoom,
       opacity: ANNOT_RECT_TYPES.has(obj.type) ? 0.5 : 1,
     },
     handles: keys.map(h => pos[h] && { key: h, x: pos[h].x, y: pos[h].y }).filter(Boolean),
     rotate: showsRotateHandle(obj)
-      ? rotateLayout(b, zoom, { dist: 70, lineWidth: 1.5, opacity: 0.8 })
+      ? rotateLayout(b, zoom, { dist: 70, lineWidth: PLAN_KEPT.lw.w1_5, opacity: 0.8 })
       : null,
   }
 }
@@ -136,8 +137,8 @@ function rotateLayout(b, zoom, { dist, lineWidth, opacity }) {
     r: 8 / zoom,
     lineFromY: b.y - 6 / zoom,
     lineWidth: lineWidth / zoom,
-    strokeWidth: 1.8 / zoom,
-    fontSize: 10 / zoom,
+    strokeWidth: PLAN_KEPT.lw.w1_8 / zoom,
+    fontSize: PLAN_KEPT.fs.f10 / zoom,
     opacity,
   }
 }
@@ -207,7 +208,7 @@ export function wallDims(obj, { zoom = 1, gridSize = 40, activeWallIdx = null } 
         fontSize: fs,
         radius: 2 / zoom,
       },
-      lineWidth: 1 / zoom,
+      lineWidth: PLAN_KEPT.lw.w1 / zoom,
     }
   })
 }
@@ -256,7 +257,7 @@ export function aisleDim(aisle, objects, { zoom = 1, gridSize = 40 } = {}) {
     pill: { w: text.length * fs * 0.62 + 12 / zoom, h: fs * 2, fontSize: fs, radius: 3 / zoom },
     arrow: 6 / zoom,
     pad: 3 / zoom,
-    lineWidth: 1.5 / zoom,
+    lineWidth: PLAN_KEPT.lw.w1_5 / zoom,
   }
 }
 

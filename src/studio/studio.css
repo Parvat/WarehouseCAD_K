@@ -164,3 +164,7 @@ fieldset[data-locked] :is(input, select, textarea, button) { cursor:default !imp
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:0s !important; animation-delay:0s !important; transition-duration:0s !important; }
 }
+
+/* (style-pass, design/STYLE.md §4) an on-plan edit box shows its own focus — the 1.5 px dimension-blue border of
+   canvas2/dimEditStyle.js — so the global 2 px ring does not paint over it */
+input[data-dim-edit]:focus, input[data-dim-edit]:focus-visible { outline: none !important; }

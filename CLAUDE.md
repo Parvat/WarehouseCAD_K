@@ -40,10 +40,13 @@ the differences, and attach both images (side by side) in the final reply.
 7. **Impact check before any layout-rule change** (placement, cutting, splitting, minimums, clearances): first apply it to
    the 4 fixtures plus a small building, a short-row case and an L-shaped building, in both orientations, and report a
    before/after table (racks, bays, positions removed or moved per case). Build it only after the user approves the table.
-8. **The CAD text model (labels-cad — replaces every earlier label rule).** Every canvas label has a **real-world text
-   height in drawing units** and scales with the drawing exactly like geometry: **no 11 px floor, no hiding, no growing,
-   no range grouping, no leaders added on zoom.** A label's position is fixed in drawing units, so the plan looks the same
-   at every zoom, only bigger or smaller. One height per label type (`utils/textSizes.js` — the project's, saved with it):
+8. **The CAD text model (labels-cad; style-pass — design/STYLE.md §5 replaces "no 11 px floor").** Every canvas label has a
+   **real-world text height in drawing units** and a **position fixed in drawing units**. Zoomed in it is drawn at that real
+   size; zoomed out it never goes below its **on-screen minimum** — zone names 13 px, sizes and dimensions 12 px, row numbers
+   11 px, door numbers 11 px, other labels 11 px (`theme/style.js` PLAN_TEXT_MIN): on screen max(real × zoom, minimum),
+   grown about its place (a row number keeps its near end 6 px past the row end). No maximum yet (a question for PP). A
+   dimension value too long for its line at the size drawn sits above the line, never at its end. The PDF always prints the
+   real size. No range grouping; the one hiding is the row-number thinning below. One height per label type (`utils/textSizes.js` — the project's, saved with it):
    aisle widths 1′-6″, row numbers 1′-6″, door chain values 1′, door badges 1′, column chain and bubbles 1′-6″, building
    size 2′, zone and section names 2′, clearances 9″. Each layout runs ONCE at those real sizes so nothing overlaps; a value
    that does not fit its segment sits just outside it at a fixed drawing offset (a short leader in drawing units), the same
@@ -56,18 +59,19 @@ the differences, and attach both images (side by side) in the final reply.
    with the bar, when the space between the right panel's bottom and the bar holds them (a short panel, nothing selected);
    otherwise to the LEFT of the right panel, their right edge 8 px before its left edge — never over the right panel or the
    centre tool bar (`StudioFrame.jsx` BarPopup). The same icon again, Esc or a click outside closes each. Row numbers keep only the back-to-back pair label R2–R3 (one object), no ranges.
-   **Row numbers (round2, PP — frame 5 B/C; the one exception to "no hiding"):** a row's label runs along the row — turned
+   **Row numbers (round2, PP — frame 5 B/C; the one exception to "no hiding"):** #55605A regular, a row's label runs along the row — turned
    90° for rows running up and down (reading upward, its start next to the row) — one line at its real size, never staggered
    into a second line (`canvas2/rowLabelPlace.js`). Where even the turned labels would touch on screen (closer than 2 px —
-   zoomed far out, or over each other at their real size), each run of touching labels shows its first, its last and every
+   zoomed far out at their minimum, or over each other at their real size), each run of touching labels shows its first, its last and every
    5th; zoomed in, they all come back (`thinRowLabels`). A shown label never moves with the zoom. The PDF prints every one, turned.
    A door's own Number (its card's Number, `meta.doorNo`) is the number in its badge on the plan and the PDF, in full.
    The door chain shows on every wall with doors. The PDF uses the same real sizes at the print scale.
-   `canvas2/minText.js` no longer changes any drawing — it only measures (`_mtPx`, `_mtRect`) for the tests. Objects are
+   `canvas2/minText.js` grows a label to its minimum at draw time (its `minLabel` group's `floor`, a text's `minPx`) and
+   measures (`_mtPx`, `_mtRect` as drawn, `_mtRect0` at real size) for the tests. Objects are
    always drawn at true size; UI only (selection handles, the rotate handle, cursors) stays screen-size.
    REG-canvas-text-cad (replaces REG-canvas-text-min): on the 4 fixtures with a wall of eleven docks, every label's world
-   size and position are identical at 10%, 50% and 200%, no two labels overlap at real size, and every object's drawn size
-   scales with the zoom — a row number may be left out at a lower zoom (the round2 exception above) but never moves, and
+   size and position at real size are identical at 10%, 50% and 200%, its size on screen is max(real × zoom, minimum)
+   (REG-style-plan too), no two labels overlap at real size, and every object's drawn size scales with the zoom — a row number may be left out at a lower zoom (the round2 exception above) but never moves, and
    every one is there at 200% (REG-r2-row-turned, REG-r2-row-thin).
 9. **The Basics contract.** A round is not reported done until every object type and every tool it touches passes it:
    - **Select:** a click on the object (or inside a closed one) selects it, and the most specific object under the click

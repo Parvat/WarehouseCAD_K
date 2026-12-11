@@ -18,8 +18,9 @@ import { B, MONO, modePill, Sep, Seg, CloseBtn, barBtn, btnClass } from '../stud
 import { parseAisleFt } from './FillBar'
 import { barLength } from '../utils/units'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const SELECT = '#2E7D5B'
+const SELECT = PLAN_KEPT.color.pine
 
 /** Tunnel's width now (ft): typed, else the standard bay (tunnel fixes). */
 export const tunnelBandFt = () => useCrossAisleTool.getState().tunnelWidthFt ?? standardBayIn() / 12
@@ -46,20 +47,20 @@ export function CrossAisleBandPreview() {
   const lw = label.length * fs * 0.6 + pad * 2, lh = fs + pad * 2
   return (
     <Group name="cross-aisle-band" listening={false}>
-      <Rect name="cross-aisle-band-rect" x={r.x} y={r.y} width={r.w} height={r.h} fill="rgba(46,125,91,0.16)" stroke={SELECT} strokeWidth={1.5} dash={[6, 4]}
+      <Rect name="cross-aisle-band-rect" x={r.x} y={r.y} width={r.w} height={r.h} fill={planTint(PLAN_KEPT.color.pine, 0.16)} stroke={SELECT} strokeWidth={PLAN_KEPT.lw.w1_5} dash={[6, 4]}
         strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
       {/* a row along a wall: passed by — drawn over the band as the row it stays, "not cut" */}
       {b.walls.map(w => { const q = rectOf(w.s0, w.s1); return (
         <Group key={w.id} name="cross-aisle-band-wall" listening={false}>
-          <Rect x={q.x} y={q.y} width={q.w} height={q.h} fill="#F2F4F1" stroke="#7E8680" strokeWidth={1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
-          <Text name="cross-aisle-band-wall-text" text="not cut" x={q.x} y={q.y} width={q.w} height={q.h} align="center" verticalAlign="middle" fontSize={11 / zoom} minFit={{ w: q.w, h: q.h }} visible={11 / zoom <= q.h * 0.8 && 11 / zoom <= q.w / (7 * 0.62)} wrap="none"
-            fontFamily="JetBrains Mono, monospace" fill="#41483F" listening={false} />
+          <Rect x={q.x} y={q.y} width={q.w} height={q.h} fill={PLAN_KEPT.color.paper} stroke={PLAN_KEPT.color.mutedText} strokeWidth={PLAN_KEPT.lw.w1} strokeScaleEnabled={false} perfectDrawEnabled={false} listening={false} />
+          <Text name="cross-aisle-band-wall-text" text="not cut" x={q.x} y={q.y} width={q.w} height={q.h} align="center" verticalAlign="middle" fontSize={PLAN_KEPT.fs.f11 / zoom} minFit={{ w: q.w, h: q.h }} visible={11 / zoom <= q.h * 0.8 && 11 / zoom <= q.w / (7 * 0.62)} wrap="none"
+            fontFamily="JetBrains Mono, monospace" fill={PLAN_KEPT.color.darkText} listening={false} />
         </Group>
       ) })}
       <Group x={r.x + r.w / 2 - lw / 2} y={r.y + r.h / 2 - lh / 2} listening={false}>
-        <Rect width={lw} height={lh} fill="#1F2321" cornerRadius={3 / zoom} listening={false} />
+        <Rect width={lw} height={lh} fill={C.panel} cornerRadius={3 / zoom} listening={false} />
         <Text name="cross-aisle-band-text" text={label} width={lw} height={lh} align="center" verticalAlign="middle" fontSize={fs}
-          fontFamily="JetBrains Mono, monospace" fill="#F2F4F1" listening={false} />
+          fontFamily="JetBrains Mono, monospace" fill={PLAN_KEPT.color.paper} listening={false} />
       </Group>
     </Group>
   )

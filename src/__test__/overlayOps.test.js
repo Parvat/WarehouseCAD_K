@@ -228,7 +228,7 @@ describe('overlayOps — conflict marks', () => {
   })
 
   it('uses the locked conflict red, not a UI alert colour', () => {
-    expect(conflictMarkStyle(1).color).toBe('#C0392B')
+    expect(conflictMarkStyle(1).color).toBe('#D64545')   // (style-pass §6 — was '#C0392B')
   })
 
   it('separates a blocked aisle from a column inside a rack', () => {

@@ -2329,7 +2329,7 @@ describe('REG — the hand check by real clicks', () => {
       expect([s.stroke, s.width, s.scaled]).toEqual(['#2E7D5B', 3, false])
       expect([Math.abs(s.a.y - s.b.y) < 1, Math.abs(s.a.y + cv.y - top.y) < 6, Math.abs(s.b.x - s.a.x) > 100]).toEqual([true, true, true])
       // every dimension line blue (col-grid round: a rectangle's bottom and right only — the top wall selected has none)
-      expect(look.dims).toEqual([['#2F6FD6'], ['#2F6FD6']])   // (the colgrid mockup's dimension blue)
+      expect(look.dims).toEqual([['#3A6EA5'], ['#3A6EA5']])   // (the colgrid mockup's dimension blue)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       expect(look.pills).toBe(look.dims.length)
     }, T)
 
@@ -3961,7 +3961,7 @@ describe('REG — the hand check by real clicks', () => {
       await fill(null)
       const seven = (await lookOf()).filter(g => Math.abs(g.ft - 7) < 1e-6)
       expect(seven.length).toBeGreaterThan(0)
-      expect([...new Set(seven.map(g => g.stroke))]).toEqual(['#2F6FD6'])                     // the plain label: it passes (dimensions C: blue — was the amber pill)
+      expect([...new Set(seven.map(g => g.stroke))]).toEqual(['#3A6EA5'])                     // the plain label: it passes (dimensions C: blue — was the amber pill)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       const racks7 = await rackIdsNow()
       expect(aisleItems((await checkItems()), racks7)).toEqual([])                           // nothing listed
       expect(await xMarks()).toBe(0)                                                          // no X marks
@@ -3981,7 +3981,7 @@ describe('REG — the hand check by real clicks', () => {
       await setEq('vna')
       const narrow = (await lookOf()).filter(g => g.ft < 7 - 1e-6 && g.ft > 2)
       expect(narrow.length).toBeGreaterThan(0)
-      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#B87309'])                     // (dimensions, PP: under the pick width a warning — amber text with what it needs, as in pb-round 6; red only under the travel width)
+      expect([...new Set(narrow.map(g => g.stroke))]).toEqual(['#C98A12'])                     // (dimensions, PP: under the pick width a warning — amber text with what it needs, as in pb-round 6; red only under the travel width)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       const items = aisleItems(await checkItems(), await rackIdsNow())
       for (const g of narrow) expect(items.some(i => i.kind === 'aisle-pick' && g.rows.every(id => i.ids.includes(id)))).toBe(true)   // each listed
       expect(await xMarks()).toBeGreaterThan(0)                                               // and X marked
@@ -6887,7 +6887,7 @@ describe('REG — the hand check by real clicks', () => {
         return { chain: [...new Set(st.find('.column-chain-text').map(t => [t.fill(), t.fontStyle(), t.rotation()].join()))],
           ring: [...new Set(st.find('.column-bubble').map(g => { const c = g.findOne('Circle'), t = g.findOne('Text'); return [c.fill(), c.stroke(), t.fill()].join() }))],
           lines: [...new Set(st.find('.column-gridline').map(l => [l.stroke(), (l.dash() || []).length > 0].join()))] } })
-      expect(look).toEqual({ chain: ['#2F6FD6,600,0'], ring: ['#FFFFFF,#2B2F2C,#2B2F2C'], lines: ['#9AA29C,true'] })
+      expect(look).toEqual({ chain: ['#3A6EA5,400,0'], ring: ['#FFFFFF,#2B2F2C,#2B2F2C'], lines: ['#9AA29C,true'] })   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309, weight 600)
       // the row numbers sit outside the left (or top) wall too: no chain value and no bubble over one — the chain moves out
       const hits = await L.page.evaluate(() => { const st = window.Konva.stages[0], box = (n) => n.getClientRect()
         const rows = st.find('.rack-line-label').filter(t => t.isVisible()).map(box), ann = [...st.find('.column-chain-text'), ...st.find('.column-bubble')].map(box)
@@ -7387,7 +7387,7 @@ describe('REG — the hand check by real clicks', () => {
       }
       return { z, out }
     })
-    it('REG-canvas-text-cad (click): the CAD text model (CLAUDE.md Rule 8 — replaces REG-canvas-text-min) — every canvas label has a real text height and a fixed place in drawing units: on the 4 fixtures with a row of eleven docks and a man door on the top wall, every label’s world size and position are identical at 10 %, 50 % and 200 % (nothing hidden, grown, grouped or moved by the zoom), nothing selected and a dock selected (a real click); no two labels over each other at real size; every object drawn at its true size', async () => {
+    it('REG-canvas-text-cad (click): the CAD text model (CLAUDE.md Rule 8 — replaces REG-canvas-text-min) — every canvas label has a real text height and a fixed place in drawing units: on the 4 fixtures with a row of eleven docks and a man door on the top wall, every label’s world size and position at its real size are identical at 10 %, 50 % and 200 % (style-pass, STYLE.md §5: on screen it is max(real × zoom, its minimum) — was: never grown), nothing selected and a dock selected (a real click); no two labels over each other at real size; every object drawn at its true size', async () => {
       await open()
       // (setup, one undo step) eleven dock doors a little apart and a man door on the building's top wall, as the door tool places them
       await L.S('return import("/src/utils/doorTool.js").then(D => { const st = S.getState(), gs = st.gridSize || 40, fp = st.objects.find(o => /^fp_/.test(o.type)), T = D.doorTypes(), add = []; for (const [id, t] of [...Array.from({ length: 11 }, (_, i) => ["struct_loading_dock", 0.15 + i * 0.045]), ["struct_egress", 0.75]]) { const spec = T.find(x => x.id === id), at = D.doorAt([...st.objects, ...add], { x: fp.x + fp.width * t, y: fp.y }, spec, gs, 40); if (at) add.push(D.doorObject(at, spec, () => "door-" + id + "-" + t)) } S.setState({ objects: [...st.objects, ...add] }); S.getState().commitObjectUpdate(fp.id, {}); return add.length })')
@@ -7401,13 +7401,15 @@ describe('REG — the hand check by real clicks', () => {
         const nameOf = (n) => { let p = n; while (p && p.nodeType !== 'Layer') { if (p.name()) return p.name(); p = p.getParent() } return '?' }
         const out = [], seen = new Map()
         for (const t of st.find('Text')) {
-          if (!t.isVisible() || !t.text() || !t.text().trim() || !t._mtRect) continue
+          // (style-pass, STYLE.md §5) its box at its REAL size (_mtRect0 — the minimum may grow it on screen, _mtRect), and its
+          // on-screen size and minimum; the dimension backing (screen px each side) is not part of the label's place
+          if (!t.isVisible() || !t.text() || !t.text().trim() || !t._mtRect0) continue
           const g = groupOf(t)
-          let r = t._mtRect
-          if (g) for (const q of g.find('Shape')) if (q !== t && q._mtRect && q.isVisible() && q.className !== 'Line') { const b = q._mtRect, x = Math.min(r.x, b.x), y = Math.min(r.y, b.y); r = { x, y, w: Math.max(r.x + r.w, b.x + b.w) - x, h: Math.max(r.y + r.h, b.y + b.h) - y } }
+          let r = t._mtRect0
+          if (g) for (const q of g.find('Shape')) if (q !== t && q._mtRect0 && q.isVisible() && q.className !== 'Line' && q.name() !== 'dim-backing') { const b = q._mtRect0, x = Math.min(r.x, b.x), y = Math.min(r.y, b.y); r = { x, y, w: Math.max(r.x + r.w, b.x + b.w) - x, h: Math.max(r.y + r.h, b.y + b.h) - y } }
           const base = nameOf(t) + ' «' + t.text().slice(0, 16) + '»', k = (seen.get(base) || 0) + 1
           seen.set(base, k)
-          out.push({ key: base + '#' + k, x: (r.x - px) / z, y: (r.y - py) / z, w: r.w / z, h: r.h / z, fs: t.fontSize() * Math.abs(t.getAbsoluteScale().y) / z, grp: g ? g._id : t._id })
+          out.push({ key: base + '#' + k, x: (r.x - px) / z, y: (r.y - py) / z, w: r.w / z, h: r.h / z, fs: t.fontSize() * Math.abs(t.getAbsoluteScale().y) / z, grp: g ? g._id : t._id, px: t._mtPx, floor: t._mtFloor || 0 })
         }
         return out
       })
@@ -7437,6 +7439,9 @@ describe('REG — the hand check by real clicks', () => {
           if (rowNo ? !ls[2] : ls.some(l => !l)) { diffs.push([sel, k, 'not at every zoom', ls.map(Boolean)]); continue }
           const [p, q, r] = rowNo ? [ls[2], ls[0], ls[1]] : ls, tol = 0.6 / 0.1        // half a screen px at 10 %, in world px
           for (const o of [q, r].filter(Boolean)) if (['x', 'y', 'w', 'h'].some(c => Math.abs(o[c] - p[c]) > tol) || Math.abs(o.fs - p.fs) > 1e-6) diffs.push([sel, k, [p.x, p.y, p.w, p.h, p.fs].map(Math.round), [o.x, o.y, o.w, o.h, o.fs].map(Math.round)])
+          /* (style-pass, STYLE.md §5 — was: no minimum, the screen size real × zoom) on screen: max(real × zoom, its minimum) —
+             zone names 13, dimensions 12, row and door numbers 11, other labels 11 */
+          ;[0.1, 0.5, 2].forEach((z, i) => { const o = ls[i]; if (o && Math.abs(o.px - Math.max(o.fs * z, o.floor)) > 0.05) diffs.push([sel, k, 'screen size', z, o.px, o.fs * z, o.floor]) })
         }
         // no two labels over each other at their real size (more than a few hundredths of a foot each way), at 200 %
         const ls = [...new Map(views[2].map(l => [l.grp, l])).values()]
@@ -7597,7 +7602,7 @@ describe('REG — the hand check by real clicks', () => {
       // runs under them)
       await L.S('return Promise.all([import("/src/utils/doorClear.js"), import("/src/canvas2/hitTest.js")]).then(([C, H]) => { const st = S.getState(), gs = st.gridSize || 40, cl = C.doorClearRects(st.objects, gs), under = (o) => { const b = H.worldBoundsOf(o, st.objects); return b && cl.some(c => b.x < c.x + c.w && c.x < b.x + b.width && b.y < c.y + c.h && c.y < b.y + b.height) }; S.setState({ objects: st.objects.filter(o => !(/^rack_/.test(o.type) && under(o))) }) })')
       await zoomDoors()
-      const chain = () => L.page.evaluate(() => window.Konva.stages[0].find(n => /^door-(width|gap):/.test(n.name())).flatMap(g => g.find('Text').filter(t => t._mtPx > 0).map(t => { const r = t.getClientRect(); return { text: t.text(), bold: t.fontStyle() === '700', x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.y } })))
+      const chain = () => L.page.evaluate(() => window.Konva.stages[0].find(n => /^door-(width|gap):/.test(n.name())).flatMap(g => g.find('Text').filter(t => t._mtPx > 0).map(t => { const r = t.getClientRect(); return { text: t.text(), bold: /^door-width:/.test(g.name())   /* (style-pass §4 — was fontStyle 700: every value regular now; a width is its group's) */, x: r.x + r.width / 2, y: r.y + r.height / 2, top: r.y } })))
       const innerY = (await L.toScreen({ x: 0, y: fp.y + wt })).y - (await L.page.locator('#canvas2-container').boundingBox()).y
       const ch = (await chain()).sort((a, b) => a.x - b.x)
       // (labels-cover: every gap — the last door to the far corner too)
@@ -7606,8 +7611,8 @@ describe('REG — the hand check by real clicks', () => {
       const seq = ch.map(c => c.bold ? 'W' : 'g').join('')
       expect([ch.map(c => c.text).includes('12′'), ch.every(c => c.top > innerY), 'gWgWgWg'.includes(seq) || /^(g?W)+g?$/.test(seq)]).toEqual([true, true, true])
       // D2's own width drawn, bold (the other dock's may sit on a column at the wall: left out)
-      const d2w = () => L.page.evaluate((id) => { const g = window.Konva.stages[0].findOne(n => n.name() === 'door-width:w:' + id), t = g && g.findOne('Text'); if (!t || !(t._mtPx > 0)) return null; const r = t.getClientRect(); return { text: t.text(), bold: t.fontStyle() === '700', x: r.x + r.width / 2, y: r.y + r.height / 2 } }, d2.id)
-      expect(await d2w()).toMatchObject({ text: '9′', bold: true })
+      const d2w = () => L.page.evaluate((id) => { const g = window.Konva.stages[0].findOne(n => n.name() === 'door-width:w:' + id), t = g && g.findOne('Text'); if (!t || !(t._mtPx > 0)) return null; const r = t.getClientRect(); return { text: t.text(), style: t.fontStyle(), bold: /^door-width:/.test(g.name())   /* (style-pass §4 — was fontStyle 700: every value regular now; a width is its group's) */, x: r.x + r.width / 2, y: r.y + r.height / 2 } }, d2.id)
+      expect(await d2w()).toMatchObject({ text: '9′', bold: true, style: '400' })   // (style-pass §4: a width regular, like every value)
       // (chain.png) ONE chain per wall with doors — the top wall's here, its values on it; no tag on a door
       expect(await L.page.evaluate(() => [window.Konva.stages[0].find(n => /^door-chain:/.test(n.name())).length, window.Konva.stages[0].find(n => /^door-tag:/.test(n.name())).length])).toEqual([1, 0])
       // 3 · a gap clicked and typed: 15 — D2 and the door beyond it move on 3 ft, one undo step
@@ -10641,11 +10646,12 @@ describe('REG — the hand check by real clicks', () => {
       const at = vals.map(v => ({ ...v, x: v.x + cv.x, y: v.y + cv.y }))
       const below = at.filter(v => v.y > b.y && v.x > a.x && v.x < b.x), right = at.filter(v => v.x > b.x && v.y > a.y && v.y < b.y)
       expect([vals.length, below.length, right.length, at.filter(v => v.y < a.y || v.x < a.x).length]).toEqual([2, 1, 1, 0])
-      expect(vals.map(v => [v.fill, v.style])).toEqual([['#2F6FD6', '700'], ['#2F6FD6', '700']])
+      expect(vals.map(v => [v.fill, v.style])).toEqual([['#3A6EA5', '400'], ['#3A6EA5', '400']])   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309, weight 700)
       // written as the colgrid mockup writes it: 250′-0″
       expect(vals.every(v => /^\d+′-\d+″$/.test(v.text))).toBe(true)
       // each line has its ticks and two dashed extension lines
-      expect(await L.page.evaluate(() => window.Konva.stages[0].find('.fp-dim-line').map(g => g.find('Line').filter(l => (l.dash() || []).length).length))).toEqual([2, 2])
+      // (style-pass, STYLE.md §4 — was: two dashed extension Lines each) two solid extension lines each (dimDraw.jsx DimExt), 45° ticks
+      expect(await L.page.evaluate(() => window.Konva.stages[0].find('.fp-dim-line').map(g => [g.find('.dim-ext').length, g.find('.dim-tick').length, g.find('Line').filter(l => (l.dash() || []).length).length].join()))).toEqual(['2,2,0', '2,2,0'])
       await L.page.keyboard.press('Escape')
     }, T)
 
@@ -10665,7 +10671,7 @@ describe('REG — the hand check by real clicks', () => {
       return out
     }, { id, colours })
 
-    it('REG-rack-design-look (click): a selective rack and a back-to-back pair are drawn in the pallet navy with their slots in its tint and no fill (none of the old #DCE8DC); a click selects one — a 2 px #2F6FD6 outline 4 px outside it and a white square handle edged in that blue at each corner — and its own lines keep their navy', async () => {
+    it('REG-rack-design-look (click): a selective rack and a back-to-back pair are drawn in the pallet navy with their slots in its tint and no fill (none of the old #DCE8DC); a click selects one — a 2 px #3A6EA5 outline 4 px outside it and a white square handle edged in that blue at each corner — and its own lines keep their navy', async () => {
       await open()
       for (const type of ['rack_row', 'rack_double_row']) {
         const r = await L.S('const st = S.getState(), rs = st.objects.filter(o => o.type === arg); const o = rs[Math.floor(rs.length / 2)]; return { id: o.id, b: H.worldBoundsOf(o, st.objects) }', type)
@@ -10687,10 +10693,10 @@ describe('REG — the hand check by real clicks', () => {
           return { stroke: o.stroke(), sw: o.strokeWidth(), cr, v, z, corners: corners.map(c => [c.fill(), c.stroke()]), cw: corners.length ? corners[0].width() * z : 0 }
         }, r.id)
         // the outline's box on screen: the rack's, 4 px out on every side
-        expect([sel.stroke, sel.sw]).toEqual(['#2F6FD6', 2])
+        expect([sel.stroke, sel.sw]).toEqual(['#3A6EA5', 2])   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
         const want = { x: r.b.x * sel.v.z + sel.v.x - 4, y: r.b.y * sel.v.z + sel.v.y - 4, width: r.b.width * sel.v.z + 8, height: r.b.height * sel.v.z + 8 }
         expect(['x', 'y', 'width', 'height'].map(k => Math.abs(sel.cr[k] - want[k]) < 0.5)).toEqual([true, true, true, true])
-        expect(sel.corners).toEqual(Array(4).fill(['#FFFFFF', '#2F6FD6']))
+        expect(sel.corners).toEqual(Array(4).fill(['#FFFFFF', '#3A6EA5']))   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
         expect(Math.round(sel.cw)).toBe(7)
         // selected, its lines keep the navy
         const px2 = await rackPixels(r.id, ['#2B3A67'])
@@ -11604,9 +11610,9 @@ describe('REG — the hand check by real clicks', () => {
       expect(await r2Konva('.lane-face-short')).toEqual([])
       const marks = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne('.lane-faces'); return g ? g.find('Line').map(l => ({ sw: l.strokeWidth() * st.scaleX(), stroke: l.stroke() })) : [] })
       expect(marks.length / 2).toBe(15)                              // 20 slots, the zone's lane (5) X'd by the zone already
-      expect(marks.every(m => Math.abs(m.sw - 1.5) < 0.2 && m.stroke === '#C0392B')).toBe(true)
+      expect(marks.every(m => Math.abs(m.sw - 1.5) < 0.2 && m.stroke === '#D64545')).toBe(true)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // its chip red: the level-1 look (labelOps AISLE_LOOK[1] — the pink pill)
-      const red = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne(n => /^lane-face:di-4:/.test(n.name())); return !!g && g.find(n => n.getClassName() === 'Text' && n.fill() === '#C0392B').length > 0 })   // (dimensions C: its value red — was the pink pill)
+      const red = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); const g = st.findOne(n => /^lane-face:di-4:/.test(n.name())); return !!g && g.find(n => n.getClassName() === 'Text' && n.fill() === '#D64545').length > 0 })   // (dimensions C: its value red — was the pink pill)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       expect(red).toBe(true)
       // dragged 30 ft left and up, clear of the zone: no X, no chip
       const a = await L.toScreen({ x: d0.x + d0.width * 0.3, y: d0.y + d0.height * 0.4 })
@@ -11734,7 +11740,7 @@ describe('REG — the hand check by real clicks', () => {
       const z = await L.S('return S.getState().zoom')
       for (const l of lines) expect([Math.abs(l.sw - 1.5) < 0.2, l.w <= 160 * z + 3, l.h <= 253 * z]).toEqual([true, true, true])
       // the PDF: the same marks (the overlap red X lines)
-      const pdfX = await L.S('return import("/src/export/pdfExport.js").then(M => { const st = S.getState(), s = M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations }); return (s.match(/#C0392B/g) || []).length })')
+      const pdfX = await L.S('return import("/src/export/pdfExport.js").then(M => { const st = S.getState(), s = M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations }); return (s.match(/#D64545/g) || []).length })')   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       expect(pdfX).toBeGreaterThanOrEqual(8)
       await L.page.mouse.move(5, 300); await L.page.keyboard.press('Control+z'); await L.page.waitForTimeout(400)
       expect(await r2Konva('.rack-overlap')).toEqual([])
@@ -12732,7 +12738,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.S('const o = S.getState().objects.find(q => q.id === "lane-1"); S.getState().commitObjectUpdate("lane-1", { x: -2700, y: 2390 - 360 - o.height })')
       const p1 = await lnObj('lane-1')
       await lnView(p1, 0.3)
-      expect(await pbStroke('lane-face:lane-1')).toContain('#2F6FD6')                             // (dimensions C: the line blue, its text red — was an amber arrow)
+      expect(await pbStroke('lane-face:lane-1')).toContain('#C98A12')                             // (dimensions C: the line blue, its text red — was an amber arrow)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // (panels-simple) Check toggles the problem list in the Summary card (folded if open, then opened: the check runs again);
       // a line's actions show once the line is clicked
       const ckFresh = async () => { if (await L.page.locator('[data-check-list]').count()) await ckOpen(); await ckOpen() }
@@ -12800,15 +12806,15 @@ describe('REG — the hand check by real clicks', () => {
     onceIt('REG-pb-amber (click): (pb-round 6, PP: the old behaviour back) a warning\'s arrow and chip are amber, an error\'s red — a mezzanine\'s pallet gate and stair landing (warnings) amber; a drive-in inside a zone (an error) red, its ENTRY 0" in front (an error) red; which items are warnings and which errors is unchanged', async () => {
       await lnOpen('mezzanine')
       await lnView(await lnObj('mezz-1'), 0.3)
-      expect([...new Set(await pbStroke('problem-mark:mezz-gate'))]).toEqual(['#2F6FD6'])   // (dimensions C: the line blue, the text red)
-      expect([...new Set(await pbStroke('problem-mark:mezz-landing'))]).toEqual(['#2F6FD6'])
+      expect([...new Set(await pbStroke('problem-mark:mezz-gate'))]).toEqual(['#C98A12'])   // (dimensions C: the line blue, the text red)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)   // (style-pass §4: a warning colours the whole dimension amber)
+      expect([...new Set(await pbStroke('problem-mark:mezz-landing'))]).toEqual(['#C98A12'])   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)   // (style-pass §4: the whole dimension amber)
       await ckOpen()
       expect(await L.S('return LC.checkLayout(S.getState().objects, { gridSize: 40 }).warnings.map(w => w.kind).filter(k => /^mezz-/.test(k)).sort()')).toEqual(['mezz-gate', 'mezz-landing'])   // still warnings
       await lnOpen('zone-lane')
       await lnView(await lnObj('di-4'), 0.35)
       const zoneChip = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find(n => /^problem-mark:zone:/.test(n.name() || '')).flatMap(g => g.find('Rect').map(r => r.fill())) })
-      expect(zoneChip).toContain('#C0392B')
-      expect([...new Set(await pbStroke('lane-face:di-4'))]).toEqual(['#2F6FD6'])   // (dimensions C: the line blue, its text red — was a red arrow)
+      expect(zoneChip).toContain('#D64545')   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
+      expect([...new Set(await pbStroke('lane-face:di-4'))]).toEqual(['#D64545'])   // (dimensions C: the line blue, its text red — was a red arrow)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)   // (style-pass §4: an error colours the whole dimension red)
     }, 3 * T)
 
     /* ── (pb-round2) the push-back's own elevation in the Elevations tab and the card's panel; the setups editor on the right type ── */
@@ -14327,17 +14333,17 @@ describe('REG — the hand check by real clicks', () => {
       await open()
       const d = await dimLook()
       expect(d.aisle.length).toBeGreaterThan(0)
-      expect([d.ticks > 0, d.pills, d.aisle.filter(a => !(a.fill === '#2F6FD6' || a.fill === '#C0392B' || a.fill === '#B87309'))]).toEqual([true, 0, []])   // (PP: a warning amber, as before)
+      expect([d.ticks > 0, d.pills, d.aisle.filter(a => !(a.fill === '#3A6EA5' || a.fill === '#D64545' || a.fill === '#C98A12'))]).toEqual([true, 0, []])   // (PP: a warning amber, as before)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // the walls and the flues (render/gapDims.js), clickable like the aisles
       const kinds = new Set((await dimSpots()).map(s => s.kind))
       expect([kinds.has('aisle'), kinds.has('flue') || kinds.has('wall-lo') || kinds.has('wall-hi')]).toEqual([true, true])
-      expect(d.gaps.filter(g => g.fill !== '#2F6FD6')).toEqual([])
+      expect(d.gaps.filter(g => g.fill !== '#3A6EA5')).toEqual([])   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // too narrow: an aisle typed to 5 ft (This row) — its value red, "· needs …"
       const s = await aisleSpot(); expect(!!s).toBe(true)
       await clickSpot(s)
       await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'This row' }).click()
       await gapBox().fill(`5'`); await gapBox().press('Enter'); await L.page.waitForTimeout(500)
-      const red = (await dimLook()).aisle.filter(a => a.fill === '#C0392B')
+      const red = (await dimLook()).aisle.filter(a => a.fill === '#D64545')   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // (the value: 5′, with what it needs — or, too long for its gap at this size, the value alone)
       expect(red.some(a => /^5'( · needs .+)?$/.test(a.t)), JSON.stringify(red)).toBe(true)
       await dfUndo()
@@ -14569,16 +14575,16 @@ describe('REG — the hand check by real clicks', () => {
       const P = await L.S('return import("/src/generate/columnCheckView.js").then(CV => { const p = CV.getColumnCheckView()?.profile; return p ? { aisle: p.aisleFt, travel: p.travelFt ?? 8 } : null })')
       if (!P || !(P.aisle - P.travel > 0.5)) return   // (this truck: no width between the two)
       const s = await aisleSpot(); expect(!!s).toBe(true)
-      const pdfAmber = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/generate/columnCheckView.js")]).then(([M, CV]) => { const st = S.getState(); const s = M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations, profile: CV.getColumnCheckView()?.profile }); return (s.match(/<text[^>]*fill="#B87309"/g) || []).length })')
+      const pdfAmber = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/generate/columnCheckView.js")]).then(([M, CV]) => { const st = S.getState(); const s = M.labelsSVG(st.objects, st.gridSize, { showMarks: true, showAisles: true, labelSize: "M", elevations: st.elevations, profile: CV.getColumnCheckView()?.profile }); return (s.match(/<text[^>]*fill="#C98A12"/g) || []).length })')   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       const amber0 = await pdfAmber()
       // typed between the travel and the pick width (This row): amber text, "· needs …"
       const ft = Math.floor(((P.aisle + P.travel) / 2) * 12) / 12, inch = Math.round((ft - Math.floor(ft)) * 12)
       await clickSpot(s)
       await L.page.getByRole('group', { name: 'Move rows' }).getByRole('button', { name: 'This row' }).click()
       await gapBox().fill(`${Math.floor(ft)}' ${inch}"`); await gapBox().press('Enter'); await L.page.waitForTimeout(500)
-      const look = await dimLook(), amber = look.aisle.filter(a => a.fill === '#B87309')
+      const look = await dimLook(), amber = look.aisle.filter(a => a.fill === '#C98A12')   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       expect(amber.some(a => /needs/.test(a.t)) || amber.length > 0, JSON.stringify(look.aisle)).toBe(true)
-      expect(look.aisle.filter(a => a.fill === '#C0392B' && a.t.startsWith(`${Math.floor(ft)}'`))).toEqual([])
+      expect(look.aisle.filter(a => a.fill === '#D64545' && a.t.startsWith(`${Math.floor(ft)}'`))).toEqual([])   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // Check: listed as a warning, not an error
       await L.page.locator('[data-island="bottom-right"]').getByRole('button', { name: /^Check layout/ }).click(); await L.page.waitForTimeout(700)
       const res = await L.S('return import("/src/utils/layoutCheck.js").then(M => { const r = M.useLayoutCheck.getState().result; return r ? { w: r.warnings.map(i => [i.kind, i.ids || []]), e: r.errors.map(i => [i.kind, i.ids || []]) } : null })')
@@ -14684,7 +14690,7 @@ describe('REG — the hand check by real clicks', () => {
       await L.page.waitForTimeout(500)
       const under = await flueSpots()
       expect(under.length).toBeGreaterThan(0)
-      expect((await dimLook()).gaps.filter(g => /needs/.test(g.t)).every(g => g.fill === '#B87309')).toBe(true)
+      expect((await dimLook()).gaps.filter(g => /needs/.test(g.t)).every(g => g.fill === '#C98A12')).toBe(true)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       await L.S('S.setState({ elevations: arg })', T0)
     }, T)
 
@@ -14703,7 +14709,7 @@ describe('REG — the hand check by real clicks', () => {
       const outline = await L.page.evaluate((id) => window.Konva.stages[0].find(n => n.isVisible() && (n.name() || '').split(' ').some(q => q === 'sel:' + id)).length, s.aisleId)   // (shapes.jsx SelectionOutline: sel:<id>)
       expect(outline).toBe(0)
       const w1 = await lines()
-      expect(w1.every(l => l.c === '#2F6FD6' || l.c === '#C0392B' || l.c === '#B87309')).toBe(true)
+      expect(w1.every(l => l.c === '#3A6EA5' || l.c === '#D64545' || l.c === '#C98A12')).toBe(true)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       expect(Math.max(...w1.map(l => l.w))).toBeGreaterThan(Math.max(...w0.map(l => l.w)))
       // Esc: the box closes (the aisle still selected); Esc again: nothing selected, the line as it was
       await gapBox().press('Escape'); await L.page.waitForTimeout(200)
@@ -14788,7 +14794,7 @@ describe('REG — the hand check by real clicks', () => {
       expect(look.dark).toBe(0)
       const beams = row.beams || [96], same = beams.every(b => b === beams[0])
       if (same && beams.length > 1) expect(look.bays.filter(q => / bays × /.test(q.t)).map(q => q.t)).toContain(`${beams.length} bays × ${beams[0]}"`)
-      expect(look.bays.every(q => q.fill === '#2F6FD6')).toBe(true)
+      expect(look.bays.every(q => q.fill === '#3A6EA5')).toBe(true)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       // bays that differ: the common length once, the odd one its own (DimensionLabels.jsx bayLabels)
       const L2 = await L.S('return import("/src/canvas2/DimensionLabels.jsx").then(M => M.bayLabels([96, 96, 144, 96, 96], 0, 3, 40, 1, 1).map(q => q.text))')
       expect(L2).toEqual(['4 bays × 96"', '144"'])
@@ -15453,7 +15459,7 @@ describe('REG — the hand check by real clicks', () => {
       const calc = 'return Promise.all([import("/src/generate/usableCapacity.js"), import("/src/generate/columnCheck.js"), import("/src/utils/bom.js")]).then(([U, C, B]) => { const st = S.getState(); return { usable: U.usableCapacity(st.objects, { profile: C.MHE_PROFILES.reach, gridSize: st.gridSize, elevations: st.elevations }).usable, bom: JSON.stringify(B.computeBom(st.objects, st.elevations, { gridSize: st.gridSize })), blocked: st.objects.filter(o => o.blockedBays !== undefined).length } })'
       await L.page.keyboard.press('Escape')
       const before = await L.S(calc)
-      const reds = () => L.page.evaluate(() => (window.Konva?.stages?.[0]?.find('Line') || []).filter(l => l.isVisible() && String(l.stroke?.() || '').toUpperCase() === '#C0392B').length)
+      const reds = () => L.page.evaluate(() => (window.Konva?.stages?.[0]?.find('Line') || []).filter(l => l.isVisible() && String(l.stroke?.() || '').toUpperCase() === '#D64545').length)   // (style-pass, STYLE.md §4/§6 — was #2F6FD6 / #C0392B / #B87309)
       const x0 = await reds()
       const file = JSON.parse(await L.S('return SL.serializeScene(S.getState())'))
       const racks = file.objects.filter(o => o.type === 'rack_double_row')
@@ -15539,7 +15545,8 @@ describe('REG — the hand check by real clicks', () => {
       expect(nosOf(printedBig)).toEqual(nosOf(all))
       /* the ones kept: each run of touching labels' first and last along it and every 5th (rowLabelPlace.js thinRowLabels on the
          labels as placed) — the layout's two outermost always among them */
-      const kept = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(), ps = P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), k = R.thinRowLabels(ps, st.zoom), along = (p) => (p.turned ? p.x : p.y), s = [...ps].sort((a, b) => along(a) - along(b)); return { kept: k.map(p => p.text).sort(), ends: [s[0].text, s[s.length - 1].text], n: ps.length } })')
+      // (style-pass, STYLE.md §5 — was: at real size) thinned as drawn: each label at max(real × zoom, 11 px) on screen
+      const kept = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(), ps = P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), k = R.thinRowLabels(ps, st.zoom, 2, 11), along = (p) => (p.turned ? p.x : p.y), s = [...ps].sort((a, b) => along(a) - along(b)); return { kept: k.map(p => p.text).sort(), ends: [s[0].text, s[s.length - 1].text], n: ps.length } })')
       let want = await kept()
       expect(big.map(l => l.text).sort()).toEqual(want.kept)
       expect(want.ends.every(t => want.kept.includes(t))).toBe(true)
@@ -16489,6 +16496,121 @@ describe('REG — the hand check by real clicks', () => {
       await undo.focus(); await L.page.keyboard.press('Shift+Tab'); await L.page.keyboard.press('Tab')
       const ring = await L.page.evaluate(() => { const c = getComputedStyle(document.activeElement); return [c.outlineStyle, c.outlineWidth, c.outlineColor, c.outlineOffset] })
       expect(ring).toEqual(['solid', '2px', 'rgb(58, 110, 165)', '2px'])
+    }, T)
+
+    /* ── style-pass plan ── */
+    it('REG-style-plan (click): the plan drawn to design/STYLE.md §4–6 (src/theme/style.js) at 100 % and 10 % — a rack clicked: its outline 2 px and its handles 7 px white squares with a 1 px edge in the selection blue; every dimension line 1 px, its ticks 1.5 px at 45°, 8 px long; its extension lines 1 px, 2 px off the object and 4 px past the line; its value regular in the dimension blue (red / amber with a problem) at max(real × zoom, 12 px); the row numbers #55605A at max(real × zoom, 11 px)', async () => {
+      if (name !== 'crowded-horizontal') return
+      await open()
+      const { C, DIM, PLAN, PLAN_TEXT_MIN, ROW_LABEL } = await import('../../theme/style.js')
+      // a rack clicked where it is drawn (a real click), the view at 100 % on it
+      const p = await L.S('const st = S.getState(), r = st.objects.find(o => o.type === "rack_row"); S.setState({ zoom: 1, panX: 700 - (r.x + r.width / 2), panY: 450 - (r.y + r.height / 2), selectedIds: [] }); return { id: r.id }')
+      await L.page.waitForTimeout(300)
+      const cv = await L.page.locator('#canvas2-container').boundingBox()
+      await L.page.mouse.click(cv.x + 700, cv.y + 450); await L.page.waitForTimeout(300)
+      expect(await L.S('return S.getState().selectedIds')).toEqual([p.id])
+      const measure = () => L.page.evaluate(() => {
+        const st = window.Konva.stages[0]; st.draw()
+        const z = window.__hc.S.getState().zoom
+        // a custom shape's path on screen: its sceneFunc run on a recording context
+        const path = (n) => { const pts = [], ctx = { beginPath() {}, closePath() {}, moveTo(x, y) { pts.push([x, y]) }, lineTo(x, y) { pts.push([x, y]) }, rect() {}, strokeShape() {}, fillShape() {} }
+          n.sceneFunc()(ctx, n); const T = n.getAbsoluteTransform(); return pts.map(([x, y]) => T.point({ x, y })) }
+        const d = (a, b) => Math.hypot(b.x - a.x, b.y - a.y)
+        const vis = (n) => n.isVisible() && n.getLayer()
+        const ticks = st.find('.dim-tick').filter(vis).map(n => { const [a, b] = path(n); return { sw: n.strokeWidth(), sse: n.strokeScaleEnabled(), len: Math.round(d(a, b) * 100) / 100, ang: Math.round(Math.abs(Math.atan2(b.y - a.y, b.x - a.x)) * 180 / Math.PI) % 90, stroke: n.stroke() } })
+        const exts = st.find('.dim-ext').filter(vis).map(n => { const q = path(n), T = n.getAbsoluteTransform(), f = n.getAttr('extFrom'), t = n.getAttr('extTo')
+          return q.length < 2 ? null : { sw: n.strokeWidth(), gap: Math.round(d(q[0], T.point({ x: f[0], y: f[1] })) * 100) / 100, past: Math.round(d(q[1], T.point({ x: t[0], y: t[1] })) * 100) / 100 } }).filter(Boolean)
+        // a dimension's line: the Lines beside its ticks
+        const lines = [...new Set(st.find('.dim-tick').filter(vis).map(n => n.getParent()))].flatMap(g => g.getChildren(c => c.className === 'Line' && c.isVisible()))
+          .map(n => ({ sw: n.strokeWidth(), sse: n.strokeScaleEnabled(), stroke: n.stroke() }))
+        const groupOf = (t) => { let g = t.getParent(); while (g && g.nodeType !== 'Layer' && !g.getAttr('minLabel')) g = g.getParent(); return g && g.getAttr && g.getAttr('minLabel') ? g : null }
+        const texts = st.find('Text').filter(t => vis(t) && t.text() && t._mtPx).map(t => { const g = groupOf(t)
+          return { name: (t.name() || g?.name() || ''), floor: g ? g.getAttr('minLabel').floor || 0 : t.getAttr('minPx') || 0, px: t._mtPx, real: t.fontSize() * Math.abs(t.getAbsoluteScale().y), fill: t.fill(), style: t.fontStyle() } })
+        const sel = st.find('Rect').filter(n => vis(n) && /^sel:/.test(n.getParent()?.name() || '') && !n.name()).map(n => ({ sw: n.strokeWidth(), stroke: n.stroke() }))
+        const handles = st.find('Rect').filter(n => vis(n) && /^(sel-corner|handlebox:)/.test(n.name())).map(n => ({ px: Math.round(n.width() * Math.abs(n.getAbsoluteScale().x) * 100) / 100, fill: n.fill(), stroke: n.stroke(), sw: n.strokeWidth() }))
+        return { z, ticks, exts, lines, texts, sel, handles }
+      })
+      const DIMC = [DIM.color, DIM.error, DIM.warn]
+      for (const z of [1, 0.1]) {
+        await L.S('const st = S.getState(), r = st.objects.find(o => o.id === arg.id); S.setState({ zoom: arg.z, panX: 700 - (r.x + r.width / 2) * arg.z, panY: 450 - (r.y + r.height / 2) * arg.z })', { id: p.id, z })
+        await L.page.waitForTimeout(400)
+        const M = await measure()
+        // §6 the selection outline and handles
+        expect([z, M.sel.length > 0, M.sel.every(s => s.sw === PLAN.selectLine && s.stroke === C.select)]).toEqual([z, true, true])
+        expect([z, M.handles.length >= 4, M.handles.every(h => Math.abs(h.px - PLAN.handle.size) < 0.01 && h.fill === PLAN.handle.fill && h.stroke === PLAN.handle.color && h.sw === PLAN.handle.line)]).toEqual([z, true, true])
+        // §4 the dimensions: lines, ticks, extension lines — screen px at every zoom
+        expect([z, M.ticks.length > 4, M.lines.length > 4]).toEqual([z, true, true])
+        expect(M.ticks.filter(t => !(t.sw === DIM.tick.width && !t.sse && Math.abs(t.len - DIM.tick.length) < 0.05 && t.ang === DIM.tick.angle && DIMC.includes(t.stroke)))).toEqual([])
+        expect(M.lines.filter(l => !((l.sw === DIM.line || l.sw === DIM.drag.line) && !l.sse && DIMC.includes(l.stroke)))).toEqual([])
+        expect(M.exts.filter(e => !(e.sw === DIM.ext.width && Math.abs(e.gap - DIM.ext.gap) < 0.05 && Math.abs(e.past - DIM.ext.past) < 0.05))).toEqual([])
+        // §4 / §5 the values: regular, the dimension colours, max(real × zoom, 12); §5 the row numbers: #55605A, max(real × zoom, 11)
+        const dims = M.texts.filter(t => t.floor === PLAN_TEXT_MIN.dimension && DIMC.includes(t.fill))
+        expect([z, dims.length > 4]).toEqual([z, true])
+        expect(dims.filter(t => !(String(t.style) === String(DIM.text.weight) || String(t.style) === String(DIM.drag.weight)) || Math.abs(t.px - Math.max(t.real, PLAN_TEXT_MIN.dimension)) > 0.05)).toEqual([])
+        const rows = M.texts.filter(t => /rack-line-label/.test(t.name))
+        expect([z, rows.length > 0]).toEqual([z, true])
+        expect(rows.filter(t => t.fill !== ROW_LABEL.color || t.floor !== PLAN_TEXT_MIN.rowNumber || Math.abs(t.px - Math.max(t.real, PLAN_TEXT_MIN.rowNumber)) > 0.05)).toEqual([])
+        // at 10 % the minimums hold (zoomed in: the real size, larger)
+        if (z === 0.1) expect([Math.min(...dims.map(t => t.px)), Math.min(...rows.map(t => t.px))]).toEqual([PLAN_TEXT_MIN.dimension, PLAN_TEXT_MIN.rowNumber])
+        else expect(dims.every(t => t.px > PLAN_TEXT_MIN.dimension && Math.abs(t.px - t.real) < 0.05)).toBe(true)
+      }
+    }, T)
+
+    it('REG-style-tokens-plan: src/canvas2, src/render and src/export (the protected files are not in them) hold no colour literal, and no literal font size, font weight or line width — every one a src/theme/style.js token (C, DIM, PLAN, PLAN_KEPT …); the allowlist: old saved colours read back and the canvas ground', async () => {
+      if (name !== 'older-horizontal') return
+      const { parse } = await import('@babel/parser')
+      const { readdirSync } = await import('node:fs')
+      const root = new URL('../../', import.meta.url)
+      const COLOR = /#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?\b|#[0-9a-fA-F]{3}\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)|hsla?\([^)]*\)/g
+      const SVG = /(stroke-width|font-size|font-weight)\s*[=:]\s*"?([\d.]+|bold|normal)"?/g
+      const KIND = { strokeWidth: 'lw', lineWidth: 'lw', sw: 'lw', borderWidth: 'lw', fontSize: 'fs', fontStyle: 'weight', fontWeight: 'weight' }
+      const lits = (e, kind) => !e ? [] : e.type === 'NumericLiteral' ? [e.value]
+        : e.type === 'StringLiteral' ? (kind === 'weight' ? /^(bold|[1-9]00|bold italic|italic bold)$/ : /^[\d.]+$/).test(e.value) ? [e.value] : []
+        : e.type === 'ConditionalExpression' ? [...lits(e.consequent, kind), ...lits(e.alternate, kind)]
+        : e.type === 'LogicalExpression' ? lits(e.right, kind)
+        : e.type === 'BinaryExpression' && (e.operator === '/' || e.operator === '*') && e.left.type === 'NumericLiteral' ? [e.left.value]
+        : e.type === 'BinaryExpression' && e.operator === '*' && e.right.type === 'NumericLiteral' && e.left.type === 'Identifier' && /^(u|px|k|kIn)$/.test(e.left.name) ? [e.right.value] : []
+      const scan = (code) => {
+        const out = [], lineOf = (i) => code.slice(0, i).split('\n').length
+        const visit = (n) => {
+          if (!n || typeof n.type !== 'string') return
+          if (n.type === 'StringLiteral') for (const m of n.value.matchAll(COLOR)) out.push(['color', m[0], lineOf(n.start)])
+          // (the coordinator's rule) no colour hidden from the scan: no '#' built up (a lone '#', '\x23', '\u0023', fromCharCode(35))
+          if ((n.type === 'StringLiteral' && /^#/.test(n.value) && !new RegExp(COLOR.source).test(n.value)) || ((n.type === 'StringLiteral' || n.type === 'TemplateElement') && /\\x23|\\u0023/i.test(code.slice(n.start, n.end)))) out.push(['hidden #', code.slice(n.start, n.end), lineOf(n.start)])
+          if (n.type === 'TemplateElement' && /#$/.test(n.value.raw) && !/url\(#$/.test(n.value.raw)) out.push(['hidden #', n.value.raw.slice(-12), lineOf(n.start)])
+          if (n.type === 'CallExpression' && n.callee?.property?.name === 'fromCharCode' && n.arguments.some(a => a.type === 'NumericLiteral' && a.value === 35)) out.push(['hidden #', 'fromCharCode(35)', lineOf(n.start)])
+          if (n.type === 'TemplateElement') {
+            for (const m of n.value.raw.matchAll(COLOR)) out.push(['color', m[0], lineOf(n.start)])
+            for (const m of n.value.raw.matchAll(SVG)) out.push([m[1], m[2], lineOf(n.start)])
+          }
+          const prop = n.type === 'JSXAttribute' ? n.name?.name : n.type === 'ObjectProperty' ? (n.key?.name || n.key?.value) : null
+          const val = n.type === 'JSXAttribute' ? (n.value?.type === 'JSXExpressionContainer' ? n.value.expression : n.value) : n.type === 'ObjectProperty' ? n.value : null
+          if (prop && val && KIND[prop]) for (const v of lits(val, KIND[prop])) out.push([KIND[prop], String(v), lineOf(val.start)])
+          for (const k of Object.keys(n)) {
+            if (/^(loc|range|leadingComments|trailingComments|innerComments)$/.test(k)) continue
+            const v = n[k]
+            if (Array.isArray(v)) v.forEach(visit); else if (v && typeof v.type === 'string') visit(v)
+          }
+        }
+        visit(parse(code, { sourceType: 'module', plugins: ['jsx'], errorRecovery: true }).program)
+        return out
+      }
+      /* the allowlist, each with its reason:
+         - render/problemColor.js: the legacy reds and ambers a saved file or an older producer may still carry, read back as
+           C.error / C.warn (every one marked `token-scan: allow`);
+         - render/wallStyle.js: the two old default wall colours a saved file carries, recognised to draw as today's;
+         - canvas2/Canvas2.jsx: the canvas ground (DotGround, the background) — the chrome agent's (STYLE.md §3), not the plan's */
+      const ALLOW = { 'render/problemColor.js': /token-scan: allow/, 'render/wallStyle.js': /token-scan: allow/, 'canvas2/Canvas2.jsx': null }
+      const bad = []
+      for (const dir of ['canvas2', 'render', 'export']) for (const f of readdirSync(new URL(dir + '/', root)).filter(f => /\.jsx?$/.test(f))) {
+        const rel = dir + '/' + f, code = readFileSync(new URL(rel, root), 'utf8'), lines = code.split('\n')
+        if (rel in ALLOW && ALLOW[rel] === null) continue
+        for (const [kind, v, line] of scan(code)) if (!(ALLOW[rel] && ALLOW[rel].test(lines[line - 1]))) bad.push(`${rel}:${line} ${kind} ${v}`)
+      }
+      expect(bad).toEqual([])
+      // the allowlisted files hold nothing else; the protected files are outside the scanned folders
+      expect(scan(readFileSync(new URL('render/problemColor.js', root), 'utf8')).every(([k]) => k === 'color')).toBe(true)
+      expect(['store/useCanvasStore.js', 'utils/canvas.js', 'utils/warehouseSnap.js', 'utils/geometricSnap.js'].some(p => /^(canvas2|render|export)\//.test(p))).toBe(false)
     }, T)
   })
 })

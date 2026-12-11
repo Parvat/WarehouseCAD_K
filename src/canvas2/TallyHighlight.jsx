@@ -13,8 +13,9 @@ import { rackLinesNow } from '../utils/rackLines'
 import { useTally, lineFigures, lineRect } from '../studio/tally'
 import { useLiveObjects, useView } from './live'
 import { lineFullNamer } from '../utils/lineNames'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const FILL = '#D7F0E2', LINE = '#2E7D5B', FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+const FILL = PLAN_KEPT.color.tallyBg, LINE = PLAN_KEPT.color.pine, FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 
 /** The lit lines: [{ no, rect, tag }] — the hovered one (with its tag), then a picked section's. */
 function useLit() {
@@ -50,7 +51,7 @@ export function TallyHighlight() {
   return (
     <Group name="tally-highlight" listening={false}>
       {lit.map(l => (
-        <Rect key={l.no} name="tally-line" x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} stroke={LINE} strokeWidth={2} strokeScaleEnabled={false}
+        <Rect key={l.no} name="tally-line" x={l.rect.x} y={l.rect.y} width={l.rect.w} height={l.rect.h} stroke={LINE} strokeWidth={PLAN_KEPT.lw.w2} strokeScaleEnabled={false}
           listening={false} perfectDrawEnabled={false} />
       ))}
       {lit.filter(l => l.tag).map(l => {
@@ -58,7 +59,7 @@ export function TallyHighlight() {
         return (
           <Group key={'t' + l.no} name="tally-tag" x={l.rect.x} y={l.rect.y - gap - th} listening={false}>
             <Rect width={w} height={th} fill={LINE} cornerRadius={4 / zoom} listening={false} />
-            <Text text={l.tag} width={w} height={th} align="center" verticalAlign="middle" fontSize={fs} fontFamily={FONT} fontStyle="600" fill="#FFFFFF" listening={false} />
+            <Text text={l.tag} width={w} height={th} align="center" verticalAlign="middle" fontSize={fs} fontFamily={FONT} fontStyle={PLAN_KEPT.weight.semibold} fill={C.white} listening={false} />
           </Group>
         )
       })}

@@ -16,6 +16,8 @@ import { feetOf } from '../components/RightPanel/panels/ColumnGridPanel'
 import { editLength } from '../utils/units'
 import { notify } from '../utils/notice'
 import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { dimEditBox, DIM_EDIT_H, DIM_EDIT_PX } from './dimEditStyle'   // (style-pass; STYLE.md §4)
 
 /** The value being typed: { key (its wall), w, kind: 'gap', after (the door after it; null — the far corner's), before }
  *  or { key, w, kind: 'door', id } — or null. */
@@ -72,13 +74,11 @@ export function DoorGapEdit() {
     useDoorGapEdit.setState({ edit: null })
     if (save && e && text.trim() !== seed.current) { if (e.kind === 'door') applyDoorWidth(useCanvasStore, e.w, e.id, feetOf(text)); else applyDoorGap(useCanvasStore, e.w, e.after, feetOf(text), e.before) }
   }
-  const fs = spot.box.h / 1.4, px = Math.max(12, fs * view.zoom), w = Math.max(72, spot.box.w * view.zoom + 24), h = px * 1.4 + 6
+  const fs = spot.box.h / 1.4, px = Math.max(12, fs * view.zoom), w = Math.max(72, spot.box.w * view.zoom + 24), h = DIM_EDIT_H
   const cx = (spot.box.x + spot.box.w / 2) * view.zoom + view.panX, cy = (spot.box.y + spot.box.h / 2) * view.zoom + view.panY
   return (
     <input ref={ref} aria-label={edit.kind === 'door' ? 'Door width on the wall (ft)' : 'Door gap (ft)'} value={text} onChange={e => setText(e.target.value)} autoFocus
       onBlur={() => done(true)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false) }}
-      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, boxSizing: 'border-box', padding: '0 4px',
-        border: '1px solid ' + DIM_INK, borderRadius: 3, outline: 'none', background: '#FFFFFF', color: DIM_INK, textAlign: 'center',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontWeight: edit.kind === 'door' ? 700 : 400, fontSize: px }} />
+      data-dim-edit="" style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, ...dimEditBox(false) }} />
   )
 }

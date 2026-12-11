@@ -25,14 +25,16 @@ import { uprightFramesLocal, rackFootprint, expandColumnGrid } from '../generate
 import { oversizedBayIndices } from '../utils/capacity'
 import { isEmptySide } from '../utils/bayEmpty'
 import { textLz } from '../utils/textSizes'
+import { DIM, PLAN_KEPT, FONT, C } from '../theme/style'
+import { problemFill } from './problemColor'
 
 export const LABEL_FONT = 'JetBrains Mono, monospace'
-const RED = '#C0392B'
-const ORANGE = '#E67E22'
+const RED = C.error          // (style-pass; STYLE.md §6 problems — was #C0392B)
+const ORANGE = C.warn        // (style-pass — was #E67E22)
 const MIN_MARK_PX = 6
 
 /** A text pill: rounded box + centred text (the old LabelPill). */
-export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#0a0d16', padX = 4 / lz, heightScale = 1.5, rx = 2 / lz, stroke, strokeWidth, opacity = 0.85, turned = false } = {}) {
+export function pillOps(cx, cy, text, fontSize, lz, { color = PLAN_KEPT.color.oldBlue, bg = PLAN_KEPT.color.night, padX = 4 / lz, heightScale = 1.5, rx = 2 / lz, stroke, strokeWidth, opacity = 0.85, turned = false } = {}) {
   const w = text.length * fontSize * 0.62 + padX * 2
   const h = fontSize * heightScale
   /* (dealer-fixes-a 5) `turned`: read from the bottom up (along an aisle running up the page) — its box as drawn */
@@ -53,27 +55,24 @@ export function pillOps(cx, cy, text, fontSize, lz, { color = '#4a9eff', bg = '#
  *  the pick width, a filled amber pill in Check layout's amber; 1 — under the drive width, a filled red pill
  *  in Check layout's red (the "under travel" clearance labels' style). A cross-aisle label is 1 or 3 only
  *  (crossAisleLabels: red over a cross-aisle Check layout lists as an error). */
-export const AISLE_PICK_COLOR = '#B87309', AISLE_DRIVE_COLOR = '#C0392B'
+export const AISLE_PICK_COLOR = C.warn, AISLE_DRIVE_COLOR = C.error   // (style-pass — were #B87309, #C0392B)
 /* (pb-round 6, PP: the old behaviour back) a WARNING's arrow and chip are amber, an ERROR's red — the chip still says what
    it needs ("9' 6" · needs 10' 6""). Under the pick width (level 2, Check's warning) amber; under the travel width red; a
    chip whose Check item is a warning (`L.warn`: a face with a wall or zone in front, a drive-through open at one end, a
    mezzanine's gate or landing …) amber at either grade. (bom-setups B1 had them all red.) */
-const AISLE_LOOK = {
-  3: { clr: '#f0b429', text: '#92400e', bg: 'rgba(255,251,235,0.9)', stroke: '#f0b429', sw: 0.5 },
-  2: { clr: AISLE_PICK_COLOR, text: '#7a4a06', bg: 'rgba(253,230,138,0.95)', stroke: AISLE_PICK_COLOR, sw: 1 },
-  1: { clr: AISLE_DRIVE_COLOR, text: AISLE_DRIVE_COLOR, bg: 'rgba(254,226,226,0.95)', stroke: AISLE_DRIVE_COLOR, sw: 1 },
-}
 /* (dimensions, section C — design/dimensions.png) every automatic gap is a CAD dimension: a thin line across the gap with a
    tick at each end, the value centred on it with the line broken behind the text — no badge, no box, no arrowheads. Blue;
    below the minimum the text is red and says what it needs (9′ 2″ · needs 10′ 6″). The value's box is kept, unfilled and
    unstroked: it is what keeps other labels clear of it (aisleLabelBoxes) and where the line breaks. */
-export const DIM_BLUE = '#2F6FD6', DIM_RED = '#C0392B'
-const DIM_LOOK = { clr: DIM_BLUE, text: DIM_BLUE, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
-const DIM_LOOK_SHORT = { clr: DIM_BLUE, text: DIM_RED, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+/* (style-pass; STYLE.md §4) the dimension blue #3A6EA5 (was #2F6FD6); an error — the WHOLE dimension, line, ticks and value —
+   #D64545, a warning #C98A12 (was: only the text red or amber). theme/style.js DIM. */
+export const DIM_BLUE = DIM.color, DIM_RED = DIM.error
+const DIM_LOOK = { clr: DIM_BLUE, text: DIM_BLUE, bg: PLAN_KEPT.none, stroke: undefined, sw: PLAN_KEPT.lw.w0 }
+const DIM_LOOK_SHORT = { clr: DIM_RED, text: DIM_RED, bg: PLAN_KEPT.none, stroke: undefined, sw: PLAN_KEPT.lw.w0 }
 /* (dimensions, PP) a WARNING gap — under the pick width (level 2), or a chip whose Check item is a warning (`L.warn`) — keeps
    amber text, as before (pb-round 6); red only below the minimum (level 1). Check lists it under Warnings; the PDF draws the same. */
-export const DIM_AMBER = AISLE_PICK_COLOR
-const DIM_LOOK_WARN = { clr: DIM_BLUE, text: DIM_AMBER, bg: 'rgba(0,0,0,0)', stroke: undefined, sw: 0 }
+export const DIM_AMBER = DIM.warn
+const DIM_LOOK_WARN = { clr: DIM_AMBER, text: DIM_AMBER, bg: PLAN_KEPT.none, stroke: undefined, sw: PLAN_KEPT.lw.w0 }
 const dimLook = L => !(L.level < 3) ? DIM_LOOK : (L.level === 2 || L.warn) ? DIM_LOOK_WARN : DIM_LOOK_SHORT
 /** `line` [x1, y1, x2, y2] (level, or upright) with the stretch under `box` cut out: 0, 1 or 2 pieces. */
 export function breakLine(p, box) {
@@ -85,6 +84,16 @@ export function breakLine(p, box) {
   if (along[0] > lo) out.push(horiz ? [lo, at, along[0], at] : [at, lo, at, along[0]])
   if (along[1] < hi) out.push(horiz ? [along[1], at, hi, at] : [at, along[1], at, hi])
   return out
+}
+/** (style-pass) a dimension's end tick: a 45° slash through (x, y), `half` long each side, leaning off the line's `dir`. */
+export function dimTickOp(x, y, dir, half, stroke, strokeWidth) {
+  const a = Math.atan2(dir[1], dir[0]) - (DIM.tick.angle * Math.PI) / 180, ux = Math.cos(a) * half, uy = Math.sin(a) * half
+  return { op: 'line', name: 'dim-tick', dim: true, dir, points: [x - ux, y - uy, x + ux, y + uy], stroke, strokeWidth }
+}
+/** (style-pass) a dimension's value ops (its pill box and text) marked as one: `onLine` — centred on its line (`isHoriz`: the
+ *  line upright; `len` its length), so the canvas moves it above the line when, at the size drawn, it does not fit. */
+export function dimValue(ops, onLine, isHoriz, len) {
+  return ops.map(o => (o.op === 'text' ? { ...o, dim: true, fontFamily: FONT, fontStyle: String(DIM.text.weight), ...(onLine ? { onLine: { alongX: !isHoriz, len } } : null) } : { ...o, dim: true }))
 }
 export function aisleLabelOps(L, lz, { solids = null, reject = null, dropIfNone = false } = {}) {
   const ops = aisleLabelOpsRaw(L, lz, { solids, reject, dropIfNone })
@@ -113,14 +122,14 @@ function aisleLabelOpsRaw(L, lz, { solids = null, reject = null, dropIfNone = fa
     // (dimensions C) the line from face to face, a tick at each end (was: arrowheads 3 px inside the faces)
     // (where the value goes is worked out from 3 px inside each face, as always — so every label stays where it was)
     const pad2 = 3 / lz, a1 = gapLo + pad2, a2 = gapHi - pad2, tk = aw * 0.7, f1 = gapLo, f2 = gapHi
+    // (style-pass; STYLE.md §4) each tick a 45° slash through the face point (was: square across the line); the canvas
+    // draws the line, the ticks and the value at their screen sizes (canvas2/dimDraw.jsx), the PDF at these drawing sizes
     if (isHoriz) {
-      out.push({ op: 'line', points: [lx, f1, lx, f2], stroke: clr, strokeWidth: sw },
-        { op: 'line', name: 'dim-tick', points: [lx - tk, f1, lx + tk, f1], stroke: clr, strokeWidth: sw },
-        { op: 'line', name: 'dim-tick', points: [lx - tk, f2, lx + tk, f2], stroke: clr, strokeWidth: sw })
+      out.push({ op: 'line', dim: true, points: [lx, f1, lx, f2], stroke: clr, strokeWidth: sw },
+        dimTickOp(lx, f1, [0, 1], tk, clr, sw), dimTickOp(lx, f2, [0, 1], tk, clr, sw))
     } else {
-      out.push({ op: 'line', points: [f1, ly, f2, ly], stroke: clr, strokeWidth: sw },
-        { op: 'line', name: 'dim-tick', points: [f1, ly - tk, f1, ly + tk], stroke: clr, strokeWidth: sw },
-        { op: 'line', name: 'dim-tick', points: [f2, ly - tk, f2, ly + tk], stroke: clr, strokeWidth: sw })
+      out.push({ op: 'line', dim: true, points: [f1, ly, f2, ly], stroke: clr, strokeWidth: sw },
+        dimTickOp(f1, ly, [1, 0], tk, clr, sw), dimTickOp(f2, ly, [1, 0], tk, clr, sw))
     }
     // (CLAUDE.md Rule 8 — the CAD text model) a pill longer than the gap it measures sits just past the arrow's end, on a
     // short leader — laid out once in drawing units, the same at every zoom
@@ -128,7 +137,7 @@ function aisleLabelOpsRaw(L, lz, { solids = null, reject = null, dropIfNone = fa
     let px = lx, py = ly
     const fits = centred || !(along > a2 - a1 + 1e-6)
     if (centred && turned) {
-      out.push(...pillOps(lx, ly, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95, turned }))
+      out.push(...dimValue(pillOps(lx, ly, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95, turned }), false, isHoriz, f2 - f1))
       continue
     }
     if (solids && !centred) {
@@ -163,17 +172,20 @@ function aisleLabelOpsRaw(L, lz, { solids = null, reject = null, dropIfNone = fa
         ;[px, py] = pick.p
         if (pick.lead) out.push({ op: 'line', name: 'aisle-leader', points: pick.lead, stroke: clr, strokeWidth: sw })
         solids.push(boxAt(px, py))
-        out.push(...pillOps(px, py, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95 }))
+        out.push(...dimValue(pillOps(px, py, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95 }), px === lx && py === ly, isHoriz, f2 - f1))
         continue
       }
       if (dropIfNone) continue
     }
     if (!fits) {
+      /* (style-pass) the layout's place is kept (positions do not change in this pass): past its end on a short leader. STYLE.md
+         §4's "above the line, never at its end" applies at draw time to a value grown to its minimum (canvas2/minText.js
+         onLine); moving the laid-out place too is a question for PP (it moves click targets — REG-basics). */
       const c = a2 + off + along / 2
       if (isHoriz) py = c; else px = c
       out.push({ op: 'line', name: 'aisle-leader', points: isHoriz ? [lx, a2, lx, a2 + off] : [a2, ly, a2 + off, ly], stroke: clr, strokeWidth: sw })
     }
-    out.push(...pillOps(px, py, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95 }))
+    out.push(...dimValue(pillOps(px, py, text, fs, lz, { color: look.text, bg: look.bg, padX, heightScale: 1.5, rx: 2 / lz, stroke: look.stroke, strokeWidth: look.sw / lz, opacity: 0.95 }), px === lx && py === ly, isHoriz, f2 - f1))
   }
   return out
 }
@@ -374,15 +386,15 @@ export function clearanceOps(block, col, lz, gridSize = 40, showLabels = true, a
         // the line, broken round the number (where it was placed along the line)
         const c = vertArrow ? ly : lx, lo = Math.min(vertArrow ? a.y0 : a.x0, vertArrow ? a.y1 : a.x1), hi = Math.max(vertArrow ? a.y0 : a.x0, vertArrow ? a.y1 : a.x1)
         const b0 = Math.max(lo, c - along / 2 - 2 / lz), b1 = Math.min(hi, c + along / 2 + 2 / lz)
-        const seg = (p, q) => (q - p > 1e-6 ? behind([{ op: 'line', points: vertArrow ? [a.x0, p, a.x0, q] : [p, a.y0, q, a.y0], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] }]) : [])
+        const seg = (p, q) => (q - p > 1e-6 ? behind([{ op: 'line', points: vertArrow ? [a.x0, p, a.x0, q] : [p, a.y0, q, a.y0], stroke: line, strokeWidth: PLAN_KEPT.lw.w1 / lz, dash: [2 / lz, 2 / lz] }]) : [])
         out.push(...seg(lo, b0), ...seg(b1, hi))
       } else {
-        out.push(...behind([{ op: 'line', points: [a.x0, a.y0, a.x1, a.y1], stroke: line, strokeWidth: 1 / lz, dash: [2 / lz, 2 / lz] }]))
+        out.push(...behind([{ op: 'line', points: [a.x0, a.y0, a.x1, a.y1], stroke: line, strokeWidth: PLAN_KEPT.lw.w1 / lz, dash: [2 / lz, 2 / lz] }]))
       }
     }
-    if (leader) out.push({ op: 'line', name: 'clearance-leader', points: leader, stroke: line, strokeWidth: 0.8 / lz })
-    out.push({ op: 'rect', x: lx - tw / 2, y: ly - th / 2, w: tw, h: th, fill: 'rgba(0,0,0,0)', opacity: 0 },
-      { op: 'text', x: lx - tw / 2, y: ly - th / 2, w: tw, h: th, text: m.label.text, fontSize: cfs, fill: ink, fontFamily: CLEAR_FONT, fontStyle: '600' })
+    if (leader) out.push({ op: 'line', name: 'clearance-leader', points: leader, stroke: line, strokeWidth: PLAN_KEPT.lw.w0_8 / lz })
+    out.push({ op: 'rect', x: lx - tw / 2, y: ly - th / 2, w: tw, h: th, fill: PLAN_KEPT.none, opacity: 0 },
+      { op: 'text', x: lx - tw / 2, y: ly - th / 2, w: tw, h: th, text: m.label.text, fontSize: cfs, fill: ink, fontFamily: CLEAR_FONT, fontStyle: PLAN_KEPT.weight.semibold })
   }
   return out
 }
@@ -421,7 +433,7 @@ export function clearanceSolids(objects, gridSize = 40) {
   }
   return out
 }
-const CLEAR_LINE = '#9AA29C', CLEAR_INK = '#767C74', CLEAR_FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+const CLEAR_LINE = PLAN_KEPT.color.gridline, CLEAR_INK = PLAN_KEPT.color.steel, CLEAR_FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
 
 /* ── marks on a rack, drawn in its local frame and turned with it ─────────── */
 const grow = (r, lz) => {
@@ -483,7 +495,7 @@ export function uprightOps(h, obj, gridSize, lz) {
   return uprightFramesLocal(obj, gridSize).filter(f => f.upright === h.upright && h.faces.includes(f.face)).map(f => {
     const r = grow({ x: f.x, y: f.y, width: f.w, height: f.h }, lz)
     return { op: 'poly', points: [...T(r.x, r.y), ...T(r.x + r.width, r.y), ...T(r.x + r.width, r.y + r.height), ...T(r.x, r.y + r.height)],
-      fill: 'rgba(230,126,34,0.25)', stroke: ORANGE, strokeWidth: sw }
+      fill: problemFill(ORANGE), stroke: ORANGE, strokeWidth: sw }   // (style-pass; STYLE.md §6: 14 % fill)
   })
 }
 
@@ -507,7 +519,10 @@ export function userDimOps(g, lz) {
     for (const b of g.cuts) pieces = pieces.flatMap(p => breakLine(p, b))
     for (const p of pieces) out.push({ ...o, points: p })
   }
-  for (const e of g.ext) out.push({ op: 'line', name: 'dim-ext', points: e, stroke: DIM_BLUE, strokeWidth: 1 / lz })
+  // (style-pass) an extension line: `from` the object, `to` the dimension line — the canvas draws it 2 px off the object to
+  // 4 px past the line (STYLE.md §4); the PDF the drawing-size line
+  const X = g.L && !g.L.isHoriz
+  for (const e of g.ext) out.push({ op: 'line', name: 'dim-ext', dim: true, from: [e[0], e[1]], to: X ? [e[0], g.at] : [g.at, e[1]], points: e, stroke: DIM_BLUE, strokeWidth: PLAN_KEPT.lw.w1 / lz })
   return out
 }
 
@@ -515,7 +530,7 @@ export function userDimOps(g, lz) {
  *  `dim-selected`. */
 export function selectedDim(ops, on) {
   if (!on) return ops
-  return ops.map(o => (o.op === 'line' && (!o.name || o.name === 'dim-tick') ? { ...o, strokeWidth: (o.strokeWidth || 1) * 2, name: o.name || 'dim-selected' } : o))
+  return ops.map(o => (o.op === 'line' && (!o.name || o.name === 'dim-tick') ? { ...o, strokeWidth: (o.strokeWidth || 1) * 2, bold: true, name: o.name || 'dim-selected' } : o))
 }
 
 /** (PP) A dimension whose value would land on something (`solids`, `reject`): its station slid along the run — the value

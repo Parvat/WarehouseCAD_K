@@ -24,8 +24,9 @@
 import { Group, Line, Circle } from 'react-konva'
 import { pxToFtIn } from '../utils/units'   // (units) the project's units
 import { LabelPill } from './DimensionLabels'
+import { PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const CLR = '#f0b429'   // same amber family AisleLabel uses for other transient/derived readouts
+const CLR = PLAN_KEPT.color.measureAmber   // same amber family AisleLabel uses for other transient/derived readouts
 
 /** `points`: 0-2 world points already clicked. `hover`: the live world point
  *  under the cursor while exactly one point is placed, for a moving preview
@@ -50,13 +51,13 @@ export function MeasureOverlay({ points, hover, zoom, gridSize }) {
 
   return (
     <Group name="measure-tool" listening={false}>
-      <Line points={[a.x, a.y, b.x, b.y]} stroke={CLR} strokeWidth={1.5 / zoom}
+      <Line points={[a.x, a.y, b.x, b.y]} stroke={CLR} strokeWidth={PLAN_KEPT.lw.w1_5 / zoom}
         dash={[6 / zoom, 4 / zoom]} listening={false} />
       <Circle x={a.x} y={a.y} radius={r} fill={CLR} listening={false} />
       <Circle x={b.x} y={b.y} radius={r} fill={CLR} listening={false} />
       <LabelPill cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} text={label} fontSize={fs} zoom={zoom}
-        color="#78350f" bg="rgba(255,251,235,0.95)" padX={4 / zoom} heightScale={1.5}
-        stroke={CLR} strokeWidth={0.75 / zoom} opacity={0.98} />
+        color={PLAN_KEPT.color.measureInk} bg={planTint(PLAN_KEPT.color.cream, 0.95)} padX={4 / zoom} heightScale={1.5}
+        stroke={CLR} strokeWidth={PLAN_KEPT.lw.w0_75 / zoom} opacity={0.98} />
     </Group>
   )
 }

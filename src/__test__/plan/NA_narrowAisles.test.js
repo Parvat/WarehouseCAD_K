@@ -135,7 +135,7 @@ describe.each([['horizontal rows', false], ['vertical rows', true]])('NA — %s'
     const { labelsSVG } = await import('../../export/pdfExport')
     const objs = [fp, ...[-1, 1].map((k, i) => { const acrossC = k * (H + 9 * GS) / 2, cx = vert ? acrossC : 0, cy = vert ? 0 : acrossC; return { id: 'r' + i, type: 'rack_double_row', parentId: 'fp', x: cx - W / 2, y: cy - H / 2, width: W, height: H, rotation: vert ? 90 : 0, beams: [96, 96, 96], uprightWidth: 3, depthIn: 42, flueSpaceIn: 9, palletWIn: 40, levels: 4 } })]
     const svg = (showMarks) => labelsSVG(objs, GS, { labelSize: 'medium', showAisles: true, showMarks, showColumnLabels: true, profile: REACH, pickBothSides: false })
-    const RED = '#C0392B'
+    const RED = '#D64545'   // (style-pass §6 — was '#C0392B')
     const count = (t) => t.split(RED).length - 1
     expect(count(svg(true))).toBeGreaterThan(count(svg(false)))
   })

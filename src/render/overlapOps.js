@@ -12,8 +12,9 @@ import { markBoxes } from './rackOps'
 import { rackIssues } from '../utils/bayBeam'
 import { BEAM_TYPES } from '../utils/rackTypes'
 import { rackFootprint } from '../generate/rackFootprint'
+import { C } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-export const OVERLAP_RED = '#C0392B'
+export const OVERLAP_RED = C.error
 const MIN_MARK_PX = 6
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0
 

@@ -64,7 +64,7 @@ const CASES = [
   // (bom-setups B1) a failing label is a problem marker: "<actual> · needs <required>", red at either grade (was: "10' 5"" amber)
   // (pb-round 6, PP: the old colours back) a warning's chip amber, an error's red — the needs text kept
   [10.49, 2, 'aisle-pick', `10' 5" · needs 10' 6"`, AISLE_PICK_COLOR],   // (dimensions, PP) a warning's text amber, as before; red only below the minimum      // listed again as ONE warning (zone-flags), its faces' positions lost
-  [10.5, 3, null, `10' 6"`, '#2F6FD6'],
+  [10.5, 3, null, `10' 6"`, '#3A6EA5'],
   [7.99, 1, 'aisle-drive', `7' 11" · needs 8'`, AISLE_DRIVE_COLOR],
 ]
 
@@ -85,14 +85,16 @@ describe.each([['vertical', true], ['horizontal', false]])('AW — %s', (_, vert
     expect(pill(L).stroke).toBe(stroke)
     // the warning colours off (Checks layer hidden / markings off): the usual label, the width to the nearest inch
     const plain = aisleLabelLayout(aisle, out, GS)
-    expect([plain.level, pill(plain).stroke]).toEqual([3, '#2F6FD6'])
+    expect([plain.level, pill(plain).stroke]).toEqual([3, '#3A6EA5'])
     expect(plain.text).toBe(ft === 7.99 ? `8'` : `10' 6"`)
   })
 })
 
 describe('AW — the switches and the PDF', () => {
   it('AW-colours: the label colours are Check layout\'s — amber under the pick width, red under the drive width', () => {
-    expect([AISLE_PICK_COLOR, AISLE_DRIVE_COLOR]).toEqual([HL.amber, HL.red])
+    // (style-pass, STYLE.md §4 — was: Check layout's HL.amber #B87309 / HL.red #C0392B) the plan's warning and error colours
+    expect([AISLE_PICK_COLOR, AISLE_DRIVE_COLOR]).toEqual(['#C98A12', '#D64545'])
+    expect(HL.red).toBeTruthy()
   })
   it('AW-layers: graded only while the Checks layer is shown and the markings are on (the hit test reads the same), the canvas passes its profile only then, and the PDF follows the same switches', async () => {
     setColumnCheckView({ profile: REACH, showMarks: true })
@@ -108,7 +110,7 @@ describe('AW — the switches and the PDF', () => {
     const { out } = narrowed(true, 7.99)
     // (labels-final: a pill longer than its gap is left out — at Small the 8 ft aisle holds its label)
     const svg = (showMarks) => labelsSVG(out, GS, { labelSize: 'small', showAisles: true, showMarks, showColumnLabels: true, profile: REACH, pickBothSides: false })
-    const RED_PILL = /fill="#C0392B"[^>]*>7' 11/   // (dimensions C) the red text saying what it needs (was: the red pill)
+    const RED_PILL = /fill="#D64545"[^>]*>7' 11/   // (dimensions C) the red text saying what it needs (was: the red pill)
     expect(svg(true)).toMatch(RED_PILL)
     expect(svg(true)).toContain(`7' 11`)
     expect(svg(false)).not.toMatch(RED_PILL)
@@ -138,7 +140,7 @@ const crossListed = (objs, id) => checkLayout(objs, { gridSize: GS, profile: REA
 
 describe.each([['vertical', true], ['horizontal', false]])('AW cross-aisles — %s', (_, vert) => {
   it.each([
-    [8.0, 3, null, `8'`, '#2F6FD6'],
+    [8.0, 3, null, `8'`, '#3A6EA5'],
     [7.99, 1, 'cross-aisle', `7' 11" · needs 8'`, AISLE_DRIVE_COLOR],   // (bom-setups B1)
   ])('AW-cross: a row grown into the cross-aisle, its line\'s gap %s ft — the label graded as Check layout lists that cross-aisle (level %s, %s), reads %s, in its colour; colours off: the usual label', async (ft, level, kind, text, stroke) => {
     const { objs, label, plain, mover } = await crossNarrowed(vert, ft)
@@ -150,12 +152,12 @@ describe.each([['vertical', true], ['horizontal', false]])('AW cross-aisles — 
     expect(label.text).toBe(text)
     if (kind) expect(items[0].text).toMatch(/^Cross-aisle (in|between) .+ is too narrow: 7' 11", needs 8' — Fix: widen it by 1"\.$/)   // (bom-setups B2)
     expect(pill(label).stroke).toBe(stroke)
-    expect([plain.level, plain.text, pill(plain).stroke]).toEqual([3, `8'`, '#2F6FD6'])
+    expect([plain.level, plain.text, pill(plain).stroke]).toEqual([3, `8'`, '#3A6EA5'])
   })
   it('AW-cross-ignored: the same 7.99 ft gap on a layout with no sections (the error rule ignores it) — no cross-aisle listed, the label uncoloured', async () => {
     const { objs, label, mover } = await crossNarrowed(vert, 7.99, { sections: false })
     expect(crossListed(objs, mover.id)).toEqual([])
-    expect([label.level, label.text, pill(label).stroke]).toEqual([3, `8'`, '#2F6FD6'])
+    expect([label.level, label.text, pill(label).stroke]).toEqual([3, `8'`, '#3A6EA5'])
   })
 })
 
@@ -164,8 +166,8 @@ describe('AW cross-aisles — the PDF', () => {
     const { labelsSVG } = await import('../../export/pdfExport')
     const { objs } = await crossNarrowed(true, 7.99)
     const svg = (showMarks) => labelsSVG(objs, GS, { labelSize: 'medium', showAisles: true, showMarks, showColumnLabels: true, profile: REACH, pickBothSides: false })
-    expect(svg(true)).toMatch(/fill="#C0392B"[^>]*>[^<]*needs/)   // (dimensions C) red text (was: the red pill)
+    expect(svg(true)).toMatch(/fill="#D64545"[^>]*>[^<]*needs/)   // (dimensions C) red text (was: the red pill)
     expect(svg(true)).toContain(`7' 11`)
-    expect(svg(false)).not.toMatch(/fill="#C0392B"[^>]*>[^<]*needs/)
+    expect(svg(false)).not.toMatch(/fill="#D64545"[^>]*>[^<]*needs/)
   })
 })

@@ -1,5 +1,6 @@
 import { Line } from 'react-konva'
 import { create } from 'zustand'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* ── (gen-lock) The snap guides of a drag, on a layer of their own ───────────────────────────────────────────────────
    They were the canvas's own React state, drawn by Overlays: a guide that came or went (every few frames of a drag past
@@ -9,7 +10,7 @@ import { create } from 'zustand'
    column snaps purple, object-to-object green; dashed; the stroke a fixed screen width). */
 export const useSmartGuides = create(() => ({ guides: [] }))
 /** (drag-clean) the one snap-guide colour */
-export const SNAP_GUIDE = '#C026D3'
+export const SNAP_GUIDE = PLAN_KEPT.color.guideMagenta
 
 const same = (a, b) => a === b || ((a?.length || 0) === 0 && (b?.length || 0) === 0) || (a?.length === b?.length && JSON.stringify(a) === JSON.stringify(b))
 /** The drag's guides now; nothing happens when they are the ones already drawn. */

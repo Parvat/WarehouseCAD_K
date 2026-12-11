@@ -18,8 +18,9 @@ import { useLiveObjects } from './live'
 import { useHoverTarget } from './hoverTarget'
 import { useSectionHover } from './sectionTool'
 import { useShownNames } from './sectionNameShown'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
-const FONT = "'Plus Jakarta Sans', system-ui, sans-serif", INK = '#1F2321', PLAIN = '#9AA29C'
+const FONT = "'Plus Jakarta Sans', system-ui, sans-serif", INK = C.panel, PLAIN = PLAN_KEPT.color.gridline
 
 /** Is the legend on the plan now (the View card's Section names, the Sections layer shown)? */
 export const legendShown = (st, on) => !!on && layerShown(st.layers, 'sections')
@@ -48,13 +49,13 @@ export function SectionLegend() {
     <Group name="section-legend" listening={false}>
       {legends.map(L => (
         <Group key={L.fpId || 'none'} name={'section-legend:' + L.fpId} listening={false} minLabel={{ fs: L.m.fs, at: { x: L.x, y: L.y }, box: { w: L.w, h: L.h } }}>
-          <Rect name="section-legend-box" x={L.x} y={L.y} width={L.w} height={L.h} fill="#FFFFFF" opacity={0.92} stroke="#D5D9D6" strokeWidth={1} strokeScaleEnabled={false}
+          <Rect name="section-legend-box" x={L.x} y={L.y} width={L.w} height={L.h} fill={C.white} opacity={0.92} stroke={PLAN_KEPT.color.legendLine} strokeWidth={PLAN_KEPT.lw.w1} strokeScaleEnabled={false}
             cornerRadius={L.m.fs * 0.3} listening={false} perfectDrawEnabled={false} />
           {L.items.map(q => (
             <Group key={q.id} name={'section-legend-line:' + q.id} listening={false}>
               <Rect name="section-legend-swatch" x={q.sx} y={q.sy} width={L.m.sw} height={L.m.sw} fill={q.color || PLAIN} cornerRadius={L.m.sw * 0.2} listening={false} perfectDrawEnabled={false} />
               <Text name="section-legend-text" text={q.name} x={q.tx} y={q.y} height={q.h} verticalAlign="middle" fontSize={L.m.fs} fontFamily={FONT}
-                fontStyle={hot(q.id) ? '700' : '400'} fill={INK} wrap="none" listening={false} perfectDrawEnabled={false} />
+                fontStyle={hot(q.id) ? PLAN_KEPT.weight.bold : PLAN_KEPT.weight.regular} fill={INK} wrap="none" listening={false} perfectDrawEnabled={false} />
             </Group>
           ))}
         </Group>

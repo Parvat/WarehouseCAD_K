@@ -31,6 +31,7 @@ import { chipSolids, aisleLabelOps, pillOps, LABEL_FONT, AISLE_DRIVE_COLOR, AISL
 import { AISLE_LABEL_FONT_PX, AISLE_LABEL_PADX_PX } from '../canvas2/hitTest'
 import { markerByRule, rulesOf } from '../rules/checkRules'
 import { ruleItems } from '../rules/customRules'
+import { C } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const isRack = (o) => typeof o?.type === 'string' && o.type.startsWith('rack_') && o.width > 0 && o.height > 0
 const isZone = (o) => typeof o?.type === 'string' && o.type.startsWith('zone_') && o.width > 0 && o.height > 0
@@ -175,6 +176,6 @@ export function problemMarkOps(m, lz, solids = null, chipLz = lz) {
     if (pick) { at.x = pick.x; at.y = pick.y }
     solids.push(box(at))
   }
-  return pillOps(at.x, at.y, m.text, fs, z, { color: '#FFFFFF', bg: m.warn ? AISLE_PICK_COLOR : AISLE_DRIVE_COLOR, padX, heightScale: 1.5, rx: 2 / z, opacity: 0.95 })
+  return pillOps(at.x, at.y, m.text, fs, z, { color: C.white, bg: m.warn ? AISLE_PICK_COLOR : AISLE_DRIVE_COLOR, padX, heightScale: 1.5, rx: 2 / z, opacity: 0.95 })
 }
 void LABEL_FONT

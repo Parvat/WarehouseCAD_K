@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { pickAt } from './hitTest'
 import { T_FS, T_FW } from '../studio/type.js'
+import { C, PLAN_KEPT, planTint } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 /* (stacking) A click that lands where 2 or more objects stack (the building itself not counted) shows a small hint near
    the pointer: "Tab for the next one under here" — Tab then cycles them (hooks/useKeyboardShortcuts.js). It goes when the
@@ -48,9 +49,9 @@ export function StackHint() {
   return (
     <div role="status" aria-label="Stack hint" data-stack-hint={n}
       style={{ position: 'fixed', left: pos.x + 14, top: pos.y + 16, zIndex: 140, pointerEvents: 'none',
-        background: 'rgba(31,35,33,0.92)', color: '#E8EAE6', font: "500 11px 'Plus Jakarta Sans', system-ui, sans-serif",
-        padding: '4px 8px', borderRadius: 6, whiteSpace: 'nowrap', boxShadow: '0 2px 8px rgba(0,0,0,0.18)' }}>
-      <span style={{ display: 'inline-block', padding: '0 4px', marginRight: 4, borderRadius: 3, border: '1px solid rgba(232,234,230,0.45)', fontSize: T_FS.label, fontWeight: T_FW.label }}>Tab</span>
+        background: planTint(C.panel, 0.92), color: C.text, font: "500 11px 'Plus Jakarta Sans', system-ui, sans-serif",
+        padding: '4px 8px', borderRadius: 6, whiteSpace: 'nowrap', boxShadow: `0 2px 8px ${planTint(PLAN_KEPT.color.black, 0.18)}` }}>
+      <span style={{ display: 'inline-block', padding: '0 4px', marginRight: 4, borderRadius: 3, border: `1px solid ${planTint(C.text, 0.45)}`, fontSize: T_FS.label, fontWeight: T_FW.label }}>Tab</span>
       for the next one under here
     </div>
   )

@@ -13,7 +13,32 @@ import { editLength } from '../utils/units'
 import { makeMeasure, fontSpec } from '../utils/textLayout'
 import { zoneKind } from '../utils/zones'
 
-export const ZONE_FONT = "'Plus Jakarta Sans', sans-serif"
+import { PLAN_KEPT, FONT, rgbHex } from '../theme/style'
+export const ZONE_FONT = FONT   // (style-pass: the plan font, as every plan label)
+
+/* (style-pass; STYLE.md §6) a zone's outline and name: a darker shade of its fill's hue — the lightness of design/style.png's
+   Office (fill #FDE8C8 → outline #C98A12, name #8A5A08): hue and saturation kept, lightness 43 % and 29 %
+   (PLAN_KEPT.zoneShade). A zone with no solid fill: its line colour's hue. */
+const hexRgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+function toHsl([r, g, b]) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  if (!d) return [0, 0, l]
+  const s = d / (1 - Math.abs(2 * l - 1))
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return [(h * 60 + 360) % 360, s, l]
+}
+function hslHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return rgbHex([r, g, b].map(v => (v + m) * 255), true)
+}
+/** A zone's darker shades → { line (its outline), name (its name) }. */
+export function zoneShades(z) {
+  const solid = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c.slice(0, 7)) ? c.slice(0, 7) : null)
+  const base = (z && /^#[0-9a-f]{6}$/i.test(z.fill || '') ? z.fill : null) || solid(z?.stroke) || PLAN_KEPT.zoneDefault
+  const [h, s] = toHsl(hexRgb(base)), K = PLAN_KEPT.zoneShade
+  return { line: hslHex(h, Math.min(s, K.sat), K.line), name: hslHex(h, Math.min(s, K.sat), K.name) }
+}
 const measure = (text, fs, bold) => makeMeasure(fontSpec({ fontSize: fs, bold, fontFamily: ZONE_FONT }), fs)(text)
 
 /** The zone's labels → { color, name: { text, x, y (middle), fs, box }, width: { text, fs, line: [x1, y1, x2, y2],
@@ -21,7 +46,7 @@ const measure = (text, fs, bold) => makeMeasure(fontSpec({ fontSize: fs, bold, f
  *  the same, the text left-aligned at tx } } — boxes { x, y, w, h } in world px. Null for a zone with no size. */
 export function zoneLabels(z, gridSize = 40, sizes = getTextSizes()) {
   if (!z || !(z.width > 0) || !(z.height > 0)) return null
-  const color = /^#[0-9a-f]{6}$/i.test(z.stroke || '') ? z.stroke : '#64748b'
+  const color = zoneShades(z).name
   const fsN = textHeight('names', gridSize, z.labelSizeIn, sizes)
   const fsD = textHeight('shape', gridSize, null, sizes)
   const cx = z.x + z.width / 2, cy = z.y + z.height / 2

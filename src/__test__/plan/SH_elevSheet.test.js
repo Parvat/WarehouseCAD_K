@@ -120,7 +120,9 @@ describe('SH-3 / SH-4 — the PDF, and one drawing function', () => {
     // the theme's variables never reach the Studio set (a print window has none): its own §2 colours
     const d = elevationLayout(MOCK, 96, { w: 600, h: 420 }, { ...OPTS, view: 'both', fontPx: 9, bg: 'var(--surface)', frame: 'var(--elev-frame)', ink: 'var(--elev-ink)', blue: 'var(--elev-dim)', red: 'var(--elev-clr)' })
     expect(JSON.stringify(d.items).includes('var(--')).toBe(false)
-    expect(d.items.filter(i => i.t === 'rect' && ['beam', 'upright', 'frame'].includes(i.tag)).every(i => i.fill === '#14392B')).toBe(true)
+    // (style-pass, STYLE.md §6 — was: the beams #14392B too) the beams #E07B2A
+    expect(d.items.filter(i => i.t === 'rect' && ['upright', 'frame'].includes(i.tag)).every(i => i.fill === '#14392B')).toBe(true)
+    expect(d.items.filter(i => i.t === 'rect' && i.tag === 'beam').every(i => i.fill === '#E07B2A')).toBe(true)
     expect(d.items.filter(i => i.t === 'text').every(i => i.haloColor === '#FFFFFF')).toBe(true)
   })
 })

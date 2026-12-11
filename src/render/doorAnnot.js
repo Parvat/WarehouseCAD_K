@@ -26,8 +26,10 @@ import { ftIn } from '../utils/bom'
 import { doorWall, doorNumbers, doorFoot, wallKey, doorsOnWall, spanOf, wallGaps } from '../utils/doorWall'
 import { isDoor } from '../utils/doorTool'
 import { doorClearOf } from '../utils/doorClear'
+import { PLAN_KEPT, DIM, FONT, rgbHex } from '../theme/style'
+import { dimTickOp } from './labelOps'   // (style-pass) theme/style.js tokens
 
-const FONT = "'Plus Jakarta Sans', system-ui, sans-serif"
+// (style-pass) the plan font: FONT from theme/style.js
 export const BAR_FT = 1.5                       // the door bar's depth across the wall (ft), the wall's thickness if more
 export const DOOR_FS = AISLE_LABEL_FONT_PX       // label px: every door label (the badge's number, a width, a gap) — the aisle labels' size
 export const BADGE_K = 0.8                       // the badge's number, x the width text's font (never under 11 px on screen)
@@ -38,7 +40,7 @@ export function shade(hex, t) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim())
   if (!m) return hex
   const n = parseInt(m[1], 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t)))
-  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('')
+  return rgbHex(c)
 }
 export const doorShades = (color) => ({ light: shade(color, 0.82), mid: shade(color, 0.45), dark: shade(color, -0.25) })
 
@@ -88,9 +90,9 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
     const nearOf = (c) => (X ? (inward > 0 ? c.y : c.y + c.h) : (inward > 0 ? c.x : c.x + c.w))
     const placed = []                                   // the wall's label boxes (a badge, a lifted value keep off them)
     const hit = (b) => placed.some(q => b.x < q.x + q.w - 1e-6 && q.x < b.x + b.w - 1e-6 && b.y < q.y + q.h - 1e-6 && q.y < b.y + b.h - 1e-6)
-    const ln = (p, q, stroke = DIM_INK) => ({ op: 'line', points: [p.x, p.y, q.x, q.y], stroke, strokeWidth: u })
+    const ln = (p, q, stroke = DIM_INK) => ({ op: 'line', dim: true, points: [p.x, p.y, q.x, q.y], stroke, strokeWidth: u })
     ds.forEach((d, i) => {
-      const color = d.stroke || '#6366f1', S = doorShades(color), [s0, s1] = spanOf(d)
+      const color = d.stroke || PLAN_KEPT.color.doorIndigo, S = doorShades(color), [s0, s1] = spanOf(d)
       const b0 = P(s0, mid - bd / 2), b1 = P(s1, mid + bd / 2)
       out.bars.push({ id: d.id, x: Math.min(b0.x, b1.x), y: Math.min(b0.y, b1.y), w: Math.abs(b1.x - b0.x), h: Math.abs(b1.y - b0.y), fill: S.light, stroke: color })
       for (const cc of clears[i]) out.boxes.push({ id: d.id, x: cc.x, y: cc.y, w: cc.w, h: cc.h, stroke: color })
@@ -113,12 +115,12 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
     const lifts = [], breaks = []
     for (const q of segs) {
       const W = q.kind === 'width', text = ftIn(((q.hi - q.lo) / gridSize) * 12), bw = textW(text, fsV, W) + fsV * 0.4, bh = fsV * 1.4
-      const al = X ? bw : bh, ext = X ? bh : bw, m = (q.lo + q.hi) / 2, color = W ? (q.d.stroke || '#6366f1') : DIM_INK
+      const al = X ? bw : bh, ext = X ? bh : bw, m = (q.lo + q.hi) / 2, color = DIM_INK   // (style-pass §4: every value the dimension blue — was the door's colour for its width)
       const boxAt = (at) => ({ x: at.x - bw / 2, y: at.y - bh / 2, w: bw, h: bh })
       const base = W ? { kind: 'width', key: 'w:' + q.d.id, id: q.d.id, stop: { kind: 'door', id: q.d.id, lo: q.lo, hi: q.hi } }
         : { kind: 'gap', key: 'g:' + key + ':' + (q.g.after || 'end'), stop: { kind: 'gap', gap: q.g, lo: q.lo, hi: q.hi } }
       if (chains && !chains.has(key)) continue
-      const textOp = (box) => ({ op: 'text', x: box.x, y: box.y, w: box.w, h: box.h, text, fontSize: fsV, fill: color, fontFamily: FONT, fontStyle: W ? '700' : '400' })
+      const textOp = (box) => ({ op: 'text', x: box.x, y: box.y, w: box.w, h: box.h, text, fontSize: fsV, fill: color, fontFamily: FONT, fontStyle: String(DIM.text.weight), dim: true })
       if (al + fsV * 0.5 <= q.hi - q.lo + 1e-6) {
         const at = P(m, line), box = boxAt(at)
         breaks.push([m - al / 2 - fsV * 0.15, m + al / 2 + fsV * 0.15])
@@ -131,7 +133,8 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
     let from = stops[0]
     for (const [a, b] of breaks.sort((p, q) => p[0] - q[0])) { if (a > from) cops.push(ln(P(from, line), P(a, line))); from = Math.max(from, b) }
     if (stops[stops.length - 1] > from) cops.push(ln(P(from, line), P(stops[stops.length - 1], line)))
-    for (const v of stops) cops.push(ln(P(v, line - tick), P(v, line + tick)))
+    // (style-pass §4) a 45° slash at every stop
+    for (const v of stops) { const c = P(v, line); cops.push(dimTickOp(c.x, c.y, X ? [1, 0] : [0, 1], tick, DIM_INK, u)) }
     if (!chains || chains.has(key)) out.chains.push({ wallKey: key, ops: cops })
     // the badges: the box's top-right corner (away from the wall, at its right end — a wall along y: its top end) — inside
     // with a clear margin when every door's on the wall fits clear of the chain; otherwise centred ON that corner — the same
@@ -148,7 +151,7 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
       const rx = round ? ry : textW(num, fb) / 2 + 0.36 * fb
       const ra = X ? rx : ry, rc = X ? ry : rx                                      // half its size along the wall, across it
       const fitsIn = (near - w.at) * inward + depthOf(c) - margin - 2 * rc >= chainFar + margin - 1e-6 && 2 * (ra + margin) <= hi(c) - lo(c) + 1e-6
-      return { d, c, S: doorShades(d.stroke || '#6366f1'), num, rx, ry, ra, rc, round, near, fitsIn, fb }
+      return { d, c, S: doorShades(d.stroke || PLAN_KEPT.color.doorIndigo), num, rx, ry, ra, rc, round, near, fitsIn, fb }
     })
     const allIn = per.every(p => !p.num || p.fitsIn)
     for (const p of per) {
@@ -160,7 +163,7 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
       out.labels.push({ kind: 'badge', key: 'b:' + d.id, id: d.id, fs: fb, at: bc, box: tb, wallKey: key, ops: [
         round ? { op: 'circle', x: bc.x, y: bc.y, r: rx, fill: S.light, stroke: S.mid, strokeWidth: u }
           : { op: 'rect', x: tb.x, y: tb.y, w: tb.w, h: tb.h, cornerRadius: ry, fill: S.light, stroke: S.mid, strokeWidth: u },
-        { op: 'text', x: tb.x, y: tb.y, w: tb.w, h: tb.h, text: num, fontSize: fb, fill: S.dark, fontFamily: FONT, fontStyle: '500' },
+        { op: 'text', x: tb.x, y: tb.y, w: tb.w, h: tb.h, text: num, fontSize: fb, fill: S.dark, fontFamily: FONT, fontStyle: PLAN_KEPT.weight.medium },
       ] })
       placed.push(tb)
     }
@@ -175,7 +178,7 @@ export function doorDrawing(objects, gridSize = 40, lz = 1, { badgeU = null, cha
     }
   }
   // a door on no wall: its footprint as the bar
-  for (const d of doors) if (!out.bars.some(b => b.id === d.id)) { const f = doorFoot(d), S = doorShades(d.stroke || '#6366f1'); out.bars.push({ id: d.id, x: f.x0, y: f.y0, w: f.x1 - f.x0, h: f.y1 - f.y0, fill: S.light, stroke: d.stroke || '#6366f1' }) }
+  for (const d of doors) if (!out.bars.some(b => b.id === d.id)) { const f = doorFoot(d), S = doorShades(d.stroke || PLAN_KEPT.color.doorIndigo); out.bars.push({ id: d.id, x: f.x0, y: f.y0, w: f.x1 - f.x0, h: f.y1 - f.y0, fill: S.light, stroke: d.stroke || PLAN_KEPT.color.doorIndigo }) }
   return out
 }
 
@@ -197,8 +200,8 @@ export function gapOps(w, lo, hi, text, u = 1, { cursor = false } = {}) {
   const fs = DOOR_FS * u, X = w.axis === 'x', inward = w.inward || 1, row = w.at + inward * fs * 1.75, m = (lo + hi) / 2
   const at = X ? { x: m, y: row } : { x: row, y: m }, tw = textW(text, fs), bw = tw + fs * 0.4, bh = fs * 1.4
   const box = { x: at.x - bw / 2, y: at.y - bh / 2, w: bw, h: bh }
-  const ops = [{ op: 'text', x: box.x, y: box.y, w: bw, h: bh, text, fontSize: fs, fill: DIM_INK, fontFamily: FONT, fontStyle: '400' }]
-  if (cursor) { const cx = at.x + tw / 2 + fs * 0.08; ops.push({ op: 'line', points: [cx, at.y - fs * 0.55, cx, at.y + fs * 0.55], stroke: DIM_INK, strokeWidth: 0.8 * u }) }
+  const ops = [{ op: 'text', x: box.x, y: box.y, w: bw, h: bh, text, fontSize: fs, fill: DIM_INK, fontFamily: FONT, fontStyle: PLAN_KEPT.weight.regular }]
+  if (cursor) { const cx = at.x + tw / 2 + fs * 0.08; ops.push({ op: 'line', points: [cx, at.y - fs * 0.55, cx, at.y + fs * 0.55], stroke: DIM_INK, strokeWidth: PLAN_KEPT.lw.w0_8 * u }) }
   return { ops, box }
 }
 

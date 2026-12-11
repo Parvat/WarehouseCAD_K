@@ -21,6 +21,7 @@
 import { laneSpec, snapHole, HOLE_PITCH_IN, RISE_PER_FT_IN, pbFitDeep } from './laneEngine'
 import { chainSpans, chainTotal, chainUprights, postSpan, chainEdit } from './depthChain'   // (pb-round4)
 import { ftInDash, ELEV_PALETTE as P, CARD_FONT_PX, ceilingKit, labelBox } from '../utils/elevationDrawing'
+import { C as STYLE_C } from '../theme/style'   // (style-pass)
 import { unitsNow } from '../utils/units'
 import { ruleIn } from '../rules/checkRules'   // (rules) Lift clearance above the pallet
 import { pbOverhangIn, overhangWords } from './pbOverhang'   // (pb-round6 2)
@@ -256,7 +257,7 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
     beams.forEach((z, k) => {
       for (let i = 0; i < s.lanes; i++) {
         const a = i * (s.laneWIn + s.postIn) + s.postIn
-        if (z > 0) rect(F.X(a), F.Y(z), s.laneWIn * sc, beamPx, { fill: P.up, tag: 'pb-front-beam' })
+        if (z > 0) rect(F.X(a), F.Y(z), s.laneWIn * sc, beamPx, { fill: STYLE_C.beam, tag: 'pb-front-beam' }   /* (style-pass; STYLE.md §1 beams) */)
         pallet(F.X(a + s.clearIn), F.Y(z) - (z > 0 ? 0 : 0), s.palletWIn * sc, badLevel(k), 'pb-front-pallet')
       }
     })
@@ -316,7 +317,7 @@ export function pbElevationLayout(o, { gridSize = 40, levels, box = { w: 760, h:
       // one rail per level through its install heights, rising to the back
       if (ins.cols.length) push({ t: 'poly', points: ins.cols.map((c, i) => [Sd.X(c.x + c0), Sd.Y(ins.rows[k].cells[i].value)]), stroke: P.up, sw: 2, tag: 'pb-rail' })
       // the beams seen end-on: a small dark square at each line that carries beams, at its install height
-      ins.cols.forEach((c, i) => { const l = lines.find(q => q.letter === c.key), z = ins.rows[k].cells[i].value; rect(Sd.X(l.a) - 1, Sd.Y(z) - 1, Math.max(postPx, (l.b - l.a) * sc) + 2, beamPx + 1, { fill: P.ink, tag: 'pb-side-beam' }) })
+      ins.cols.forEach((c, i) => { const l = lines.find(q => q.letter === c.key), z = ins.rows[k].cells[i].value; rect(Sd.X(l.a) - 1, Sd.Y(z) - 1, Math.max(postPx, (l.b - l.a) * sc) + 2, beamPx + 1, { fill: STYLE_C.beam, tag: 'pb-side-beam' }) })
       // the pallets on the rail, spread over the depth: the front one on it, each one behind on its cart (a thin grey plate)
       // (pb-round5 1) a rack with its own chain: each pallet at its real depth from the front, never squeezed; one past the
       // chain's back is outlined red, (pb-round6 2) drawn whole, hanging past the back

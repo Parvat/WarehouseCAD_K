@@ -12,6 +12,7 @@ import { doorGeom } from '../render/zoneDoors'
 import { isTypingTarget, textOwnsKey } from '../utils/typing'
 import { SELECT_BLUE } from '../theme/tokens'
 import { useLiveObjects } from './live'
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 export function ZoneDoorAddPreview() {
   useZoneDoors(s => s.hover)
@@ -21,9 +22,9 @@ export function ZoneDoorAddPreview() {
   const g = doorGeom(p.zone, p.door)
   return (
     <Group name="zone-door-add" listening={false}>
-      <Line points={[g.a.x, g.a.y, g.b.x, g.b.y]} stroke="#FFFFFF" strokeWidth={4} strokeScaleEnabled={false} listening={false} />
-      <Line points={[g.hinge.x, g.hinge.y, g.tip.x, g.tip.y]} stroke={SELECT_BLUE} strokeWidth={2} strokeScaleEnabled={false} listening={false} />
-      <Line points={g.arc} stroke={SELECT_BLUE} strokeWidth={1.5} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />
+      <Line points={[g.a.x, g.a.y, g.b.x, g.b.y]} stroke={C.white} strokeWidth={PLAN_KEPT.lw.w4} strokeScaleEnabled={false} listening={false} />
+      <Line points={[g.hinge.x, g.hinge.y, g.tip.x, g.tip.y]} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w2} strokeScaleEnabled={false} listening={false} />
+      <Line points={g.arc} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1_5} dash={[4, 3]} strokeScaleEnabled={false} listening={false} />
     </Group>
   )
 }

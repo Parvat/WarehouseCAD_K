@@ -36,6 +36,7 @@ import { checkMarks } from '../utils/layoutCheck'   // (bom-setups B1) an item m
 import { problemMarkers, problemMarksOps } from '../render/problemMarks'
 import { MezzPartOutline } from './MezzPartOutline'
 import { useRowPlaces } from './RackLineLabels'
+import { PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
 
 const FP_TYPES = new Set(['fp_rect', 'fp_l', 'fp_l_mirror', 'fp_t', 'fp_u', 'fp_cross'])
 const near = (a, b) => Math.abs(a - b) < 1e-6
@@ -128,7 +129,7 @@ const ProblemMarks = memo(function ProblemMarks({ src, gridSize, profile, uprigh
   const rows = useRowPlaces(list.length > 0)   // a chip keeps off the row numbers as drawn
   const solids = useMemo(() => (list.length ? [...chipSolids(src, gridSize), ...rows.map(p => ({ x: p.x, y: p.y, w: p.w, h: p.h }))] : null), [list.length, src, gridSize, rows])
   const ops = useMemo(() => problemMarksOps(list, { objects: src, gridSize, profile: profile || undefined, marks, lz, chipLz, solids }), [list, lz, solids, chipLz, src, gridSize, profile, marks])
-  return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={'problem-mark:' + m.key + '#' + i} fit={false} />)}</>
+  return <>{ops.map((m, i) => <LabelOps key={m.key + ':' + i} ops={m.ops} name={`problem-mark:${m.key}${PLAN_KEPT.nameSep}${i}`} fit={false} />)}</>
 })
 
 function OverlaysView({
@@ -359,7 +360,7 @@ function OverlaysView({
           literal with strokeScaleEnabled, matching every other piece of
           canvas2 chrome (BUG 20's lesson) rather than SVG's raw /zoom. */}
       {chromePart && smartGuides.map((g, i) => {
-        const color = g.isWall ? '#a78bfa' : '#22c55e'
+        const color = g.isWall ? PLAN_KEPT.color.violet300 : PLAN_KEPT.color.green500
         const sw = g.isWall ? 1.5 : 1
         const points = g.axis === 'x' ? [g.val, g.from, g.val, g.to] : [g.from, g.val, g.to, g.val]
         return (
@@ -372,7 +373,7 @@ function OverlaysView({
       {chromePart && marquee && (
         <Rect
           x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height}
-          fill={selectTint(0.10)} stroke={SELECT_BLUE} strokeWidth={1}
+          fill={selectTint(0.10)} stroke={SELECT_BLUE} strokeWidth={PLAN_KEPT.lw.w1}
           dash={[4, 3]} strokeScaleEnabled={false} listening={false}
         />
       )}

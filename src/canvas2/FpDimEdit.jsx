@@ -18,6 +18,8 @@ import { wallLengthUpdate, setBuildingSize } from '../utils/buildingSize'
 import { textLz } from '../utils/textSizes'
 import { parseLength, editLength } from '../utils/units'
 import { useSelectOnOpen } from '../utils/fieldFocus'   // (PP) opened: all selected
+import { C, PLAN_KEPT } from '../theme/style'   // (style-pass) theme/style.js tokens
+import { dimEditBox, DIM_EDIT_H, DIM_EDIT_PX } from './dimEditStyle'   // (style-pass; STYLE.md §4)
 
 /** The label being typed: { fpId, wallIdx } or null. */
 export const useDimEdit = create(() => ({ edit: null }))
@@ -60,13 +62,11 @@ export function FpDimEdit() {
     const cur = useCanvasStore.getState().objects.find(o => o.id === e.fpId)
     if (cur) setBuildingSize(useCanvasStore, cur.id, wallLengthUpdate(cur, e.wallIdx, ft, gs))
   }
-  const px = Math.max(12, box.fs * view.zoom), w = Math.max(84, box.tw * view.zoom + 24), h = px * 1.4 + 6
+  const px = Math.max(12, box.fs * view.zoom), w = Math.max(84, box.tw * view.zoom + 24), h = DIM_EDIT_H
   const cx = (box.x + box.w / 2) * view.zoom + view.panX, cy = (box.y + box.h / 2) * view.zoom + view.panY
   return (
     <input ref={ref} aria-label="Building wall length (ft)" value={text} onChange={e => setText(e.target.value)} autoFocus
       onBlur={() => done(true)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false) }}
-      style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, boxSizing: 'border-box', padding: '0 4px',
-        border: '1px solid ' + DIM_INK, borderRadius: 3, outline: 'none', background: '#FFFFFF', color: DIM_INK, textAlign: 'center',
-        fontFamily: "'Plus Jakarta Sans', system-ui, sans-serif", fontWeight: 700, fontSize: px }} />
+      data-dim-edit="" style={{ position: 'absolute', zIndex: 145, left: cx - w / 2, top: cy - h / 2, width: w, height: h, ...dimEditBox(false) }} />
   )
 }

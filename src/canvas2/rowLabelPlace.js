@@ -69,14 +69,16 @@ export function rowLabelPlaces(lines, fs, avoid = [], name = (n) => 'R' + n, { k
  *  (closer than `gapPx` screen px — over each other at their real size, or zoomed far out), each run of touching labels
  *  shows its first, its last and every 5th along the run, none of those over another; zoomed in, they all come back.
  *  `places`: placeRowLabels'. The PDF prints every label (never thinned). */
-export function thinRowLabels(places, zoom = 1, gapPx = 2) {
+export function thinRowLabels(places, zoom = 1, gapPx = 2, minPx = 0) {
   if (!places || places.length < 2) return places || []
   const g = gapPx / Math.max(zoom, 1e-9) / 2
+  // (style-pass; STYLE.md §5) a label drawn at its on-screen minimum (minPx) takes its grown box
+  const grown = minPx > 0 ? places.map(p => growPlace(p, zoom, minPx)) : places
   const near = (a, b) => a.x - g < b.x + b.w + g && b.x - g < a.x + a.w + g && a.y - g < b.y + b.h + g && b.y - g < a.y + a.h + g
   const n = places.length, up = places.map((_, i) => i)
   const root = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i] } return i }
   let any = false
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (near(places[i], places[j])) { any = true; up[root(i)] = root(j) }
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (near(grown[i], grown[j])) { any = true; up[root(i)] = root(j) }
   if (!any) return places
   const runs = new Map()
   for (let i = 0; i < n; i++) { const r = root(i); if (!runs.has(r)) runs.set(r, []); runs.get(r).push(i) }
@@ -88,14 +90,32 @@ export function thinRowLabels(places, zoom = 1, gapPx = 2) {
     run.sort((a, b) => along(a) - along(b))
     const want = [run[0], run[run.length - 1], ...run.filter((_, k) => k > 0 && k < run.length - 1 && k % 5 === 0)]
     const kept = []
-    for (const i of want) if (!kept.some(q => near(places[q], places[i]))) kept.push(i)
+    for (const i of want) if (!kept.some(q => near(grown[q], grown[i]))) kept.push(i)
     for (const i of kept) keep.add(i)
   }
   return places.filter((_, i) => keep.has(i))
 }
+/** (style-pass) a place's box at zoom `zoom`, grown about its centre to its on-screen minimum `minPx` (its text height:
+ *  1.25 × its font across a line, its box's width turned). */
+export function growPlace(p, zoom, minPx) {
+  const fs = (p.turned ? p.w : p.h) / 1.25, k = fs * zoom < minPx ? minPx / (fs * zoom) : 1
+  if (k === 1) return p
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2
+  return { ...p, x: cx - (p.w * k) / 2, y: cy - (p.h * k) / 2, w: p.w * k, h: p.h * k }
+}
 /** The zoom below which `places` start to thin (thinRowLabels): 0 when they never touch. Cheap to recompute only when the
  *  labels change, so the canvas re-thins only when the zoom crosses it. */
-export function thinZoom(places, gapPx = 2) {
+export function thinZoom(places, gapPx = 2, minPx = 0) {
+  if (minPx > 0) {
+    // (style-pass) grown to their minimum on screen they always touch when zoomed far enough out: the zoom where they start
+    const touch = (z) => thinRowLabels(places, z, gapPx, minPx).length < places.length
+    if (places.length < 2) return 0
+    let lo = 1e-4, hi = 64
+    if (!touch(lo)) return 0
+    if (touch(hi)) return Infinity
+    for (let i = 0; i < 40; i++) { const m = Math.sqrt(lo * hi); if (touch(m)) lo = m; else hi = m }
+    return hi
+  }
   let z = 0
   for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) {
     const a = places[i], b = places[j]

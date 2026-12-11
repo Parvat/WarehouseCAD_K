@@ -208,7 +208,7 @@ describe.each([['horizontal', false], ['vertical', true]])('CF-3 — %s', (_, ve
     expect(t.every(x => /^\d+′-\d+″$/.test(x))).toBe(true)
     const all = clearanceMarks(b[0], layoutColumns(objs, GS)[0], 1, GS).map(m => m.label.text).sort()
     expect(all).toEqual(['4′-6″', '5′-0″'])
-    expect(clearanceMarks(b[0], layoutColumns(objs, GS)[0], 1, GS).every(m => m.color === '#C0392B')).toBe(true)
+    expect(clearanceMarks(b[0], layoutColumns(objs, GS)[0], 1, GS).every(m => m.color === '#D64545')).toBe(true)   // (style-pass §6 — was '#C0392B')
   })
   it('CF-zone: a column between a rack face and a zone — measured to the zone\'s edge', () => {
     const objs = scene(vert, { racks: [['r', 20, 10, 60, 9]], zones: [['z', 20, 31, 60, 10]], col: [50, 25] })
