@@ -41,6 +41,13 @@ export function finishText(store) {
   else store.getState().setActiveTool(HOME_TOOL)
   return made
 }
+/** (round2 8) A text being edited again, cancelled (Esc): its words as they were, Select on, the text selected. */
+export function cancelText(store) {
+  const t = useDrawTool.getState().text
+  useDrawTool.setState({ text: null, keep: false })
+  store.getState().setActiveTool(TOOLS.SELECT)
+  if (t?.id && store.getState().objects.some(o => o.id === t.id)) store.getState().selectObject(t.id, false)
+}
 
 const word = { color: B.muted, fontSize: 12 }
 const HINT = '#767C74'
@@ -222,6 +229,13 @@ export function useDrawKeys(on, textOn) {
     const key = (e) => {
       const st = useCanvasStore.getState(), s = useDrawTool.getState()
       if (textOn || s.text) {
+        /* (round2 8 — edit in place, one rule for every plan label) a text double-clicked to edit it: Enter applies, Shift+Enter
+           a new line, Esc cancels (its words as they were) */
+        if (s.text?.id) {
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); finishText(useCanvasStore) }
+          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelText(useCanvasStore) }
+          return
+        }
         // the text tool: Esc finishes the text and ends the tool (Enter is the text's own new line)
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finishText(useCanvasStore) }
         return

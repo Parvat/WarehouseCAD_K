@@ -48,12 +48,19 @@ This file holds the rules; `CODEBASE.md` holds the map.
    object's card has its own Text size field (an aisle, a building, a column grid, a zone, a door's badge — `labelSizeIn`,
    inches, saved and undoable). The View, Text and Layers panels open upward and to the left of the right Properties
    card, never over it — their right edge 8 px before its left edge. Row numbers keep only the back-to-back pair label R2–R3 (one object), no ranges.
+   **Row numbers (round2, PP — frame 5 B/C; the one exception to "no hiding"):** a row's label runs along the row — turned
+   90° for rows running up and down (reading upward, its start next to the row) — one line at its real size, never staggered
+   into a second line (`canvas2/rowLabelPlace.js`). Where even the turned labels would touch on screen (closer than 2 px —
+   zoomed far out, or over each other at their real size), each run of touching labels shows its first, its last and every
+   5th; zoomed in, they all come back (`thinRowLabels`). A shown label never moves with the zoom. The PDF prints every one, turned.
+   A door's own Number (its card's Number, `meta.doorNo`) is the number in its badge on the plan and the PDF, in full.
    The door chain shows on every wall with doors. The PDF uses the same real sizes at the print scale.
    `canvas2/minText.js` no longer changes any drawing — it only measures (`_mtPx`, `_mtRect`) for the tests. Objects are
    always drawn at true size; UI only (selection handles, the rotate handle, cursors) stays screen-size.
    REG-canvas-text-cad (replaces REG-canvas-text-min): on the 4 fixtures with a wall of eleven docks, every label's world
    size and position are identical at 10%, 50% and 200%, no two labels overlap at real size, and every object's drawn size
-   scales with the zoom.
+   scales with the zoom — a row number may be left out at a lower zoom (the round2 exception above) but never moves, and
+   every one is there at 200% (REG-r2-row-turned, REG-r2-row-thin).
 9. **The Basics contract.** A round is not reported done until every object type and every tool it touches passes it:
    - **Select:** a click on the object (or inside a closed one) selects it, and the most specific object under the click
      wins; box select; Shift adds to the selection; **Tab** cycles through the objects stacked under the pointer.
