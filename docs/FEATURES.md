@@ -271,6 +271,7 @@ Details: [Platform plan](#platform-plan-details)
 | Search anything (Rack A12, Door 3, Column C17) | 2 | Todo |
 | Dead-code cleanup | 1 | Partial — _svg_reference, unmounted LeftPanel/index.jsx, WarehouseObjectPicker, CustomObjects remain |
 | Rotate handle over a lane rack's top face word (a selected drive-through or pallet flow: ENTRY / LOAD under the handle) — from rack-design | 1 | Done — rack-followup (past the word and the size label) |
+| One visual style — design/STYLE.md, every value in src/theme/style.js (colours, type, spacing, line weights, plan text minimums, states, motion, tooltips) | 1 | Done — style-pass (2026-12-11); open: a plan text maximum, laid-out values above their line, the zone fill grid (zones round) |
 
 ## 15. Separate apps on the same layout file
 

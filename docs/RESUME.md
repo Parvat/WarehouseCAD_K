@@ -2,6 +2,13 @@
 
 Paused 2026-11-19. Master is tagged **`demo-2026-11`**.
 
+**style-pass (2026-12-11, PP away; branch from master fb2842c; design/STYLE.md, design/style.png):** every value of
+STYLE.md in one file, src/theme/style.js (C, TYPE, SPACE, DIM, PLAN_TEXT_MIN, PLAN, STATE, MOTION, SHADOW, ICON, TOOLTIP; the
+values STYLE.md does not give kept as today in its CX / LINE_W / PLAN_KEPT sections); studio.css --sx-* twins; Inter; one
+tooltip (studio/Tooltip.jsx); dimensions per §4 (canvas2/dimDraw.jsx, 45° ticks, 1.5 px edit box); plan text minimums per §5
+(Rule 8); racks, selection, handles, problems, walls per §6. Tests REG-style-tokens-chrome, REG-style-tokens-plan (no colour,
+size, weight or width outside the tokens), REG-style-chrome, REG-style-plan. Screenshots docs/reports/style-pass/.
+
 **zones-fix (2026-12-11, PP away; branch from round2 256a498; design/zone2.png):** zones restored to panels-simple
 (types Office / Washroom / Staging / Custom zone — utils/zones.js ZONE_KINDS; the Properties card; type-based Check rules;
 layer; old files load typed), round2's two sizes and double-click editing kept; placing by click (utils/zonePlace.js

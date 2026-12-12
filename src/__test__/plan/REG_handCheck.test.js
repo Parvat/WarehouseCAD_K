@@ -197,7 +197,8 @@ if (DEAL.shard === 0) describe.each(['horizontal', 'vertical'])('REG — the han
     const html = renderToStaticMarkup(createElement(SB.MoreItems, { obj: store.getState().objects[0], close: () => {} }))
     const rows = [...html.matchAll(/data-menu-icon="([^"]*)"[\s\S]*?<span style="flex:1[^"]*">([^<]+)<\/span>(?:<span data-menu-keys[^>]*>([^<]+)<\/span>)?/g)].map(m => [m[2], m[1], m[3] || ''])
     expect(rows).toEqual([['Lock', 'Lock', 'Ctrl+L'], ['Send to back', '', ''], ['Back', '', ''], ['Forward', '', ''], ['Bring to front', '', ''], ['Copy', '', 'Ctrl+C'], ['Cut', '', 'Ctrl+X']])
-    expect(html).toMatch(/data-menu-keys="true" style="font-family:[^"]*?JetBrains Mono[^"]*?font-size:11px;font-weight:400;color:#7E8680/)
+    // (style-pass — STYLE.md §1–2: was JetBrains Mono, #7E8680) Inter 11 regular, the label grey
+    expect(html).toMatch(/data-menu-keys="true" style="font-family:[^"]*?Inter[^"]*?font-size:11px;font-weight:400;color:#8A928C/)
     expect(html).toMatch(/data-menu-icon="Lock" style="width:24px;height:24px/)
     const src = read('studio/SelectionBar.jsx')
     expect(src).toMatch(/<MenuItem icon=\{null\} keys="Ctrl\+V"[^>]*>Paste<\/MenuItem>/)
@@ -801,7 +802,7 @@ describe('REG — the hand check by real clicks', () => {
       expect((await numbers()).length).toBeGreaterThan(0)
       // (labels-cad, CLAUDE.md Rule 8 — the CAD text model) zoomed out the numbers are drawn at their real height, as zoomed
       // in — none hidden; never two over each other (two columns' included — every clearance-numbers group, BUG 89)
-      const drawnNums = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find('.clearance-numbers').flatMap(g => g.find('Text').filter(t => (t._mtPx || 0) > 0).map(t => t._mtRect).filter(Boolean)) })
+      const drawnNums = await L.page.evaluate(() => { const st = window.Konva.stages[0]; st.draw(); return st.find('.clearance-numbers').flatMap(g => g.find('Text').filter(t => (t._mtPx || 0) > 0).map(t => t._mtRect0).filter(Boolean)) })   // (style-pass, Rule 8: never two over each other at their REAL size — STYLE §5's minimum may grow them on screen; was _mtRect)
       expect([drawnNums.length > 0, drawnNums.some((p, i) => drawnNums.some((q, j) => j > i && p.x < q.x + q.w - 0.5 && q.x < p.x + p.w - 0.5 && p.y < q.y + q.h - 0.5 && q.y < p.y + p.h - 0.5))]).toEqual([true, false])
       // in, well past: the look, and no number on a rack or a column
       for (let i = 0; i < 12; i++) await wheel(-60)
@@ -1047,7 +1048,8 @@ describe('REG — the hand check by real clicks', () => {
       await start()
       const done = mode.getByRole('button', { name: 'Done' })
       const look = await done.evaluate(b => { const r = b.getBoundingClientRect(), bar = b.closest('[data-mode-bar]').getBoundingClientRect(), close = b.parentElement.querySelector('[aria-label="Clear the row group"]').getBoundingClientRect(); return { h: Math.round(r.height), right: r.left > bar.left + bar.width / 2, beforeClose: r.right <= close.left + 1, cls: b.className } })
-      expect(look).toEqual({ h: 28, right: true, beforeClose: true, cls: 'st-primary' })
+      // (style-pass — STYLE.md §3 buttons 30: was 28)
+      expect(look).toEqual({ h: 30, right: true, beforeClose: true, cls: 'st-primary' })
       await done.click(); await ended()
       await start(); await L.page.keyboard.press('Escape'); await ended()
       await start(); await mode.getByRole('button', { name: 'Clear the row group' }).click(); await ended()
@@ -3402,7 +3404,7 @@ describe('REG — the hand check by real clicks', () => {
       const overFar = drawnFar.some((p, i) => drawnFar.some((q, j) => j > i && p.x < q.x + q.w - 0.5 && q.x < p.x + p.w - 0.5 && p.y < q.y + q.h - 0.5 && q.y < p.y + p.h - 0.5))
       /* (round2 5, frame 5 C — PP; was: every number named, by its own label or a range) where even the turned labels would
          touch on screen, each run of touching labels shows its first, its last and every 5th — the rest come back zoomed in */
-      const kept = await L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom).map(p => p.text).sort() })')
+      const kept = await L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom, 2, 11).map(p => p.text).sort() })')
       expect([far.map(l => l.text).sort(), far.every(l => labels.some(m => m.text === l.text)), far.every(l => l.px < labels[0].px), overFar]).toEqual([kept, true, true, false])
       await L.page.getByRole('button', { name: 'Fit', exact: true }).click(); await L.page.waitForTimeout(300)
       // sequential by position (rule changed — was: a number once given stayed): a row deleted (click, Delete) — the
@@ -10843,7 +10845,10 @@ describe('REG — the hand check by real clicks', () => {
       const sound = async (what) => {
         const n = await numbers(), N = await lines()
         const dup = n.filter((v, i) => i && v === n[i - 1])
-        expect([what, n.filter(v => typeof v !== 'number'), dup, n.every(v => v >= 1 && v <= N), n.length >= Math.floor(N * 0.8)]).toEqual([what, [], [], true, true])
+        /* (style-pass, Rule 8 — STYLE.md §5: at 10% the row numbers are drawn at their 11 px minimum, so the round2 thinning keeps
+           first, last and every 5th of each touching run; was: 80% of the lines drawn) as many as the thinning keeps */
+        const kept = await L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom, 2, 11).length })')
+        expect([what, n.filter(v => typeof v !== 'number'), dup, n.every(v => v >= 1 && v <= N), new Set(n).size >= kept]).toEqual([what, [], [], true, true])
         return { n, N }
       }
       const s0 = await sound('as opened')
@@ -12609,8 +12614,8 @@ describe('REG — the hand check by real clicks', () => {
       const node = await L.page.evaluate(() => { const st = window.Konva.stages[0], t = st.find('.rack-line-label').find(q => q.text() === 'R1'), r = t.getClientRect({ relativeTo: st }); return { x: r.x, y: r.y, w: r.width, h: r.height } })
       expect(Math.abs((node.y + node.h / 2) - (r1.y + r1.h / 2))).toBeLessThan(2)
       expect(Math.abs((node.x + node.w) - (r1.x + r1.w))).toBeLessThan(4)
-      // a rack's edge: its 1.25 screen px at 0.25 mm a px
-      expect(s.svg).toContain(`stroke="#2B3A67" stroke-width="${1.25 * s.px}"`)
+      // a rack's edge: its 1.2 screen px at 0.25 mm a px (style-pass, STYLE.md §6 — was 1.25)
+      expect(s.svg).toContain(`stroke="#2B3A67" stroke-width="${1.2 * s.px}"`)
       // Row numbers off (a real click on the View card's switch): none on the plan, none on the PDF; on again: back
       await viewSwitch('Row numbers').click()
       expect(await onPlan()).toEqual([])
@@ -13453,7 +13458,7 @@ describe('REG — the hand check by real clicks', () => {
          and where even those would touch on screen each run keeps its first, last and every 5th (thinRowLabels) — was: as many
          labels at 48 as at 18 */
       const nums = () => L.page.evaluate(() => [...new Set(window.Konva.stages[0].find('.rack-line-label').flatMap(n => (n.text().match(/\d+/g) || []).map(Number)))].sort((a, b) => a - b))
-      const thinned = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return [...new Set(R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom).flatMap(p => (p.text.match(/\\d+/g) || []).map(Number)))].sort((a, b) => a - b) })')
+      const thinned = () => L.S('return Promise.all([import("/src/export/pdfExport.js"), import("/src/canvas2/rowLabelPlace.js")]).then(([P, R]) => { const st = S.getState(); return [...new Set(R.thinRowLabels(P.rowNumberPlaces(st.objects, st.gridSize || 40, st.elevations, { layerMap: st.layers }).filter(p => !p.blocked), st.zoom, 2, 11).flatMap(p => (p.text.match(/\\d+/g) || []).map(Number)))].sort((a, b) => a - b) })')
       await size('Aisle widths', 18); const m = await nums()
       await size('Row numbers', 48)
       const t48 = await thinned()
@@ -16126,7 +16131,8 @@ describe('REG — the hand check by real clicks', () => {
       for (const root of roots) for (const el of [root, ...root.querySelectorAll('*')]) {
         if (seen.has(el)) continue
         seen.add(el)
-        if (el.closest('svg, canvas, .konvajs-content')) continue
+        // (style-pass) a tooltip is STYLE.md §8's own 12 px, not the type scale — the rail's hover name shows after 400 ms
+        if (el.closest('svg, canvas, .konvajs-content, [role="tooltip"], .sx-tip')) continue
         const tag = el.tagName, ctl = /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tag)
         if (!ctl && ![...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) continue
         if (tag === 'INPUT' && /^(checkbox|radio|range|color|hidden)$/.test(el.type)) continue

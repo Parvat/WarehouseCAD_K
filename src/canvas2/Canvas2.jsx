@@ -691,7 +691,7 @@ export function Canvas2() {
       if (!(e.evt && (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey)) && zoneLabelDblClick(useCanvasStore, w.x, w.y, z)) return
       // (round2 8) edit in place: the label under it — a dimension number, a text, a shape's size … (planEdit.js)
       if (editLabelAt(w, z, st)) return
-      const hit = pickAt(st.objects, st.layers, w.x, w.y, z, st.gridSize || 40)
+      const hit = HT.pickAt(st.objects, st.layers, w.x, w.y, z, st.gridSize || 40)   // (style-pass: was pickAt — never imported, a ReferenceError on a double-click off any label)
       const o = hit.id && st.objects.find(q => q.id === hit.id)
       if (o && o.type === 'text' && !o.locked) { editText(useCanvasStore, o.id); return }
     }
